@@ -1,0 +1,50 @@
+"""The signed-in user and the businesses they belong to."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth import CurrentUser
+from app.catalog import INDUSTRIES, MODULES
+from app.db import get_session
+from app.models import Business, Domain, Membership
+from app.schemas import MeOut, MyBusiness
+
+router = APIRouter(tags=["account"])
+
+
+@router.get("/me", response_model=MeOut)
+def me(user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> MeOut:
+    # Row-level security lets a user see their own memberships and those businesses.
+    rows = session.execute(
+        select(Business, Membership.role)
+        .join(Membership, Membership.business_id == Business.id)
+        .where(Membership.user_id == user.id)
+        .order_by(Business.name)
+    ).all()
+    primary = {
+        d.business_id: d.hostname
+        for d in session.scalars(
+            select(Domain).where(Domain.business_id.in_([b.id for b, _ in rows]), Domain.is_primary)
+        )
+    }
+    return MeOut(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        businesses=[
+            MyBusiness.model_validate(
+                {**{c: getattr(b, c) for c in ("id", "name", "slug", "industry", "plan", "status", "created_at")},
+                 "role": role, "address": primary.get(b.id, "")}
+            )
+            for b, role in rows
+        ],
+    )
+
+
+@router.get("/catalog", tags=["platform"])
+def catalog() -> dict[str, dict[str, str]]:
+    """The industries and modules KIKI offers (for sign-up forms and settings screens)."""
+    return {"industries": INDUSTRIES, "modules": MODULES}

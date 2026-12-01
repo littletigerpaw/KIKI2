@@ -1,0 +1,53 @@
+# KIKI Platforms — Build Plan
+
+KIKI is one hosted platform for 100,000+ businesses of any kind: clothing and beauty stores,
+restaurants, real estate, tours and travel, services. Each business gets its own website built
+without code in KIKI Studio, its own domain, its own downloadable app, and the tools its industry
+needs, with payments going straight to the business through Stripe Connect.
+
+## The core idea: one core, many modules
+
+We do not build a separate system per industry. We build one shared core and add industries as
+modules that each business switches on.
+
+| Layer | Contents | Used by |
+| --- | --- | --- |
+| Platform core | Accounts, businesses, team roles, domains, subscriptions, payments, security, audit logs | Every business |
+| KIKI Studio | Website and app builder, industry templates, publishing | Every business |
+| Modules | Products & checkout · Bookings & reservations · Restaurant menu & ordering · Property listings · Memberships · Events | Each business turns on what it needs |
+
+## Multi-tenancy (how 100,000 businesses share one platform safely)
+
+- Every business-owned row carries a `business_id`.
+- The API checks that the signed-in user is a member of the business on every request.
+- PostgreSQL **row-level security** enforces the same rule inside the database, so even a bug in
+  the API cannot return another business's data.
+- The app connects as a limited database role (`kiki_app`) that cannot bypass those rules.
+
+## Stack
+
+| Part | Choice |
+| --- | --- |
+| Back end | Python 3.13, FastAPI, SQLAlchemy 2, Alembic migrations |
+| Database | PostgreSQL 17 (local) → Google Cloud SQL (production) |
+| Logins | Firebase Authentication (a local "dev" sign-in until Firebase is connected) |
+| Web | Next.js + React + TypeScript: merchant dashboard and storefronts |
+| Builder | KIKI Studio, carried over from BSTUDIO (schema, renderer, editor, templates) |
+| Payments | Stripe Connect (merchants get paid) + Stripe Billing (KIKI subscriptions) |
+| Apps | Tauri (desktop) and Capacitor (iPhone/Android) |
+| Hosting | Vercel (web), Google Cloud Run (API), Cloudflare (domains, security) |
+
+## Milestones
+
+1. **Platform core** — users, businesses, memberships and roles, modules, sites, domains,
+   row-level security, tests that prove businesses can't see each other's data.
+2. **Web app** — Next.js dashboard (sign in, create a business, switch modules) and storefronts
+   served at each business's address.
+3. **KIKI Studio** — design and publish the business's site; industry templates.
+4. **Products & checkout** — catalog, inventory, cart, Stripe Connect checkout, orders.
+5. **Bookings & reservations** — services, availability, time slots, paid bookings.
+6. **Restaurants & listings** — menus and ordering; property listings.
+7. **Custom domains & apps** — connect your own domain (Cloudflare), download your app.
+8. **Subscriptions & launch** — KIKI plans with Stripe Billing, security testing, beta merchants.
+
+KIKI Coin is a separate project and is not part of this repository.

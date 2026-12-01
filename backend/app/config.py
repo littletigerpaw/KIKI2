@@ -1,0 +1,39 @@
+"""App settings, read from environment variables (or backend/.env)."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["development", "test", "production"] = "development"
+
+    # The app connects as the limited kiki_app role, so row-level security always applies.
+    database_url: str = "postgresql+psycopg://kiki_app:kiki_app_dev@localhost:5432/kiki2_dev"
+    # Migrations connect as the database owner (your own user locally).
+    migration_database_url: str = "postgresql+psycopg:///kiki2_dev"
+
+    # "dev" = sign in with just an email (local only). "firebase" = real Firebase logins.
+    auth_mode: Literal["dev", "firebase"] = "dev"
+
+    # Every business gets <slug>.<platform_domain> as its free address.
+    # *.localhost works in browsers without any DNS setup.
+    platform_domain: str = "kiki.localhost"
+
+    # Largest site design the API accepts, in bytes.
+    max_design_bytes: int = 2_000_000
+
+    @model_validator(mode="after")
+    def _no_dev_login_in_production(self) -> "Settings":
+        if self.app_env == "production" and self.auth_mode == "dev":
+            raise ValueError("AUTH_MODE=dev is not allowed when APP_ENV=production")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

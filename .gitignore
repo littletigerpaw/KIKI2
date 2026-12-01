@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.venv/
+
+# Builds and caches
+.next/
+dist/
+.turbo/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+
+# Secrets and local settings (never commit these)
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
