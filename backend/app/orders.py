@@ -10,6 +10,7 @@ from app import payments
 from app.models import Order, OrderItem, Product, ProductVariant
 from app.pricing import quote
 from app.schemas import CheckoutIn, OrderItemOut, OrderOut
+from app.tracking import carrier_name, tracking_url
 
 FIRST_ORDER_NUMBER = 1001
 
@@ -19,11 +20,14 @@ def order_out(session: Session, orders: list[Order]) -> list[OrderOut]:
     if orders:
         for item in session.scalars(select(OrderItem).where(OrderItem.order_id.in_(items)).order_by(OrderItem.name)):
             items[item.order_id].append(item)
+    computed = {"items", "carrier_name", "tracking_url"}
     return [
         OrderOut.model_validate(
             {
-                **{c: getattr(o, c) for c in OrderOut.model_fields if c != "items"},
+                **{c: getattr(o, c) for c in OrderOut.model_fields if c not in computed},
                 "items": [OrderItemOut.model_validate(i) for i in items[o.id]],
+                "carrier_name": carrier_name(o.carrier),
+                "tracking_url": tracking_url(o.carrier, o.tracking_number, o.tracking_link),
             }
         )
         for o in orders

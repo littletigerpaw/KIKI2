@@ -105,6 +105,21 @@ def _items_table(order: OrderOut) -> tuple[str, str]:
     return f'<table style="width:100%;border-collapse:collapse;font-size:14px">{"".join(rows)}</table>', "\n".join(lines)
 
 
+def _tracking_html(order: OrderOut) -> str:
+    if not order.carrier:
+        return ""
+    number = f" · {escape(order.tracking_number)}" if order.tracking_number else ""
+    button = (
+        f'<p style="margin:12px 0 0"><a href="{escape(order.tracking_url)}" style="color:#4f46e5;font-weight:600">Track your package →</a></p>'
+        if order.tracking_url
+        else ""
+    )
+    return (
+        '<div style="margin:0 0 20px;padding:14px 16px;background:#f1f5f9;border-radius:8px;font-size:14px">'
+        f"<strong>{escape(order.carrier_name or '')}</strong>{number}{button}</div>"
+    )
+
+
 def _layout(store: str, heading: str, body_html: str, link: str, link_label: str) -> str:
     return f"""<!doctype html><html><body style="margin:0;background:#f8fafc;font-family:system-ui,sans-serif;color:#0f172a">
 <div style="max-width:520px;margin:0 auto;padding:32px 20px">
@@ -157,9 +172,13 @@ def new_order_alert(store: str, dashboard_url: str, order: OrderOut, to: list[st
 
 
 def order_status_email(store: str, url: str, order: OrderOut) -> Email | None:
-    """Tells the customer their order shipped or was cancelled."""
+    """Tells the customer their order shipped (with tracking), was delivered, or was cancelled."""
+    tracking = ""
     if order.status == "fulfilled":
         heading, line = f"Order #{order.number} is on its way", "Good news: your order has shipped."
+        tracking = _tracking_html(order)
+    elif order.status == "delivered":
+        heading, line = f"Order #{order.number} was delivered", "Your order has been delivered. We hope you love it!"
     elif order.status == "cancelled":
         heading, line = f"Order #{order.number} was cancelled", "Your order has been cancelled. If you have questions, reply to this email."
     else:
@@ -168,8 +187,8 @@ def order_status_email(store: str, url: str, order: OrderOut) -> Email | None:
     return Email(
         to=[order.email],
         subject=f"{heading} – {store}",
-        html=_layout(store, heading, f'<p style="margin:0 0 20px;color:#475569">{escape(line)}</p>{table}', url, f"Visit {store}"),
-        text=f"{line}\n\n{text}\n\n{url}",
+        html=_layout(store, heading, f'<p style="margin:0 0 20px;color:#475569">{escape(line)}</p>{tracking}{table}', url, f"Visit {store}"),
+        text=f"{line}\n\n" + (f"Track your package: {order.tracking_url}\n\n" if tracking and order.tracking_url else "") + f"{text}\n\n{url}",
         kind=f"order_{order.status}",
         business=store,
     )

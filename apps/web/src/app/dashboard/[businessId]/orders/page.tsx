@@ -1,24 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
-import { ErrorNote, Loading } from "@/components/ui";
+import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
-import type { Order } from "@/lib/types";
+import type { Carrier, Order } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 const STATUS: Record<Order["status"], [string, string]> = {
-  paid: ["To fulfil", "bg-amber-50 text-amber-700"],
-  fulfilled: ["Fulfilled", "bg-green-50 text-green-700"],
+  paid: ["To ship", "bg-amber-50 text-amber-700"],
+  fulfilled: ["Shipped", "bg-blue-50 text-blue-700"],
+  delivered: ["Delivered", "bg-green-50 text-green-700"],
   cancelled: ["Cancelled", "bg-slate-100 text-slate-500"],
 };
+
+const CARRIERS: [Carrier | "", string][] = [
+  ["", "No tracking (pickup, hand delivery)"],
+  ["usps", "USPS"],
+  ["ups", "UPS"],
+  ["fedex", "FedEx"],
+  ["dhl", "DHL"],
+  ["other", "Other carrier"],
+];
+
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function OrdersPage() {
   const { business } = useBusiness();
   const path = `/businesses/${business.id}/orders`;
   const { data: orders, error, setData } = useApi<Order[]>(path);
   const [open, setOpen] = useState<string>();
+  const [shipping, setShipping] = useState<string>(); // the order whose ship form is open
   const [busy, setBusy] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [filter, setFilter] = useState<"all" | Order["status"]>("all");
@@ -26,21 +39,23 @@ export default function OrdersPage() {
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!orders) return <Loading />;
 
-  async function setStatus(order: Order, status: Order["status"]) {
-    if (status === "cancelled" && !confirm(`Cancel order #${order.number}? Its items go back into stock.`)) return;
+  async function update(order: Order, body: Record<string, unknown>): Promise<boolean> {
+    if (body.status === "cancelled" && !confirm(`Cancel order #${order.number}? Its items go back into stock.`)) return false;
     setBusy(order.id);
     setActionError(undefined);
     try {
-      const updated = await api<Order>(`${path}/${order.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      const updated = await api<Order>(`${path}/${order.id}`, { method: "PATCH", body: JSON.stringify(body) });
       setData(orders!.map((o) => (o.id === order.id ? updated : o)));
+      return true;
     } catch (e) {
       setActionError((e as Error).message);
+      return false;
     } finally {
       setBusy(undefined);
     }
   }
 
-  const toFulfil = orders.filter((o) => o.status === "paid").length;
+  const toShip = orders.filter((o) => o.status === "paid").length;
   const revenue = orders.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + o.total_cents, 0);
   const shown = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
@@ -49,7 +64,7 @@ export default function OrdersPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         {[
           ["Orders", String(orders.length)],
-          ["To fulfil", String(toFulfil)],
+          ["To ship", String(toShip)],
           ["Sales", money(revenue)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
@@ -59,8 +74,8 @@ export default function OrdersPage() {
         ))}
       </div>
 
-      <div className="flex gap-2">
-        {(["all", "paid", "fulfilled", "cancelled"] as const).map((f) => (
+      <div className="flex flex-wrap gap-2">
+        {(["all", "paid", "fulfilled", "delivered", "cancelled"] as const).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -91,8 +106,7 @@ export default function OrdersPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-slate-800">{o.name}</span>
                     <span className="block text-xs text-slate-500">
-                      {new Date(o.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} ·{" "}
-                      {o.items.reduce((n, i) => n + i.quantity, 0)} items
+                      {when(o.created_at)} · {o.items.reduce((n, i) => n + i.quantity, 0)} items
                     </span>
                   </span>
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${look}`}>{label}</span>
@@ -123,9 +137,7 @@ export default function OrdersPage() {
                         <span>Total</span>
                         <span>{money(o.total_cents)}</span>
                       </p>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-900">Ship to</p>
+                      <p className="mt-5 font-semibold text-slate-900">Ship to</p>
                       <p className="mt-2 leading-relaxed text-slate-600">
                         {o.name}
                         <br />
@@ -145,24 +157,73 @@ export default function OrdersPage() {
                       <a href={`mailto:${o.email}`} className="mt-2 block text-indigo-600">
                         {o.email}
                       </a>
-                      {o.status !== "cancelled" && (
-                        <div className="mt-4 flex gap-3">
-                          {o.status === "paid" ? (
-                            <button
-                              disabled={busy === o.id}
-                              onClick={() => setStatus(o, "fulfilled")}
-                              className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
-                            >
-                              Mark fulfilled
-                            </button>
+                    </div>
+
+                    <div className="space-y-4">
+                      <p className="font-semibold text-slate-900">Shipping</p>
+                      {o.shipped_at && (
+                        <div className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
+                          <p className="text-slate-700">Shipped {when(o.shipped_at)}</p>
+                          {o.delivered_at && <p className="text-green-700">Delivered {when(o.delivered_at)}</p>}
+                          {o.carrier_name ? (
+                            <p className="mt-2">
+                              <span className="font-medium">{o.carrier_name}</span>
+                              {o.tracking_number && <span className="font-mono text-slate-600"> · {o.tracking_number}</span>}
+                              {o.tracking_url && (
+                                <a href={o.tracking_url} target="_blank" rel="noreferrer" className="ml-2 font-semibold text-indigo-600">
+                                  Track ↗
+                                </a>
+                              )}
+                            </p>
                           ) : (
-                            <button disabled={busy === o.id} onClick={() => setStatus(o, "paid")} className="font-medium text-slate-600 hover:text-slate-900">
-                              Mark not fulfilled
+                            <p className="mt-1 text-slate-500">No tracking number</p>
+                          )}
+                        </div>
+                      )}
+
+                      {shipping === o.id ? (
+                        <ShipForm
+                          order={o}
+                          busy={busy === o.id}
+                          onCancel={() => setShipping(undefined)}
+                          onShip={async (details) => {
+                            if (await update(o, { status: "fulfilled", ...details })) setShipping(undefined);
+                          }}
+                        />
+                      ) : (
+                        <div className="flex flex-wrap gap-3">
+                          {o.status === "paid" && (
+                            <button onClick={() => setShipping(o.id)} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500">
+                              Mark shipped
                             </button>
                           )}
-                          <button disabled={busy === o.id} onClick={() => setStatus(o, "cancelled")} className="font-medium text-slate-400 hover:text-red-600">
-                            Cancel order
-                          </button>
+                          {o.status === "fulfilled" && (
+                            <>
+                              <button
+                                disabled={busy === o.id}
+                                onClick={() => update(o, { status: "delivered" })}
+                                className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                              >
+                                Mark delivered
+                              </button>
+                              <button onClick={() => setShipping(o.id)} className="font-medium text-indigo-600 hover:text-indigo-500">
+                                {o.carrier ? "Edit tracking" : "Add tracking"}
+                              </button>
+                              <button disabled={busy === o.id} onClick={() => update(o, { status: "paid" })} className="font-medium text-slate-500 hover:text-slate-800">
+                                Mark not shipped
+                              </button>
+                            </>
+                          )}
+                          {o.status === "delivered" && (
+                            <button disabled={busy === o.id} onClick={() => update(o, { status: "fulfilled" })} className="font-medium text-slate-500 hover:text-slate-800">
+                              Mark not delivered
+                            </button>
+                          )}
+                          {(o.status === "paid" || o.status === "fulfilled") && (
+                            <button disabled={busy === o.id} onClick={() => update(o, { status: "cancelled" })} className="font-medium text-slate-400 hover:text-red-600">
+                              Cancel order
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -174,5 +235,72 @@ export default function OrdersPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+function ShipForm({
+  order,
+  busy,
+  onShip,
+  onCancel,
+}: {
+  order: Order;
+  busy: boolean;
+  onShip: (details: { carrier?: Carrier; tracking_number?: string; tracking_link?: string }) => void;
+  onCancel: () => void;
+}) {
+  const [carrier, setCarrier] = useState<Carrier | "">(order.carrier ?? "usps");
+  const [number, setNumber] = useState(order.tracking_number ?? "");
+  const [link, setLink] = useState(order.carrier === "other" ? (order.tracking_url ?? "") : "");
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!carrier) return onShip({});
+    if (carrier === "other") return onShip({ carrier, tracking_link: link.trim(), ...(number.trim() ? { tracking_number: number.trim() } : {}) });
+    onShip({ carrier, tracking_number: number.trim() });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-lg bg-white p-4 ring-1 ring-slate-200">
+      <label className="block text-sm font-medium text-slate-700">
+        Carrier
+        <select value={carrier} onChange={(e) => setCarrier(e.target.value as Carrier | "")} className={`mt-1 ${inputClass}`}>
+          {CARRIERS.map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {carrier && (
+        <label className="block text-sm font-medium text-slate-700">
+          Tracking number{carrier === "other" && " (optional)"}
+          <input
+            required={carrier !== "other"}
+            pattern="[A-Za-z0-9 \-]{4,40}"
+            title="4–40 letters, numbers, spaces or dashes"
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+            placeholder="1Z999AA10123456784"
+            className={`mt-1 font-mono ${inputClass}`}
+          />
+        </label>
+      )}
+      {carrier === "other" && (
+        <label className="block text-sm font-medium text-slate-700">
+          Tracking link
+          <input type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" className={`mt-1 ${inputClass}`} />
+        </label>
+      )}
+      <p className="text-xs text-slate-500">The customer gets an email with the tracking link, and can follow it from their account.</p>
+      <div className="flex gap-3">
+        <button type="submit" disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
+          {busy ? "Saving…" : order.status === "paid" ? "Mark shipped" : "Save tracking"}
+        </button>
+        <button type="button" onClick={onCancel} className="text-sm font-medium text-slate-500 hover:text-slate-800">
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

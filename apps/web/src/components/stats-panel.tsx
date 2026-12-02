@@ -32,7 +32,7 @@ export function StatsPanel({ businessId }: { businessId: string }) {
   const tiles: { label: string; value: string; note?: string; href?: string; alert?: boolean }[] = [
     { label: "Sales today", value: money(stats.today_sales_cents) },
     { label: "Orders today", value: String(stats.today_orders) },
-    { label: "To fulfil", value: String(stats.to_fulfil), href: `${root}/orders`, alert: stats.to_fulfil > 0 },
+    { label: "To ship", value: String(stats.to_fulfil), href: `${root}/orders`, alert: stats.to_fulfil > 0 },
     {
       label: "Customers",
       value: stats.customers.toLocaleString(),

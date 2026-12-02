@@ -335,7 +335,7 @@ class OrderOut(BaseModel):
 
     id: UUID
     number: int
-    status: str
+    status: str  # paid (being prepared) | fulfilled (shipped) | delivered | cancelled
     email: str
     name: str
     shipping_address: dict[str, Any]
@@ -345,10 +345,37 @@ class OrderOut(BaseModel):
     discount_code: str | None
     created_at: datetime
     items: list[OrderItemOut]
+    carrier: str | None = None
+    carrier_name: str | None = None
+    tracking_number: str | None = None
+    tracking_url: str | None = None
+    shipped_at: datetime | None = None
+    delivered_at: datetime | None = None
+
+
+Carrier = Literal["usps", "ups", "fedex", "dhl", "other"]
 
 
 class OrderStatusUpdate(BaseModel):
-    status: Literal["paid", "fulfilled", "cancelled"]
+    """Changes an order's status. When shipping, the carrier and tracking number can be given
+    (or corrected later by sending them again)."""
+
+    status: Literal["paid", "fulfilled", "delivered", "cancelled"]
+    carrier: Carrier | None = None
+    tracking_number: str | None = Field(default=None, pattern=r"^[A-Za-z0-9 -]{4,40}$")
+    tracking_link: str | None = Field(default=None, max_length=2000, pattern=URL_PATTERN)
+
+    @model_validator(mode="after")
+    def _check(self) -> "OrderStatusUpdate":
+        if self.tracking_number:
+            self.tracking_number = self.tracking_number.strip().upper()
+        if (self.tracking_number or self.tracking_link) and not self.carrier:
+            raise ValueError("Choose the carrier for this tracking number")
+        if self.carrier == "other" and not self.tracking_link:
+            raise ValueError("For another carrier, paste the tracking link")
+        if self.carrier and self.carrier != "other" and not self.tracking_number:
+            raise ValueError("Enter the tracking number")
+        return self
 
 
 class BusinessUpdate(BaseModel):

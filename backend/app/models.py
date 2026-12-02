@@ -201,12 +201,17 @@ class Order(Base):
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     shipping_address: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False)  # paid | fulfilled | cancelled
+    status: Mapped[str] = mapped_column(String(20), nullable=False)  # paid | fulfilled (shipped) | delivered | cancelled
     subtotal_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     discount_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     discount_code: Mapped[str | None] = mapped_column(String(40))
     payment_ref: Mapped[str | None] = mapped_column(String(200))
+    carrier: Mapped[str | None] = mapped_column(String(20))  # usps | ups | fedex | dhl | other
+    tracking_number: Mapped[str | None] = mapped_column(String(40))
+    tracking_link: Mapped[str | None] = mapped_column(String(2000))  # only for "other" carriers
+    shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
 
 

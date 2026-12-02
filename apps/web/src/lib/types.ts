@@ -194,10 +194,18 @@ export interface Address {
   country: string;
 }
 
+export type Carrier = "usps" | "ups" | "fedex" | "dhl" | "other";
+
 export interface Order {
   id: string;
   number: number;
-  status: "paid" | "fulfilled" | "cancelled";
+  status: "paid" | "fulfilled" | "delivered" | "cancelled"; // fulfilled = shipped
+  carrier: Carrier | null;
+  carrier_name: string | null;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
   email: string;
   name: string;
   shipping_address: Address;

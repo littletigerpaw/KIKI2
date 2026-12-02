@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { OrderTracker } from "@/components/shop/order-tracker";
 import type { StoreContext } from "@/components/store-shell";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { money } from "@/lib/money";
 import { setCustomerEmail, useCustomerEmail } from "@/lib/session";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Order, PublicBusiness } from "@/lib/types";
@@ -55,20 +55,11 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
               </Link>
             </p>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+            <div className="mt-3 space-y-4">
               {orders.map((o) => (
-                <li key={o.id} className="px-5 py-4 text-sm">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="font-semibold text-slate-900">Order #{o.number}</span>
-                    <OrderStatus status={o.status} />
-                  </div>
-                  <p className="mt-1 text-slate-500">
-                    {new Date(o.created_at).toLocaleDateString(undefined, { dateStyle: "medium" })} ·{" "}
-                    {o.items.map((i) => `${i.name}${i.variant_label ? ` (${i.variant_label})` : ""} × ${i.quantity}`).join(", ")} · {money(o.total_cents)}
-                  </p>
-                </li>
+                <OrderTracker key={o.id} order={o} />
               ))}
-            </ul>
+            </div>
           )}
         </section>
       )}
@@ -84,15 +75,6 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
       </button>
     </div>
   );
-}
-
-function OrderStatus({ status }: { status: Order["status"] }) {
-  const look = {
-    paid: ["Being prepared", "bg-amber-50 text-amber-700"],
-    fulfilled: ["Shipped", "bg-green-50 text-green-700"],
-    cancelled: ["Cancelled", "bg-slate-100 text-slate-500"],
-  }[status];
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${look[1]}`}>{look[0]}</span>;
 }
 
 function AccountForm({
