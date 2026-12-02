@@ -46,14 +46,17 @@ modules that each business switches on.
    customer accounts (`/account`) on every store, one store per customer account.
 3. ✅ **Products & checkout** (moved ahead of Studio): products, prices, stock, sales and
    discount codes, store pages (shop, product, cart, checkout), orders for owners and customers,
-   simple store settings (name, color, homepage text). Payments run in test mode.
-   *Still to do here:* Stripe Connect (needs a Stripe account), photo uploads, order emails,
-   product options (size, color).
-4. **KIKI Studio**: design and publish the business's site; industry templates
-   (carried over from BSTUDIO).
-5. **Bookings & reservations**: services, availability, time slots, paid bookings.
-6. **Restaurants & listings**: menus and ordering; property listings.
-7. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
+   simple store settings (name, color, homepage text), product options (size, color) with
+   stock per combination, photo uploads, order emails (local test inbox), dashboard home
+   (today's sales, 7-day chart, low stock, newest customers). Payments run in test mode.
+   *Still to do here:* Stripe Connect (needs a Stripe account), a real email service,
+   cloud storage for photos.
+4. **Bookings & reservations**: services, availability, time slots, paid bookings.
+5. **Restaurants & listings**: menus and ordering; property listings.
+6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
+7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).
 8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.
+9. **KIKI Studio** (last, while the Studio itself is being finished): design and publish the
+   business's site; industry templates (carried over from BSTUDIO).
 
 KIKI Coin is a separate project and is not part of this repository.

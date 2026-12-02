@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useBusiness } from "@/components/business-context";
 import { CustomersCard } from "@/components/customers-card";
 import { useMe } from "@/components/me-context";
+import { StatsPanel } from "@/components/stats-panel";
 import { TeamCard } from "@/components/team-card";
 import { Button, Card, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -31,8 +32,12 @@ export default function BusinessPage() {
   const primary = business.domains.find((d) => d.is_primary);
   const site = primary ? siteUrl(primary.hostname) : undefined;
 
+  const sells = business.modules.some((m) => m.module === "products" && m.enabled);
+
   return (
     <div className="space-y-6">
+      {sells && <StatsPanel businessId={business.id} />}
+
       <WebsiteCard businessId={business.id} address={primary?.hostname} canPublish={canManage} />
 
       <ModulesCard
