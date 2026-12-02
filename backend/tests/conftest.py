@@ -11,6 +11,7 @@ os.environ["AUTH_MODE"] = "dev"
 os.environ["DATABASE_URL"] = "postgresql+psycopg://kiki_app:kiki_app_dev@localhost:5432/kiki2_test"
 os.environ["MIGRATION_DATABASE_URL"] = "postgresql+psycopg:///kiki2_test"
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="kiki-test-uploads-")
+os.environ["OUTBOX_DIR"] = tempfile.mkdtemp(prefix="kiki-test-outbox-")
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -36,6 +37,9 @@ def migrated_database() -> None:
 def empty_tables(migrated_database: None) -> None:
     with owner_engine.begin() as conn:
         conn.execute(text("TRUNCATE users, businesses RESTART IDENTITY CASCADE"))
+    from app.emails import clear_outbox
+
+    clear_outbox()
 
 
 @pytest.fixture

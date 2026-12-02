@@ -7,12 +7,14 @@ only at that store.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
+from app import emails
+from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Customer, Order, Product
@@ -95,13 +97,22 @@ def price_cart(data: CartIn, session: SessionDep, host: HostQuery) -> Quote:
 
 
 @router.post("/checkout", status_code=status.HTTP_201_CREATED, response_model=OrderOut)
-def checkout(data: CheckoutIn, session: SessionDep, host: HostQuery, email: MaybeCustomerEmail = None) -> OrderOut:
-    """Places the order. Guests can check out; signed-in customers see it in their account."""
+def checkout(
+    data: CheckoutIn, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None
+) -> OrderOut:
+    """Places the order. Guests can check out; signed-in customers see it in their account.
+    The customer gets a confirmation email and the owners and admins a new-order alert."""
     business, _ = business_for_host(session, host)
     require_module(session, business, "products")
     customer = _customer(session, business.id, email)
-    order = place_order(session, business.id, data, customer.id if customer else None)
-    return order_out(session, [order])[0]
+    order = order_out(session, [place_order(session, business.id, data, customer.id if customer else None)])[0]
+
+    url = emails.store_url(session, business)
+    dashboard = f"{get_settings().dashboard_url}/dashboard/{business.id}/orders"
+    background.add_task(emails.deliver, emails.order_confirmation(business.name, url, order))
+    if team := emails.team_emails(session, business.id):
+        background.add_task(emails.deliver, emails.new_order_alert(business.name, dashboard, order, team))
+    return order
 
 
 @router.get("/orders", response_model=list[OrderOut])

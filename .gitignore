@@ -20,3 +20,4 @@ __pycache__/
 
 # Photos uploaded while developing
 backend/uploads/
+backend/outbox/

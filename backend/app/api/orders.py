@@ -3,13 +3,14 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import emails
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Order, OrderItem, Product, ProductVariant
+from app.models import Business, Order, OrderItem, Product, ProductVariant
 from app.orders import order_out
 from app.schemas import OrderOut, OrderStatusUpdate
 
@@ -26,9 +27,15 @@ def list_orders(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) 
 
 @router.patch("/{order_id}", response_model=OrderOut)
 def set_status(
-    business_id: uuid.UUID, order_id: uuid.UUID, data: OrderStatusUpdate, user: CurrentUser, session: SessionDep
+    business_id: uuid.UUID,
+    order_id: uuid.UUID,
+    data: OrderStatusUpdate,
+    user: CurrentUser,
+    session: SessionDep,
+    background: BackgroundTasks,
 ) -> OrderOut:
-    """Mark an order fulfilled (shipped or picked up), or cancel it. Cancelling puts the items back in stock."""
+    """Mark an order fulfilled (shipped or picked up), or cancel it. Cancelling puts the items
+    back in stock. The customer is emailed when their order ships or is cancelled."""
     require_member(session, user, business_id)
     order = session.scalar(select(Order).where(Order.id == order_id, Order.business_id == business_id).with_for_update())
     if order is None:
@@ -44,6 +51,13 @@ def set_status(
                 holder = session.get(Product, item.product_id) if item.product_id else None
             if holder is not None and holder.stock is not None:
                 holder.stock += item.quantity
+    changed = order.status != data.status
     order.status = data.status
     session.commit()
-    return order_out(session, [order])[0]
+    result = order_out(session, [order])[0]
+
+    business = session.get(Business, business_id)
+    if changed and business is not None:
+        if message := emails.order_status_email(business.name, emails.store_url(session, business), result):
+            background.add_task(emails.deliver, message)
+    return result

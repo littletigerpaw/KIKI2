@@ -53,6 +53,9 @@ Store pages: `/products`, `/products/<id>`, `/cart`, `/checkout`, `/account`, `/
 Checkout runs in **test mode** locally (`PAYMENTS_MODE=test`): orders are marked paid without a card.
 Test mode is refused when `APP_ENV=production`.
 
+Emails (order confirmations, shipped/cancelled notices, new-order alerts) aren't sent locally:
+they land in the **test inbox** at http://localhost:3000/dev/outbox.
+
 Team members and customers are separate on purpose: team members sign in with `dev:<email>`, customers
 with `dev-customer:<email>`, and neither token works in the other's place. A customer account belongs
 to one store only.

@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import businesses, customers, me, orders, products, public, sales, shop, sites, team, uploads
+from app.api import businesses, customers, dev, me, orders, products, public, sales, shop, sites, team, uploads
 from app.config import get_settings
 from app.db import SessionLocal
 
@@ -36,6 +36,9 @@ app.include_router(uploads.router)
 app.include_router(public.router)
 app.include_router(shop.router)
 
+
+if get_settings().app_env != "production":
+    app.include_router(dev.router)
 
 # Uploaded photos (local storage; production serves these from cloud storage instead).
 _uploads = uploads.upload_root()
