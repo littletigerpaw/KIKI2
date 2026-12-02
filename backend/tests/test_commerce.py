@@ -52,7 +52,7 @@ def test_percent_off_rounds_to_the_nearest_cent() -> None:
 
 
 def test_owner_manages_products_and_shoppers_see_only_active_ones(client: TestClient, store: str) -> None:
-    dress = product(client, store, "Linen dress", 8900, category="Dresses", stock=3, image_url="https://img.example/d.jpg")
+    dress = product(client, store, "Linen dress", 8900, category="Dresses", stock=3, images=["https://img.example/d.jpg"])
     product(client, store, "Secret draft", 100, status="draft")
 
     shown = client.get("/shop/products", params=HOST).json()
@@ -64,7 +64,7 @@ def test_owner_manages_products_and_shoppers_see_only_active_ones(client: TestCl
     assert client.get(f"/shop/products/{dress}", params=HOST).json()["in_stock"] is False
 
     assert client.post(f"/businesses/{store}/products", json={"name": "Bad", "price_cents": -1}, headers=OWNER).status_code == 422
-    assert client.post(f"/businesses/{store}/products", json={"name": "Bad", "price_cents": 1, "image_url": "javascript:x"}, headers=OWNER).status_code == 422
+    assert client.post(f"/businesses/{store}/products", json={"name": "Bad", "price_cents": 1, "images": ["javascript:x"]}, headers=OWNER).status_code == 422
 
 
 def test_staff_can_see_but_not_change_products_or_sales(client: TestClient, store: str) -> None:

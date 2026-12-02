@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import payments
-from app.models import Order, OrderItem, Product
+from app.models import Order, OrderItem, Product, ProductVariant
 from app.pricing import quote
 from app.schemas import CheckoutIn, OrderItemOut, OrderOut
 
@@ -32,12 +32,21 @@ def order_out(session: Session, orders: list[Order]) -> list[OrderOut]:
 
 def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, customer_id: uuid.UUID | None) -> Order:
     """Checks prices and stock, takes payment, and saves the order, all in one transaction."""
-    # Lock the products being bought, so two shoppers can't buy the last one at the same time.
+    # Lock what's being bought, so two shoppers can't buy the last one at the same time.
     ids = [line.product_id for line in data.items]
     locked = {
         p.id: p
         for p in session.scalars(
             select(Product).where(Product.business_id == business_id, Product.id.in_(ids)).with_for_update()
+        )
+    }
+    variant_ids = [line.variant_id for line in data.items if line.variant_id]
+    locked_variants = {
+        v.id: v
+        for v in session.scalars(
+            select(ProductVariant)
+            .where(ProductVariant.business_id == business_id, ProductVariant.id.in_(variant_ids))
+            .with_for_update()
         )
     }
     priced = quote(session, business_id, data.items, data.code)
@@ -47,9 +56,9 @@ def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, cust
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, priced.code_error)
 
     for line in priced.lines:
-        product = locked[line.product_id]
-        if product.stock is not None:
-            product.stock -= line.quantity
+        holder = locked_variants[line.variant_id] if line.variant_id else locked[line.product_id]
+        if holder.stock is not None:
+            holder.stock -= line.quantity
 
     payment_ref = payments.charge(business_id=business_id, amount_cents=priced.total_cents, email=str(data.email))
     number = (session.scalar(select(func.max(Order.number)).where(Order.business_id == business_id)) or FIRST_ORDER_NUMBER - 1) + 1
@@ -74,7 +83,9 @@ def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, cust
             business_id=business_id,
             order_id=order.id,
             product_id=line.product_id,
+            variant_id=line.variant_id,
             name=line.name,
+            variant_label=line.variant_label,
             unit_price_cents=line.unit_price_cents,
             quantity=line.quantity,
         )

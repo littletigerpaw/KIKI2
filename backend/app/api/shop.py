@@ -17,7 +17,7 @@ from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Customer, Order, Product
 from app.orders import order_out, place_order
-from app.pricing import public_product, quote, running_sales
+from app.pricing import public_product, quote, running_sales, variants_by_product
 from app.schemas import CartIn, CheckoutIn, CustomerOut, CustomerSignup, OrderOut, PublicProduct, Quote
 
 router = APIRouter(prefix="/shop", tags=["customers"])
@@ -62,12 +62,15 @@ def list_products(session: SessionDep, host: HostQuery) -> list[PublicProduct]:
     business, _ = business_for_host(session, host)
     require_module(session, business, "products")
     sales = running_sales(session, business.id)
-    products = session.scalars(
-        select(Product)
-        .where(Product.business_id == business.id, Product.status == "active")
-        .order_by(Product.created_at.desc())
+    products = list(
+        session.scalars(
+            select(Product)
+            .where(Product.business_id == business.id, Product.status == "active")
+            .order_by(Product.created_at.desc())
+        )
     )
-    return [public_product(p, sales) for p in products]
+    variants = variants_by_product(session, [p.id for p in products])
+    return [public_product(p, variants[p.id], sales) for p in products]
 
 
 @router.get("/products/{product_id}", response_model=PublicProduct)
@@ -79,7 +82,8 @@ def get_product(product_id: uuid.UUID, session: SessionDep, host: HostQuery) -> 
     )
     if product is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not found")
-    return public_product(product, running_sales(session, business.id))
+    variants = variants_by_product(session, [product.id])[product.id]
+    return public_product(product, variants, running_sales(session, business.id))
 
 
 @router.post("/quote", response_model=Quote)

@@ -42,3 +42,22 @@ async function errorMessage(res: Response): Promise<string> {
   } catch {}
   return `Something went wrong (${res.status})`;
 }
+
+/** Uploads one photo for a business and returns its web address. */
+export async function uploadPhoto(businessId: string, file: File): Promise<string> {
+  const email = getEmail();
+  const body = new FormData();
+  body.append("file", file);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/businesses/${businessId}/uploads`, {
+      method: "POST",
+      body,
+      headers: email ? { Authorization: `Bearer dev:${email}` } : {},
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the KIKI API to upload the photo.");
+  }
+  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  return (await res.json()).url;
+}

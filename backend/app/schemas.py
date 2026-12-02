@@ -1,7 +1,7 @@
 """The shapes of data the API accepts and returns (validated by Pydantic)."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
@@ -140,14 +140,72 @@ URL_PATTERN = r"^https?://\S+$"
 MAX_PRICE_CENTS = 100_000_000  # $1,000,000
 
 
+MAX_PHOTOS = 10
+MAX_OPTIONS = 3
+MAX_VARIANTS = 100
+
+
+class OptionIn(BaseModel):
+    name: str = Field(min_length=1, max_length=30, description='e.g. "Size"')
+    values: list[str] = Field(min_length=1, max_length=30, description='e.g. ["S", "M", "L"]')
+
+    @model_validator(mode="after")
+    def _clean(self) -> "OptionIn":
+        self.name = self.name.strip()
+        self.values = [v.strip() for v in self.values]
+        if any(not v or len(v) > 40 for v in self.values):
+            raise ValueError(f"Each {self.name} choice needs 1 to 40 characters")
+        if len(set(v.lower() for v in self.values)) != len(self.values):
+            raise ValueError(f"{self.name} has the same choice twice")
+        return self
+
+
+class VariantIn(BaseModel):
+    values: list[str] = Field(description="One choice per option, in the same order")
+    price_cents: int | None = Field(default=None, ge=0, le=MAX_PRICE_CENTS, description="Empty = the product's price")
+    stock: int | None = Field(default=None, ge=0, description="Empty = unlimited")
+
+
+class VariantOut(VariantIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+
+
 class ProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=5000)
     price_cents: int = Field(ge=0, le=MAX_PRICE_CENTS)
-    image_url: str | None = Field(default=None, max_length=2000, pattern=URL_PATTERN)
+    images: list[Annotated[str, Field(max_length=2000, pattern=URL_PATTERN)]] = Field(default=[], max_length=MAX_PHOTOS)
     category: str | None = Field(default=None, max_length=80)
-    stock: int | None = Field(default=None, ge=0, description="Leave empty for unlimited")
+    stock: int | None = Field(default=None, ge=0, description="Leave empty for unlimited. Ignored with options.")
     status: Literal["active", "draft"] = "active"
+    options: list[OptionIn] = Field(default=[], max_length=MAX_OPTIONS)
+    variants: list[VariantIn] = Field(default=[], max_length=MAX_VARIANTS)
+
+    @model_validator(mode="after")
+    def _check_variants(self) -> "ProductIn":
+        if len({o.name.lower() for o in self.options}) != len(self.options):
+            raise ValueError("Two options have the same name")
+        if not self.options:
+            if self.variants:
+                raise ValueError("Variants need options (like Size or Color)")
+            return self
+        if not self.variants:
+            raise ValueError("Add at least one combination to sell")
+        seen: set[tuple[str, ...]] = set()
+        for variant in self.variants:
+            variant.values = [v.strip() for v in variant.values]
+            if len(variant.values) != len(self.options) or any(
+                v not in o.values for v, o in zip(variant.values, self.options, strict=True)
+            ):
+                raise ValueError(f"{' / '.join(variant.values)} doesn't match the product's options")
+            key = tuple(variant.values)
+            if key in seen:
+                raise ValueError(f"{' / '.join(variant.values)} is listed twice")
+            seen.add(key)
+        self.stock = None  # stock is per variant
+        return self
 
 
 class ProductOut(ProductIn):
@@ -156,20 +214,34 @@ class ProductOut(ProductIn):
     id: UUID
     created_at: datetime
     updated_at: datetime
+    variants: list[VariantOut] = []  # type: ignore[assignment]
+
+
+class PublicVariant(BaseModel):
+    id: UUID
+    values: list[str]
+    price_cents: int
+    sale_price_cents: int | None
+    in_stock: bool
 
 
 class PublicProduct(BaseModel):
-    """A product as shoppers see it, with any sale already applied."""
+    """A product as shoppers see it, with any sale already applied. With variants, the price
+    is the lowest one ("from $X") and `price_varies` says so."""
 
     id: UUID
     name: str
     description: str
-    image_url: str | None
+    images: list[str]
+    image_url: str | None  # the first photo
     category: str | None
     price_cents: int
     sale_price_cents: int | None
     sale_name: str | None
+    price_varies: bool
     in_stock: bool
+    options: list[OptionIn]
+    variants: list[PublicVariant]
 
 
 class SaleIn(BaseModel):
@@ -201,6 +273,7 @@ class SaleOut(SaleIn):
 
 class CartLine(BaseModel):
     product_id: UUID
+    variant_id: UUID | None = Field(default=None, description="Required for products with options")
     quantity: int = Field(ge=1, le=99)
 
 
@@ -211,6 +284,8 @@ class CartIn(BaseModel):
 
 class QuoteLine(BaseModel):
     product_id: UUID
+    variant_id: UUID | None
+    variant_label: str | None
     name: str
     image_url: str | None
     original_price_cents: int
@@ -248,7 +323,9 @@ class OrderItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     product_id: UUID | None
+    variant_id: UUID | None
     name: str
+    variant_label: str | None
     unit_price_cents: int
     quantity: int
 

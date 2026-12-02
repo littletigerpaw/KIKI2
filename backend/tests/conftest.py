@@ -2,6 +2,7 @@
 and every test starts with empty tables."""
 
 import os
+import tempfile
 from pathlib import Path
 
 # Point the app at the TEST database before any app code is imported.
@@ -9,6 +10,7 @@ os.environ["APP_ENV"] = "test"
 os.environ["AUTH_MODE"] = "dev"
 os.environ["DATABASE_URL"] = "postgresql+psycopg://kiki_app:kiki_app_dev@localhost:5432/kiki2_test"
 os.environ["MIGRATION_DATABASE_URL"] = "postgresql+psycopg:///kiki2_test"
+os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="kiki-test-uploads-")
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

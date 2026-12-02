@@ -10,11 +10,13 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Product
-from app.schemas import ProductIn, ProductOut
+from app.models import Product, ProductVariant
+from app.pricing import variants_by_product
+from app.schemas import ProductIn, ProductOut, VariantOut
 
 router = APIRouter(prefix="/businesses/{business_id}/products", tags=["products"])
 SessionDep = Annotated[Session, Depends(get_session)]
+PRODUCT_FIELDS = ("name", "description", "price_cents", "images", "category", "stock", "status")
 
 
 def _get(session: Session, business_id: uuid.UUID, product_id: uuid.UUID) -> Product:
@@ -24,39 +26,68 @@ def _get(session: Session, business_id: uuid.UUID, product_id: uuid.UUID) -> Pro
     return product
 
 
+def _out(product: Product, variants: list[ProductVariant]) -> ProductOut:
+    return ProductOut.model_validate(
+        {
+            **{f: getattr(product, f) for f in (*PRODUCT_FIELDS, "options", "id", "created_at", "updated_at")},
+            "variants": [VariantOut.model_validate(v) for v in variants],
+        }
+    )
+
+
+def _save(session: Session, business_id: uuid.UUID, product: Product, data: ProductIn) -> ProductOut:
+    """Writes the product and its variants. A variant that keeps the same choices (e.g. M / Blue)
+    keeps its id, so shoppers' carts and past orders still point at it."""
+    for field in PRODUCT_FIELDS:
+        setattr(product, field, getattr(data, field))
+    product.options = [o.model_dump() for o in data.options]
+    session.flush()
+
+    existing = {tuple(v.values): v for v in variants_by_product(session, [product.id])[product.id]}
+    wanted = {tuple(v.values): v for v in data.variants}
+    for values, variant in existing.items():
+        if values not in wanted:
+            session.delete(variant)
+    for position, (values, incoming) in enumerate(wanted.items()):
+        variant = existing.get(values) or ProductVariant(business_id=business_id, product_id=product.id, values=list(values))
+        variant.price_cents, variant.stock, variant.position = incoming.price_cents, incoming.stock, position
+        session.add(variant)
+    session.commit()
+    session.refresh(product)
+    return _out(product, variants_by_product(session, [product.id])[product.id])
+
+
 @router.get("", response_model=list[ProductOut])
-def list_products(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[Product]:
+def list_products(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[ProductOut]:
     require_member(session, user, business_id)
-    return list(session.scalars(select(Product).where(Product.business_id == business_id).order_by(Product.created_at.desc())))
+    products = list(
+        session.scalars(select(Product).where(Product.business_id == business_id).order_by(Product.created_at.desc()))
+    )
+    variants = variants_by_product(session, [p.id for p in products])
+    return [_out(p, variants[p.id]) for p in products]
 
 
 @router.get("/{product_id}", response_model=ProductOut)
-def get_product(business_id: uuid.UUID, product_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Product:
+def get_product(business_id: uuid.UUID, product_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> ProductOut:
     require_member(session, user, business_id)
-    return _get(session, business_id, product_id)
+    product = _get(session, business_id, product_id)
+    return _out(product, variants_by_product(session, [product.id])[product.id])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=ProductOut)
-def create_product(business_id: uuid.UUID, data: ProductIn, user: CurrentUser, session: SessionDep) -> Product:
+def create_product(business_id: uuid.UUID, data: ProductIn, user: CurrentUser, session: SessionDep) -> ProductOut:
     require_member(session, user, business_id, minimum_role="admin")
-    product = Product(business_id=business_id, **data.model_dump())
+    product = Product(business_id=business_id)
     session.add(product)
-    session.commit()
-    session.refresh(product)
-    return product
+    return _save(session, business_id, product, data)
 
 
 @router.put("/{product_id}", response_model=ProductOut)
 def update_product(
     business_id: uuid.UUID, product_id: uuid.UUID, data: ProductIn, user: CurrentUser, session: SessionDep
-) -> Product:
+) -> ProductOut:
     require_member(session, user, business_id, minimum_role="admin")
-    product = _get(session, business_id, product_id)
-    for key, value in data.model_dump().items():
-        setattr(product, key, value)
-    session.commit()
-    session.refresh(product)
-    return product
+    return _save(session, business_id, _get(session, business_id, product_id), data)
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)

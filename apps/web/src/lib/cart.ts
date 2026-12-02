@@ -3,10 +3,19 @@
 import { useSyncExternalStore } from "react";
 
 // The shopper's cart, kept in the browser per store until they check out.
+export interface CartItem {
+  product_id: string;
+  variant_id?: string | null; // the chosen size/color, for products with options
+  quantity: number;
+}
+
 export interface Cart {
-  items: { product_id: string; quantity: number }[];
+  items: CartItem[];
   code: string | null;
 }
+
+const same = (item: CartItem, productId: string, variantId?: string | null) =>
+  item.product_id === productId && (item.variant_id ?? null) === (variantId ?? null);
 
 const EMPTY: Cart = { items: [], code: null };
 const key = (host: string) => `kiki.cart:${host}`;
@@ -44,21 +53,21 @@ export function useCart(host: string): Cart | undefined {
   return useSyncExternalStore(subscribe, () => read(host), () => undefined);
 }
 
-export function addToCart(host: string, productId: string, quantity = 1) {
+export function addToCart(host: string, productId: string, variantId: string | null, quantity = 1) {
   const cart = read(host);
-  const existing = cart.items.find((i) => i.product_id === productId);
+  const existing = cart.items.find((i) => same(i, productId, variantId));
   const items = existing
-    ? cart.items.map((i) => (i.product_id === productId ? { ...i, quantity: Math.min(i.quantity + quantity, 99) } : i))
-    : [...cart.items, { product_id: productId, quantity }];
+    ? cart.items.map((i) => (same(i, productId, variantId) ? { ...i, quantity: Math.min(i.quantity + quantity, 99) } : i))
+    : [...cart.items, { product_id: productId, variant_id: variantId, quantity }];
   write(host, { ...cart, items });
 }
 
-export function setQuantity(host: string, productId: string, quantity: number) {
+export function setQuantity(host: string, productId: string, variantId: string | null, quantity: number) {
   const cart = read(host);
   const items =
     quantity <= 0
-      ? cart.items.filter((i) => i.product_id !== productId)
-      : cart.items.map((i) => (i.product_id === productId ? { ...i, quantity: Math.min(quantity, 99) } : i));
+      ? cart.items.filter((i) => !same(i, productId, variantId))
+      : cart.items.map((i) => (same(i, productId, variantId) ? { ...i, quantity: Math.min(quantity, 99) } : i));
   write(host, { ...cart, items });
 }
 

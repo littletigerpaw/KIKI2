@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     # "stripe" = real payments through Stripe Connect (connected in a later step).
     payments_mode: Literal["test", "stripe"] = "test"
 
+    # Uploaded photos. Locally they're saved in this folder and served by the API at
+    # <public_api_url>/uploads/...; in production they move to cloud storage.
+    upload_dir: str = "uploads"
+    public_api_url: str = "http://localhost:8000"
+    max_upload_bytes: int = 10_000_000
+
     # Largest site design the API accepts, in bytes.
     max_design_bytes: int = 2_000_000
 

@@ -25,8 +25,11 @@ export function ProductGrid({ products, base }: { products: PublicProduct[]; bas
               )}
             </div>
             <p className="mt-3 text-sm font-medium text-slate-800">{p.name}</p>
-            <div className="mt-1">
-              <Price cents={p.price_cents} saleCents={p.sale_price_cents} />
+            <div className="mt-1 flex items-baseline">
+              {p.price_varies && <span className="mr-1 text-xs text-slate-500">From</span>}
+              <span className="inline-block">
+                <Price cents={p.price_cents} saleCents={p.sale_price_cents} />
+              </span>
             </div>
           </Link>
         </li>

@@ -2,9 +2,10 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import businesses, customers, me, orders, products, public, sales, shop, sites, team
+from app.api import businesses, customers, me, orders, products, public, sales, shop, sites, team, uploads
 from app.config import get_settings
 from app.db import SessionLocal
 
@@ -31,8 +32,15 @@ app.include_router(customers.router)
 app.include_router(products.router)
 app.include_router(sales.router)
 app.include_router(orders.router)
+app.include_router(uploads.router)
 app.include_router(public.router)
 app.include_router(shop.router)
+
+
+# Uploaded photos (local storage; production serves these from cloud storage instead).
+_uploads = uploads.upload_root()
+_uploads.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=_uploads), name="uploads")
 
 
 @app.get("/health", tags=["platform"])

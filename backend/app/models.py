@@ -137,7 +137,9 @@ class Product(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(String(5000), nullable=False, default="")
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
-    image_url: Mapped[str | None] = mapped_column(String(2000))
+    images: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    # e.g. [{"name": "Size", "values": ["S", "M"]}]. With options, stock lives on each variant.
+    options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     category: Mapped[str | None] = mapped_column(String(80))
     stock: Mapped[int | None] = mapped_column(Integer)  # None = unlimited
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")  # active | draft
@@ -145,6 +147,27 @@ class Product(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class ProductVariant(Base):
+    """One combination of a product's options, e.g. Size M + Color Blue, with its own stock
+    and (optionally) its own price."""
+
+    __tablename__ = "product_variants"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    product_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    values: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    price_cents: Mapped[int | None] = mapped_column(Integer)  # None = the product's price
+    stock: Mapped[int | None] = mapped_column(Integer)  # None = unlimited
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    @property
+    def label(self) -> str:
+        return " / ".join(self.values)
 
 
 class Sale(Base):
@@ -198,6 +221,10 @@ class OrderItem(Base):
         UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), index=True, nullable=False
     )
     product_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="SET NULL"))
+    variant_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("product_variants.id", ondelete="SET NULL")
+    )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    variant_label: Mapped[str | None] = mapped_column(String(200))  # "M / Blue"
     unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)

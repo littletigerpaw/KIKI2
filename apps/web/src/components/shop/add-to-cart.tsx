@@ -2,36 +2,96 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Price } from "@/components/shop/price";
 import { addToCart } from "@/lib/cart";
+import type { PublicProduct } from "@/lib/types";
 
-export function AddToCart({ host, base, productId, inStock }: { host: string; base: string; productId: string; inStock: boolean }) {
+/** Price, option pickers (size, color...), quantity and "Add to cart" for one product. */
+export function BuyBox({ product, host, base }: { product: PublicProduct; host: string; base: string }) {
+  const hasOptions = product.options.length > 0;
+  // Start on the first combination that's in stock.
+  const firstAvailable = product.variants.find((v) => v.in_stock) ?? product.variants[0];
+  const [chosen, setChosen] = useState<(string | null)[]>(
+    hasOptions ? product.options.map((_, i) => firstAvailable?.values[i] ?? null) : [],
+  );
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
-  if (!inStock) {
-    return <p className="rounded-lg bg-slate-100 px-4 py-3 text-center font-semibold text-slate-500">Sold out</p>;
-  }
+  const variant = hasOptions ? product.variants.find((v) => v.values.every((value, i) => value === chosen[i])) : undefined;
+  const price = variant ?? product;
+  const available = hasOptions ? !!variant?.in_stock : product.in_stock;
+
+  // A choice is greyed out if no in-stock combination has it alongside the other current choices.
+  const possible = (optionIndex: number, value: string) =>
+    product.variants.some(
+      (v) => v.in_stock && v.values[optionIndex] === value && v.values.every((x, i) => i === optionIndex || x === chosen[i]),
+    );
+
   return (
-    <div className="space-y-3">
-      <div className="flex gap-3">
-        <QuantityPicker value={quantity} onChange={setQuantity} />
-        <button
-          onClick={() => {
-            addToCart(host, productId, quantity);
-            setAdded(true);
-          }}
-          className="flex-1 rounded-lg bg-[var(--store)] px-6 py-3 font-semibold text-white hover:opacity-90"
-        >
-          Add to cart
-        </button>
+    <div className="space-y-6">
+      <div>
+        <Price cents={price.price_cents} saleCents={price.sale_price_cents} large />
+        {product.sale_name && <p className="mt-1 text-sm font-medium text-red-600">{product.sale_name}</p>}
       </div>
-      {added && (
-        <p className="text-sm text-slate-600">
-          Added to your cart.{" "}
-          <Link href={`${base}/cart`} className="font-semibold text-[var(--store)]">
-            View cart →
-          </Link>
+
+      {product.options.map((option, i) => (
+        <fieldset key={option.name}>
+          <legend className="text-sm font-medium text-slate-700">
+            {option.name}
+            {chosen[i] && <span className="font-normal text-slate-500">: {chosen[i]}</span>}
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {option.values.map((value) => {
+              const selected = chosen[i] === value;
+              const ok = possible(i, value);
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setChosen(chosen.map((c, j) => (j === i ? value : c)));
+                    setAdded(false);
+                  }}
+                  className={`min-w-12 rounded-lg px-3 py-2 text-sm font-medium ring-1 transition ${
+                    selected ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-800 ring-slate-300 hover:ring-slate-500"
+                  } ${ok ? "" : "line-through opacity-50"}`}
+                >
+                  {value}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+
+      {!available ? (
+        <p className="rounded-lg bg-slate-100 px-4 py-3 text-center font-semibold text-slate-500">
+          {hasOptions && !variant ? "This combination isn't available" : "Sold out"}
         </p>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex gap-3">
+            <QuantityPicker value={quantity} onChange={setQuantity} />
+            <button
+              onClick={() => {
+                addToCart(host, product.id, variant?.id ?? null, quantity);
+                setAdded(true);
+              }}
+              className="flex-1 rounded-lg bg-[var(--store)] px-6 py-3 font-semibold text-white hover:opacity-90"
+            >
+              Add to cart
+            </button>
+          </div>
+          {added && (
+            <p className="text-sm text-slate-600">
+              Added to your cart.{" "}
+              <Link href={`${base}/cart`} className="font-semibold text-[var(--store)]">
+                View cart →
+              </Link>
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

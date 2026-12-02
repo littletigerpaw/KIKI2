@@ -104,9 +104,10 @@ export default function OrdersPage() {
                       <p className="font-semibold text-slate-900">Items</p>
                       <ul className="mt-2 space-y-1">
                         {o.items.map((i) => (
-                          <li key={i.name} className="flex justify-between gap-4">
+                          <li key={`${i.name}:${i.variant_label}`} className="flex justify-between gap-4">
                             <span>
-                              {i.name} × {i.quantity}
+                              {i.name}
+                              {i.variant_label && <span className="text-slate-500"> ({i.variant_label})</span>} × {i.quantity}
                             </span>
                             <span>{money(i.unit_price_cents * i.quantity)}</span>
                           </li>

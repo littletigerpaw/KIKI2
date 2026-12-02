@@ -64,7 +64,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
                   </div>
                   <p className="mt-1 text-slate-500">
                     {new Date(o.created_at).toLocaleDateString(undefined, { dateStyle: "medium" })} ·{" "}
-                    {o.items.map((i) => `${i.name} × ${i.quantity}`).join(", ")} · {money(o.total_cents)}
+                    {o.items.map((i) => `${i.name}${i.variant_label ? ` (${i.variant_label})` : ""} × ${i.quantity}`).join(", ")} · {money(o.total_cents)}
                   </p>
                 </li>
               ))}

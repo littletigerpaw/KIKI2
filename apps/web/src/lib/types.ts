@@ -100,29 +100,55 @@ export interface PublicBusiness {
   sells_online: boolean;
 }
 
+export interface ProductOption {
+  name: string;
+  values: string[];
+}
+
+export interface Variant {
+  id?: string;
+  values: string[];
+  price_cents: number | null;
+  stock: number | null;
+}
+
 export interface Product {
   id: string;
   name: string;
   description: string;
   price_cents: number;
-  image_url: string | null;
+  images: string[];
   category: string | null;
   stock: number | null;
   status: "active" | "draft";
+  options: ProductOption[];
+  variants: Variant[];
   created_at: string;
   updated_at: string;
+}
+
+export interface PublicVariant {
+  id: string;
+  values: string[];
+  price_cents: number;
+  sale_price_cents: number | null;
+  in_stock: boolean;
 }
 
 export interface PublicProduct {
   id: string;
   name: string;
   description: string;
+  images: string[];
   image_url: string | null;
   category: string | null;
   price_cents: number;
   sale_price_cents: number | null;
   sale_name: string | null;
+  price_varies: boolean;
   in_stock: boolean;
+  options: ProductOption[];
+  variants: PublicVariant[];
 }
 
 export interface Sale {
@@ -139,6 +165,8 @@ export interface Sale {
 
 export interface QuoteLine {
   product_id: string;
+  variant_id: string | null;
+  variant_label: string | null;
   name: string;
   image_url: string | null;
   original_price_cents: number;
@@ -178,5 +206,12 @@ export interface Order {
   total_cents: number;
   discount_code: string | null;
   created_at: string;
-  items: { product_id: string | null; name: string; unit_price_cents: number; quantity: number }[];
+  items: {
+    product_id: string | null;
+    variant_id: string | null;
+    name: string;
+    variant_label: string | null;
+    unit_price_cents: number;
+    quantity: number;
+  }[];
 }

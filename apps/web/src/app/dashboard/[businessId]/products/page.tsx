@@ -51,22 +51,18 @@ export default function ProductsPage() {
                 <tr key={p.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
                     <Link href={`${root}/${p.id}`} className="flex items-center gap-3">
-                      <ProductImage src={p.image_url} name={p.name} className="size-10 shrink-0 rounded-md text-base" />
+                      <ProductImage src={p.images[0] ?? null} name={p.name} className="size-10 shrink-0 rounded-md text-base" />
                       <span>
                         <span className="block font-medium text-slate-900">{p.name}</span>
-                        {p.category && <span className="block text-xs text-slate-500">{p.category}</span>}
+                        <span className="block text-xs text-slate-500">
+                          {[p.category, p.variants.length ? `${p.variants.length} options` : null].filter(Boolean).join(" · ")}
+                        </span>
                       </span>
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-slate-700">{money(p.price_cents)}</td>
                   <td className="hidden px-4 py-3 sm:table-cell">
-                    {p.stock === null ? (
-                      <span className="text-slate-400">Unlimited</span>
-                    ) : p.stock === 0 ? (
-                      <span className="font-medium text-red-600">Sold out</span>
-                    ) : (
-                      <span className={p.stock <= 5 ? "font-medium text-amber-600" : "text-slate-700"}>{p.stock} left</span>
-                    )}
+                    <Stock stock={totalStock(p)} />
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -85,4 +81,17 @@ export default function ProductsPage() {
       )}
     </div>
   );
+}
+
+/** All the stock across a product's combinations (null = some of it is unlimited). */
+function totalStock(p: Product): number | null {
+  if (!p.variants.length) return p.stock;
+  if (p.variants.some((v) => v.stock === null)) return null;
+  return p.variants.reduce((n, v) => n + (v.stock ?? 0), 0);
+}
+
+function Stock({ stock }: { stock: number | null }) {
+  if (stock === null) return <span className="text-slate-400">Unlimited</span>;
+  if (stock === 0) return <span className="font-medium text-red-600">Sold out</span>;
+  return <span className={stock <= 5 ? "font-medium text-amber-600" : "text-slate-700"}>{stock} left</span>;
 }

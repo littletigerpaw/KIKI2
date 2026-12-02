@@ -49,13 +49,14 @@ export function CartView({ host, base }: StoreContext) {
             ))}
             <ul className="divide-y divide-slate-100 border-y border-slate-100">
               {quote.lines.map((line) => (
-                <li key={line.product_id} className="flex gap-4 py-5">
+                <li key={`${line.product_id}:${line.variant_id}`} className="flex gap-4 py-5">
                   <ProductImage src={line.image_url} name={line.name} className="size-20 shrink-0 rounded-lg" />
                   <div className="flex flex-1 flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
                       <Link href={`${base}/products/${line.product_id}`} className="font-medium text-slate-900">
                         {line.name}
                       </Link>
+                      {line.variant_label && <p className="text-sm text-slate-600">{line.variant_label}</p>}
                       <p className="text-sm text-slate-500">
                         {money(line.unit_price_cents)}
                         {line.unit_price_cents < line.original_price_cents && (
@@ -64,10 +65,10 @@ export function CartView({ host, base }: StoreContext) {
                       </p>
                     </div>
                     <div className="flex items-center gap-4">
-                      <QuantityPicker value={line.quantity} onChange={(n) => setQuantity(host, line.product_id, n)} />
+                      <QuantityPicker value={line.quantity} onChange={(n) => setQuantity(host, line.product_id, line.variant_id, n)} />
                       <span className="w-20 text-right font-semibold">{money(line.line_total_cents)}</span>
                       <button
-                        onClick={() => setQuantity(host, line.product_id, 0)}
+                        onClick={() => setQuantity(host, line.product_id, line.variant_id, 0)}
                         className="text-sm text-slate-400 hover:text-red-600"
                       >
                         Remove
@@ -79,11 +80,11 @@ export function CartView({ host, base }: StoreContext) {
             </ul>
             {/* Items the store no longer sells stay out of the quote; let shoppers clear them. */}
             {cart.items
-              .filter((i) => !quote.lines.some((l) => l.product_id === i.product_id))
+              .filter((i) => !quote.lines.some((l) => l.product_id === i.product_id && l.variant_id === (i.variant_id ?? null)))
               .map((i) => (
                 <button
-                  key={i.product_id}
-                  onClick={() => setQuantity(host, i.product_id, 0)}
+                  key={`${i.product_id}:${i.variant_id}`}
+                  onClick={() => setQuantity(host, i.product_id, i.variant_id ?? null, 0)}
                   className="mt-3 block text-sm text-slate-500 underline"
                 >
                   Remove unavailable item

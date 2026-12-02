@@ -5,14 +5,15 @@ what they were shown. Everything is in whole cents.
 """
 
 import uuid
+from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Product, Sale
-from app.schemas import CartLine, PublicProduct, Quote, QuoteLine
+from app.models import Product, ProductVariant, Sale
+from app.schemas import CartLine, OptionIn, PublicProduct, PublicVariant, Quote, QuoteLine
 
 
 def percent_off(cents: int, percent: int) -> int:
@@ -45,54 +46,115 @@ def best_sale(product: Product, sales: Iterable[Sale]) -> Sale | None:
     return max(matching, key=lambda s: s.percent_off, default=None)
 
 
-def public_product(product: Product, sales: list[Sale]) -> PublicProduct:
+def variants_by_product(session: Session, product_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[ProductVariant]]:
+    found: dict[uuid.UUID, list[ProductVariant]] = defaultdict(list)
+    ids = list(product_ids)
+    if ids:
+        for v in session.scalars(
+            select(ProductVariant).where(ProductVariant.product_id.in_(ids)).order_by(ProductVariant.position)
+        ):
+            found[v.product_id].append(v)
+    return found
+
+
+def _in_stock(stock: int | None) -> bool:
+    return stock is None or stock > 0
+
+
+def public_product(product: Product, variants: list[ProductVariant], sales: list[Sale]) -> PublicProduct:
     sale = best_sale(product, sales)
+
+    def priced(cents: int) -> tuple[int, int | None]:
+        return cents, (percent_off(cents, sale.percent_off) if sale else None)
+
+    public_variants = [
+        PublicVariant(
+            id=v.id,
+            values=v.values,
+            price_cents=(p := priced(v.price_cents if v.price_cents is not None else product.price_cents))[0],
+            sale_price_cents=p[1],
+            in_stock=_in_stock(v.stock),
+        )
+        for v in variants
+    ]
+    if public_variants:
+        cheapest = min(public_variants, key=lambda v: v.price_cents)
+        price, sale_price = cheapest.price_cents, cheapest.sale_price_cents
+        varies = len({v.price_cents for v in public_variants}) > 1
+        in_stock = any(v.in_stock for v in public_variants)
+    else:
+        price, sale_price = priced(product.price_cents)
+        varies, in_stock = False, _in_stock(product.stock)
+
     return PublicProduct(
         id=product.id,
         name=product.name,
         description=product.description,
-        image_url=product.image_url,
+        images=product.images,
+        image_url=product.images[0] if product.images else None,
         category=product.category,
-        price_cents=product.price_cents,
-        sale_price_cents=percent_off(product.price_cents, sale.percent_off) if sale else None,
+        price_cents=price,
+        sale_price_cents=sale_price,
         sale_name=sale.name if sale else None,
-        in_stock=product.stock is None or product.stock > 0,
+        price_varies=varies,
+        in_stock=in_stock,
+        options=[OptionIn.model_validate(o) for o in product.options],
+        variants=public_variants,
     )
 
 
 def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code: str | None) -> Quote:
     """Prices a cart: automatic sales per item, then the discount code on the items it covers."""
     sales = running_sales(session, business_id)
-    wanted: dict[uuid.UUID, int] = {}
-    for item in items:  # the same product twice becomes one line
-        wanted[item.product_id] = wanted.get(item.product_id, 0) + item.quantity
+    wanted: dict[tuple[uuid.UUID, uuid.UUID | None], int] = {}
+    for item in items:  # the same product (and variant) twice becomes one line
+        key = (item.product_id, item.variant_id)
+        wanted[key] = wanted.get(key, 0) + item.quantity
 
+    product_ids = {pid for pid, _ in wanted}
     products = {
         p.id: p
         for p in session.scalars(
-            select(Product).where(Product.business_id == business_id, Product.id.in_(wanted), Product.status == "active")
+            select(Product).where(
+                Product.business_id == business_id, Product.id.in_(product_ids), Product.status == "active"
+            )
         )
     }
+    variants = {v.id: v for vs in variants_by_product(session, products).values() for v in vs}
+
     lines: list[QuoteLine] = []
     problems: list[str] = []
-    for product_id, quantity in wanted.items():
+    for (product_id, variant_id), quantity in wanted.items():
         product = products.get(product_id)
         if product is None:
             problems.append("An item in your cart is no longer available")
             continue
-        if product.stock is not None and product.stock < quantity:
-            problems.append(
-                f"{product.name} is sold out" if product.stock == 0 else f"Only {product.stock} {product.name} left"
-            )
+        variant = variants.get(variant_id) if variant_id else None
+        if product.options and (variant is None or variant.product_id != product.id):
+            problems.append(f"Please choose options for {product.name} again")
             continue
+        if not product.options and variant_id is not None:
+            problems.append(f"Please add {product.name} to your cart again")
+            continue
+
+        label = variant.label if variant else None
+        full_name = f"{product.name} ({label})" if label else product.name
+        stock = variant.stock if variant else product.stock
+        if stock is not None and stock < quantity:
+            problems.append(f"{full_name} is sold out" if stock == 0 else f"Only {stock} {full_name} left")
+            continue
+
+        base = variant.price_cents if variant and variant.price_cents is not None else product.price_cents
         sale = best_sale(product, sales)
-        unit = percent_off(product.price_cents, sale.percent_off) if sale else product.price_cents
+        unit = percent_off(base, sale.percent_off) if sale else base
         lines.append(
             QuoteLine(
                 product_id=product.id,
+                variant_id=variant.id if variant else None,
+                variant_label=label,
                 name=product.name,
-                image_url=product.image_url,
-                original_price_cents=product.price_cents,
+                image_url=product.images[0] if product.images else None,
+                original_price_cents=base,
                 unit_price_cents=unit,
                 quantity=quantity,
                 line_total_cents=unit * quantity,

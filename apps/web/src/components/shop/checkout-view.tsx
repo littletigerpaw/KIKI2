@@ -61,7 +61,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
         method: "POST",
         customer,
         body: JSON.stringify({
-          items: quote.lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity })),
+          items: quote.lines.map((l) => ({ product_id: l.product_id, variant_id: l.variant_id, quantity: l.quantity })),
           code: quote.discount_code,
           email,
           name,
@@ -143,10 +143,12 @@ export function CheckoutView({ business, host, base }: StoreContext) {
           <>
             <ul className="space-y-3">
               {quote.lines.map((l) => (
-                <li key={l.product_id} className="flex items-center gap-3 text-sm">
+                <li key={`${l.product_id}:${l.variant_id}`} className="flex items-center gap-3 text-sm">
                   <ProductImage src={l.image_url} name={l.name} className="size-12 shrink-0 rounded-md" />
                   <span className="flex-1">
-                    {l.name} <span className="text-slate-500">× {l.quantity}</span>
+                    {l.name}
+                    {l.variant_label && <span className="block text-xs text-slate-500">{l.variant_label}</span>}
+                    <span className="text-slate-500">× {l.quantity}</span>
                   </span>
                   <span className="font-medium">{money(l.line_total_cents)}</span>
                 </li>
@@ -187,9 +189,10 @@ function Confirmation({ order, base, storeName, signedIn }: { order: Order; base
       <div className="mt-8 rounded-xl bg-slate-50 p-6 text-left">
         <ul className="space-y-2 text-sm">
           {order.items.map((i) => (
-            <li key={i.name} className="flex justify-between">
+            <li key={`${i.name}:${i.variant_label}`} className="flex justify-between">
               <span>
-                {i.name} × {i.quantity}
+                {i.name}
+                {i.variant_label && ` (${i.variant_label})`} × {i.quantity}
               </span>
               <span>{money(i.unit_price_cents * i.quantity)}</span>
             </li>

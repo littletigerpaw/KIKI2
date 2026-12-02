@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Order, OrderItem, Product
+from app.models import Order, OrderItem, Product, ProductVariant
 from app.orders import order_out
 from app.schemas import OrderOut, OrderStatusUpdate
 
@@ -38,9 +38,12 @@ def set_status(
 
     if data.status == "cancelled" and order.status != "cancelled":
         for item in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id)):
-            product = session.get(Product, item.product_id) if item.product_id else None
-            if product is not None and product.stock is not None:
-                product.stock += item.quantity
+            if item.variant_id:
+                holder: Product | ProductVariant | None = session.get(ProductVariant, item.variant_id)
+            else:
+                holder = session.get(Product, item.product_id) if item.product_id else None
+            if holder is not None and holder.stock is not None:
+                holder.stock += item.quantity
     order.status = data.status
     session.commit()
     return order_out(session, [order])[0]
