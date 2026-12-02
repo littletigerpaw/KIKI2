@@ -18,6 +18,7 @@ from app import emails
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
+from app.staff import cards
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["bookings"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -116,15 +117,18 @@ class BookingStatusUpdate(BaseModel):
 # ---------- Helpers ----------
 
 def booking_out(session: Session, bookings: list[Booking], tz: str, full_names: bool = True) -> list[BookingOut]:
-    ids = {b.staff_user_id for b in bookings if b.staff_user_id}
+    """`full_names` is for the team; customers see the public name (never an email)."""
+    ids = list({b.staff_user_id for b in bookings if b.staff_user_id})
     users = {u.id: u for u in session.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+    public = cards(session, bookings[0].business_id, ids) if bookings and not full_names else {}
 
     def staff(uid: uuid.UUID | None) -> str | None:
-        user = users.get(uid) if uid else None
-        if user is None:
+        if uid is None:
             return None
-        name = user.display_name or ("" if not full_names else user.email)
-        return name if full_names else (name.split(" ")[0] or "Team member")
+        if not full_names:
+            return public[uid].name if uid in public else None
+        user = users.get(uid)
+        return (user.display_name or user.email) if user else None
 
     zone = ZoneInfo(tz)
     return [

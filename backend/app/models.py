@@ -359,3 +359,24 @@ class Booking(Base):
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     created_at: Mapped[datetime] = _created()
+
+
+class StaffProfile(Base):
+    """How a team member appears to customers: name, title, photo, bio, specialties."""
+
+    __tablename__ = "staff_profiles"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    public_name: Mapped[str | None] = mapped_column(String(60))
+    title: Mapped[str | None] = mapped_column(String(80))
+    bio: Mapped[str] = mapped_column(String(1500), nullable=False, default="")
+    photo_url: Mapped[str | None] = mapped_column(String(2000))
+    specialties: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False, default=list)
+    visible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

@@ -5,6 +5,7 @@ import { useBusiness } from "@/components/business-context";
 import { HoursEditor } from "@/components/bookings/hours-editor";
 import { Schedule } from "@/components/bookings/schedule";
 import { Services } from "@/components/bookings/services";
+import { TeamProfiles } from "@/components/bookings/team-profiles";
 import { Loading } from "@/components/ui";
 import { useApi } from "@/lib/use-api";
 import type { BookingSettings } from "@/components/bookings/types";
@@ -12,7 +13,7 @@ import type { BookingSettings } from "@/components/bookings/types";
 export default function BookingsPage() {
   const { business } = useBusiness();
   const manager = business.role !== "staff";
-  const [view, setView] = useState<"schedule" | "services" | "hours">("schedule");
+  const [view, setView] = useState<"schedule" | "services" | "team" | "hours">("schedule");
   const { data: settings, setData } = useApi<BookingSettings>(`/businesses/${business.id}/booking-settings`);
 
   if (!settings) return <Loading />;
@@ -25,6 +26,7 @@ export default function BookingsPage() {
           [
             ["schedule", "Schedule"],
             ["services", "Services"],
+            ["team", "Team"],
             ["hours", "Hours & rules"],
           ] as const
         ).map(([value, label]) => (
@@ -48,6 +50,7 @@ export default function BookingsPage() {
       )}
       {view === "schedule" && <Schedule businessId={business.id} timeZone={settings.timezone} />}
       {view === "services" && <Services businessId={business.id} manager={manager} />}
+      {view === "team" && <TeamProfiles businessId={business.id} manager={manager} />}
       {view === "hours" && <HoursEditor businessId={business.id} settings={settings} manager={manager} onSaved={setData} />}
     </div>
   );

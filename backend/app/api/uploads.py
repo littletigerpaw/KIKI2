@@ -1,4 +1,4 @@
-"""Photo uploads (product photos for now).
+"""Photo uploads (product photos, team profile photos).
 
 Only real JPEG, PNG, WebP and GIF images are accepted: the file's first bytes are checked,
 not its name, and it's saved under a random name with the matching extension. SVG is refused
@@ -45,7 +45,8 @@ def upload_root() -> Path:
 async def upload(
     business_id: uuid.UUID, file: UploadFile, user: CurrentUser, session: Annotated[Session, Depends(get_session)]
 ) -> UploadOut:
-    require_member(session, user, business_id, minimum_role="admin")
+    # Anyone on the team (staff upload their own profile photo; product photos need admin to save).
+    require_member(session, user, business_id)
     settings = get_settings()
     data = await file.read(settings.max_upload_bytes + 1)
     if len(data) > settings.max_upload_bytes:

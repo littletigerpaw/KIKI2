@@ -10,8 +10,9 @@ export async function generateMetadata({ params }: Props) {
   return storeTitle((await params).host, "Book");
 }
 
-async function Content({ params }: Props) {
+async function Content({ params, searchParams }: Props) {
   const { host: hostParam, serviceId } = await params;
+  const { staff } = await searchParams;
   return (
     <StoreShell hostParam={hostParam}>
       {async ({ business, host, base }) => {
@@ -26,7 +27,8 @@ async function Content({ params }: Props) {
             </div>
           );
         }
-        return <BookingFlow service={service} host={host} base={base} storeName={business.name} />;
+        const chosen = typeof staff === "string" && service.staff.some((s) => s.id === staff) ? staff : undefined;
+        return <BookingFlow service={service} host={host} base={base} storeName={business.name} initialStaff={chosen} />;
       }}
     </StoreShell>
   );

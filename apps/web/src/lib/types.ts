@@ -274,7 +274,20 @@ export interface PublicService {
   duration_minutes: number;
   price_cents: number;
   capacity: number; // 1 = appointment, more = group (tour, class)
-  staff: { id: string; name: string }[];
+  staff: StaffOption[];
+}
+
+export interface StaffOption {
+  id: string;
+  name: string;
+  title: string | null;
+  photo_url: string | null;
+}
+
+export interface TeamMember extends StaffOption {
+  bio: string;
+  specialties: string[];
+  services: string[]; // service ids they can be booked for
 }
 
 export interface Slot {

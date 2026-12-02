@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Avatar } from "@/components/bookings/team-profiles";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
@@ -11,7 +12,19 @@ import { calendarDay, dayIn, duration, timeIn } from "@/lib/when";
 
 const DAYS_SHOWN = 14;
 
-export function BookingFlow({ service, host, base, storeName }: { service: PublicService; host: string; base: string; storeName: string }) {
+export function BookingFlow({
+  service,
+  host,
+  base,
+  storeName,
+  initialStaff,
+}: {
+  service: PublicService;
+  host: string;
+  base: string;
+  storeName: string;
+  initialStaff?: string;
+}) {
   const customer = useCustomerEmail(host);
   const group = service.capacity > 1;
   const [days, setDays] = useState<string[]>();
@@ -19,7 +32,7 @@ export function BookingFlow({ service, host, base, storeName }: { service: Publi
   const [page, setPage] = useState(0);
   const [day, setDay] = useState<string>();
   const [slots, setSlots] = useState<Slot[]>();
-  const [staff, setStaff] = useState<string>("anyone");
+  const [staff, setStaff] = useState<string>(initialStaff ?? "anyone");
   const [slot, setSlot] = useState<Slot>();
   const [party, setParty] = useState(1);
   const [name, setName] = useState("");
@@ -149,11 +162,11 @@ export function BookingFlow({ service, host, base, storeName }: { service: Publi
           {service.description && <p className="mt-3 text-slate-600">{service.description}</p>}
         </div>
 
-        {service.staff.length > 1 && (
+        {service.staff.length > 0 && (
           <section>
-            <h2 className="font-semibold text-slate-900">With</h2>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {[{ id: "anyone", name: "Anyone available" }, ...service.staff].map((p) => (
+            <h2 className="font-semibold text-slate-900">Who would you like?</h2>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {[{ id: "anyone", name: "Anyone available", title: "First free team member", photo_url: null }, ...service.staff].map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -162,12 +175,25 @@ export function BookingFlow({ service, host, base, storeName }: { service: Publi
                     setStaff(p.id);
                     setSlot(undefined);
                   }}
-                  className={`rounded-lg px-3 py-2 text-sm font-medium ring-1 ${staff === p.id ? "bg-slate-900 text-white ring-slate-900" : "ring-slate-300 hover:ring-slate-500"}`}
+                  className={`flex items-center gap-3 rounded-xl p-3 text-left ring-1 transition ${staff === p.id ? "bg-slate-50 ring-2 ring-[var(--store)]" : "ring-slate-200 hover:ring-slate-400"}`}
                 >
-                  {p.name}
+                  {p.id === "anyone" ? (
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg" aria-hidden>
+                      ✦
+                    </span>
+                  ) : (
+                    <Avatar src={p.photo_url} name={p.name} size="size-11" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block font-medium text-slate-900">{p.name}</span>
+                    {p.title && <span className="block truncate text-xs text-slate-500">{p.title}</span>}
+                  </span>
                 </button>
               ))}
             </div>
+            <Link href={`${base}/team`} className="mt-2 inline-block text-xs font-medium text-slate-500 hover:text-slate-800">
+              Meet the team →
+            </Link>
           </section>
         )}
 

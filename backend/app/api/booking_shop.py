@@ -14,8 +14,10 @@ from app.api.bookings import BookingOut, booking_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Booking, Business, Customer, Service
-from app.scheduling import book, bookable_staff, day_slots, staff_names, zone
+from app.models import Booking, Business, Customer, Membership, Service
+from app.models import StaffProfile
+from app.scheduling import book, bookable_staff, day_slots, zone
+from app.staff import cards
 
 router = APIRouter(prefix="/shop", tags=["bookings (store)"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -24,7 +26,9 @@ HostQuery = Annotated[str, Query(max_length=253, description="The store's addres
 
 class StaffOption(BaseModel):
     id: uuid.UUID
-    name: str  # first name only
+    name: str  # public name or first name, never an email
+    title: str | None = None
+    photo_url: str | None = None
 
 
 class PublicService(BaseModel):
@@ -93,15 +97,49 @@ def services(session: SessionDep, host: HostQuery) -> list[PublicService]:
     out = []
     for s in found:
         staff = [r for r in bookable_staff(session, business.id, s) if r is not None] if s.capacity == 1 else []
-        names = staff_names(session, staff)
+        found = cards(session, business.id, staff)
         out.append(
             PublicService(
                 id=s.id, name=s.name, description=s.description, duration_minutes=s.duration_minutes,
                 price_cents=s.price_cents, capacity=s.capacity,
-                staff=[StaffOption(id=i, name=names.get(i, "Team member")) for i in staff],
+                staff=[StaffOption(**vars(found[i])) for i in staff if i in found],
             )
         )
     return out
+
+
+class TeamMember(StaffOption):
+    bio: str
+    specialties: list[str]
+    services: list[uuid.UUID]  # appointment services they can be booked for
+
+
+@router.get("/team", response_model=list[TeamMember])
+def team(session: SessionDep, host: HostQuery) -> list[TeamMember]:
+    """The team page: members with a visible profile, and what customers can book them for."""
+    business = _store(session, host)
+    members = set(session.scalars(select(Membership.user_id).where(Membership.business_id == business.id)))
+    profiles = [
+        p
+        for p in session.scalars(
+            select(StaffProfile)
+            .where(StaffProfile.business_id == business.id, StaffProfile.visible)
+            .order_by(StaffProfile.position, StaffProfile.updated_at)
+        )
+        if p.user_id in members
+    ]
+    found = cards(session, business.id, [p.user_id for p in profiles])
+    active = list(session.scalars(select(Service).where(Service.business_id == business.id, Service.active, Service.capacity == 1)))
+    return [
+        TeamMember(
+            **vars(found[p.user_id]),
+            bio=p.bio,
+            specialties=p.specialties,
+            services=[s.id for s in active if s.staff_ids and p.user_id in s.staff_ids],
+        )
+        for p in profiles
+        if p.user_id in found
+    ]
 
 
 @router.get("/services/{service_id}/days", response_model=OpenDays)

@@ -17,7 +17,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
+from app.models import Booking, Business, Closure, Membership, OpeningHours, Service
+from app.staff import hidden_ids
 
 
 @dataclass
@@ -36,15 +37,12 @@ def bookable_staff(session: Session, business_id: uuid.UUID, service: Service) -
     if not service.staff_ids:
         return [None]
     members = set(session.scalars(select(Membership.user_id).where(Membership.business_id == business_id)))
-    return [s for s in service.staff_ids if s in members] or [None]
-
-
-def staff_names(session: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
-    """First names only: shoppers never see team members' emails."""
-    names = {}
-    for user in session.scalars(select(User).where(User.id.in_(ids))) if ids else []:
-        names[user.id] = (user.display_name or "").split(" ")[0] or "Team member"
-    return names
+    hidden = hidden_ids(session, business_id)
+    on_team = [s for s in service.staff_ids if s in members]
+    if not on_team:
+        return [None]
+    # Hidden team members aren't offered online. If everyone is hidden, nobody can be booked.
+    return [s for s in on_team if s not in hidden]
 
 
 def day_slots(session: Session, business: Business, service: Service, day: date, now: datetime | None = None) -> list[Slot]:
@@ -102,6 +100,8 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
     group_ids = set(session.scalars(select(Service.id).where(Service.business_id == business.id, Service.capacity > 1)))
     blocking = [b for b in booked if b.service_id not in group_ids]
     resources = bookable_staff(session, business.id, service)
+    if not resources:
+        return []
     slots = []
     for start in starts:
         end = start + blocked_for

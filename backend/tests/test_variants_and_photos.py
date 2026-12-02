@@ -119,10 +119,10 @@ def test_owner_uploads_photos_and_only_images_are_accepted(client: TestClient, s
     assert saved.read_bytes() == PNG
     assert client.get(photo.replace(get_settings().public_api_url, "")).status_code == 200
 
-    # A script renamed to .png, or an SVG, is refused; so is staff, and anyone outside the business.
+    # A script renamed to .png, or an SVG, is refused; so is anyone outside the business.
     assert client.post(url, files={"file": ("x.png", b"<script>alert(1)</script>", "image/png")}, headers=OWNER).status_code == 415
     assert client.post(url, files={"file": ("x.svg", b"<svg onload=alert(1)>", "image/svg+xml")}, headers=OWNER).status_code == 415
-    assert client.post(url, files={"file": ("d.png", PNG, "image/png")}, headers=STAFF).status_code == 403
+    assert client.post(url, files={"file": ("d.png", PNG, "image/png")}, headers=STAFF).status_code == 201  # e.g. a profile photo
     assert client.post(url, files={"file": ("d.png", PNG, "image/png")}, headers=OTHER).status_code == 404
 
     product = create(client, store, {"name": "Hat", "price_cents": 100, "images": [photo, "https://img.example/2.jpg"]})

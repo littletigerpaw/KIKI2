@@ -49,3 +49,6 @@ export const loadProduct = (host: string, id: string) =>
 
 export const loadServices = (host: string) =>
   getJson<import("./types").PublicService[]>(`/shop/services?host=${encodeURIComponent(host)}`);
+
+export const loadTeam = (host: string) =>
+  getJson<import("./types").TeamMember[]>(`/shop/team?host=${encodeURIComponent(host)}`);

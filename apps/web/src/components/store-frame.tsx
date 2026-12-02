@@ -20,9 +20,14 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
             </Link>
           )}
           {business.takes_bookings && (
-            <Link href={`${base}/book`} className="text-sm text-slate-600 hover:text-slate-900">
-              Book
-            </Link>
+            <>
+              <Link href={`${base}/book`} className="text-sm text-slate-600 hover:text-slate-900">
+                Book
+              </Link>
+              <Link href={`${base}/team`} className="text-sm text-slate-600 hover:text-slate-900">
+                Our team
+              </Link>
+            </>
           )}
           <div className="ml-auto flex items-center gap-5 text-sm font-semibold">
             <Link href={`${base}/account`} className="text-slate-600 hover:text-slate-900">
