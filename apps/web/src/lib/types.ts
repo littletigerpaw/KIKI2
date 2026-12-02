@@ -82,6 +82,7 @@ export interface Member {
   display_name: string | null;
   role: Role;
   joined_at: string;
+  pay_rate_cents: number | null; // hourly; only sent to owners and admins
 }
 
 export interface Customer {
@@ -222,4 +223,41 @@ export interface Order {
     unit_price_cents: number;
     quantity: number;
   }[];
+}
+
+export interface TimeEntry {
+  id: string;
+  user_id: string;
+  name: string;
+  clock_in: string;
+  clock_out: string | null;
+  minutes: number;
+  note: string | null;
+  edited_at: string | null;
+  edited_by_name: string | null;
+}
+
+export interface MyClock {
+  open_entry: TimeEntry | null;
+  today_minutes: number;
+  week_minutes: number;
+  recent: TimeEntry[];
+}
+
+export interface PersonHours {
+  user_id: string;
+  name: string;
+  email: string;
+  role: Role | null; // null = no longer on the team
+  minutes: number;
+  on_clock: boolean;
+  pay_rate_cents: number | null;
+  est_pay_cents: number | null;
+}
+
+export interface Timesheet {
+  start: string;
+  end: string;
+  people: PersonHours[];
+  entries: TimeEntry[];
 }

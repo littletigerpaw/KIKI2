@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 import { BusinessContext, useBusiness } from "@/components/business-context";
+import { ClockBar } from "@/components/clock-bar";
 import { Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { INDUSTRY_ICONS } from "@/lib/industries";
@@ -48,7 +49,8 @@ function Header() {
           { href: `${root}/orders`, label: "Orders" },
         ]
       : []),
-    { href: `${root}/settings`, label: "Store settings" },
+    { href: `${root}/timeclock`, label: "Time clock" },
+    ...(business.role !== "staff" ? [{ href: `${root}/settings`, label: "Store settings" }] : []),
   ];
   const active = (href: string) => (href === root ? pathname === root : pathname.startsWith(href));
 
@@ -78,6 +80,7 @@ function Header() {
           </Link>
         ))}
       </nav>
+      <ClockBar businessId={business.id} />
     </>
   );
 }

@@ -54,6 +54,22 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
     });
   };
 
+  // Owners set hourly pay (used on timesheets); admins can see it; staff never get it.
+  async function setPay(m: Member) {
+    const current = m.pay_rate_cents === null ? "" : (m.pay_rate_cents / 100).toFixed(2);
+    const answer = prompt(`Hourly pay for ${m.display_name ?? m.email} (leave empty for none)`, current);
+    if (answer === null) return;
+    const clean = answer.replace(/[$,\s]/g, "");
+    if (clean && !/^\d+(\.\d{0,2})?$/.test(clean)) return setError("Enter an hourly rate like 18 or 18.50");
+    run(async () => {
+      const updated = await api<Member>(`${path}/${m.user_id}/pay`, {
+        method: "PUT",
+        body: JSON.stringify({ pay_rate_cents: clean ? Math.round(parseFloat(clean) * 100) : null }),
+      });
+      return (members ?? []).map((x) => (x.user_id === m.user_id ? updated : x));
+    });
+  }
+
   const canRemove = (m: Member) => m.role !== "owner" && (myRole === "owner" || (myRole === "admin" && m.role === "staff"));
 
   return (
@@ -83,6 +99,21 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
                 </p>
                 {m.display_name && <p className="truncate text-sm text-slate-500">{m.email}</p>}
               </div>
+              {myRole === "owner" ? (
+                <button
+                  onClick={() => setPay(m)}
+                  disabled={busy}
+                  title="Hourly pay, used on timesheets"
+                  className="text-sm text-slate-500 tabular-nums hover:text-indigo-600"
+                >
+                  {m.pay_rate_cents === null ? "Set pay" : `$${(m.pay_rate_cents / 100).toFixed(2)}/h`}
+                </button>
+              ) : (
+                myRole === "admin" &&
+                m.pay_rate_cents !== null && (
+                  <span className="text-sm text-slate-500 tabular-nums">${(m.pay_rate_cents / 100).toFixed(2)}/h</span>
+                )
+              )}
               {myRole === "owner" && m.role !== "owner" ? (
                 <select
                   aria-label={`Role for ${m.email}`}

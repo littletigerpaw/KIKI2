@@ -4,6 +4,7 @@
 - Owners add admins or staff; admins add staff.
 - Only owners change roles. Owners can remove admins and staff; admins can remove staff.
 - The owner can't be changed or removed here.
+- Only the owner sets hourly pay rates; owners and admins can see them (for payroll).
 """
 
 import uuid
@@ -16,15 +17,20 @@ from sqlalchemy.orm import Session
 from app.auth import ROLE_RANK, CurrentUser, require_member
 from app.db import get_session
 from app.models import Membership, User
-from app.schemas import MemberAdd, MemberOut, MemberRoleUpdate
+from app.schemas import MemberAdd, MemberOut, MemberRoleUpdate, PayRateUpdate
 
 router = APIRouter(prefix="/businesses/{business_id}/members", tags=["team"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
-def _out(membership: Membership, user: User) -> MemberOut:
+def _out(membership: Membership, user: User, show_pay: bool = True) -> MemberOut:
     return MemberOut(
-        user_id=user.id, email=user.email, display_name=user.display_name, role=membership.role, joined_at=membership.created_at
+        user_id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        role=membership.role,
+        joined_at=membership.created_at,
+        pay_rate_cents=membership.pay_rate_cents if show_pay else None,
     )
 
 
@@ -41,7 +47,8 @@ def _target(session: Session, business_id: uuid.UUID, user_id: uuid.UUID) -> Mem
 
 @router.get("", response_model=list[MemberOut])
 def list_members(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[MemberOut]:
-    require_member(session, user, business_id)
+    me = require_member(session, user, business_id)
+    show_pay = ROLE_RANK[me.role] >= ROLE_RANK["admin"]
     rows = session.execute(
         select(Membership, User)
         .join(User, User.id == Membership.user_id)
@@ -49,7 +56,7 @@ def list_members(business_id: uuid.UUID, user: CurrentUser, session: SessionDep)
         .order_by(Membership.created_at)
     ).all()
     rows.sort(key=lambda r: -ROLE_RANK[r[0].role])
-    return [_out(m, u) for m, u in rows]
+    return [_out(m, u, show_pay) for m, u in rows]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=MemberOut)
@@ -84,6 +91,24 @@ def change_role(
     require_member(session, user, business_id, minimum_role="owner")
     membership = _target(session, business_id, user_id)
     membership.role = data.role
+    session.commit()
+    person = session.get(User, user_id)
+    assert person is not None
+    return _out(membership, person)
+
+
+@router.put("/{user_id}/pay", response_model=MemberOut)
+def set_pay_rate(
+    business_id: uuid.UUID, user_id: uuid.UUID, data: PayRateUpdate, user: CurrentUser, session: SessionDep
+) -> MemberOut:
+    """Sets someone's hourly pay rate (owner only). Used to estimate pay on timesheets."""
+    require_member(session, user, business_id, minimum_role="owner")
+    membership = session.scalar(
+        select(Membership).where(Membership.business_id == business_id, Membership.user_id == user_id)
+    )
+    if membership is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That person isn't on this team")
+    membership.pay_rate_cents = data.pay_rate_cents
     session.commit()
     person = session.get(User, user_id)
     assert person is not None

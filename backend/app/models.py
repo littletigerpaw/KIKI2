@@ -67,6 +67,7 @@ class Membership(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     role: Mapped[str] = mapped_column(String(20), nullable=False)
+    pay_rate_cents: Mapped[int | None] = mapped_column(Integer)  # hourly; only managers see it
     created_at: Mapped[datetime] = _created()
 
 
@@ -233,3 +234,21 @@ class OrderItem(Base):
     variant_label: Mapped[str | None] = mapped_column(String(200))  # "M / Blue"
     unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class TimeEntry(Base):
+    """One shift on the time clock: punched in, and (once finished) punched out."""
+
+    __tablename__ = "time_entries"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    clock_in: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    clock_out: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # None = still on the clock
+    note: Mapped[str | None] = mapped_column(String(300))
+    edited_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
