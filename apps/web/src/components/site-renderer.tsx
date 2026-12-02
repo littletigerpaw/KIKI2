@@ -90,7 +90,6 @@ export function SiteRenderer({ design, path = "/" }: { design: Design; path?: st
           fontFamily: design.theme?.fontFamily ?? "system-ui, sans-serif",
           color: "#111827",
           background: "#fff",
-          minHeight: "100vh",
         } as CSSProperties
       }
     >

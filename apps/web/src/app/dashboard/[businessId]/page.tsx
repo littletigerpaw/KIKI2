@@ -2,6 +2,9 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { CustomersCard } from "@/components/customers-card";
+import { useMe } from "@/components/me-context";
+import { TeamCard } from "@/components/team-card";
 import { Button, Card, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { INDUSTRY_ICONS, siteUrl } from "@/lib/industries";
@@ -24,12 +27,14 @@ export default function BusinessPage() {
   const { businessId } = useParams<{ businessId: string }>();
   const { data: business, error, setData } = useApi<BusinessDetail>(`/businesses/${businessId}`);
   const { data: catalog } = useApi<Catalog>("/catalog");
+  const { me } = useMe();
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!business) return <Loading />;
 
   const canManage = business.role !== "staff";
   const primary = business.domains.find((d) => d.is_primary);
+  const site = primary ? siteUrl(primary.hostname) : undefined;
 
   return (
     <div className="space-y-6">
@@ -54,6 +59,10 @@ export default function BusinessPage() {
         canManage={canManage}
         onChange={(modules) => setData({ ...business, modules })}
       />
+
+      <TeamCard businessId={business.id} myRole={business.role} myId={me?.id} staffLoginUrl={site && `${site}/staff`} />
+
+      <CustomersCard businessId={business.id} accountUrl={site && `${site}/account`} />
 
       <Card title="Web addresses" description="Connecting your own domain arrives in a later update.">
         <ul className="divide-y divide-slate-100">

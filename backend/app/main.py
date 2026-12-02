@@ -4,14 +4,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import businesses, me, public, sites
+from app.api import businesses, customers, me, public, shop, sites, team
 from app.config import get_settings
 from app.db import SessionLocal
 
 app = FastAPI(
     title="KIKI Platforms API",
     version="0.1.0",
-    description="The multi-tenant core: businesses, members, modules, sites and domains.",
+    description="The multi-tenant core: businesses, team members, customers, modules, sites and domains.",
 )
 
 if get_settings().app_env != "production":
@@ -26,7 +26,10 @@ if get_settings().app_env != "production":
 app.include_router(me.router)
 app.include_router(businesses.router)
 app.include_router(sites.router)
+app.include_router(team.router)
+app.include_router(customers.router)
 app.include_router(public.router)
+app.include_router(shop.router)
 
 
 @app.get("/health", tags=["platform"])

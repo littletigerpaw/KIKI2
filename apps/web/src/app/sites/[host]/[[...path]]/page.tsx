@@ -1,46 +1,47 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { SiteRenderer } from "@/components/site-renderer";
-import { API_URL, PLATFORM_DOMAIN } from "@/lib/config";
+import { StoreFrame, StoreNotFound } from "@/components/store-frame";
+import { API_URL } from "@/lib/config";
+import { loadBusiness, storeBase, toHost } from "@/lib/store";
 import type { PublicSite } from "@/lib/types";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
 
-// Accepts a full address (shop.kiki.localhost) or just the slug (shop).
-function toHost(raw: string) {
-  const host = decodeURIComponent(raw).toLowerCase();
-  return host.includes(".") ? host : `${host}.${PLATFORM_DOMAIN}`;
-}
-
-async function loadSite(host: string): Promise<PublicSite | { error: string }> {
+async function loadSite(host: string): Promise<PublicSite | null> {
   try {
     const res = await fetch(`${API_URL}/public/site?host=${encodeURIComponent(host)}`, { cache: "no-store" });
-    if (res.ok) return res.json();
-    const body = await res.json().catch(() => ({}));
-    return { error: typeof body.detail === "string" ? body.detail : "This site is not available" };
+    return res.ok ? res.json() : null;
   } catch {
-    return { error: "This site can't be reached right now" };
+    return null;
   }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { host } = await params;
-  const site = await loadSite(toHost(host));
-  return { title: "error" in site ? "Site not found" : site.business_name };
+  const business = await loadBusiness(toHost((await params).host));
+  return { title: { absolute: business?.name ?? "Site not found" } };
 }
 
 async function Storefront({ params }: Props) {
-  const { host, path } = await params;
-  const site = await loadSite(toHost(host));
-  if ("error" in site) {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-2 p-8 text-center">
-        <h1 className="text-2xl font-semibold">{site.error}</h1>
-        <p className="text-gray-500">{toHost(host)}</p>
-      </main>
-    );
-  }
-  return <SiteRenderer design={site.design} path={"/" + (path ?? []).join("/")} />;
+  const { host: hostParam, path } = await params;
+  const host = toHost(hostParam);
+  const [business, site, requestHeaders] = await Promise.all([loadBusiness(host), loadSite(host), headers()]);
+  if (!business) return <StoreNotFound host={host} />;
+
+  const base = storeBase(requestHeaders.get("host"), hostParam);
+  return (
+    <StoreFrame name={business.name} color={business.primary_color} base={base}>
+      {site ? (
+        <SiteRenderer design={site.design} path={"/" + (path ?? []).join("/")} />
+      ) : (
+        <div className="flex flex-col items-center gap-2 px-6 py-32 text-center">
+          <h1 className="text-3xl font-bold text-slate-900">{business.name}</h1>
+          <p className="text-slate-500">Our website is coming soon.</p>
+        </div>
+      )}
+    </StoreFrame>
+  );
 }
 
 export default function Page(props: Props) {

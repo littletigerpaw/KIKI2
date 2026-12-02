@@ -1,8 +1,13 @@
 """Who is making the request, and may they work on this business?
 
+Two kinds of people sign in, and their tokens are never interchangeable:
+- Team members (owners, admins, staff) use the KIKI dashboard.
+- Customers have an account at one store (see app/api/shop.py).
+
 Sign-in modes:
-- dev:      send `Authorization: Bearer dev:<email>`. Local development and tests only;
-            refused when APP_ENV=production (see config.py).
+- dev:      team members send `Authorization: Bearer dev:<email>`,
+            customers send `Authorization: Bearer dev-customer:<email>`.
+            Local development and tests only; refused when APP_ENV=production (see config.py).
 - firebase: send a Firebase ID token. Connected in a later milestone.
 """
 
@@ -27,25 +32,35 @@ def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_401_UNAUTHORIZED, detail, headers={"WWW-Authenticate": "Bearer"})
 
 
+def _dev_email(authorization: str | None, prefix: str) -> str:
+    """Reads the email from a dev token like `<prefix><email>`."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise _unauthorized("Sign in required")
+    token = authorization.removeprefix("Bearer ").strip()
+    if get_settings().auth_mode != "dev":
+        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Firebase sign-in is not connected yet")
+    if not token.startswith(prefix):
+        raise _unauthorized(f"Dev sign-in expects a token like {prefix}you@example.com")
+    try:
+        return _email.validate_python(token.removeprefix(prefix)).lower()
+    except ValidationError:
+        raise _unauthorized("That is not a valid email address") from None
+
+
+def customer_email(authorization: Annotated[str | None, Header()] = None) -> str:
+    """The signed-in customer's email. Team tokens are refused here, and customer tokens
+    are refused everywhere else, so a customer can never open the dashboard."""
+    return _dev_email(authorization, "dev-customer:")
+
+
+CustomerEmail = Annotated[str, Depends(customer_email)]
+
+
 def get_current_user(
     session: Annotated[Session, Depends(get_session)],
     authorization: Annotated[str | None, Header()] = None,
 ) -> User:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise _unauthorized("Sign in required")
-    token = authorization.removeprefix("Bearer ").strip()
-
-    settings = get_settings()
-    if settings.auth_mode == "dev":
-        if not token.startswith("dev:"):
-            raise _unauthorized("Dev sign-in expects a token like dev:you@example.com")
-        try:
-            email = _email.validate_python(token.removeprefix("dev:")).lower()
-        except ValidationError:
-            raise _unauthorized("That is not a valid email address") from None
-    else:
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Firebase sign-in is not connected yet")
-
+    email = _dev_email(authorization, "dev:")
     user = session.scalar(select(User).where(User.email == email))
     if user is None:
         user = User(email=email)

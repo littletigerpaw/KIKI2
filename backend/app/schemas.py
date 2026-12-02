@@ -1,12 +1,14 @@
 """The shapes of data the API accepts and returns (validated by Pydantic)."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.catalog import Industry, Module, Role
+
+TeamRole = Literal["admin", "staff"]
 
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
 
@@ -89,3 +91,43 @@ class PublicSite(BaseModel):
     hostname: str
     design: dict[str, Any]
     published_at: datetime
+
+
+class MemberOut(BaseModel):
+    user_id: UUID
+    email: str
+    display_name: str | None
+    role: Role
+    joined_at: datetime
+
+
+class MemberAdd(BaseModel):
+    email: EmailStr
+    role: TeamRole
+
+
+class MemberRoleUpdate(BaseModel):
+    role: TeamRole
+
+
+class PublicBusiness(BaseModel):
+    """What a store's own pages (sign-in screens, account) need to show its name and colors."""
+
+    id: UUID
+    name: str
+    industry: str
+    hostname: str
+    primary_color: str
+
+
+class CustomerSignup(BaseModel):
+    display_name: str = Field(min_length=1, max_length=120)
+
+
+class CustomerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: str
+    display_name: str
+    created_at: datetime

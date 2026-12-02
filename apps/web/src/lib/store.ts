@@ -1,0 +1,33 @@
+import { API_URL, PLATFORM_DOMAIN } from "./config";
+import type { PublicBusiness } from "./types";
+
+/** Accepts a full address (shop.kiki.localhost) or just the slug (shop). */
+export function toHost(raw: string) {
+  const host = decodeURIComponent(raw).toLowerCase();
+  return host.includes(".") ? host : `${host}.${PLATFORM_DOMAIN}`;
+}
+
+/**
+ * Where a store's pages live. On the store's own address (luna.kiki.localhost) that's "/";
+ * on the fallback address (localhost:3000/sites/luna) it's "/sites/luna".
+ */
+export function storeBase(requestHost: string | null, hostParam: string) {
+  const onStoreAddress = (requestHost ?? "").split(":")[0].toLowerCase().endsWith(`.${PLATFORM_DOMAIN}`);
+  return onStoreAddress ? "" : `/sites/${hostParam}`;
+}
+
+/** In the browser: the store address the dashboard is open on, if any (employee login). */
+export function currentStoreHost(): string | null {
+  if (typeof window === "undefined") return null;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith(`.${PLATFORM_DOMAIN}`) ? host : null;
+}
+
+export async function loadBusiness(host: string): Promise<PublicBusiness | null> {
+  try {
+    const res = await fetch(`${API_URL}/public/business?host=${encodeURIComponent(host)}`, { cache: "no-store" });
+    return res.ok ? res.json() : null;
+  } catch {
+    return null;
+  }
+}

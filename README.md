@@ -45,7 +45,13 @@ npm run dev        # dashboard at http://localhost:3000
 | --- | --- |
 | http://localhost:3000 | KIKI home page, sign in, dashboard |
 | http://`<slug>`.kiki.localhost:3000 | A business's published website |
-| http://localhost:3000/sites/`<slug>` | The same website, for browsers that can't open `*.localhost` |
+| http://`<slug>`.kiki.localhost:3000/account | Customers sign in or create an account at that store |
+| http://`<slug>`.kiki.localhost:3000/staff | Employees sign in, then use that store's dashboard |
+| http://localhost:3000/sites/`<slug>` | The same pages (add `/account` or `/staff`), for browsers that can't open `*.localhost` |
+
+Team members and customers are separate on purpose: team members sign in with `dev:<email>`, customers
+with `dev-customer:<email>`, and neither token works in the other's place. A customer account belongs
+to one store only.
 
 Local sign-in uses `Authorization: Bearer dev:you@example.com` until Firebase is connected.
 It is refused when `APP_ENV=production`.

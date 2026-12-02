@@ -33,3 +33,21 @@ export function signOut() {
 export function useEmail(): string | null | undefined {
   return useSyncExternalStore(subscribe, getEmail, () => undefined);
 }
+
+// Customers sign in to one store at a time, so their sign-in is kept per store address.
+const customerKey = (host: string) => `kiki.customer:${host}`;
+
+export function getCustomerEmail(host: string): string | null {
+  return typeof window === "undefined" ? null : window.localStorage.getItem(customerKey(host));
+}
+
+export function setCustomerEmail(host: string, email: string | null) {
+  if (email) window.localStorage.setItem(customerKey(host), email.trim().toLowerCase());
+  else window.localStorage.removeItem(customerKey(host));
+  listeners.forEach((l) => l());
+}
+
+/** The customer signed in at this store; `undefined` while still being read on first load. */
+export function useCustomerEmail(host: string): string | null | undefined {
+  return useSyncExternalStore(subscribe, () => getCustomerEmail(host), () => undefined);
+}

@@ -75,3 +75,26 @@ export interface Design {
   pages: { id: string; name: string; path: string; rootId: string }[];
   nodes: Record<string, DesignNode>;
 }
+
+export interface Member {
+  user_id: string;
+  email: string;
+  display_name: string | null;
+  role: Role;
+  joined_at: string;
+}
+
+export interface Customer {
+  id: string;
+  email: string;
+  display_name: string;
+  created_at: string;
+}
+
+export interface PublicBusiness {
+  id: string;
+  name: string;
+  industry: string;
+  hostname: string;
+  primary_color: string;
+}

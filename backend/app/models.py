@@ -110,3 +110,18 @@ class Domain(Base):
     verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = _created()
+
+
+class Customer(Base):
+    """A shopper's account at ONE business. The same email at two stores is two separate
+    customers, and a store can only ever see its own (row-level security)."""
+
+    __tablename__ = "customers"
+    __table_args__ = (UniqueConstraint("business_id", "email"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    email: Mapped[str] = mapped_column(String(320), nullable=False)  # stored lowercase
+    firebase_uid: Mapped[str | None] = mapped_column(String(128))
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = _created()
