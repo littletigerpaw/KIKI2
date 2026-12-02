@@ -1,0 +1,84 @@
+"""Turning a cart into an order, and showing orders."""
+
+import uuid
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import payments
+from app.models import Order, OrderItem, Product
+from app.pricing import quote
+from app.schemas import CheckoutIn, OrderItemOut, OrderOut
+
+FIRST_ORDER_NUMBER = 1001
+
+
+def order_out(session: Session, orders: list[Order]) -> list[OrderOut]:
+    items: dict[uuid.UUID, list[OrderItem]] = {o.id: [] for o in orders}
+    if orders:
+        for item in session.scalars(select(OrderItem).where(OrderItem.order_id.in_(items)).order_by(OrderItem.name)):
+            items[item.order_id].append(item)
+    return [
+        OrderOut.model_validate(
+            {
+                **{c: getattr(o, c) for c in OrderOut.model_fields if c != "items"},
+                "items": [OrderItemOut.model_validate(i) for i in items[o.id]],
+            }
+        )
+        for o in orders
+    ]
+
+
+def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, customer_id: uuid.UUID | None) -> Order:
+    """Checks prices and stock, takes payment, and saves the order, all in one transaction."""
+    # Lock the products being bought, so two shoppers can't buy the last one at the same time.
+    ids = [line.product_id for line in data.items]
+    locked = {
+        p.id: p
+        for p in session.scalars(
+            select(Product).where(Product.business_id == business_id, Product.id.in_(ids)).with_for_update()
+        )
+    }
+    priced = quote(session, business_id, data.items, data.code)
+    if priced.problems:
+        raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
+    if data.code and priced.code_error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, priced.code_error)
+
+    for line in priced.lines:
+        product = locked[line.product_id]
+        if product.stock is not None:
+            product.stock -= line.quantity
+
+    payment_ref = payments.charge(business_id=business_id, amount_cents=priced.total_cents, email=str(data.email))
+    number = (session.scalar(select(func.max(Order.number)).where(Order.business_id == business_id)) or FIRST_ORDER_NUMBER - 1) + 1
+    order = Order(
+        business_id=business_id,
+        number=number,
+        customer_id=customer_id,
+        email=str(data.email).lower(),
+        name=data.name.strip(),
+        shipping_address=data.shipping_address.model_dump(),
+        status="paid",
+        subtotal_cents=priced.subtotal_cents,
+        discount_cents=priced.discount_cents,
+        total_cents=priced.total_cents,
+        discount_code=priced.discount_code,
+        payment_ref=payment_ref,
+    )
+    session.add(order)
+    session.flush()
+    session.add_all(
+        OrderItem(
+            business_id=business_id,
+            order_id=order.id,
+            product_id=line.product_id,
+            name=line.name,
+            unit_price_cents=line.unit_price_cents,
+            quantity=line.quantity,
+        )
+        for line in priced.lines
+    )
+    session.commit()
+    return order

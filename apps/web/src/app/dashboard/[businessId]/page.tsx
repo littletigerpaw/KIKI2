@@ -1,14 +1,14 @@
 "use client";
 
-import { useParams } from "next/navigation";
 import { useState } from "react";
+import { useBusiness } from "@/components/business-context";
 import { CustomersCard } from "@/components/customers-card";
 import { useMe } from "@/components/me-context";
 import { TeamCard } from "@/components/team-card";
 import { Button, Card, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
-import { INDUSTRY_ICONS, siteUrl } from "@/lib/industries";
-import type { BusinessDetail, Catalog, ModuleState, Site } from "@/lib/types";
+import { siteUrl } from "@/lib/industries";
+import type { ModuleState, Site } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 const MODULE_HINTS: Record<string, string> = {
@@ -24,13 +24,8 @@ const MODULE_HINTS: Record<string, string> = {
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function BusinessPage() {
-  const { businessId } = useParams<{ businessId: string }>();
-  const { data: business, error, setData } = useApi<BusinessDetail>(`/businesses/${businessId}`);
-  const { data: catalog } = useApi<Catalog>("/catalog");
+  const { business, setBusiness } = useBusiness();
   const { me } = useMe();
-
-  if (error) return <ErrorNote>{error}</ErrorNote>;
-  if (!business) return <Loading />;
 
   const canManage = business.role !== "staff";
   const primary = business.domains.find((d) => d.is_primary);
@@ -38,26 +33,13 @@ export default function BusinessPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <span className="flex size-14 items-center justify-center rounded-xl bg-white text-3xl shadow-sm ring-1 ring-slate-200">
-          {INDUSTRY_ICONS[business.industry] ?? "✨"}
-        </span>
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">{business.name}</h1>
-          <p className="text-sm text-slate-500">
-            {catalog?.industries[business.industry] ?? business.industry} · {business.plan} plan · you are{" "}
-            {business.role === "admin" ? "an" : "the"} {business.role}
-          </p>
-        </div>
-      </div>
-
       <WebsiteCard businessId={business.id} address={primary?.hostname} canPublish={canManage} />
 
       <ModulesCard
         businessId={business.id}
         modules={business.modules}
         canManage={canManage}
-        onChange={(modules) => setData({ ...business, modules })}
+        onChange={(modules) => setBusiness({ ...business, modules })}
       />
 
       <TeamCard businessId={business.id} myRole={business.role} myId={me?.id} staffLoginUrl={site && `${site}/staff`} />

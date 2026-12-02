@@ -1,5 +1,5 @@
 import { API_URL, PLATFORM_DOMAIN } from "./config";
-import type { PublicBusiness } from "./types";
+import type { PublicBusiness, PublicProduct } from "./types";
 
 /** Accepts a full address (shop.kiki.localhost) or just the slug (shop). */
 export function toHost(raw: string) {
@@ -31,3 +31,18 @@ export async function loadBusiness(host: string): Promise<PublicBusiness | null>
     return null;
   }
 }
+
+async function getJson<T>(path: string): Promise<T | null> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    return res.ok ? res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export const loadProducts = (host: string) =>
+  getJson<PublicProduct[]>(`/shop/products?host=${encodeURIComponent(host)}`);
+
+export const loadProduct = (host: string, id: string) =>
+  getJson<PublicProduct>(`/shop/products/${encodeURIComponent(id)}?host=${encodeURIComponent(host)}`);

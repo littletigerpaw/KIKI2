@@ -56,6 +56,14 @@ def customer_email(authorization: Annotated[str | None, Header()] = None) -> str
 CustomerEmail = Annotated[str, Depends(customer_email)]
 
 
+def optional_customer_email(authorization: Annotated[str | None, Header()] = None) -> str | None:
+    """Like customer_email, but guests (no sign-in at all) are allowed."""
+    return None if authorization is None else customer_email(authorization)
+
+
+MaybeCustomerEmail = Annotated[str | None, Depends(optional_customer_email)]
+
+
 def get_current_user(
     session: Annotated[Session, Depends(get_session)],
     authorization: Annotated[str | None, Header()] = None,

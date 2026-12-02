@@ -97,4 +97,86 @@ export interface PublicBusiness {
   industry: string;
   hostname: string;
   primary_color: string;
+  sells_online: boolean;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  description: string;
+  price_cents: number;
+  image_url: string | null;
+  category: string | null;
+  stock: number | null;
+  status: "active" | "draft";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicProduct {
+  id: string;
+  name: string;
+  description: string;
+  image_url: string | null;
+  category: string | null;
+  price_cents: number;
+  sale_price_cents: number | null;
+  sale_name: string | null;
+  in_stock: boolean;
+}
+
+export interface Sale {
+  id: string;
+  name: string;
+  percent_off: number;
+  code: string | null;
+  product_ids: string[] | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+export interface QuoteLine {
+  product_id: string;
+  name: string;
+  image_url: string | null;
+  original_price_cents: number;
+  unit_price_cents: number;
+  quantity: number;
+  line_total_cents: number;
+}
+
+export interface Quote {
+  lines: QuoteLine[];
+  subtotal_cents: number;
+  discount_cents: number;
+  discount_code: string | null;
+  code_error: string | null;
+  total_cents: number;
+  problems: string[];
+}
+
+export interface Address {
+  line1: string;
+  line2?: string | null;
+  city: string;
+  region?: string | null;
+  postal_code: string;
+  country: string;
+}
+
+export interface Order {
+  id: string;
+  number: number;
+  status: "paid" | "fulfilled" | "cancelled";
+  email: string;
+  name: string;
+  shipping_address: Address;
+  subtotal_cents: number;
+  discount_cents: number;
+  total_cents: number;
+  discount_code: string | null;
+  created_at: string;
+  items: { product_id: string | null; name: string; unit_price_cents: number; quantity: number }[];
 }

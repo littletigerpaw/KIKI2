@@ -1,26 +1,29 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import type { StoreContext } from "@/components/store-shell";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { money } from "@/lib/money";
 import { setCustomerEmail, useCustomerEmail } from "@/lib/session";
-import type { Customer, PublicBusiness } from "@/lib/types";
+import { shopApi } from "@/lib/shop-api";
+import type { Customer, Order, PublicBusiness } from "@/lib/types";
 
-// A shopper's account at this one store: sign in, create an account, see their details.
-const asCustomer = (email: string) => ({ headers: { Authorization: `Bearer dev-customer:${email}` } });
-
-export function CustomerAccount({ business }: { business: PublicBusiness }) {
-  const email = useCustomerEmail(business.hostname);
+// A shopper's account at this one store: sign in, create an account, see their details and orders.
+export function CustomerAccount({ business, host, base }: StoreContext) {
+  const email = useCustomerEmail(host);
   const [customer, setCustomer] = useState<Customer>();
-  const path = `/shop/account?host=${encodeURIComponent(business.hostname)}`;
+  const [orders, setOrders] = useState<Order[]>();
 
   useEffect(() => {
     if (!email) return;
-    api<Customer>(path, asCustomer(email)).then(setCustomer, () => setCustomerEmail(business.hostname, null));
-  }, [email, path, business.hostname]);
+    shopApi<Customer>(host, "/account", { customer: email }).then(setCustomer, () => setCustomerEmail(host, null));
+    if (business.sells_online) shopApi<Order[]>(host, "/orders", { customer: email }).then(setOrders, () => setOrders([]));
+  }, [email, host, business.sells_online]);
 
   if (email === undefined) return <Loading />;
-  if (!email) return <AccountForm business={business} path={path} onDone={setCustomer} />;
+  if (!email) return <AccountForm business={business} host={host} onDone={setCustomer} />;
   if (!customer) return <Loading />;
 
   return (
@@ -39,13 +42,41 @@ export function CustomerAccount({ business }: { business: PublicBusiness }) {
           </div>
         ))}
       </dl>
-      <div className="mt-6 rounded-xl bg-slate-50 px-5 py-6 text-center text-sm text-slate-500">
-        Your orders, bookings and reservations at {business.name} will appear here.
-      </div>
+      {business.sells_online && (
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold text-slate-900">Your orders</h2>
+          {!orders ? (
+            <Loading />
+          ) : orders.length === 0 ? (
+            <p className="mt-3 rounded-xl bg-slate-50 px-5 py-6 text-center text-sm text-slate-500">
+              No orders yet.{" "}
+              <Link href={`${base}/products`} className="font-semibold text-[var(--store)]">
+                Start shopping
+              </Link>
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+              {orders.map((o) => (
+                <li key={o.id} className="px-5 py-4 text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-semibold text-slate-900">Order #{o.number}</span>
+                    <OrderStatus status={o.status} />
+                  </div>
+                  <p className="mt-1 text-slate-500">
+                    {new Date(o.created_at).toLocaleDateString(undefined, { dateStyle: "medium" })} ·{" "}
+                    {o.items.map((i) => `${i.name} × ${i.quantity}`).join(", ")} · {money(o.total_cents)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <button
         onClick={() => {
           setCustomer(undefined);
-          setCustomerEmail(business.hostname, null);
+          setOrders(undefined);
+          setCustomerEmail(host, null);
         }}
         className="mt-6 text-sm font-semibold text-slate-600 hover:text-slate-900"
       >
@@ -55,13 +86,22 @@ export function CustomerAccount({ business }: { business: PublicBusiness }) {
   );
 }
 
+function OrderStatus({ status }: { status: Order["status"] }) {
+  const look = {
+    paid: ["Being prepared", "bg-amber-50 text-amber-700"],
+    fulfilled: ["Shipped", "bg-green-50 text-green-700"],
+    cancelled: ["Cancelled", "bg-slate-100 text-slate-500"],
+  }[status];
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${look[1]}`}>{look[0]}</span>;
+}
+
 function AccountForm({
   business,
-  path,
+  host,
   onDone,
 }: {
   business: PublicBusiness;
-  path: string;
+  host: string;
   onDone: (c: Customer) => void;
 }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -80,10 +120,10 @@ function AccountForm({
     const address = email.trim().toLowerCase();
     try {
       const customer = signup
-        ? await api<Customer>(path, { ...asCustomer(address), method: "POST", body: JSON.stringify({ display_name: name }) })
-        : await api<Customer>(path, asCustomer(address));
+        ? await shopApi<Customer>(host, "/account", { customer: address, method: "POST", body: JSON.stringify({ display_name: name }) })
+        : await shopApi<Customer>(host, "/account", { customer: address });
       onDone(customer);
-      setCustomerEmail(business.hostname, address);
+      setCustomerEmail(host, address);
     } catch (err) {
       if (!signup && err instanceof ApiError && err.status === 404) setNotFound(true);
       else setError((err as Error).message);
@@ -162,8 +202,7 @@ function AccountForm({
           <button
             type="submit"
             disabled={busy}
-            style={{ background: business.primary_color }}
-            className="mt-6 w-full rounded-lg px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            className="mt-6 w-full rounded-lg bg-[var(--store)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
           >
             {busy ? "One moment…" : signup ? "Create account" : "Sign in"}
           </button>

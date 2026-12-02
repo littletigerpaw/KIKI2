@@ -39,15 +39,21 @@ modules that each business switches on.
 
 ## Milestones
 
-1. **Platform core** — users, businesses, memberships and roles, modules, sites, domains,
+1. ✅ **Platform core**: users, businesses, memberships and roles, modules, sites, domains,
    row-level security, tests that prove businesses can't see each other's data.
-2. **Web app** — Next.js dashboard (sign in, create a business, switch modules) and storefronts
-   served at each business's address.
-3. **KIKI Studio** — design and publish the business's site; industry templates.
-4. **Products & checkout** — catalog, inventory, cart, Stripe Connect checkout, orders.
-5. **Bookings & reservations** — services, availability, time slots, paid bookings.
-6. **Restaurants & listings** — menus and ordering; property listings.
-7. **Custom domains & apps** — connect your own domain (Cloudflare), download your app.
-8. **Subscriptions & launch** — KIKI plans with Stripe Billing, security testing, beta merchants.
+2. ✅ **Web app**: Next.js dashboard (sign in, create account, create a business, switch modules,
+   team), storefronts served at each business's address, employee login (`/staff`) and
+   customer accounts (`/account`) on every store, one store per customer account.
+3. ✅ **Products & checkout** (moved ahead of Studio): products, prices, stock, sales and
+   discount codes, store pages (shop, product, cart, checkout), orders for owners and customers,
+   simple store settings (name, color, homepage text). Payments run in test mode.
+   *Still to do here:* Stripe Connect (needs a Stripe account), photo uploads, order emails,
+   product options (size, color).
+4. **KIKI Studio**: design and publish the business's site; industry templates
+   (carried over from BSTUDIO).
+5. **Bookings & reservations**: services, availability, time slots, paid bookings.
+6. **Restaurants & listings**: menus and ordering; property listings.
+7. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
+8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.
 
 KIKI Coin is a separate project and is not part of this repository.

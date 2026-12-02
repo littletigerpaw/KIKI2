@@ -1,6 +1,10 @@
-"""Customer accounts at a store. The store is the address the customer is on (`host`),
-and the account exists only at that store."""
+"""What shoppers use: customer accounts, products, cart and checkout.
 
+The store is always the address the shopper is on (`host`). A customer account exists
+only at that store.
+"""
+
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,11 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import CustomerEmail
+from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
-from app.hosts import business_for_host
-from app.models import Customer
-from app.schemas import CustomerOut, CustomerSignup
+from app.hosts import business_for_host, require_module
+from app.models import Customer, Order, Product
+from app.orders import order_out, place_order
+from app.pricing import public_product, quote, running_sales
+from app.schemas import CartIn, CheckoutIn, CustomerOut, CustomerSignup, OrderOut, PublicProduct, Quote
 
 router = APIRouter(prefix="/shop", tags=["customers"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -42,3 +48,68 @@ def get_account(email: CustomerEmail, session: SessionDep, host: HostQuery) -> C
     if customer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no account for this email at this store yet")
     return customer
+
+
+def _customer(session: Session, business_id: uuid.UUID, email: str | None) -> Customer | None:
+    if email is None:
+        return None
+    return session.scalar(select(Customer).where(Customer.business_id == business_id, Customer.email == email))
+
+
+@router.get("/products", response_model=list[PublicProduct])
+def list_products(session: SessionDep, host: HostQuery) -> list[PublicProduct]:
+    """Everything the store sells (not drafts), with sale prices."""
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    sales = running_sales(session, business.id)
+    products = session.scalars(
+        select(Product)
+        .where(Product.business_id == business.id, Product.status == "active")
+        .order_by(Product.created_at.desc())
+    )
+    return [public_product(p, sales) for p in products]
+
+
+@router.get("/products/{product_id}", response_model=PublicProduct)
+def get_product(product_id: uuid.UUID, session: SessionDep, host: HostQuery) -> PublicProduct:
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    product = session.scalar(
+        select(Product).where(Product.id == product_id, Product.business_id == business.id, Product.status == "active")
+    )
+    if product is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not found")
+    return public_product(product, running_sales(session, business.id))
+
+
+@router.post("/quote", response_model=Quote)
+def price_cart(data: CartIn, session: SessionDep, host: HostQuery) -> Quote:
+    """Prices a cart (for the cart and checkout pages). Nothing is saved."""
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    return quote(session, business.id, data.items, data.code)
+
+
+@router.post("/checkout", status_code=status.HTTP_201_CREATED, response_model=OrderOut)
+def checkout(data: CheckoutIn, session: SessionDep, host: HostQuery, email: MaybeCustomerEmail = None) -> OrderOut:
+    """Places the order. Guests can check out; signed-in customers see it in their account."""
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    customer = _customer(session, business.id, email)
+    order = place_order(session, business.id, data, customer.id if customer else None)
+    return order_out(session, [order])[0]
+
+
+@router.get("/orders", response_model=list[OrderOut])
+def my_orders(email: CustomerEmail, session: SessionDep, host: HostQuery) -> list[OrderOut]:
+    """The signed-in customer's orders at this store, newest first."""
+    business, _ = business_for_host(session, host)
+    customer = _customer(session, business.id, email)
+    if customer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no account for this email at this store yet")
+    orders = list(
+        session.scalars(
+            select(Order).where(Order.business_id == business.id, Order.customer_id == customer.id).order_by(Order.number.desc())
+        )
+    )
+    return order_out(session, orders)

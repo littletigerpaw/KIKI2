@@ -14,7 +14,7 @@ from app.config import get_settings
 from app.db import get_session, use_tenant
 from app.designs import starter_design
 from app.models import Business, BusinessModule, Domain, Membership, Site
-from app.schemas import BusinessCreate, BusinessDetail, DomainOut, ModulesUpdate, ModuleState
+from app.schemas import BusinessCreate, BusinessDetail, BusinessUpdate, DomainOut, ModulesUpdate, ModuleState
 
 router = APIRouter(prefix="/businesses", tags=["businesses"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -87,6 +87,18 @@ def get_business(business_id: uuid.UUID, user: CurrentUser, session: SessionDep)
     business = session.get(Business, business_id)
     if business is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    return _detail(session, business, membership.role)
+
+
+@router.patch("/{business_id}", response_model=BusinessDetail)
+def update_business(business_id: uuid.UUID, data: BusinessUpdate, user: CurrentUser, session: SessionDep) -> BusinessDetail:
+    """Renames the business. Owners and admins only. (Its web address stays the same.)"""
+    membership = require_member(session, user, business_id, minimum_role="admin")
+    business = session.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    business.name = data.name.strip()
+    session.commit()
     return _detail(session, business, membership.role)
 
 

@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
-import { headers } from "next/headers";
+import Link from "next/link";
 import { SiteRenderer } from "@/components/site-renderer";
-import { StoreFrame, StoreNotFound } from "@/components/store-frame";
+import { ProductGrid } from "@/components/shop/product-grid";
+import { StoreShell, storeTitle } from "@/components/store-shell";
 import { API_URL } from "@/lib/config";
-import { loadBusiness, storeBase, toHost } from "@/lib/store";
+import { loadProducts } from "@/lib/store";
 import type { PublicSite } from "@/lib/types";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
@@ -18,29 +18,45 @@ async function loadSite(host: string): Promise<PublicSite | null> {
   }
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const business = await loadBusiness(toHost((await params).host));
-  return { title: { absolute: business?.name ?? "Site not found" } };
+export async function generateMetadata({ params }: Props) {
+  return storeTitle((await params).host);
 }
 
 async function Storefront({ params }: Props) {
   const { host: hostParam, path } = await params;
-  const host = toHost(hostParam);
-  const [business, site, requestHeaders] = await Promise.all([loadBusiness(host), loadSite(host), headers()]);
-  if (!business) return <StoreNotFound host={host} />;
-
-  const base = storeBase(requestHeaders.get("host"), hostParam);
+  const isHome = !path || path.length === 0;
   return (
-    <StoreFrame name={business.name} color={business.primary_color} base={base}>
-      {site ? (
-        <SiteRenderer design={site.design} path={"/" + (path ?? []).join("/")} />
-      ) : (
-        <div className="flex flex-col items-center gap-2 px-6 py-32 text-center">
-          <h1 className="text-3xl font-bold text-slate-900">{business.name}</h1>
-          <p className="text-slate-500">Our website is coming soon.</p>
-        </div>
-      )}
-    </StoreFrame>
+    <StoreShell hostParam={hostParam}>
+      {async ({ business, host, base }) => {
+        const [site, products] = await Promise.all([
+          loadSite(host),
+          isHome && business.sells_online ? loadProducts(host) : null,
+        ]);
+        return (
+          <>
+            {site ? (
+              <SiteRenderer design={site.design} path={"/" + (path ?? []).join("/")} />
+            ) : (
+              <div className="flex flex-col items-center gap-2 px-6 py-32 text-center">
+                <h1 className="text-3xl font-bold text-slate-900">{business.name}</h1>
+                <p className="text-slate-500">Our website is coming soon.</p>
+              </div>
+            )}
+            {products && products.length > 0 && (
+              <section className="mx-auto max-w-6xl px-6 pb-20">
+                <div className="mb-6 flex items-baseline justify-between">
+                  <h2 className="text-2xl font-bold text-slate-900">Shop</h2>
+                  <Link href={`${base}/products`} className="text-sm font-semibold text-[var(--store)]">
+                    View all →
+                  </Link>
+                </div>
+                <ProductGrid products={products.slice(0, 8)} base={base} />
+              </section>
+            )}
+          </>
+        );
+      }}
+    </StoreShell>
   );
 }
 

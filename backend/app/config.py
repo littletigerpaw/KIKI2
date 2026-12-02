@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     # *.localhost works in browsers without any DNS setup.
     platform_domain: str = "kiki.localhost"
 
+    # "test" = checkout marks orders paid without charging a card (local only).
+    # "stripe" = real payments through Stripe Connect (connected in a later step).
+    payments_mode: Literal["test", "stripe"] = "test"
+
     # Largest site design the API accepts, in bytes.
     max_design_bytes: int = 2_000_000
 
@@ -31,6 +35,8 @@ class Settings(BaseSettings):
     def _no_dev_login_in_production(self) -> "Settings":
         if self.app_env == "production" and self.auth_mode == "dev":
             raise ValueError("AUTH_MODE=dev is not allowed when APP_ENV=production")
+        if self.app_env == "production" and self.payments_mode == "test":
+            raise ValueError("PAYMENTS_MODE=test is not allowed when APP_ENV=production")
         return self
 
 

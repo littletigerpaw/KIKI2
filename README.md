@@ -49,6 +49,10 @@ npm run dev        # dashboard at http://localhost:3000
 | http://`<slug>`.kiki.localhost:3000/staff | Employees sign in, then use that store's dashboard |
 | http://localhost:3000/sites/`<slug>` | The same pages (add `/account` or `/staff`), for browsers that can't open `*.localhost` |
 
+Store pages: `/products`, `/products/<id>`, `/cart`, `/checkout`, `/account`, `/staff`.
+Checkout runs in **test mode** locally (`PAYMENTS_MODE=test`): orders are marked paid without a card.
+Test mode is refused when `APP_ENV=production`.
+
 Team members and customers are separate on purpose: team members sign in with `dev:<email>`, customers
 with `dev-customer:<email>`, and neither token works in the other's place. A customer account belongs
 to one store only.

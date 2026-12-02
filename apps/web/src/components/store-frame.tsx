@@ -1,36 +1,36 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { CartLink } from "@/components/shop/cart-link";
+import type { PublicBusiness } from "@/lib/types";
 
-// The bar above and below every page of a store: its name, the customer's account,
-// and a quiet link for employees.
-export function StoreFrame({
-  name,
-  color,
-  base,
-  children,
-}: {
-  name: string;
-  color: string;
-  base: string;
-  children: ReactNode;
-}) {
+// The bar above and below every page of a store: its name, shop, cart, the customer's
+// account, and a quiet link for employees.
+export function StoreFrame({ business, base, children }: { business: PublicBusiness; base: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-white" style={{ "--store": color } as CSSProperties}>
+    <div className="flex min-h-screen flex-col bg-white" style={{ "--store": business.primary_color } as CSSProperties}>
       <header className="border-b border-slate-100">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
           <Link href={base || "/"} className="font-semibold text-slate-900">
-            {name}
+            {business.name}
           </Link>
-          <Link href={`${base}/account`} className="text-sm font-semibold text-[var(--store)] hover:opacity-80">
-            Account
-          </Link>
+          {business.sells_online && (
+            <Link href={`${base}/products`} className="text-sm text-slate-600 hover:text-slate-900">
+              Shop
+            </Link>
+          )}
+          <div className="ml-auto flex items-center gap-5 text-sm font-semibold">
+            <Link href={`${base}/account`} className="text-slate-600 hover:text-slate-900">
+              Account
+            </Link>
+            {business.sells_online && <CartLink host={business.hostname} base={base} />}
+          </div>
         </div>
       </header>
       <div className="flex-1">{children}</div>
       <footer className="border-t border-slate-100">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5 text-xs text-slate-400">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 text-xs text-slate-400">
           <span>
-            © {name} · Made with <span className="font-semibold text-indigo-500">KIKI</span>
+            © {business.name} · Made with <span className="font-semibold text-indigo-500">KIKI</span>
           </span>
           <Link href={`${base}/staff`} className="hover:text-slate-600">
             Employee login

@@ -1,0 +1,46 @@
+"""A store's orders, seen and handled from the dashboard by anyone on the team."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth import CurrentUser, require_member
+from app.db import get_session
+from app.models import Order, OrderItem, Product
+from app.orders import order_out
+from app.schemas import OrderOut, OrderStatusUpdate
+
+router = APIRouter(prefix="/businesses/{business_id}/orders", tags=["orders"])
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+@router.get("", response_model=list[OrderOut])
+def list_orders(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[OrderOut]:
+    require_member(session, user, business_id)
+    orders = list(session.scalars(select(Order).where(Order.business_id == business_id).order_by(Order.number.desc())))
+    return order_out(session, orders)
+
+
+@router.patch("/{order_id}", response_model=OrderOut)
+def set_status(
+    business_id: uuid.UUID, order_id: uuid.UUID, data: OrderStatusUpdate, user: CurrentUser, session: SessionDep
+) -> OrderOut:
+    """Mark an order fulfilled (shipped or picked up), or cancel it. Cancelling puts the items back in stock."""
+    require_member(session, user, business_id)
+    order = session.scalar(select(Order).where(Order.id == order_id, Order.business_id == business_id).with_for_update())
+    if order is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+    if order.status == "cancelled" and data.status != "cancelled":
+        raise HTTPException(status.HTTP_409_CONFLICT, "A cancelled order can't be reopened")
+
+    if data.status == "cancelled" and order.status != "cancelled":
+        for item in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id)):
+            product = session.get(Product, item.product_id) if item.product_id else None
+            if product is not None and product.stock is not None:
+                product.stock += item.quantity
+    order.status = data.status
+    session.commit()
+    return order_out(session, [order])[0]

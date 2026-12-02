@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.catalog import Industry, Module, Role
 
@@ -118,6 +118,7 @@ class PublicBusiness(BaseModel):
     industry: str
     hostname: str
     primary_color: str
+    sells_online: bool  # Products & checkout is switched on
 
 
 class CustomerSignup(BaseModel):
@@ -131,3 +132,147 @@ class CustomerOut(BaseModel):
     email: str
     display_name: str
     created_at: datetime
+
+
+# ---------- Products, sales, orders ----------
+
+URL_PATTERN = r"^https?://\S+$"
+MAX_PRICE_CENTS = 100_000_000  # $1,000,000
+
+
+class ProductIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=5000)
+    price_cents: int = Field(ge=0, le=MAX_PRICE_CENTS)
+    image_url: str | None = Field(default=None, max_length=2000, pattern=URL_PATTERN)
+    category: str | None = Field(default=None, max_length=80)
+    stock: int | None = Field(default=None, ge=0, description="Leave empty for unlimited")
+    status: Literal["active", "draft"] = "active"
+
+
+class ProductOut(ProductIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class PublicProduct(BaseModel):
+    """A product as shoppers see it, with any sale already applied."""
+
+    id: UUID
+    name: str
+    description: str
+    image_url: str | None
+    category: str | None
+    price_cents: int
+    sale_price_cents: int | None
+    sale_name: str | None
+    in_stock: bool
+
+
+class SaleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    percent_off: int = Field(ge=1, le=100)
+    code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{3,40}$", description="Empty = applies automatically")
+    product_ids: list[UUID] | None = Field(default=None, description="Empty = every product")
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    active: bool = True
+
+    @model_validator(mode="after")
+    def _check(self) -> "SaleIn":
+        if self.code:
+            self.code = self.code.upper()
+        if self.product_ids == []:
+            self.product_ids = None
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("The sale must end after it starts")
+        return self
+
+
+class SaleOut(SaleIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    created_at: datetime
+
+
+class CartLine(BaseModel):
+    product_id: UUID
+    quantity: int = Field(ge=1, le=99)
+
+
+class CartIn(BaseModel):
+    items: list[CartLine] = Field(min_length=1, max_length=50)
+    code: str | None = Field(default=None, max_length=40)
+
+
+class QuoteLine(BaseModel):
+    product_id: UUID
+    name: str
+    image_url: str | None
+    original_price_cents: int
+    unit_price_cents: int
+    quantity: int
+    line_total_cents: int
+
+
+class Quote(BaseModel):
+    lines: list[QuoteLine]
+    subtotal_cents: int
+    discount_cents: int
+    discount_code: str | None
+    code_error: str | None
+    total_cents: int
+    problems: list[str] = Field(description="Items that can't be bought as asked (sold out, removed...)")
+
+
+class Address(BaseModel):
+    line1: str = Field(min_length=1, max_length=200)
+    line2: str | None = Field(default=None, max_length=200)
+    city: str = Field(min_length=1, max_length=100)
+    region: str | None = Field(default=None, max_length=100)
+    postal_code: str = Field(min_length=1, max_length=20)
+    country: str = Field(min_length=2, max_length=60)
+
+
+class CheckoutIn(CartIn):
+    email: EmailStr
+    name: str = Field(min_length=1, max_length=120)
+    shipping_address: Address
+
+
+class OrderItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    product_id: UUID | None
+    name: str
+    unit_price_cents: int
+    quantity: int
+
+
+class OrderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    number: int
+    status: str
+    email: str
+    name: str
+    shipping_address: dict[str, Any]
+    subtotal_cents: int
+    discount_cents: int
+    total_cents: int
+    discount_code: str | None
+    created_at: datetime
+    items: list[OrderItemOut]
+
+
+class OrderStatusUpdate(BaseModel):
+    status: Literal["paid", "fulfilled", "cancelled"]
+
+
+class BusinessUpdate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
