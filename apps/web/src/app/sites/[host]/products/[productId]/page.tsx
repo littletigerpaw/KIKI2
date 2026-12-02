@@ -13,8 +13,9 @@ export async function generateMetadata({ params }: Props) {
   return { title: { absolute: product && business ? `${product.name} · ${business.name}` : "Not found" } };
 }
 
-async function Content({ params }: Props) {
+async function Content({ params, searchParams }: Props) {
   const { host: hostParam, productId } = await params;
+  const { variant } = await searchParams;
   return (
     <StoreShell hostParam={hostParam}>
       {async ({ host, base }) => {
@@ -38,7 +39,7 @@ async function Content({ params }: Props) {
               </Link>
               <h1 className="mt-3 text-3xl font-bold text-slate-900">{product.name}</h1>
               <div className="mt-4">
-                <BuyBox product={product} host={host} base={base} />
+                <BuyBox product={product} host={host} base={base} initialVariant={typeof variant === "string" ? variant : undefined} />
               </div>
               {product.description && (
                 <p className="mt-8 leading-relaxed whitespace-pre-line text-slate-600">{product.description}</p>

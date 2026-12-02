@@ -1,21 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Price } from "@/components/shop/price";
 import { addToCart } from "@/lib/cart";
+import { track } from "@/lib/tracking";
 import type { PublicProduct } from "@/lib/types";
 
 /** Price, option pickers (size, color...), quantity and "Add to cart" for one product. */
-export function BuyBox({ product, host, base }: { product: PublicProduct; host: string; base: string }) {
+export function BuyBox({
+  product,
+  host,
+  base,
+  initialVariant,
+}: {
+  product: PublicProduct;
+  host: string;
+  base: string;
+  initialVariant?: string;
+}) {
   const hasOptions = product.options.length > 0;
-  // Start on the first combination that's in stock.
-  const firstAvailable = product.variants.find((v) => v.in_stock) ?? product.variants[0];
+  // Start on the combination in the link (ads and shopping feeds link to one), else the first in stock.
+  const firstAvailable =
+    product.variants.find((v) => v.id === initialVariant) ?? product.variants.find((v) => v.in_stock) ?? product.variants[0];
   const [chosen, setChosen] = useState<(string | null)[]>(
     hasOptions ? product.options.map((_, i) => firstAvailable?.values[i] ?? null) : [],
   );
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    track("ViewContent", { ids: [product.id], value_cents: product.sale_price_cents ?? product.price_cents });
+  }, [product.id, product.price_cents, product.sale_price_cents]);
 
   const variant = hasOptions ? product.variants.find((v) => v.values.every((value, i) => value === chosen[i])) : undefined;
   const price = variant ?? product;
@@ -76,6 +92,11 @@ export function BuyBox({ product, host, base }: { product: PublicProduct; host: 
             <button
               onClick={() => {
                 addToCart(host, product.id, variant?.id ?? null, quantity);
+                track("AddToCart", {
+                  ids: [product.id],
+                  quantity,
+                  value_cents: (price.sale_price_cents ?? price.price_cents) * quantity,
+                });
                 setAdded(true);
               }}
               className="flex-1 rounded-lg bg-[var(--store)] px-6 py-3 font-semibold text-white hover:opacity-90"

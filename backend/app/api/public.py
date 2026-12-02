@@ -2,14 +2,19 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import feeds
 from app.db import get_session
-from app.hosts import business_for_host
-from app.models import BusinessModule, Site
-from app.schemas import PublicBusiness, PublicSite
+from app.emails import store_url
+from app.hosts import business_for_host, require_module
+from app.models import BusinessModule, MarketingVisit, Site
+from app.schemas import Attribution, PublicBusiness, PublicSite
 
 router = APIRouter(prefix="/public", tags=["public"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -56,4 +61,45 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         hostname=hostname,
         primary_color=color if isinstance(color, str) else DEFAULT_COLOR,
         sells_online=sells_online,
+        meta_pixel_id=business.meta_pixel_id,
+        google_tag_id=business.google_tag_id,
+        tiktok_pixel_id=business.tiktok_pixel_id,
     )
+
+
+@router.post("/visit", status_code=status.HTTP_204_NO_CONTENT)
+def count_visit(data: Attribution, session: SessionDep, host: HostQuery) -> None:
+    """Counts a visit that arrived through a tracked link (the store calls this once per visit)."""
+    business, _ = business_for_host(session, host)
+    today = datetime.now(UTC).date()
+    stmt = insert(MarketingVisit).values(
+        business_id=business.id, day=today, source=data.source, campaign=data.campaign or "", visits=1
+    )
+    session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["business_id", "day", "source", "campaign"],
+            set_={"visits": MarketingVisit.visits + 1},
+        )
+    )
+    session.commit()
+
+
+def _feed(session: Session, host: str) -> tuple[feeds.Feed, str, object]:
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    url = store_url(session, business)
+    return feeds.build(session, business, url), url, business
+
+
+@router.get("/feeds/products.xml")
+def product_feed_xml(session: SessionDep, host: HostQuery) -> Response:
+    """The store's products for Meta, Google, TikTok and Pinterest (XML)."""
+    feed, url, business = _feed(session, host)
+    return Response(feeds.as_xml(feed, business, url), media_type="application/xml")  # type: ignore[arg-type]
+
+
+@router.get("/feeds/products.csv")
+def product_feed_csv(session: SessionDep, host: HostQuery) -> Response:
+    """The same feed as a CSV file."""
+    feed, _, _ = _feed(session, host)
+    return Response(feeds.as_csv(feed), media_type="text/csv")

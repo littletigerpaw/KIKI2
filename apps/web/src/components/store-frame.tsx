@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { CartLink } from "@/components/shop/cart-link";
+import { MarketingTags } from "@/components/shop/marketing-tags";
 import type { PublicBusiness } from "@/lib/types";
 
 // The bar above and below every page of a store: its name, shop, cart, the customer's
@@ -37,6 +38,7 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
           </Link>
         </div>
       </footer>
+      <MarketingTags business={business} />
     </div>
   );
 }

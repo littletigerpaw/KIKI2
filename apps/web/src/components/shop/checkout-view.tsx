@@ -11,6 +11,7 @@ import { clearCart, useCart } from "@/lib/cart";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
 import { shopApi } from "@/lib/shop-api";
+import { getAttribution, track } from "@/lib/tracking";
 import type { Customer, Order } from "@/lib/types";
 
 const EMPTY_ADDRESS = { line1: "", line2: "", city: "", region: "", postal_code: "", country: "US" };
@@ -25,6 +26,16 @@ export function CheckoutView({ business, host, base }: StoreContext) {
   const [error, setError] = useState<string>();
   const [paying, setPaying] = useState(false);
   const [order, setOrder] = useState<Order>();
+
+  // Tell the ad platforms a checkout started (once the cart is priced).
+  const started = quote?.total_cents;
+  useEffect(() => {
+    if (started !== undefined && quote) {
+      track("InitiateCheckout", { value_cents: started, ids: quote.lines.map((l) => l.product_id), quantity: quote.lines.reduce((n, l) => n + l.quantity, 0) });
+    }
+    // Only when the total first becomes known or changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [started]);
 
   // Signed-in customers: fill in their details.
   useEffect(() => {
@@ -66,7 +77,13 @@ export function CheckoutView({ business, host, base }: StoreContext) {
           email,
           name,
           shipping_address: { ...address, line2: address.line2 || null, region: address.region || null },
+          attribution: getAttribution(host),
         }),
+      });
+      track("Purchase", {
+        value_cents: placed.total_cents,
+        ids: placed.items.map((i) => i.product_id).filter((id): id is string => !!id),
+        quantity: placed.items.reduce((n, i) => n + i.quantity, 0),
       });
       clearCart(host);
       setOrder(placed);

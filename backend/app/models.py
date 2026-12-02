@@ -5,10 +5,10 @@ row-level security (see the first migration).
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -52,6 +52,9 @@ class Business(Base):
     industry: Mapped[str] = mapped_column(String(30), nullable=False)
     plan: Mapped[str] = mapped_column(String(20), nullable=False, default="starter")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    meta_pixel_id: Mapped[str | None] = mapped_column(String(20))
+    google_tag_id: Mapped[str | None] = mapped_column(String(20))
+    tiktok_pixel_id: Mapped[str | None] = mapped_column(String(30))
     created_at: Mapped[datetime] = _created()
 
 
@@ -208,6 +211,8 @@ class Order(Base):
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     discount_code: Mapped[str | None] = mapped_column(String(40))
     payment_ref: Mapped[str | None] = mapped_column(String(200))
+    utm_source: Mapped[str | None] = mapped_column(String(40))  # where the shopper came from
+    utm_campaign: Mapped[str | None] = mapped_column(String(60))
     carrier: Mapped[str | None] = mapped_column(String(20))  # usps | ups | fedex | dhl | other
     tracking_number: Mapped[str | None] = mapped_column(String(40))
     tracking_link: Mapped[str | None] = mapped_column(String(2000))  # only for "other" carriers
@@ -252,3 +257,36 @@ class TimeEntry(Base):
     edited_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
+
+
+class Campaign(Base):
+    """A marketing campaign (an Instagram ad, a TikTok post, a newsletter...) and its tracked link."""
+
+    __tablename__ = "campaigns"
+    __table_args__ = (UniqueConstraint("business_id", "code"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    code: Mapped[str] = mapped_column(String(60), nullable=False)
+    landing_path: Mapped[str] = mapped_column(String(200), nullable=False, default="/")
+    spend_cents: Mapped[int | None] = mapped_column(Integer)
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = _created()
+
+
+class MarketingVisit(Base):
+    """How many visits a store got from one source and campaign on one day."""
+
+    __tablename__ = "marketing_visits"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    source: Mapped[str] = mapped_column(String(40), primary_key=True)
+    campaign: Mapped[str] = mapped_column(String(60), primary_key=True)
+    visits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

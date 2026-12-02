@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import businesses, customers, dev, me, orders, products, public, sales, shop, sites, stats, team, timeclock, uploads
+from app.api import businesses, customers, dev, marketing, me, orders, products, public, sales, shop, sites, stats, team, timeclock, uploads
 from app.config import get_settings
 from app.db import SessionLocal
 
@@ -35,6 +35,7 @@ app.include_router(orders.router)
 app.include_router(uploads.router)
 app.include_router(stats.router)
 app.include_router(timeclock.router)
+app.include_router(marketing.router)
 app.include_router(public.router)
 app.include_router(shop.router)
 

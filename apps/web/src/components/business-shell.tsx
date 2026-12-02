@@ -49,6 +49,7 @@ function Header() {
           { href: `${root}/orders`, label: "Orders" },
         ]
       : []),
+    ...(business.role !== "staff" ? [{ href: `${root}/marketing`, label: "Marketing" }] : []),
     { href: `${root}/timeclock`, label: "Time clock" },
     ...(business.role !== "staff" ? [{ href: `${root}/settings`, label: "Store settings" }] : []),
   ];

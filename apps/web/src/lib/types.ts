@@ -99,6 +99,9 @@ export interface PublicBusiness {
   hostname: string;
   primary_color: string;
   sells_online: boolean;
+  meta_pixel_id: string | null;
+  google_tag_id: string | null;
+  tiktok_pixel_id: string | null;
 }
 
 export interface ProductOption {

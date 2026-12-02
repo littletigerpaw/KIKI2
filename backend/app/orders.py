@@ -79,6 +79,8 @@ def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, cust
         total_cents=priced.total_cents,
         discount_code=priced.discount_code,
         payment_ref=payment_ref,
+        utm_source=data.attribution.source if data.attribution else None,
+        utm_campaign=data.attribution.campaign if data.attribution else None,
     )
     session.add(order)
     session.flush()

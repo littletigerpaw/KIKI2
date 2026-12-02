@@ -124,6 +124,10 @@ class PublicBusiness(BaseModel):
     hostname: str
     primary_color: str
     sells_online: bool  # Products & checkout is switched on
+    # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
+    meta_pixel_id: str | None = None
+    google_tag_id: str | None = None
+    tiktok_pixel_id: str | None = None
 
 
 class CustomerSignup(BaseModel):
@@ -318,10 +322,22 @@ class Address(BaseModel):
     country: str = Field(min_length=2, max_length=60)
 
 
+SOURCE_PATTERN = r"^[a-z0-9_.-]{1,40}$"
+CAMPAIGN_PATTERN = r"^[a-z0-9_.-]{1,60}$"
+
+
+class Attribution(BaseModel):
+    """Where the shopper came from (the utm_source and utm_campaign of the link they followed)."""
+
+    source: str = Field(pattern=SOURCE_PATTERN)
+    campaign: str | None = Field(default=None, pattern=CAMPAIGN_PATTERN)
+
+
 class CheckoutIn(CartIn):
     email: EmailStr
     name: str = Field(min_length=1, max_length=120)
     shipping_address: Address
+    attribution: Attribution | None = None
 
 
 class OrderItemOut(BaseModel):
