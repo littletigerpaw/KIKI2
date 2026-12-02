@@ -124,6 +124,8 @@ class PublicBusiness(BaseModel):
     hostname: str
     primary_color: str
     sells_online: bool  # Products & checkout is switched on
+    takes_bookings: bool = False  # Bookings is switched on
+    timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
     meta_pixel_id: str | None = None
     google_tag_id: str | None = None

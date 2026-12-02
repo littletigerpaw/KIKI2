@@ -1,0 +1,195 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
+import { api } from "@/lib/api";
+import { money, toCents, toDollars } from "@/lib/money";
+import type { Member } from "@/lib/types";
+import { useApi } from "@/lib/use-api";
+import { duration } from "@/lib/when";
+import type { Service } from "./types";
+
+export function Services({ businessId, manager }: { businessId: string; manager: boolean }) {
+  const path = `/businesses/${businessId}/services`;
+  const { data: services, error, reload } = useApi<Service[]>(path);
+  const { data: team } = useApi<Member[]>(`/businesses/${businessId}/members`);
+  const [editing, setEditing] = useState<Service | "new" | null>(null);
+
+  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (!services || !team) return <Loading />;
+  const names = new Map(team.map((m) => [m.user_id, m.display_name ?? m.email]));
+
+  async function remove(s: Service) {
+    if (!confirm(`Delete ${s.name}? Existing bookings stay on the schedule.`)) return;
+    await api(`${path}/${s.id}`, { method: "DELETE" });
+    reload();
+  }
+
+  return (
+    <Card
+      title="Services"
+      description="What customers can book. Appointments are one person at a time; tours and classes have seats."
+      action={manager && !editing && <Button onClick={() => setEditing("new")}>Add service</Button>}
+    >
+      {editing && (
+        <ServiceForm
+          key={editing === "new" ? "new" : editing.id}
+          path={path}
+          service={editing === "new" ? undefined : editing}
+          team={team}
+          onDone={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      )}
+      {services.length === 0 && !editing ? (
+        <p className="rounded-lg bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">No services yet. Add your first one, like a haircut or a city tour.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {services.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-slate-900">
+                  {s.name}
+                  {!s.active && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Hidden</span>}
+                </p>
+                <p className="text-sm text-slate-500">
+                  {duration(s.duration_minutes)}
+                  {s.buffer_minutes > 0 && ` + ${s.buffer_minutes} min cleanup`} · {s.price_cents ? money(s.price_cents) : "Free"}
+                  {s.capacity > 1 ? ` · ${s.capacity} seats` : s.staff_ids ? ` · ${s.staff_ids.map((id) => names.get(id) ?? "former member").join(", ")}` : " · anyone"}
+                </p>
+              </div>
+              {manager && (
+                <div className="flex gap-3 text-sm font-medium">
+                  <button onClick={() => setEditing(s)} className="text-indigo-600 hover:text-indigo-500">
+                    Edit
+                  </button>
+                  <button onClick={() => remove(s)} className="text-slate-400 hover:text-red-600">
+                    Delete
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function ServiceForm({ path, service, team, onDone }: { path: string; service?: Service; team: Member[]; onDone: () => void }) {
+  const [name, setName] = useState(service?.name ?? "");
+  const [description, setDescription] = useState(service?.description ?? "");
+  const [length, setLength] = useState(String(service?.duration_minutes ?? 60));
+  const [buffer, setBuffer] = useState(String(service?.buffer_minutes ?? 0));
+  const [price, setPrice] = useState(service ? toDollars(service.price_cents) : "");
+  const [group, setGroup] = useState((service?.capacity ?? 1) > 1);
+  const [seats, setSeats] = useState(String(Math.max(service?.capacity ?? 10, 2)));
+  const [staff, setStaff] = useState<string[]>(service?.staff_ids ?? []);
+  const [active, setActive] = useState(service?.active ?? true);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const cents = price.trim() ? toCents(price) : 0;
+    if (cents === null) return setError("Enter a price like 45 or 39.99 (or leave it empty for free)");
+    setBusy(true);
+    setError(undefined);
+    const body = {
+      name,
+      description,
+      duration_minutes: Number(length),
+      buffer_minutes: Number(buffer) || 0,
+      price_cents: cents,
+      capacity: group ? Number(seats) : 1,
+      staff_ids: group || staff.length === 0 ? null : staff,
+      active,
+    };
+    try {
+      await api(service ? `${path}/${service.id}` : path, { method: service ? "PUT" : "POST", body: JSON.stringify(body) });
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const label = "block text-sm font-medium text-slate-700";
+  return (
+    <form onSubmit={save} className="mb-5 space-y-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200">
+      <p className="font-semibold text-slate-900">{service ? "Edit service" : "New service"}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={label}>
+          Name
+          <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Haircut & style" className={`mt-1 ${inputClass}`} />
+        </label>
+        <label className={label}>
+          Price (USD)
+          <div className="relative mt-1">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-400">$</span>
+            <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" className={`pl-7 ${inputClass}`} />
+          </div>
+        </label>
+        <label className={label}>
+          Length (minutes)
+          <input type="number" required min={5} max={1440} step={5} value={length} onChange={(e) => setLength(e.target.value)} className={`mt-1 ${inputClass}`} />
+        </label>
+        <label className={label}>
+          Cleanup or travel time after (minutes)
+          <input type="number" min={0} max={240} step={5} value={buffer} onChange={(e) => setBuffer(e.target.value)} className={`mt-1 ${inputClass}`} />
+        </label>
+      </div>
+      <label className={label}>
+        Description
+        <textarea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's included" className={`mt-1 ${inputClass}`} />
+      </label>
+      <div className="space-y-2">
+        <p className={label}>Type</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="radio" checked={!group} onChange={() => setGroup(false)} /> Appointment: one customer at a time
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="radio" checked={group} onChange={() => setGroup(true)} /> Tour or class: several people at once
+        </label>
+        {group && (
+          <label className="ml-6 block text-sm text-slate-700">
+            Seats per time
+            <input type="number" min={2} max={500} value={seats} onChange={(e) => setSeats(e.target.value)} className="ml-2 w-24 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+          </label>
+        )}
+      </div>
+      {!group && (
+        <div>
+          <p className={label}>Who does it</p>
+          <p className="text-xs text-slate-500">Customers can pick one of them, or anyone. Leave all unticked to take one booking at a time for the whole business.</p>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            {team.map((m) => (
+              <label key={m.user_id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={staff.includes(m.user_id)}
+                  onChange={(e) => setStaff(e.target.checked ? [...staff, m.user_id] : staff.filter((id) => id !== m.user_id))}
+                />
+                {m.display_name ?? m.email}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Customers can book this
+      </label>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="flex gap-3">
+        <Button type="submit" disabled={busy}>
+          {busy ? "Saving…" : "Save service"}
+        </Button>
+        <Button type="button" variant="secondary" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

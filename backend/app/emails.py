@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,6 +20,9 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import Business, Domain, Membership, User
 from app.schemas import OrderOut
+
+if TYPE_CHECKING:
+    from app.api.bookings import BookingOut
 
 log = logging.getLogger(__name__)
 
@@ -190,5 +194,67 @@ def order_status_email(store: str, url: str, order: OrderOut) -> Email | None:
         html=_layout(store, heading, f'<p style="margin:0 0 20px;color:#475569">{escape(line)}</p>{tracking}{table}', url, f"Visit {store}"),
         text=f"{line}\n\n" + (f"Track your package: {order.tracking_url}\n\n" if tracking and order.tracking_url else "") + f"{text}\n\n{url}",
         kind=f"order_{order.status}",
+        business=store,
+    )
+
+
+# ---------- Bookings ----------
+
+def _when(b: "BookingOut") -> str:
+    """e.g. "Friday, December 5 at 2:30 PM" in the business's time zone (bookings arrive in it)."""
+    return b.starts_at.strftime("%A, %B %-d at %-I:%M %p")
+
+
+def _booking_details(b: "BookingOut") -> str:
+    rows = [("When", _when(b)), ("Service", b.service_name)]
+    if b.staff_name:
+        rows.append(("With", b.staff_name))
+    if b.party_size > 1:
+        rows.append(("People", str(b.party_size)))
+    rows.append(("Price", _money(b.price_cents) + (" (pay at your visit)" if b.price_cents else "")))
+    cells = "".join(
+        f'<tr><td style="padding:4px 12px 4px 0;color:#64748b">{escape(k)}</td><td style="padding:4px 0;font-weight:600">{escape(v)}</td></tr>'
+        for k, v in rows
+    )
+    return f'<table style="font-size:14px;border-collapse:collapse">{cells}</table>'
+
+
+def booking_email(store: str, url: str, b: "BookingOut", kind: str) -> Email:
+    """To the customer: their booking is confirmed, or was cancelled."""
+    if kind == "confirmed":
+        heading, line = "You're booked!", f"See you {_when(b)}."
+    else:
+        heading, line = "Your booking was cancelled", "If you'd like another time, you can book again anytime."
+    body = f'<p style="margin:0 0 16px;color:#475569">{escape(line)}</p>{_booking_details(b)}'
+    return Email(
+        to=[b.email],
+        subject=f"{heading} {b.service_name}, {_when(b)} – {store}",
+        html=_layout(store, heading, body, f"{url}/book", "Book again" if kind != "confirmed" else f"Visit {store}"),
+        text=f"{heading}\n{b.service_name}, {_when(b)}\n{url}",
+        kind=f"booking_{kind}",
+        business=store,
+    )
+
+
+def new_booking_alert(store: str, b: "BookingOut", to: list[str]) -> Email:
+    body = f'<p style="margin:0 0 16px;color:#475569">{escape(b.name)} ({escape(b.email)}) booked:</p>{_booking_details(b)}'
+    return Email(
+        to=to,
+        subject=f"New booking: {b.service_name}, {_when(b)}",
+        html=_layout(store, "New booking", body, f"{get_settings().dashboard_url}/dashboard", "Open schedule"),
+        text=f"New booking from {b.name}: {b.service_name}, {_when(b)}",
+        kind="new_booking",
+        business=store,
+    )
+
+
+def booking_cancelled_alert(store: str, b: "BookingOut", to: list[str]) -> Email:
+    body = f'<p style="margin:0 0 16px;color:#475569">{escape(b.name)} cancelled:</p>{_booking_details(b)}'
+    return Email(
+        to=to,
+        subject=f"Booking cancelled: {b.service_name}, {_when(b)}",
+        html=_layout(store, "Booking cancelled", body, f"{get_settings().dashboard_url}/dashboard", "Open schedule"),
+        text=f"{b.name} cancelled {b.service_name}, {_when(b)}",
+        kind="booking_cancelled_alert",
         business=store,
     )

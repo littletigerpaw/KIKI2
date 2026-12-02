@@ -1,0 +1,54 @@
+"use client";
+
+import { useState } from "react";
+import { useBusiness } from "@/components/business-context";
+import { HoursEditor } from "@/components/bookings/hours-editor";
+import { Schedule } from "@/components/bookings/schedule";
+import { Services } from "@/components/bookings/services";
+import { Loading } from "@/components/ui";
+import { useApi } from "@/lib/use-api";
+import type { BookingSettings } from "@/components/bookings/types";
+
+export default function BookingsPage() {
+  const { business } = useBusiness();
+  const manager = business.role !== "staff";
+  const [view, setView] = useState<"schedule" | "services" | "hours">("schedule");
+  const { data: settings, setData } = useApi<BookingSettings>(`/businesses/${business.id}/booking-settings`);
+
+  if (!settings) return <Loading />;
+  const noHours = settings.hours.length === 0;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex gap-1 rounded-lg bg-slate-200/70 p-1 text-sm font-semibold sm:w-fit">
+        {(
+          [
+            ["schedule", "Schedule"],
+            ["services", "Services"],
+            ["hours", "Hours & rules"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            onClick={() => setView(value)}
+            className={`flex-1 rounded-md px-4 py-1.5 sm:flex-none ${view === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {noHours && view !== "hours" && (
+        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
+          Customers can&apos;t book yet: set your opening hours under{" "}
+          <button onClick={() => setView("hours")} className="font-semibold underline">
+            Hours &amp; rules
+          </button>
+          .
+        </p>
+      )}
+      {view === "schedule" && <Schedule businessId={business.id} timeZone={settings.timezone} />}
+      {view === "services" && <Services businessId={business.id} manager={manager} />}
+      {view === "hours" && <HoursEditor businessId={business.id} settings={settings} manager={manager} onSaved={setData} />}
+    </div>
+  );
+}

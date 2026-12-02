@@ -1,0 +1,289 @@
+"""Bookings, from the dashboard: services, opening hours, closed days and the schedule.
+
+Owners and admins set up services and hours. Everyone on the team sees the schedule and can
+mark bookings done, no-show or cancelled.
+"""
+
+import uuid
+from datetime import date, datetime, time, timedelta
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app import emails
+from app.auth import CurrentUser, require_member
+from app.db import get_session
+from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
+
+router = APIRouter(prefix="/businesses/{business_id}", tags=["bookings"])
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+# ---------- Shapes ----------
+
+class ServiceIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    duration_minutes: int = Field(ge=5, le=1440)
+    buffer_minutes: int = Field(default=0, ge=0, le=240, description="Cleanup or travel time after")
+    price_cents: int = Field(ge=0, le=100_000_000)
+    capacity: int = Field(default=1, ge=1, le=500, description="1 = an appointment; more = a tour or class")
+    staff_ids: list[uuid.UUID] | None = Field(default=None, description="Who can do it; empty = anyone (the business)")
+    active: bool = True
+
+    @field_validator("staff_ids")
+    @classmethod
+    def _empty_is_none(cls, v: list[uuid.UUID] | None) -> list[uuid.UUID] | None:
+        return list(dict.fromkeys(v)) or None if v else None
+
+
+class ServiceOut(ServiceIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+
+
+class HoursIn(BaseModel):
+    weekday: int = Field(ge=0, le=6, description="0 = Monday")
+    opens: time
+    closes: time
+
+    @model_validator(mode="after")
+    def _order(self) -> "HoursIn":
+        if self.closes <= self.opens:
+            raise ValueError("Closing time must be after opening time")
+        return self
+
+
+class ClosureIn(BaseModel):
+    day: date
+    reason: str | None = Field(default=None, max_length=120)
+
+
+class BookingSettings(BaseModel):
+    timezone: str = Field(max_length=64)
+    slot_minutes: int = Field(ge=5, le=240, description="How often a booking can start")
+    min_notice_minutes: int = Field(ge=0, le=20160, description="How soon before a booking it can be made")
+    max_days_ahead: int = Field(ge=1, le=365)
+    hours: list[HoursIn] = Field(max_length=50)
+    closures: list[ClosureIn] = Field(default=[], max_length=200)
+
+    @field_validator("timezone")
+    @classmethod
+    def _zone(cls, v: str) -> str:
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("Unknown time zone") from None
+        return v
+
+    @model_validator(mode="after")
+    def _no_overlaps(self) -> "BookingSettings":
+        for day in range(7):
+            periods = sorted((h.opens, h.closes) for h in self.hours if h.weekday == day)
+            if any(a[1] > b[0] for a, b in zip(periods, periods[1:], strict=False)):
+                raise ValueError("Opening hours on the same day overlap")
+        return self
+
+
+class BookingOut(BaseModel):
+    id: uuid.UUID
+    service_id: uuid.UUID | None
+    service_name: str
+    staff_user_id: uuid.UUID | None
+    staff_name: str | None
+    customer_id: uuid.UUID | None
+    name: str
+    email: str
+    phone: str | None
+    notes: str | None
+    party_size: int
+    starts_at: datetime
+    ends_at: datetime
+    price_cents: int
+    status: str
+    created_at: datetime
+
+
+class BookingStatusUpdate(BaseModel):
+    status: Literal["confirmed", "completed", "no_show", "cancelled"]
+
+
+# ---------- Helpers ----------
+
+def booking_out(session: Session, bookings: list[Booking], tz: str, full_names: bool = True) -> list[BookingOut]:
+    ids = {b.staff_user_id for b in bookings if b.staff_user_id}
+    users = {u.id: u for u in session.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
+    def staff(uid: uuid.UUID | None) -> str | None:
+        user = users.get(uid) if uid else None
+        if user is None:
+            return None
+        name = user.display_name or ("" if not full_names else user.email)
+        return name if full_names else (name.split(" ")[0] or "Team member")
+
+    zone = ZoneInfo(tz)
+    return [
+        BookingOut(
+            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at")},
+            staff_name=staff(b.staff_user_id),
+            starts_at=b.starts_at.astimezone(zone),
+            ends_at=b.ends_at.astimezone(zone),
+        )
+        for b in bookings
+    ]
+
+
+def _business(session: Session, business_id: uuid.UUID) -> Business:
+    business = session.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    return business
+
+
+def _check_staff(session: Session, business_id: uuid.UUID, staff_ids: list[uuid.UUID] | None) -> None:
+    if not staff_ids:
+        return
+    members = set(session.scalars(select(Membership.user_id).where(Membership.business_id == business_id)))
+    if not set(staff_ids) <= members:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick team members who are on this team")
+
+
+def _service(session: Session, business_id: uuid.UUID, service_id: uuid.UUID) -> Service:
+    service = session.scalar(select(Service).where(Service.id == service_id, Service.business_id == business_id))
+    if service is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Service not found")
+    return service
+
+
+# ---------- Services ----------
+
+@router.get("/services", response_model=list[ServiceOut])
+def list_services(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[Service]:
+    require_member(session, user, business_id)
+    return list(session.scalars(select(Service).where(Service.business_id == business_id).order_by(Service.created_at)))
+
+
+@router.post("/services", status_code=status.HTTP_201_CREATED, response_model=ServiceOut)
+def create_service(business_id: uuid.UUID, data: ServiceIn, user: CurrentUser, session: SessionDep) -> Service:
+    require_member(session, user, business_id, minimum_role="admin")
+    _check_staff(session, business_id, data.staff_ids)
+    service = Service(business_id=business_id, **data.model_dump())
+    session.add(service)
+    session.commit()
+    return service
+
+
+@router.put("/services/{service_id}", response_model=ServiceOut)
+def update_service(business_id: uuid.UUID, service_id: uuid.UUID, data: ServiceIn, user: CurrentUser, session: SessionDep) -> Service:
+    """Changes apply to new bookings; existing bookings keep their time and price."""
+    require_member(session, user, business_id, minimum_role="admin")
+    _check_staff(session, business_id, data.staff_ids)
+    service = _service(session, business_id, service_id)
+    for key, value in data.model_dump().items():
+        setattr(service, key, value)
+    session.commit()
+    return service
+
+
+@router.delete("/services/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_service(business_id: uuid.UUID, service_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> None:
+    """Existing bookings stay on the schedule (they keep the service's name)."""
+    require_member(session, user, business_id, minimum_role="admin")
+    session.delete(_service(session, business_id, service_id))
+    session.commit()
+
+
+# ---------- Hours and rules ----------
+
+@router.get("/booking-settings", response_model=BookingSettings)
+def get_settings(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> BookingSettings:
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    today = datetime.now(ZoneInfo(business.timezone)).date()
+    hours = session.scalars(
+        select(OpeningHours).where(OpeningHours.business_id == business_id).order_by(OpeningHours.weekday, OpeningHours.opens)
+    )
+    closures = session.scalars(
+        select(Closure).where(Closure.business_id == business_id, Closure.day >= today).order_by(Closure.day)
+    )
+    return BookingSettings(
+        timezone=business.timezone,
+        slot_minutes=business.slot_minutes,
+        min_notice_minutes=business.min_notice_minutes,
+        max_days_ahead=business.max_days_ahead,
+        hours=[HoursIn(weekday=h.weekday, opens=h.opens, closes=h.closes) for h in hours],
+        closures=[ClosureIn(day=c.day, reason=c.reason) for c in closures],
+    )
+
+
+@router.put("/booking-settings", response_model=BookingSettings)
+def save_settings(business_id: uuid.UUID, data: BookingSettings, user: CurrentUser, session: SessionDep) -> BookingSettings:
+    """Replaces the opening hours and upcoming closed days. Existing bookings are kept."""
+    require_member(session, user, business_id, minimum_role="admin")
+    business = _business(session, business_id)
+    business.timezone, business.slot_minutes = data.timezone, data.slot_minutes
+    business.min_notice_minutes, business.max_days_ahead = data.min_notice_minutes, data.max_days_ahead
+    session.execute(delete(OpeningHours).where(OpeningHours.business_id == business_id))
+    session.add_all(OpeningHours(business_id=business_id, **h.model_dump()) for h in data.hours)
+    today = datetime.now(ZoneInfo(data.timezone)).date()
+    session.execute(delete(Closure).where(Closure.business_id == business_id, Closure.day >= today))
+    for c in {c.day: c for c in data.closures if c.day >= today}.values():
+        session.add(Closure(business_id=business_id, day=c.day, reason=c.reason))
+    session.commit()
+    return get_settings(business_id, user, session)
+
+
+# ---------- The schedule ----------
+
+@router.get("/bookings", response_model=list[BookingOut])
+def schedule(
+    business_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    start: Annotated[date, Query(description="First day, in the business's time zone")],
+    days: Annotated[int, Query(ge=1, le=62)] = 1,
+) -> list[BookingOut]:
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    tz = ZoneInfo(business.timezone)
+    since = datetime.combine(start, time.min, tzinfo=tz)
+    bookings = list(
+        session.scalars(
+            select(Booking)
+            .where(Booking.business_id == business_id, Booking.starts_at >= since, Booking.starts_at < since + timedelta(days=days))
+            .order_by(Booking.starts_at)
+        )
+    )
+    return booking_out(session, bookings, business.timezone)
+
+
+@router.patch("/bookings/{booking_id}", response_model=BookingOut)
+def set_booking_status(
+    business_id: uuid.UUID,
+    booking_id: uuid.UUID,
+    data: BookingStatusUpdate,
+    user: CurrentUser,
+    session: SessionDep,
+    background: BackgroundTasks,
+) -> BookingOut:
+    """Mark a booking done or no-show, or cancel it (the customer is emailed)."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    booking = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business_id))
+    if booking is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    was = booking.status
+    if was == "cancelled" and data.status != "cancelled":
+        # Its time may have been booked by someone else since; book again instead.
+        raise HTTPException(status.HTTP_409_CONFLICT, "A cancelled booking can't be restored. Please book a new time.")
+    booking.status = data.status
+    session.commit()
+    out = booking_out(session, [booking], business.timezone)[0]
+    if data.status == "cancelled" and was != "cancelled":
+        background.add_task(emails.deliver, emails.booking_email(business.name, emails.store_url(session, business), out, "cancelled"))
+    return out

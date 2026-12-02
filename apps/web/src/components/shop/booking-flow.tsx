@@ -1,0 +1,303 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ErrorNote, Loading, inputClass } from "@/components/ui";
+import { money } from "@/lib/money";
+import { useCustomerEmail } from "@/lib/session";
+import { shopApi } from "@/lib/shop-api";
+import type { Booking, Customer, PublicService, Slot } from "@/lib/types";
+import { calendarDay, dayIn, duration, timeIn } from "@/lib/when";
+
+const DAYS_SHOWN = 14;
+
+export function BookingFlow({ service, host, base, storeName }: { service: PublicService; host: string; base: string; storeName: string }) {
+  const customer = useCustomerEmail(host);
+  const group = service.capacity > 1;
+  const [days, setDays] = useState<string[]>();
+  const [timeZone, setTimeZone] = useState<string>();
+  const [page, setPage] = useState(0);
+  const [day, setDay] = useState<string>();
+  const [slots, setSlots] = useState<Slot[]>();
+  const [staff, setStaff] = useState<string>("anyone");
+  const [slot, setSlot] = useState<Slot>();
+  const [party, setParty] = useState(1);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [booked, setBooked] = useState<Booking>();
+
+  useEffect(() => {
+    shopApi<{ timezone: string; days: string[] }>(host, `/services/${service.id}/days`).then(
+      (r) => {
+        setTimeZone(r.timezone);
+        setDays(r.days);
+        setDay(r.days[0]);
+      },
+      (e: Error) => setError(e.message),
+    );
+  }, [host, service.id]);
+
+  useEffect(() => {
+    if (!day) return;
+    let cancelled = false;
+    shopApi<{ slots: Slot[] }>(host, `/services/${service.id}/availability?date=${day}`).then(
+      (r) => !cancelled && setSlots(r.slots),
+      (e: Error) => !cancelled && setError(e.message),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [host, service.id, day]);
+
+  // Signed-in customers: fill in their details.
+  useEffect(() => {
+    if (!customer) return;
+    shopApi<Customer>(host, "/account", { customer }).then(
+      (c) => {
+        setName((n) => n || c.display_name);
+        setEmail((e) => e || c.email);
+      },
+      () => {},
+    );
+  }, [customer, host]);
+
+  const shown = useMemo(
+    () => (slots ?? []).filter((s) => staff === "anyone" || s.staff_ids.includes(staff)),
+    [slots, staff],
+  );
+
+  async function confirm(e: FormEvent) {
+    e.preventDefault();
+    if (!slot) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      setBooked(
+        await shopApi<Booking>(host, "/bookings", {
+          method: "POST",
+          customer,
+          body: JSON.stringify({
+            service_id: service.id,
+            start: slot.start,
+            staff_id: staff === "anyone" ? null : staff,
+            party_size: group ? party : 1,
+            name,
+            email,
+            phone: phone.trim() || null,
+            notes: notes.trim() || null,
+          }),
+        }),
+      );
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+      // Someone may have just taken that time: refresh the times.
+      setSlot(undefined);
+      if (day) shopApi<{ slots: Slot[] }>(host, `/services/${service.id}/availability?date=${day}`).then((r) => setSlots(r.slots), () => {});
+    }
+  }
+
+  if (booked && timeZone) {
+    return (
+      <div className="mx-auto max-w-lg px-6 py-16 text-center">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-700">✓</div>
+        <h1 className="mt-6 text-3xl font-bold text-slate-900">You&apos;re booked!</h1>
+        <p className="mt-2 text-slate-600">
+          {booked.service_name}
+          {booked.staff_name && ` with ${booked.staff_name}`}
+          <br />
+          <span className="font-semibold text-slate-900">
+            {dayIn(booked.starts_at, timeZone)} at {timeIn(booked.starts_at, timeZone)}
+          </span>
+        </p>
+        <p className="mt-4 text-sm text-slate-500">
+          A confirmation is on its way to {booked.email}.
+          {booked.price_cents > 0 && ` ${money(booked.price_cents)}, paid at your visit.`}
+        </p>
+        <div className="mt-8 flex justify-center gap-6 text-sm font-semibold">
+          <Link href={`${base}/book`} className="text-[var(--store)]">
+            Book something else
+          </Link>
+          {customer && (
+            <Link href={`${base}/account`} className="text-slate-600">
+              Your bookings
+            </Link>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const visibleDays = days?.slice(page * DAYS_SHOWN, (page + 1) * DAYS_SHOWN) ?? [];
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-10 px-6 py-12 md:grid-cols-[1fr_320px]">
+      <div className="space-y-8">
+        <div>
+          <Link href={`${base}/book`} className="text-sm text-slate-500 hover:text-slate-800">
+            ← All services
+          </Link>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900">{service.name}</h1>
+          <p className="mt-1 text-slate-500">
+            {duration(service.duration_minutes)} · {service.price_cents ? money(service.price_cents) : "Free"}
+            {group && " per person"}
+          </p>
+          {service.description && <p className="mt-3 text-slate-600">{service.description}</p>}
+        </div>
+
+        {service.staff.length > 1 && (
+          <section>
+            <h2 className="font-semibold text-slate-900">With</h2>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {[{ id: "anyone", name: "Anyone available" }, ...service.staff].map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={staff === p.id}
+                  onClick={() => {
+                    setStaff(p.id);
+                    setSlot(undefined);
+                  }}
+                  className={`rounded-lg px-3 py-2 text-sm font-medium ring-1 ${staff === p.id ? "bg-slate-900 text-white ring-slate-900" : "ring-slate-300 hover:ring-slate-500"}`}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section>
+          <h2 className="font-semibold text-slate-900">Day</h2>
+          {!days ? (
+            error ? <ErrorNote>{error}</ErrorNote> : <Loading />
+          ) : days.length === 0 ? (
+            <p className="mt-2 text-sm text-slate-500">No times are open right now. Please check back soon.</p>
+          ) : (
+            <div className="mt-2 flex items-center gap-2">
+              <button type="button" aria-label="Earlier days" disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-lg px-2 py-6 text-slate-500 ring-1 ring-slate-200 disabled:opacity-30">
+                ‹
+              </button>
+              <div className="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-7">
+                {visibleDays.map((d) => {
+                  const [weekday, ...rest] = calendarDay(d).split(" ");
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={day === d}
+                      onClick={() => {
+                        setDay(d);
+                        setSlot(undefined);
+                        setSlots(undefined);
+                      }}
+                      className={`rounded-lg px-2 py-2 text-center text-sm ring-1 ${day === d ? "bg-[var(--store)] text-white ring-transparent" : "ring-slate-200 hover:ring-slate-400"}`}
+                    >
+                      <span className="block text-xs opacity-80">{weekday.replace(",", "")}</span>
+                      <span className="block font-semibold">{rest.join(" ")}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button type="button" aria-label="Later days" disabled={(page + 1) * DAYS_SHOWN >= days.length} onClick={() => setPage(page + 1)} className="rounded-lg px-2 py-6 text-slate-500 ring-1 ring-slate-200 disabled:opacity-30">
+                ›
+              </button>
+            </div>
+          )}
+        </section>
+
+        {day && timeZone && (
+          <section>
+            <h2 className="font-semibold text-slate-900">Time</h2>
+            {!slots ? (
+              <Loading />
+            ) : shown.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-500">No free times this day{staff !== "anyone" && " with this person"}. Try another day.</p>
+            ) : (
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {shown.map((s) => (
+                  <button
+                    key={s.start}
+                    type="button"
+                    aria-pressed={slot?.start === s.start}
+                    onClick={() => setSlot(s)}
+                    className={`rounded-lg px-2 py-2.5 text-sm font-medium ring-1 ${slot?.start === s.start ? "bg-slate-900 text-white ring-slate-900" : "ring-slate-300 hover:ring-slate-500"}`}
+                  >
+                    {timeIn(s.start, timeZone)}
+                    {s.seats_left !== null && <span className="block text-xs font-normal opacity-70">{s.seats_left} left</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-xs text-slate-400">Times are in the business&apos;s time zone ({timeZone.replace("_", " ")}).</p>
+          </section>
+        )}
+      </div>
+
+      <aside className="h-fit rounded-xl bg-slate-50 p-6">
+        {!slot || !timeZone ? (
+          <p className="text-sm text-slate-500">Pick a day and time to continue.</p>
+        ) : (
+          <form onSubmit={confirm} className="space-y-4">
+            <div>
+              <p className="text-sm text-slate-500">{storeName}</p>
+              <p className="font-semibold text-slate-900">{service.name}</p>
+              <p className="text-sm text-slate-700">
+                {dayIn(slot.start, timeZone)} at {timeIn(slot.start, timeZone)}
+              </p>
+            </div>
+            {group && (
+              <label className="block text-sm font-medium text-slate-700">
+                People
+                <input
+                  type="number"
+                  min={1}
+                  max={slot.seats_left ?? 1}
+                  value={party}
+                  onChange={(e) => setParty(Math.max(1, Math.min(Number(e.target.value) || 1, slot.seats_left ?? 1)))}
+                  className={`mt-1 ${inputClass}`}
+                />
+              </label>
+            )}
+            <label className="block text-sm font-medium text-slate-700">
+              Name
+              <input required maxLength={120} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={`mt-1 ${inputClass}`} />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Email
+              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${inputClass}`} />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Phone (optional)
+              <input type="tel" autoComplete="tel" pattern="[0-9+()\-. ]{5,40}" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${inputClass}`} />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Anything we should know? (optional)
+              <textarea rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={`mt-1 ${inputClass}`} />
+            </label>
+            <div className="flex justify-between border-t border-slate-200 pt-3 text-sm font-semibold">
+              <span>Total{service.price_cents > 0 && " (pay at your visit)"}</span>
+              <span>{service.price_cents ? money(service.price_cents * (group ? party : 1)) : "Free"}</span>
+            </div>
+            <ErrorNote>{error}</ErrorNote>
+            <button type="submit" disabled={busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
+              {busy ? "Booking…" : "Confirm booking"}
+            </button>
+            {!customer && (
+              <p className="text-xs text-slate-500">
+                <Link href={`${base}/account`} className="font-semibold text-[var(--store)]">
+                  Sign in
+                </Link>{" "}
+                to see and manage your bookings later.
+              </p>
+            )}
+          </form>
+        )}
+      </aside>
+    </div>
+  );
+}

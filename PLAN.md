@@ -49,9 +49,16 @@ modules that each business switches on.
    simple store settings (name, color, homepage text), product options (size, color) with
    stock per combination, photo uploads, order emails (local test inbox), dashboard home
    (today's sales, 7-day chart, low stock, newest customers). Payments run in test mode.
+   Also: package tracking, a time clock with timesheets for payroll, and marketing
+   (product feeds for Meta/Google/TikTok/Pinterest, ad pixels with cookie consent,
+   campaign links with results).
    *Still to do here:* Stripe Connect (needs a Stripe account), a real email service,
-   cloud storage for photos.
-4. **Bookings & reservations**: services, availability, time slots, paid bookings.
+   cloud storage for photos, running Meta ads from KIKI (needs Meta app approval).
+4. ✅ **Bookings & appointments**: services (appointments with chosen team members, or
+   tours/classes with seats), opening hours, closed days, booking rules, free times in the
+   business's time zone, no double-booking, booking page on the store, bookings in customer
+   accounts with cancel, the team's schedule, emails.
+   *Still to do here:* paying online when booking (with Stripe), reminders by email/SMS.
 5. **Restaurants & listings**: menus and ordering; property listings.
 6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
 7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).

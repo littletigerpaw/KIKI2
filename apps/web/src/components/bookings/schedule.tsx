@@ -1,0 +1,142 @@
+"use client";
+
+import { useState } from "react";
+import { ErrorNote, Loading } from "@/components/ui";
+import { api } from "@/lib/api";
+import { money } from "@/lib/money";
+import type { Booking } from "@/lib/types";
+import { useApi } from "@/lib/use-api";
+import { calendarDay, timeIn } from "@/lib/when";
+
+const STATUS: Record<Booking["status"], [string, string]> = {
+  confirmed: ["Booked", "bg-blue-50 text-blue-700"],
+  completed: ["Done", "bg-green-50 text-green-700"],
+  no_show: ["No-show", "bg-amber-50 text-amber-700"],
+  cancelled: ["Cancelled", "bg-slate-100 text-slate-500"],
+};
+
+/** "Today" in the business's time zone, as YYYY-MM-DD. */
+const todayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+const addDays = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+export function Schedule({ businessId, timeZone }: { businessId: string; timeZone: string }) {
+  const [day, setDay] = useState(() => todayIn(timeZone));
+  const { data: bookings, error, setData } = useApi<Booking[]>(`/businesses/${businessId}/bookings?start=${day}`);
+  const [actionError, setActionError] = useState<string>();
+  const today = todayIn(timeZone);
+
+  async function setStatus(b: Booking, status: Booking["status"]) {
+    if (status === "cancelled" && !confirm(`Cancel ${b.name}'s ${b.service_name}? They'll get an email.`)) return;
+    setActionError(undefined);
+    try {
+      const updated = await api<Booking>(`/businesses/${businessId}/bookings/${b.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      setData(bookings!.map((x) => (x.id === b.id ? updated : x)));
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
+
+  const active = (bookings ?? []).filter((b) => b.status !== "cancelled");
+
+  return (
+    <section className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
+        <button onClick={() => setDay(addDays(day, -1))} aria-label="Previous day" className="rounded-lg px-2.5 py-1 ring-1 ring-slate-200 hover:bg-slate-50">
+          ‹
+        </button>
+        <button onClick={() => setDay(addDays(day, 1))} aria-label="Next day" className="rounded-lg px-2.5 py-1 ring-1 ring-slate-200 hover:bg-slate-50">
+          ›
+        </button>
+        <h2 className="font-semibold text-slate-900">{calendarDay(day, "long")}</h2>
+        {day !== today && (
+          <button onClick={() => setDay(today)} className="text-sm font-medium text-indigo-600">
+            Today
+          </button>
+        )}
+        <input type="date" aria-label="Go to day" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="ml-auto rounded-lg border-0 px-2 py-1 text-sm ring-1 ring-slate-300" />
+        {bookings && (
+          <span className="w-full text-sm text-slate-500 sm:w-auto">
+            {active.length} {active.length === 1 ? "booking" : "bookings"}
+          </span>
+        )}
+      </div>
+      {actionError && (
+        <div className="px-5 pt-4">
+          <ErrorNote>{actionError}</ErrorNote>
+        </div>
+      )}
+      {error ? (
+        <div className="p-5">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      ) : !bookings ? (
+        <Loading />
+      ) : bookings.length === 0 ? (
+        <p className="px-5 py-16 text-center text-sm text-slate-500">Nothing booked this day.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {bookings.map((b) => {
+            const [label, look] = STATUS[b.status];
+            return (
+              <li key={b.id} className={`flex flex-wrap gap-4 px-5 py-4 ${b.status === "cancelled" ? "opacity-60" : ""}`}>
+                <div className="w-20 shrink-0">
+                  <p className="font-semibold text-slate-900 tabular-nums">{timeIn(b.starts_at, timeZone)}</p>
+                  <p className="text-xs text-slate-500 tabular-nums">to {timeIn(b.ends_at, timeZone)}</p>
+                </div>
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-semibold text-slate-900">
+                    {b.service_name}
+                    {b.party_size > 1 && <span className="font-normal text-slate-500"> · {b.party_size} people</span>}
+                  </p>
+                  <p className="text-slate-700">
+                    {b.name} · <a href={`mailto:${b.email}`} className="text-indigo-600">{b.email}</a>
+                    {b.phone && (
+                      <>
+                        {" "}
+                        · <a href={`tel:${b.phone}`} className="text-indigo-600">{b.phone}</a>
+                      </>
+                    )}
+                  </p>
+                  <p className="text-slate-500">
+                    {b.staff_name ? `With ${b.staff_name}` : "Any team member"}
+                    {b.price_cents > 0 && ` · ${money(b.price_cents)} at visit`}
+                  </p>
+                  {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
+                </div>
+                <div className="flex flex-col items-end gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${look}`}>{label}</span>
+                  {b.status !== "cancelled" && (
+                    <div className="flex gap-3 text-sm font-medium">
+                      {b.status !== "completed" && (
+                        <button onClick={() => setStatus(b, "completed")} className="text-green-700 hover:text-green-900">
+                          Done
+                        </button>
+                      )}
+                      {b.status !== "no_show" && (
+                        <button onClick={() => setStatus(b, "no_show")} className="text-amber-700 hover:text-amber-900">
+                          No-show
+                        </button>
+                      )}
+                      {b.status !== "confirmed" && (
+                        <button onClick={() => setStatus(b, "confirmed")} className="text-slate-500 hover:text-slate-800">
+                          Undo
+                        </button>
+                      )}
+                      <button onClick={() => setStatus(b, "cancelled")} className="text-slate-400 hover:text-red-600">
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

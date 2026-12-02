@@ -47,13 +47,12 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
     site = session.scalar(select(Site).where(Site.business_id == business.id).order_by(Site.name).limit(1))
     design = (site.published_design or site.design) if site else {}
     color = (design.get("theme") or {}).get("primaryColor")
-    sells_online = bool(
-        session.scalar(
-            select(BusinessModule.enabled).where(
-                BusinessModule.business_id == business.id, BusinessModule.module == "products"
-            )
+    modules = set(
+        session.scalars(
+            select(BusinessModule.module).where(BusinessModule.business_id == business.id, BusinessModule.enabled)
         )
     )
+    sells_online = "products" in modules
     return PublicBusiness(
         id=business.id,
         name=business.name,
@@ -61,6 +60,8 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         hostname=hostname,
         primary_color=color if isinstance(color, str) else DEFAULT_COLOR,
         sells_online=sells_online,
+        takes_bookings="bookings" in modules,
+        timezone=business.timezone,
         meta_pixel_id=business.meta_pixel_id,
         google_tag_id=business.google_tag_id,
         tiktok_pixel_id=business.tiktok_pixel_id,

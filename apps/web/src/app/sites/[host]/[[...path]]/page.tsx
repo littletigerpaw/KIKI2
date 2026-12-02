@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { SiteRenderer } from "@/components/site-renderer";
 import { ProductGrid } from "@/components/shop/product-grid";
+import { ServiceList } from "@/components/shop/service-list";
 import { StoreShell, storeTitle } from "@/components/store-shell";
 import { API_URL } from "@/lib/config";
-import { loadProducts } from "@/lib/store";
+import { loadProducts, loadServices } from "@/lib/store";
 import type { PublicSite } from "@/lib/types";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
@@ -28,9 +29,10 @@ async function Storefront({ params }: Props) {
   return (
     <StoreShell hostParam={hostParam}>
       {async ({ business, host, base }) => {
-        const [site, products] = await Promise.all([
+        const [site, products, services] = await Promise.all([
           loadSite(host),
           isHome && business.sells_online ? loadProducts(host) : null,
+          isHome && business.takes_bookings ? loadServices(host) : null,
         ]);
         return (
           <>
@@ -41,6 +43,17 @@ async function Storefront({ params }: Props) {
                 <h1 className="text-3xl font-bold text-slate-900">{business.name}</h1>
                 <p className="text-slate-500">Our website is coming soon.</p>
               </div>
+            )}
+            {services && services.length > 0 && (
+              <section className="mx-auto max-w-6xl px-6 pb-20">
+                <div className="mb-6 flex items-baseline justify-between">
+                  <h2 className="text-2xl font-bold text-slate-900">Book an appointment</h2>
+                  <Link href={`${base}/book`} className="text-sm font-semibold text-[var(--store)]">
+                    All services →
+                  </Link>
+                </div>
+                <ServiceList services={services.slice(0, 4)} base={base} />
+              </section>
             )}
             {products && products.length > 0 && (
               <section className="mx-auto max-w-6xl px-6 pb-20">

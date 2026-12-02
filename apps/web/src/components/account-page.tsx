@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { MyBookings } from "@/components/shop/my-bookings";
 import { OrderTracker } from "@/components/shop/order-tracker";
 import type { StoreContext } from "@/components/store-shell";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
@@ -42,6 +43,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
           </div>
         ))}
       </dl>
+      {business.takes_bookings && <MyBookings host={host} base={base} email={email} timeZone={business.timezone} />}
       {business.sells_online && (
         <section className="mt-10">
           <h2 className="text-lg font-semibold text-slate-900">Your orders</h2>

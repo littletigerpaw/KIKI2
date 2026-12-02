@@ -99,6 +99,8 @@ export interface PublicBusiness {
   hostname: string;
   primary_color: string;
   sells_online: boolean;
+  takes_bookings: boolean;
+  timezone: string;
   meta_pixel_id: string | null;
   google_tag_id: string | null;
   tiktok_pixel_id: string | null;
@@ -263,4 +265,39 @@ export interface Timesheet {
   end: string;
   people: PersonHours[];
   entries: TimeEntry[];
+}
+
+export interface PublicService {
+  id: string;
+  name: string;
+  description: string;
+  duration_minutes: number;
+  price_cents: number;
+  capacity: number; // 1 = appointment, more = group (tour, class)
+  staff: { id: string; name: string }[];
+}
+
+export interface Slot {
+  start: string; // ISO time in the business's time zone
+  staff_ids: string[];
+  seats_left: number | null;
+}
+
+export interface Booking {
+  id: string;
+  service_id: string | null;
+  service_name: string;
+  staff_user_id: string | null;
+  staff_name: string | null;
+  customer_id: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  notes: string | null;
+  party_size: number;
+  starts_at: string;
+  ends_at: string;
+  price_cents: number;
+  status: "confirmed" | "completed" | "no_show" | "cancelled";
+  created_at: string;
 }

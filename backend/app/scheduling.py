@@ -1,0 +1,174 @@
+"""Which times can be booked, and booking them without double-booking.
+
+Times are worked out in the business's own time zone. A service is either:
+- an appointment (capacity 1): it needs one of the service's team members (or, if none are
+  chosen, the business as a whole) to be free for the length of the service plus cleanup time;
+- a group (capacity > 1, a tour or class): it has seats, and bookings share a start time.
+
+Creating a booking takes a lock for that business, so two people can't book the same time.
+"""
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi import HTTPException, status
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
+
+
+@dataclass
+class Slot:
+    start: datetime  # in the business's time zone
+    staff: list[uuid.UUID] = field(default_factory=list)  # free team members (appointments with staff)
+    seats_left: int | None = None  # groups only
+
+
+def zone(business: Business) -> ZoneInfo:
+    return ZoneInfo(business.timezone)
+
+
+def bookable_staff(session: Session, business_id: uuid.UUID, service: Service) -> list[uuid.UUID | None]:
+    """Who can take this appointment: chosen team members still on the team, or the business itself."""
+    if not service.staff_ids:
+        return [None]
+    members = set(session.scalars(select(Membership.user_id).where(Membership.business_id == business_id)))
+    return [s for s in service.staff_ids if s in members] or [None]
+
+
+def staff_names(session: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """First names only: shoppers never see team members' emails."""
+    names = {}
+    for user in session.scalars(select(User).where(User.id.in_(ids))) if ids else []:
+        names[user.id] = (user.display_name or "").split(" ")[0] or "Team member"
+    return names
+
+
+def day_slots(session: Session, business: Business, service: Service, day: date, now: datetime | None = None) -> list[Slot]:
+    tz = zone(business)
+    now = now or datetime.now(UTC)
+    today = now.astimezone(tz).date()
+    if day < today or day > today + timedelta(days=business.max_days_ahead):
+        return []
+    if session.get(Closure, (business.id, day)):
+        return []
+    hours = list(
+        session.scalars(
+            select(OpeningHours)
+            .where(OpeningHours.business_id == business.id, OpeningHours.weekday == day.weekday())
+            .order_by(OpeningHours.opens)
+        )
+    )
+    earliest = now + timedelta(minutes=business.min_notice_minutes)
+    length = timedelta(minutes=service.duration_minutes)
+    blocked_for = length + timedelta(minutes=service.buffer_minutes)
+    step = timedelta(minutes=business.slot_minutes)
+
+    starts: list[datetime] = []
+    for period in hours:
+        t = datetime.combine(day, period.opens, tzinfo=tz)
+        closes = datetime.combine(day, period.closes, tzinfo=tz)
+        while t + length <= closes:
+            if t >= earliest:
+                starts.append(t)
+            t = (t.astimezone(UTC) + step).astimezone(tz)  # step in real time, safe across clock changes
+    if not starts:
+        return []
+
+    window_start, window_end = starts[0] - timedelta(days=1), starts[-1] + blocked_for
+    booked = list(
+        session.scalars(
+            select(Booking).where(
+                Booking.business_id == business.id,
+                Booking.status == "confirmed",
+                Booking.starts_at < window_end,
+                Booking.blocked_until > window_start,
+            )
+        )
+    )
+
+    if service.capacity > 1:
+        slots = []
+        for start in starts:
+            taken = sum(b.party_size for b in booked if b.service_id == service.id and b.starts_at == start)
+            if taken < service.capacity:
+                slots.append(Slot(start=start, seats_left=service.capacity - taken))
+        return slots
+
+    # Appointments: group bookings (tours, classes) don't take up a team member.
+    group_ids = set(session.scalars(select(Service.id).where(Service.business_id == business.id, Service.capacity > 1)))
+    blocking = [b for b in booked if b.service_id not in group_ids]
+    resources = bookable_staff(session, business.id, service)
+    slots = []
+    for start in starts:
+        end = start + blocked_for
+        free = [
+            r for r in resources
+            if not any(b.staff_user_id == r and b.starts_at < end and b.blocked_until > start for b in blocking)
+        ]
+        if free:
+            slots.append(Slot(start=start, staff=[r for r in free if r is not None]))
+    return slots
+
+
+def book(
+    session: Session,
+    business: Business,
+    service: Service,
+    start: datetime,
+    *,
+    staff_id: uuid.UUID | None,
+    party_size: int,
+    name: str,
+    email: str,
+    phone: str | None,
+    notes: str | None,
+    customer_id: uuid.UUID | None,
+) -> Booking:
+    """Books the time if it's still free. Raises 409 if someone just took it."""
+    # One booking at a time per business, so the check below can't race another booking.
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"bookings:{business.id}"})
+    local_start = start.astimezone(zone(business))
+    slot = next((s for s in day_slots(session, business, service, local_start.date()) if s.start == local_start), None)
+    if slot is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
+
+    chosen: uuid.UUID | None = None
+    if service.capacity > 1:
+        if party_size > (slot.seats_left or 0):
+            left = slot.seats_left or 0
+            raise HTTPException(status.HTTP_409_CONFLICT, f"Only {left} {'spot' if left == 1 else 'spots'} left at that time")
+    else:
+        if party_size != 1:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This service is for one person per booking")
+        if staff_id is not None:
+            if staff_id not in slot.staff:
+                raise HTTPException(status.HTTP_409_CONFLICT, "That team member isn't free then. Please pick another time.")
+            chosen = staff_id
+        elif slot.staff:
+            chosen = slot.staff[0]
+
+    length = timedelta(minutes=service.duration_minutes)
+    booking = Booking(
+        business_id=business.id,
+        service_id=service.id,
+        service_name=service.name,
+        staff_user_id=chosen,
+        customer_id=customer_id,
+        name=name.strip(),
+        email=email.lower(),
+        phone=phone,
+        notes=notes,
+        party_size=party_size,
+        starts_at=local_start,
+        ends_at=local_start + length,
+        blocked_until=local_start + length + timedelta(minutes=service.buffer_minutes),
+        price_cents=service.price_cents * party_size,
+        status="confirmed",
+    )
+    session.add(booking)
+    session.commit()
+    return booking

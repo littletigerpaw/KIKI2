@@ -5,10 +5,10 @@ row-level security (see the first migration).
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Time, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -55,6 +55,11 @@ class Business(Base):
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20))
     google_tag_id: Mapped[str | None] = mapped_column(String(20))
     tiktok_pixel_id: Mapped[str | None] = mapped_column(String(30))
+    # Bookings
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="America/Chicago")
+    slot_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)  # how often a booking can start
+    min_notice_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    max_days_ahead: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
     created_at: Mapped[datetime] = _created()
 
 
@@ -290,3 +295,67 @@ class MarketingVisit(Base):
     source: Mapped[str] = mapped_column(String(40), primary_key=True)
     campaign: Mapped[str] = mapped_column(String(60), primary_key=True)
     visits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class Service(Base):
+    """Something customers book: a haircut, a massage, a city tour, a yoga class."""
+
+    __tablename__ = "services"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    buffer_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    staff_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class OpeningHours(Base):
+    """One open period on one weekday (a day can have several, e.g. a lunch break)."""
+
+    __tablename__ = "opening_hours"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    weekday: Mapped[int] = mapped_column(Integer, nullable=False)  # 0 = Monday
+    opens: Mapped[time] = mapped_column(Time, nullable=False)
+    closes: Mapped[time] = mapped_column(Time, nullable=False)
+
+
+class Closure(Base):
+    """A day the business is closed (a holiday, time off)."""
+
+    __tablename__ = "closures"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    reason: Mapped[str | None] = mapped_column(String(120))
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    service_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("services.id", ondelete="SET NULL"))
+    service_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    staff_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("customers.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    party_size: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    blocked_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
+    created_at: Mapped[datetime] = _created()

@@ -22,10 +22,13 @@ def business_for_host(session: Session, host: str) -> tuple[Business, str]:
     return business, hostname
 
 
+NOT_ON = {"products": "This store doesn't sell online yet", "bookings": "This business doesn't take bookings online yet"}
+
+
 def require_module(session: Session, business: Business, module: str) -> None:
     """Store pages for a tool only work while the business has that tool switched on."""
     on = session.scalar(
         select(BusinessModule.enabled).where(BusinessModule.business_id == business.id, BusinessModule.module == module)
     )
     if not on:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This store doesn't sell online yet")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_ON.get(module, "This isn't available"))
