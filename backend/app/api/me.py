@@ -10,7 +10,7 @@ from app.auth import CurrentUser
 from app.catalog import INDUSTRIES, MODULES
 from app.db import get_session
 from app.models import Business, Domain, Membership
-from app.schemas import MeOut, MyBusiness
+from app.schemas import MeOut, MeUpdate, MyBusiness
 
 router = APIRouter(tags=["account"])
 
@@ -42,6 +42,14 @@ def me(user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> 
             for b, role in rows
         ],
     )
+
+
+@router.patch("/me", response_model=MeOut)
+def update_me(data: MeUpdate, user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> MeOut:
+    """Changes the signed-in user's own details (their name, shown in the dashboard)."""
+    user.display_name = data.display_name.strip()
+    session.commit()
+    return me(user, session)
 
 
 @router.get("/catalog", tags=["platform"])

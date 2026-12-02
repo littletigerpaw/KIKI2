@@ -41,6 +41,10 @@ class MeOut(BaseModel):
     businesses: list[MyBusiness]
 
 
+class MeUpdate(BaseModel):
+    display_name: str = Field(min_length=1, max_length=120)
+
+
 class ModuleState(BaseModel):
     module: Module
     label: str

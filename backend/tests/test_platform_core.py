@@ -169,3 +169,13 @@ def test_broken_or_huge_designs_are_rejected(client: TestClient) -> None:
     assert client.put(url, json={"design": broken}, headers=MAYA).status_code == 422
     huge = site["design"] | {"padding": "x" * 2_100_000}
     assert client.put(url, json={"design": huge}, headers=MAYA).status_code == 413
+
+
+def test_user_can_set_their_name(client: TestClient) -> None:
+    assert client.get("/me", headers=auth("ana@example.com")).json()["display_name"] is None
+    res = client.patch("/me", json={"display_name": "  Ana Lopez "}, headers=auth("ana@example.com"))
+    assert res.status_code == 200
+    assert res.json()["display_name"] == "Ana Lopez"
+    assert client.get("/me", headers=auth("ana@example.com")).json()["display_name"] == "Ana Lopez"
+    assert client.patch("/me", json={"display_name": ""}, headers=auth("ana@example.com")).status_code == 422
+    assert client.patch("/me", json={"display_name": "X"}).status_code == 401

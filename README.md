@@ -9,7 +9,7 @@ See [PLAN.md](PLAN.md) for the full plan and milestones.
 | Folder | What it is |
 | --- | --- |
 | `backend/` | Python FastAPI API and PostgreSQL migrations (the platform core) |
-| `apps/` | Next.js web app: merchant dashboard and storefronts (milestone 2) |
+| `apps/web/` | Next.js web app: merchant dashboard and storefronts |
 | `packages/` | KIKI Studio and shared code (milestone 3) |
 
 ## First-time setup (macOS)
@@ -31,6 +31,21 @@ uv run alembic upgrade head    # creates the tables and security rules
 | `uv run pytest` | Runs the tests (uses the separate kiki2_test database) |
 | `uv run alembic upgrade head` | Applies new database migrations |
 | `uv run alembic revision -m "what changed"` | Starts a new migration |
+
+## Web app (from `apps/web/`)
+
+Start the API first (above), then:
+
+```bash
+npm install
+npm run dev        # dashboard at http://localhost:3000
+```
+
+| Address | What you see |
+| --- | --- |
+| http://localhost:3000 | KIKI home page, sign in, dashboard |
+| http://`<slug>`.kiki.localhost:3000 | A business's published website |
+| http://localhost:3000/sites/`<slug>` | The same website, for browsers that can't open `*.localhost` |
 
 Local sign-in uses `Authorization: Bearer dev:you@example.com` until Firebase is connected.
 It is refused when `APP_ENV=production`.
