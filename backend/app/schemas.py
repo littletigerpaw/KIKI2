@@ -125,6 +125,8 @@ class PublicBusiness(BaseModel):
     primary_color: str
     sells_online: bool  # Products & checkout is switched on
     takes_bookings: bool = False  # Bookings is switched on
+    takes_orders: bool = False  # Menu & online ordering is switched on
+    takes_reservations: bool = False  # Table reservations is switched on
     timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
     meta_pixel_id: str | None = None

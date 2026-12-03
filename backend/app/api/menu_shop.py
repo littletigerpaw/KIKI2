@@ -1,0 +1,125 @@
+"""Restaurant ordering from the store: the menu, pricing the bag, ordering, following an order."""
+
+import secrets
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import emails
+from app.api.menu import FoodOrderOut, SectionOut, food_orders_out, menu_out
+from app.auth import CustomerEmail, MaybeCustomerEmail
+from app.db import get_session
+from app.hosts import business_for_host, require_module
+from app.models import Business, Customer, FoodOrder
+from app.restaurant import BagIn, BagQuote, FoodCheckout, later_times, open_now, place, price_bag
+
+router = APIRouter(prefix="/shop", tags=["restaurant (store)"])
+SessionDep = Annotated[Session, Depends(get_session)]
+HostQuery = Annotated[str, Query(max_length=253, description="The store's address the customer is on")]
+
+
+class OrderingInfo(BaseModel):
+    open_now: bool
+    paused: bool
+    pickup: bool
+    delivery: bool
+    delivery_fee_cents: int
+    delivery_min_cents: int
+    delivery_area: str | None
+    prep_minutes: int
+    timezone: str
+    later_times: list[datetime]
+
+
+class PublicMenu(BaseModel):
+    sections: list[SectionOut]
+    ordering: OrderingInfo
+
+
+class PlacedOrder(BaseModel):
+    order: FoodOrderOut
+    access_key: str  # for the order's status page (guests have no account)
+
+
+def _restaurant(session: Session, host: str) -> Business:
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "menu")
+    return business
+
+
+def _customer(session: Session, business: Business, email: str | None) -> Customer | None:
+    if email is None:
+        return None
+    return session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email))
+
+
+@router.get("/menu", response_model=PublicMenu)
+def menu(session: SessionDep, host: HostQuery) -> PublicMenu:
+    business = _restaurant(session, host)
+    return PublicMenu(
+        sections=[s for s in menu_out(session, business.id) if s.items],
+        ordering=OrderingInfo(
+            open_now=open_now(session, business),
+            paused=business.ordering_paused,
+            pickup=business.pickup_enabled,
+            delivery=business.delivery_enabled,
+            delivery_fee_cents=business.delivery_fee_cents,
+            delivery_min_cents=business.delivery_min_cents,
+            delivery_area=business.delivery_area,
+            prep_minutes=business.prep_minutes,
+            timezone=business.timezone,
+            later_times=later_times(session, business),
+        ),
+    )
+
+
+@router.post("/menu/quote", response_model=BagQuote)
+def quote(data: BagIn, session: SessionDep, host: HostQuery) -> BagQuote:
+    return price_bag(session, _restaurant(session, host), data)
+
+
+@router.post("/food-orders", status_code=status.HTTP_201_CREATED, response_model=PlacedOrder)
+def order(data: FoodCheckout, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None) -> PlacedOrder:
+    business = _restaurant(session, host)
+    customer = _customer(session, business, email)
+    placed = place(session, business, data, customer.id if customer else None)
+    out = food_orders_out(session, [placed], business.timezone)[0]
+    url = emails.store_url(session, business)
+    background.add_task(emails.deliver, emails.food_received(business.name, url, out, placed.access_key))
+    if team := emails.team_emails(session, business.id):
+        background.add_task(emails.deliver, emails.new_food_order_alert(business.name, out, team))
+    return PlacedOrder(order=out, access_key=placed.access_key)
+
+
+@router.get("/food-orders/{order_id}", response_model=FoodOrderOut)
+def follow(order_id: uuid.UUID, session: SessionDep, host: HostQuery, key: Annotated[str, Query(max_length=60)]) -> FoodOrderOut:
+    """The order's live status, for whoever has its private link."""
+    business = _restaurant(session, host)
+    found = session.scalar(select(FoodOrder).where(FoodOrder.id == order_id, FoodOrder.business_id == business.id))
+    if found is None or not secrets.compare_digest(found.access_key, key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+    return food_orders_out(session, [found], business.timezone)[0]
+
+
+class MyFoodOrder(BaseModel):
+    order: FoodOrderOut
+    access_key: str
+
+
+@router.get("/food-orders", response_model=list[MyFoodOrder])
+def my_orders(email: CustomerEmail, session: SessionDep, host: HostQuery) -> list[MyFoodOrder]:
+    business = _restaurant(session, host)
+    customer = _customer(session, business, email)
+    if customer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no account for this email at this store yet")
+    found = list(
+        session.scalars(
+            select(FoodOrder).where(FoodOrder.business_id == business.id, FoodOrder.customer_id == customer.id).order_by(FoodOrder.created_at.desc()).limit(30)
+        )
+    )
+    return [MyFoodOrder(order=o, access_key=f.access_key) for o, f in zip(food_orders_out(session, found, business.timezone), found, strict=True)]

@@ -158,7 +158,9 @@ def _check_staff(session: Session, business_id: uuid.UUID, staff_ids: list[uuid.
 
 
 def _service(session: Session, business_id: uuid.UUID, service_id: uuid.UUID) -> Service:
-    service = session.scalar(select(Service).where(Service.id == service_id, Service.business_id == business_id))
+    service = session.scalar(
+        select(Service).where(Service.id == service_id, Service.business_id == business_id, Service.kind == "service")
+    )
     if service is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Service not found")
     return service
@@ -169,7 +171,9 @@ def _service(session: Session, business_id: uuid.UUID, service_id: uuid.UUID) ->
 @router.get("/services", response_model=list[ServiceOut])
 def list_services(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[Service]:
     require_member(session, user, business_id)
-    return list(session.scalars(select(Service).where(Service.business_id == business_id).order_by(Service.created_at)))
+    return list(
+        session.scalars(select(Service).where(Service.business_id == business_id, Service.kind == "service").order_by(Service.created_at))
+    )
 
 
 @router.post("/services", status_code=status.HTTP_201_CREATED, response_model=ServiceOut)
@@ -291,3 +295,45 @@ def set_booking_status(
     if data.status == "cancelled" and was != "cancelled":
         background.add_task(emails.deliver, emails.booking_email(business.name, emails.store_url(session, business), out, "cancelled"))
     return out
+
+
+# ---------- Restaurant table reservations ----------
+
+class ReservationSettings(BaseModel):
+    enabled: bool
+    duration_minutes: int = Field(ge=15, le=480, description="How long a table is held")
+    guests_per_slot: int = Field(ge=2, le=500, description="How many guests can arrive at each time")
+    max_party: int = Field(ge=1, le=50, description="Biggest group that can book online")
+
+    @model_validator(mode="after")
+    def _party(self) -> "ReservationSettings":
+        if self.max_party > self.guests_per_slot:
+            raise ValueError("The biggest group can't be more than the guests per time")
+        return self
+
+
+def _table(session: Session, business_id: uuid.UUID) -> Service | None:
+    return session.scalar(select(Service).where(Service.business_id == business_id, Service.kind == "table"))
+
+
+@router.get("/reservation-settings", response_model=ReservationSettings)
+def reservation_settings(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> ReservationSettings:
+    require_member(session, user, business_id)
+    table = _table(session, business_id)
+    if table is None:
+        return ReservationSettings(enabled=False, duration_minutes=90, guests_per_slot=20, max_party=8)
+    return ReservationSettings(
+        enabled=table.active, duration_minutes=table.duration_minutes, guests_per_slot=table.capacity, max_party=table.max_party or 8
+    )
+
+
+@router.put("/reservation-settings", response_model=ReservationSettings)
+def save_reservation_settings(business_id: uuid.UUID, data: ReservationSettings, user: CurrentUser, session: SessionDep) -> ReservationSettings:
+    """Reservations use opening hours and booking rules from Hours & rules."""
+    require_member(session, user, business_id, minimum_role="admin")
+    table = _table(session, business_id) or Service(business_id=business_id, kind="table", name="Table reservation", price_cents=0)
+    table.active, table.duration_minutes = data.enabled, data.duration_minutes
+    table.capacity, table.max_party, table.buffer_minutes = data.guests_per_slot, data.max_party, 0
+    session.add(table)
+    session.commit()
+    return data

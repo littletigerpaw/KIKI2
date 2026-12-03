@@ -60,6 +60,14 @@ class Business(Base):
     slot_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)  # how often a booking can start
     min_notice_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
     max_days_ahead: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    # Restaurant ordering
+    ordering_paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    pickup_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    delivery_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    delivery_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    delivery_min_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    delivery_area: Mapped[str | None] = mapped_column(String(200))
+    prep_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
     created_at: Mapped[datetime] = _created()
 
 
@@ -312,6 +320,8 @@ class Service(Base):
     capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     staff_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="service")  # service | table
+    max_party: Mapped[int | None] = mapped_column(Integer)  # tables: the biggest group that can book online
     created_at: Mapped[datetime] = _created()
 
 
@@ -380,3 +390,77 @@ class StaffProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class MenuSection(Base):
+    __tablename__ = "menu_sections"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(300))
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class MenuItem(Base):
+    __tablename__ = "menu_items"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    section_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("menu_sections.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String(2000))
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(20)), nullable=False, default=list)
+    choices: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    sold_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class FoodOrder(Base):
+    """A pickup or delivery order from a restaurant's menu."""
+
+    __tablename__ = "food_orders"
+    __table_args__ = (UniqueConstraint("business_id", "number"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    access_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("customers.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str] = mapped_column(String(40), nullable=False)
+    address: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    notes: Mapped[str | None] = mapped_column(String(500))
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    subtotal_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    delivery_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tip_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    payment_ref: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class FoodOrderItem(Base):
+    __tablename__ = "food_order_items"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("food_orders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("menu_items.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    choices: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    notes: Mapped[str | None] = mapped_column(String(200))
+    unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)

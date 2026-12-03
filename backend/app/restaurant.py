@@ -1,0 +1,268 @@
+"""Restaurant ordering: menu prices with choices, when orders can be placed, and placing them.
+
+Prices are always worked out here from the menu, never taken from the shopper's browser.
+"""
+
+import secrets
+import uuid
+from datetime import UTC, date, datetime, timedelta
+from typing import Literal
+
+from fastapi import HTTPException, status
+from pydantic import BaseModel, EmailStr, Field, model_validator
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import payments
+from app.models import Business, FoodOrder, FoodOrderItem, MenuItem, OpeningHours
+from app.scheduling import zone
+from app.schemas import Address
+
+FIRST_NUMBER = 101
+TIME_STEP = timedelta(minutes=15)
+
+
+# ---------- Menu choices (e.g. Size, Add-ons) ----------
+
+class ChoiceOption(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    price_cents: int = Field(default=0, ge=0, le=100_000)
+
+
+class ChoiceGroup(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    min: int = Field(default=0, ge=0, le=20, description="0 = optional")
+    max: int = Field(default=1, ge=1, le=20)
+    options: list[ChoiceOption] = Field(min_length=1, max_length=30)
+
+    @model_validator(mode="after")
+    def _check(self) -> "ChoiceGroup":
+        if self.max < self.min:
+            raise ValueError(f"{self.name}: the most choices can't be less than the fewest")
+        if self.min > len(self.options):
+            raise ValueError(f"{self.name}: asks for more choices than there are options")
+        self.max = min(self.max, len(self.options))
+        if len({o.name.lower() for o in self.options}) != len(self.options):
+            raise ValueError(f"{self.name} has the same option twice")
+        return self
+
+
+# ---------- The bag ----------
+
+class PickedChoice(BaseModel):
+    group: str = Field(max_length=40)
+    options: list[str] = Field(max_length=20)
+
+
+class BagLine(BaseModel):
+    item_id: uuid.UUID
+    quantity: int = Field(ge=1, le=50)
+    choices: list[PickedChoice] = Field(default=[], max_length=10)
+    notes: str | None = Field(default=None, max_length=200)
+
+
+class BagIn(BaseModel):
+    lines: list[BagLine] = Field(min_length=1, max_length=60)
+    kind: Literal["pickup", "delivery"]
+    tip_cents: int = Field(default=0, ge=0, le=100_000)
+
+
+class PricedLine(BaseModel):
+    item_id: uuid.UUID
+    name: str
+    choices: list[dict]  # [{"group": "Size", "option": "Large", "price_cents": 300}]
+    notes: str | None
+    unit_price_cents: int
+    quantity: int
+    line_total_cents: int
+
+
+class BagQuote(BaseModel):
+    lines: list[PricedLine]
+    subtotal_cents: int
+    delivery_fee_cents: int
+    tip_cents: int
+    total_cents: int
+    problems: list[str]
+
+
+def price_bag(session: Session, business: Business, bag: BagIn) -> BagQuote:
+    items = {
+        i.id: i
+        for i in session.scalars(
+            select(MenuItem).where(MenuItem.business_id == business.id, MenuItem.id.in_([line.item_id for line in bag.lines]))
+        )
+    }
+    lines: list[PricedLine] = []
+    problems: list[str] = []
+    for line in bag.lines:
+        item = items.get(line.item_id)
+        if item is None:
+            problems.append("An item in your bag is no longer on the menu")
+            continue
+        if item.sold_out:
+            problems.append(f"{item.name} is sold out right now")
+            continue
+        picked = {c.group: c.options for c in line.choices}
+        groups = [ChoiceGroup.model_validate(g) for g in item.choices]
+        unknown = set(picked) - {g.name for g in groups}
+        chosen: list[dict] = []
+        problem = None
+        if unknown:
+            problem = f"Please choose the options for {item.name} again"
+        for group in groups:
+            names = list(dict.fromkeys(picked.get(group.name, [])))
+            if len(names) < group.min or len(names) > group.max:
+                need = f"exactly {group.min}" if group.min == group.max else f"{group.min} to {group.max}"
+                problem = f"{item.name}: choose {need} for {group.name}"
+                break
+            prices = {o.name: o.price_cents for o in group.options}
+            if any(n not in prices for n in names):
+                problem = f"Please choose the options for {item.name} again"
+                break
+            chosen += [{"group": group.name, "option": n, "price_cents": prices[n]} for n in names]
+        if problem:
+            problems.append(problem)
+            continue
+        unit = item.price_cents + sum(c["price_cents"] for c in chosen)
+        lines.append(
+            PricedLine(
+                item_id=item.id, name=item.name, choices=chosen, notes=(line.notes or "").strip() or None,
+                unit_price_cents=unit, quantity=line.quantity, line_total_cents=unit * line.quantity,
+            )
+        )
+
+    subtotal = sum(line.line_total_cents for line in lines)
+    fee = business.delivery_fee_cents if bag.kind == "delivery" else 0
+    if bag.kind == "delivery" and not business.delivery_enabled:
+        problems.append("Delivery isn't available right now")
+    if bag.kind == "pickup" and not business.pickup_enabled:
+        problems.append("Pickup isn't available right now")
+    if bag.kind == "delivery" and lines and subtotal < business.delivery_min_cents:
+        problems.append(f"Delivery orders need at least ${business.delivery_min_cents / 100:,.2f} of food")
+    return BagQuote(
+        lines=lines, subtotal_cents=subtotal, delivery_fee_cents=fee, tip_cents=bag.tip_cents,
+        total_cents=subtotal + fee + bag.tip_cents, problems=problems,
+    )
+
+
+# ---------- When orders can be placed ----------
+
+def _periods(session: Session, business: Business, day: date) -> list[tuple[datetime, datetime]]:
+    tz = zone(business)
+    return [
+        (datetime.combine(day, h.opens, tzinfo=tz), datetime.combine(day, h.closes, tzinfo=tz))
+        for h in session.scalars(
+            select(OpeningHours).where(OpeningHours.business_id == business.id, OpeningHours.weekday == day.weekday()).order_by(OpeningHours.opens)
+        )
+    ]
+
+
+def has_hours(session: Session, business: Business) -> bool:
+    return session.scalar(select(OpeningHours.id).where(OpeningHours.business_id == business.id).limit(1)) is not None
+
+
+def open_now(session: Session, business: Business, now: datetime | None = None) -> bool:
+    """Open right now? A restaurant without opening hours set is treated as always open."""
+    if not has_hours(session, business):
+        return True
+    now = (now or datetime.now(UTC)).astimezone(zone(business))
+    return any(start <= now < end for start, end in _periods(session, business, now.date()))
+
+
+def later_times(session: Session, business: Business, now: datetime | None = None) -> list[datetime]:
+    """Times an order can be scheduled for today and tomorrow, every 15 minutes."""
+    tz = zone(business)
+    now = (now or datetime.now(UTC)).astimezone(tz)
+    earliest = now + timedelta(minutes=business.prep_minutes + 15)
+    times: list[datetime] = []
+    for day in (now.date(), now.date() + timedelta(days=1)):
+        for start, end in _periods(session, business, day):
+            t = start + timedelta(minutes=business.prep_minutes)
+            # line up on the quarter hour
+            t = t + timedelta(minutes=(-t.minute) % 15, seconds=-t.second, microseconds=-t.microsecond)
+            while t <= end:
+                if t >= earliest:
+                    times.append(t)
+                t += TIME_STEP
+    return times
+
+
+# ---------- Placing an order ----------
+
+class FoodCheckout(BagIn):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    phone: str = Field(pattern=r"^[0-9+()\-. ]{5,40}$")
+    address: Address | None = None
+    notes: str | None = Field(default=None, max_length=500)
+    scheduled_for: datetime | None = Field(default=None, description="Empty = as soon as possible")
+
+    @model_validator(mode="after")
+    def _address(self) -> "FoodCheckout":
+        if self.kind == "delivery" and self.address is None:
+            raise ValueError("Delivery orders need an address")
+        if self.scheduled_for and self.scheduled_for.tzinfo is None:
+            raise ValueError("The time needs a time zone")
+        return self
+
+
+def place(session: Session, business: Business, data: FoodCheckout, customer_id: uuid.UUID | None) -> FoodOrder:
+    if business.ordering_paused:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{business.name} isn't taking online orders right now")
+    if data.scheduled_for is None:
+        if not open_now(session, business):
+            raise HTTPException(status.HTTP_409_CONFLICT, "We're closed right now. Please choose a later time.")
+    elif data.scheduled_for.astimezone(zone(business)) not in later_times(session, business):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available. Please choose another.")
+
+    priced = price_bag(session, business, data)
+    if priced.problems:
+        raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
+    if not priced.lines:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Your bag is empty")
+
+    payment_ref = payments.charge(business_id=business.id, amount_cents=priced.total_cents, email=str(data.email))
+    number = (session.scalar(select(func.max(FoodOrder.number)).where(FoodOrder.business_id == business.id)) or FIRST_NUMBER - 1) + 1
+    order = FoodOrder(
+        business_id=business.id,
+        number=number,
+        access_key=secrets.token_urlsafe(18),
+        customer_id=customer_id,
+        kind=data.kind,
+        name=data.name.strip(),
+        email=str(data.email).lower(),
+        phone=data.phone,
+        address=data.address.model_dump() if data.address and data.kind == "delivery" else None,
+        notes=data.notes,
+        scheduled_for=data.scheduled_for,
+        status="new",
+        subtotal_cents=priced.subtotal_cents,
+        delivery_fee_cents=priced.delivery_fee_cents,
+        tip_cents=priced.tip_cents,
+        total_cents=priced.total_cents,
+        payment_ref=payment_ref,
+    )
+    session.add(order)
+    session.flush()
+    session.add_all(
+        FoodOrderItem(
+            business_id=business.id, order_id=order.id, item_id=line.item_id, name=line.name, choices=line.choices,
+            notes=line.notes, unit_price_cents=line.unit_price_cents, quantity=line.quantity,
+        )
+        for line in priced.lines
+    )
+    session.commit()
+    return order
+
+
+# What can follow what in the kitchen.
+NEXT_STATUS: dict[str, set[str]] = {
+    "new": {"preparing", "ready", "cancelled"},
+    "preparing": {"ready", "cancelled", "new"},
+    "ready": {"completed", "out_for_delivery", "preparing", "cancelled"},
+    "out_for_delivery": {"completed", "ready", "cancelled"},
+    "completed": {"ready"},
+    "cancelled": set(),
+}
+

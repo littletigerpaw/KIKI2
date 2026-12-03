@@ -100,6 +100,8 @@ export interface PublicBusiness {
   primary_color: string;
   sells_online: boolean;
   takes_bookings: boolean;
+  takes_orders: boolean;
+  takes_reservations: boolean;
   timezone: string;
   meta_pixel_id: string | null;
   google_tag_id: string | null;
@@ -313,4 +315,90 @@ export interface Booking {
   price_cents: number;
   status: "confirmed" | "completed" | "no_show" | "cancelled";
   created_at: string;
+}
+
+// ---------- Restaurants ----------
+
+export interface ChoiceOption {
+  name: string;
+  price_cents: number;
+}
+
+export interface ChoiceGroup {
+  name: string;
+  min: number; // 0 = optional
+  max: number;
+  options: ChoiceOption[];
+}
+
+export type MenuTag = "vegan" | "vegetarian" | "gluten_free" | "dairy_free" | "spicy" | "nuts" | "halal" | "kosher" | "popular" | "new";
+
+export interface MenuItem {
+  id: string;
+  section_id: string;
+  name: string;
+  description: string;
+  price_cents: number;
+  image_url: string | null;
+  tags: MenuTag[];
+  choices: ChoiceGroup[];
+  sold_out: boolean;
+  position: number;
+}
+
+export interface MenuSection {
+  id: string;
+  name: string;
+  description: string | null;
+  position: number;
+  items: MenuItem[];
+}
+
+export interface OrderingInfo {
+  open_now: boolean;
+  paused: boolean;
+  pickup: boolean;
+  delivery: boolean;
+  delivery_fee_cents: number;
+  delivery_min_cents: number;
+  delivery_area: string | null;
+  prep_minutes: number;
+  timezone: string;
+  later_times: string[];
+}
+
+export interface PublicMenu {
+  sections: MenuSection[];
+  ordering: OrderingInfo;
+}
+
+export interface BagQuote {
+  lines: { item_id: string; name: string; choices: { group: string; option: string; price_cents: number }[]; notes: string | null; unit_price_cents: number; quantity: number; line_total_cents: number }[];
+  subtotal_cents: number;
+  delivery_fee_cents: number;
+  tip_cents: number;
+  total_cents: number;
+  problems: string[];
+}
+
+export type FoodStatus = "new" | "preparing" | "ready" | "out_for_delivery" | "completed" | "cancelled";
+
+export interface FoodOrder {
+  id: string;
+  number: number;
+  kind: "pickup" | "delivery";
+  name: string;
+  email: string;
+  phone: string;
+  address: Address | null;
+  notes: string | null;
+  scheduled_for: string | null;
+  status: FoodStatus;
+  subtotal_cents: number;
+  delivery_fee_cents: number;
+  tip_cents: number;
+  total_cents: number;
+  created_at: string;
+  updated_at: string;
+  items: { name: string; choices: { group: string; option: string; price_cents: number }[]; notes: string | null; unit_price_cents: number; quantity: number }[];
 }

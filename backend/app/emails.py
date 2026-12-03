@@ -23,6 +23,7 @@ from app.schemas import OrderOut
 
 if TYPE_CHECKING:
     from app.api.bookings import BookingOut
+    from app.api.menu import FoodOrderOut
 
 log = logging.getLogger(__name__)
 
@@ -256,5 +257,87 @@ def booking_cancelled_alert(store: str, b: "BookingOut", to: list[str]) -> Email
         html=_layout(store, "Booking cancelled", body, f"{get_settings().dashboard_url}/dashboard", "Open schedule"),
         text=f"{b.name} cancelled {b.service_name}, {_when(b)}",
         kind="booking_cancelled_alert",
+        business=store,
+    )
+
+
+# ---------- Restaurant orders ----------
+
+def _food_lines(order: "FoodOrderOut") -> str:
+    rows = []
+    for item in order.items:
+        extras = ", ".join(c["option"] for c in item["choices"])
+        detail = f'<br><span style="color:#64748b;font-size:13px">{escape(extras)}</span>' if extras else ""
+        note = f'<br><span style="color:#64748b;font-size:13px">“{escape(item["notes"])}”</span>' if item.get("notes") else ""
+        rows.append(
+            f'<tr><td style="padding:6px 0">{item["quantity"]} × {escape(item["name"])}{detail}{note}</td>'
+            f'<td style="padding:6px 0;text-align:right;vertical-align:top">{_money(item["unit_price_cents"] * item["quantity"])}</td></tr>'
+        )
+    for label, cents in (("Delivery", order.delivery_fee_cents), ("Tip", order.tip_cents)):
+        if cents:
+            rows.append(f'<tr><td style="padding:6px 0;color:#64748b">{label}</td><td style="padding:6px 0;text-align:right">{_money(cents)}</td></tr>')
+    rows.append(
+        '<tr><td style="padding:10px 0;border-top:1px solid #e5e7eb;font-weight:600">Total</td>'
+        f'<td style="padding:10px 0;border-top:1px solid #e5e7eb;text-align:right;font-weight:600">{_money(order.total_cents)}</td></tr>'
+    )
+    return f'<table style="width:100%;border-collapse:collapse;font-size:14px">{"".join(rows)}</table>'
+
+
+def _food_when(order: "FoodOrderOut") -> str:
+    if order.scheduled_for:
+        return f"for {order.scheduled_for.strftime('%A at %-I:%M %p')}"
+    return "as soon as possible"
+
+
+def food_received(store: str, url: str, order: "FoodOrderOut", key: str) -> Email:
+    link = f"{url}/order/{order.id}?key={key}"
+    kind = "pickup" if order.kind == "pickup" else "delivery"
+    body = (
+        f'<p style="margin:0 0 16px;color:#475569">Thanks, {escape(order.name.split(" ")[0])}! '
+        f"We got your {kind} order #{order.number}, {escape(_food_when(order))}. Follow it live with the button below.</p>"
+        f"{_food_lines(order)}"
+    )
+    return Email(
+        to=[order.email],
+        subject=f"Order #{order.number} received – {store}",
+        html=_layout(store, f"Order #{order.number} received", body, link, "Follow your order"),
+        text=f"We got your order #{order.number}. Follow it: {link}",
+        kind="food_received",
+        business=store,
+    )
+
+
+def new_food_order_alert(store: str, order: "FoodOrderOut", to: list[str]) -> Email:
+    body = (
+        f'<p style="margin:0 0 16px;color:#475569">{escape(order.kind.title())} order from {escape(order.name)} '
+        f"({escape(order.phone)}), {escape(_food_when(order))}.</p>{_food_lines(order)}"
+    )
+    return Email(
+        to=to,
+        subject=f"New {order.kind} order #{order.number} · {_money(order.total_cents)}",
+        html=_layout(store, f"New order #{order.number}", body, f"{get_settings().dashboard_url}/dashboard", "Open kitchen"),
+        text=f"New {order.kind} order #{order.number} from {order.name}",
+        kind="new_food_order",
+        business=store,
+    )
+
+
+def food_status_email(store: str, url: str, order: "FoodOrderOut", key: str) -> Email | None:
+    """Tells the customer when their order is ready, on its way, or cancelled."""
+    messages = {
+        "ready": ("Your order is ready!", "Come pick it up whenever you're ready." if order.kind == "pickup" else "It's packed and about to head out."),
+        "out_for_delivery": ("Your order is on its way!", "Your food has left the kitchen."),
+        "cancelled": ("Your order was cancelled", "Sorry, we couldn't make this order. If you were charged, you'll be refunded."),
+    }
+    if order.status not in messages or (order.status == "ready" and order.kind == "delivery"):
+        return None
+    heading, line = messages[order.status]
+    link = f"{url}/order/{order.id}?key={key}"
+    return Email(
+        to=[order.email],
+        subject=f"{heading} Order #{order.number} – {store}",
+        html=_layout(store, heading, f'<p style="margin:0 0 16px;color:#475569">{escape(line)}</p>{_food_lines(order)}', link, "See your order"),
+        text=f"{heading} {line} {link}",
+        kind=f"food_{order.status}",
         business=store,
     )

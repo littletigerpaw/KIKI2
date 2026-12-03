@@ -39,7 +39,8 @@ function Header() {
   const { business } = useBusiness();
   const pathname = usePathname();
   const sells = business.modules.some((m) => m.module === "products" && m.enabled);
-  const books = business.modules.some((m) => m.module === "bookings" && m.enabled);
+  const on = (module: string) => business.modules.some((m) => m.module === module && m.enabled);
+  const books = on("bookings") || on("reservations");
   const root = `/dashboard/${business.id}`;
   const tabs = [
     { href: root, label: "Overview" },
@@ -50,7 +51,13 @@ function Header() {
           { href: `${root}/orders`, label: "Orders" },
         ]
       : []),
-    ...(books ? [{ href: `${root}/bookings`, label: "Bookings" }] : []),
+    ...(on("menu")
+      ? [
+          { href: `${root}/kitchen`, label: "Kitchen" },
+          { href: `${root}/menu`, label: "Menu" },
+        ]
+      : []),
+    ...(books ? [{ href: `${root}/bookings`, label: on("bookings") ? "Bookings" : "Reservations" }] : []),
     ...(business.role !== "staff" ? [{ href: `${root}/marketing`, label: "Marketing" }] : []),
     { href: `${root}/timeclock`, label: "Time clock" },
     ...(business.role !== "staff" ? [{ href: `${root}/settings`, label: "Store settings" }] : []),

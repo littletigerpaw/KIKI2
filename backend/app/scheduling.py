@@ -28,6 +28,11 @@ class Slot:
     seats_left: int | None = None  # groups only
 
 
+def is_group(service: Service) -> bool:
+    """Tours, classes and restaurant tables share seats per time; appointments take a person."""
+    return service.capacity > 1 or service.kind == "table"
+
+
 def zone(business: Business) -> ZoneInfo:
     return ZoneInfo(business.timezone)
 
@@ -88,7 +93,7 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
         )
     )
 
-    if service.capacity > 1:
+    if is_group(service):
         slots = []
         for start in starts:
             taken = sum(b.party_size for b in booked if b.service_id == service.id and b.starts_at == start)
@@ -97,7 +102,11 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
         return slots
 
     # Appointments: group bookings (tours, classes) don't take up a team member.
-    group_ids = set(session.scalars(select(Service.id).where(Service.business_id == business.id, Service.capacity > 1)))
+    group_ids = set(
+        session.scalars(
+            select(Service.id).where(Service.business_id == business.id, (Service.capacity > 1) | (Service.kind == "table"))
+        )
+    )
     blocking = [b for b in booked if b.service_id not in group_ids]
     resources = bookable_staff(session, business.id, service)
     if not resources:
@@ -137,7 +146,11 @@ def book(
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
 
     chosen: uuid.UUID | None = None
-    if service.capacity > 1:
+    if service.max_party and party_size > service.max_party:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"For groups over {service.max_party}, please contact us directly"
+        )
+    if is_group(service):
         if party_size > (slot.seats_left or 0):
             left = slot.seats_left or 0
             raise HTTPException(status.HTTP_409_CONFLICT, f"Only {left} {'spot' if left == 1 else 'spots'} left at that time")

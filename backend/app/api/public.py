@@ -61,6 +61,8 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         primary_color=color if isinstance(color, str) else DEFAULT_COLOR,
         sells_online=sells_online,
         takes_bookings="bookings" in modules,
+        takes_orders="menu" in modules,
+        takes_reservations="reservations" in modules,
         timezone=business.timezone,
         meta_pixel_id=business.meta_pixel_id,
         google_tag_id=business.google_tag_id,

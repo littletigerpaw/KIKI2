@@ -59,7 +59,12 @@ modules that each business switches on.
    business's time zone, no double-booking, booking page on the store, bookings in customer
    accounts with cancel, the team's schedule, emails.
    *Still to do here:* paying online when booking (with Stripe), reminders by email/SMS.
-5. **Restaurants & listings**: menus and ordering; property listings.
+5. **Restaurants & listings**
+   - ✅ Restaurants: menu with sections, photos, dietary labels and priced choices; sold-out
+     switch; pickup and delivery (fee, minimum, area), ASAP or later, tips; a live kitchen
+     board; a live order page for customers; emails; pause orders; table reservations
+     (guests per time, biggest party) on the bookings schedule.
+   - Property listings: next.
 6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
 7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).
 8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.

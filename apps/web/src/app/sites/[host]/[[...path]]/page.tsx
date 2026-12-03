@@ -44,6 +44,20 @@ async function Storefront({ params }: Props) {
                 <p className="text-slate-500">Our website is coming soon.</p>
               </div>
             )}
+            {isHome && (business.takes_orders || business.takes_reservations) && (
+              <section className="mx-auto flex max-w-6xl flex-wrap justify-center gap-3 px-6 pb-16">
+                {business.takes_orders && (
+                  <Link href={`${base}/menu`} className="rounded-xl bg-[var(--store)] px-6 py-3 font-semibold text-white hover:opacity-90">
+                    Order online
+                  </Link>
+                )}
+                {business.takes_reservations && (
+                  <Link href={`${base}/reserve`} className="rounded-xl px-6 py-3 font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50">
+                    Reserve a table
+                  </Link>
+                )}
+              </section>
+            )}
             {services && services.length > 0 && (
               <section className="mx-auto max-w-6xl px-6 pb-20">
                 <div className="mb-6 flex items-baseline justify-between">

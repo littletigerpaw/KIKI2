@@ -69,18 +69,21 @@ class BookingIn(BaseModel):
     notes: str | None = Field(default=None, max_length=1000)
 
 
-def _store(session: Session, host: str) -> Business:
+def _store(session: Session, host: str, module: str | None = "bookings") -> Business:
     business, _ = business_for_host(session, host)
-    require_module(session, business, "bookings")
+    if module:
+        require_module(session, business, module)
     return business
 
 
 def _active_service(session: Session, business: Business, service_id: uuid.UUID) -> Service:
+    """A bookable service, or the restaurant's table reservations (each needs its module on)."""
     service = session.scalar(
         select(Service).where(Service.id == service_id, Service.business_id == business.id, Service.active)
     )
     if service is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Service not found")
+    require_module(session, business, "reservations" if service.kind == "table" else "bookings")
     return service
 
 
@@ -93,7 +96,11 @@ def _customer(session: Session, business: Business, email: str | None) -> Custom
 @router.get("/services", response_model=list[PublicService])
 def services(session: SessionDep, host: HostQuery) -> list[PublicService]:
     business = _store(session, host)
-    found = list(session.scalars(select(Service).where(Service.business_id == business.id, Service.active).order_by(Service.created_at)))
+    found = list(
+        session.scalars(
+            select(Service).where(Service.business_id == business.id, Service.active, Service.kind == "service").order_by(Service.created_at)
+        )
+    )
     out = []
     for s in found:
         staff = [r for r in bookable_staff(session, business.id, s) if r is not None] if s.capacity == 1 else []
@@ -129,7 +136,11 @@ def team(session: SessionDep, host: HostQuery) -> list[TeamMember]:
         if p.user_id in members
     ]
     found = cards(session, business.id, [p.user_id for p in profiles])
-    active = list(session.scalars(select(Service).where(Service.business_id == business.id, Service.active, Service.capacity == 1)))
+    active = list(
+        session.scalars(
+            select(Service).where(Service.business_id == business.id, Service.active, Service.capacity == 1, Service.kind == "service")
+        )
+    )
     return [
         TeamMember(
             **vars(found[p.user_id]),
@@ -145,7 +156,7 @@ def team(session: SessionDep, host: HostQuery) -> list[TeamMember]:
 @router.get("/services/{service_id}/days", response_model=OpenDays)
 def open_days(service_id: uuid.UUID, session: SessionDep, host: HostQuery) -> OpenDays:
     """The days that still have a free time, for the date picker."""
-    business = _store(session, host)
+    business = _store(session, host, module=None)
     service = _active_service(session, business, service_id)
     today = datetime.now(UTC).astimezone(zone(business)).date()
     days = [
@@ -159,7 +170,7 @@ def open_days(service_id: uuid.UUID, session: SessionDep, host: HostQuery) -> Op
 def availability(
     service_id: uuid.UUID, session: SessionDep, host: HostQuery, day: Annotated[date, Query(alias="date")]
 ) -> DayAvailability:
-    business = _store(session, host)
+    business = _store(session, host, module=None)
     service = _active_service(session, business, service_id)
     slots = day_slots(session, business, service, day)
     return DayAvailability(
@@ -176,7 +187,7 @@ def create_booking(
     """Books a time. Guests can book; signed-in customers also see it in their account."""
     if data.start.tzinfo is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The time needs a time zone")
-    business = _store(session, host)
+    business = _store(session, host, module=None)
     service = _active_service(session, business, data.service_id)
     customer = _customer(session, business, email)
     booking = book(
@@ -194,7 +205,7 @@ def create_booking(
 
 @router.get("/bookings", response_model=list[BookingOut])
 def my_bookings(email: CustomerEmail, session: SessionDep, host: HostQuery) -> list[BookingOut]:
-    business = _store(session, host)
+    business = _store(session, host, module=None)
     customer = _customer(session, business, email)
     if customer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no account for this email at this store yet")
@@ -209,7 +220,7 @@ def my_bookings(email: CustomerEmail, session: SessionDep, host: HostQuery) -> l
 @router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
 def cancel_my_booking(booking_id: uuid.UUID, email: CustomerEmail, session: SessionDep, host: HostQuery, background: BackgroundTasks) -> BookingOut:
     """Customers can cancel their own upcoming bookings."""
-    business = _store(session, host)
+    business = _store(session, host, module=None)
     customer = _customer(session, business, email)
     booking = session.scalar(
         select(Booking).where(
@@ -227,3 +238,22 @@ def cancel_my_booking(booking_id: uuid.UUID, email: CustomerEmail, session: Sess
     if team := emails.team_emails(session, business.id):
         background.add_task(emails.deliver, emails.booking_cancelled_alert(business.name, out, team))
     return out
+
+
+class ReservationInfo(BaseModel):
+    service_id: uuid.UUID
+    max_party: int
+    duration_minutes: int
+    timezone: str
+
+
+@router.get("/reservations", response_model=ReservationInfo)
+def reservations(session: SessionDep, host: HostQuery) -> ReservationInfo:
+    """What the Reserve page needs; then it uses the same days, times and booking calls."""
+    business = _store(session, host, module="reservations")
+    table = session.scalar(select(Service).where(Service.business_id == business.id, Service.kind == "table", Service.active))
+    if table is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Online reservations aren't open yet")
+    return ReservationInfo(
+        service_id=table.id, max_party=table.max_party or table.capacity, duration_minutes=table.duration_minutes, timezone=business.timezone
+    )

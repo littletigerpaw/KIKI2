@@ -63,7 +63,9 @@ export function MyBookings({ host, base, email, timeZone }: { host: string; base
                   <p className="text-xl font-bold text-slate-900">{new Date(b.starts_at).toLocaleDateString(undefined, { timeZone, day: "numeric" })}</p>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-slate-900">{b.service_name}</p>
+                  <p className="font-semibold text-slate-900">
+                    {b.service_name === "Table reservation" ? `Table for ${b.party_size}` : b.service_name}
+                  </p>
                   <p className="text-sm text-slate-500">
                     {dayIn(b.starts_at, timeZone, "short")} · {timeIn(b.starts_at, timeZone)}
                     {b.staff_name && ` · with ${b.staff_name}`}
