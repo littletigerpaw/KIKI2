@@ -78,5 +78,11 @@ modules that each business switches on.
 8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.
 9. **KIKI Studio** (last, while the Studio itself is being finished): design and publish the
    business's site; industry templates (carried over from BSTUDIO).
+   - Integrated into every module: each module's store pages become Studio blocks that show
+     live data (product grid, menu, booking widget, our team, reserve a table, property grid),
+     with industry starter templates per module. Today's pages stay as the defaults.
+   - "Designed for you" paid service: the owner sends a design brief, KIKI's designers get
+     temporary, recorded access to only that business's Studio, save a draft, and the owner
+     reviews and publishes. Charged through Stripe Billing (step 8).
 
 KIKI Coin is a separate project and is not part of this repository.
