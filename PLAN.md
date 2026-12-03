@@ -64,6 +64,14 @@ modules that each business switches on.
      switch; pickup and delivery (fee, minimum, area), ASAP or later, tips; a live kitchen
      board; a live order page for customers; emails; pause orders; table reservations
      (guests per time, biggest party) on the bookings schedule.
+   - ✅ Courier delivery: restaurants choose their own drivers or a courier service; KIKI books
+     a courier when the kitchen starts (or on request), syncs its status into the order, and
+     shows the driver to the customer. Works today with a test courier.
+     *Still to do:* connect DoorDash Drive (free developer sandbox) and Uber Direct (via Uber).
+   - Delivery apps: orders carry a source (store, Uber Eats, DoorDash) shown on the Kitchen
+     board, and the menu downloads as a CSV for signing up.
+     *Still to do:* become an Uber Eats and DoorDash integration partner (or go through
+     Deliverect/Otter) to sync menus and receive their orders.
    - Property listings: next.
 6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
 7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).

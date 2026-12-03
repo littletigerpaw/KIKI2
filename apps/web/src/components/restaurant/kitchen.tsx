@@ -43,12 +43,27 @@ export function Kitchen({ businessId }: { businessId: string }) {
     };
   }, [fresh]);
 
+  function replace(updated: FoodOrder) {
+    setData((orders ?? []).map((x) => (x.id === updated.id ? updated : x)).filter((x) => !["completed", "cancelled"].includes(x.status)));
+  }
+
   async function move(o: FoodOrder, status: FoodStatus) {
     if (status === "cancelled" && !confirm(`Cancel order #${o.number}? The customer will be emailed.`)) return;
     setActionError(undefined);
     try {
       const updated = await api<FoodOrder>(`${path}/${o.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
-      setData((orders ?? []).map((x) => (x.id === o.id ? updated : x)).filter((x) => !["completed", "cancelled"].includes(x.status)));
+      replace(updated);
+      if (updated.notice) setActionError(`Order #${o.number}: ${updated.notice}`);
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
+
+  async function courier(o: FoodOrder, book: boolean) {
+    if (!book && !confirm(`Cancel the courier for order #${o.number}? You'll need to deliver it yourself.`)) return;
+    setActionError(undefined);
+    try {
+      replace(await api<FoodOrder>(`${path}/${o.id}/courier`, { method: book ? "POST" : "DELETE" }));
     } catch (e) {
       setActionError((e as Error).message);
     }
@@ -92,6 +107,11 @@ export function Kitchen({ businessId }: { businessId: string }) {
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-semibold text-slate-900">
                         #{o.number} · {o.kind === "pickup" ? "Pickup" : "Delivery"}
+                        {o.source !== "online" && (
+                          <span className="ml-1.5 rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                            {o.source === "uber_eats" ? "Uber Eats" : "DoorDash"}
+                          </span>
+                        )}
                       </p>
                       <span className={`text-xs ${o.scheduled_for ? "font-semibold text-indigo-700" : "text-slate-500"}`}>
                         {o.scheduled_for ? `For ${time(o.scheduled_for)}` : `${minutesAgo(o.created_at, now)} min ago`}
@@ -117,10 +137,17 @@ export function Kitchen({ businessId }: { businessId: string }) {
                       </p>
                     )}
                     <p className="mt-2 text-xs text-slate-500">{money(o.total_cents)} · paid</p>
+                    {o.kind === "delivery" && <CourierLine o={o} />}
                     <div className="mt-3 flex flex-wrap gap-2">
                       {o.status === "new" && <Action onClick={() => move(o, "preparing")}>Start</Action>}
                       {o.status === "preparing" && <Action onClick={() => move(o, "ready")}>Ready</Action>}
-                      {o.status === "ready" && o.kind === "delivery" && <Action onClick={() => move(o, "out_for_delivery")}>Out for delivery</Action>}
+                      {o.kind === "delivery" && settings?.delivery_by === "courier" && !activeCourier(o) && o.status !== "out_for_delivery" && (
+                        <Action onClick={() => courier(o, true)}>Request courier</Action>
+                      )}
+                      {o.courier_status && ["requested", "assigned"].includes(o.courier_status) && (
+                        <button onClick={() => courier(o, false)} className="text-xs text-slate-500 hover:text-red-600">Cancel courier</button>
+                      )}
+                      {o.status === "ready" && o.kind === "delivery" && !activeCourier(o) && <Action onClick={() => move(o, "out_for_delivery")}>Out for delivery</Action>}
                       {(o.status === "out_for_delivery" || (o.status === "ready" && o.kind === "pickup")) && (
                         <Action onClick={() => move(o, "completed")}>{o.kind === "pickup" ? "Picked up" : "Delivered"}</Action>
                       )}
@@ -143,5 +170,29 @@ function Action({ onClick, children }: { onClick: () => void; children: string }
     <button onClick={onClick} className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
       {children}
     </button>
+  );
+}
+
+const activeCourier = (o: FoodOrder) => !!o.courier_status && ["requested", "assigned", "picked_up"].includes(o.courier_status);
+
+const COURIER_LABEL: Record<string, string> = {
+  requested: "Finding a driver",
+  assigned: "Driver assigned",
+  picked_up: "Picked up",
+  delivered: "Delivered",
+  cancelled: "Courier cancelled",
+  failed: "Courier failed",
+};
+
+function CourierLine({ o }: { o: FoodOrder }) {
+  if (!o.courier_status) return null;
+  const provider = o.courier_provider === "test" ? "Test courier" : o.courier_provider === "doordash" ? "DoorDash" : "Uber";
+  return (
+    <p className={`mt-2 rounded px-2 py-1 text-xs ${activeCourier(o) ? "bg-indigo-50 text-indigo-800" : "bg-slate-50 text-slate-500"}`}>
+      🚗 {provider}: {COURIER_LABEL[o.courier_status]}
+      {o.courier_name && activeCourier(o) && ` · ${o.courier_name}`}
+      {o.courier_eta && activeCourier(o) && ` · arrives ~${time(o.courier_eta)}`}
+      {o.courier_fee_cents != null && ` · fee ${money(o.courier_fee_cents)}`}
+    </p>
   );
 }

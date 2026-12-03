@@ -68,6 +68,9 @@ class Business(Base):
     delivery_min_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     delivery_area: Mapped[str | None] = mapped_column(String(200))
     prep_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    delivery_by: Mapped[str] = mapped_column(String(10), nullable=False, default="own")  # own | courier
+    courier_provider: Mapped[str | None] = mapped_column(String(10))  # test | doordash | uber
+    courier_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # book when the kitchen starts
     created_at: Mapped[datetime] = _created()
 
 
@@ -444,6 +447,16 @@ class FoodOrder(Base):
     tip_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     payment_ref: Mapped[str | None] = mapped_column(String(200))
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="online")  # online | uber_eats | doordash
+    external_id: Mapped[str | None] = mapped_column(String(100))
+    courier_provider: Mapped[str | None] = mapped_column(String(10))
+    courier_ref: Mapped[str | None] = mapped_column(String(100))
+    courier_status: Mapped[str | None] = mapped_column(String(20))
+    courier_fee_cents: Mapped[int | None] = mapped_column(Integer)
+    courier_tracking_url: Mapped[str | None] = mapped_column(String(2000))
+    courier_name: Mapped[str | None] = mapped_column(String(60))
+    courier_eta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    courier_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False

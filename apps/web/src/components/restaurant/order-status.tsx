@@ -67,6 +67,20 @@ export function OrderStatus({ host, base, orderId, accessKey, timeZone }: Pick<S
           ))}
         </ol>
       )}
+      {order.courier_status && ["assigned", "picked_up"].includes(order.courier_status) && !cancelled && (
+        <div className="mt-8 flex items-center gap-4 rounded-xl bg-slate-50 p-4">
+          <span className="text-2xl" aria-hidden>🚗</span>
+          <p className="flex-1 text-sm text-slate-700">
+            {order.courier_status === "picked_up" ? `${order.courier_name ?? "Your driver"} has your food and is on the way.` : `${order.courier_name ?? "A driver"} is heading to the restaurant.`}
+            {order.courier_eta && <span className="block text-slate-500">Arriving around {timeIn(order.courier_eta, timeZone)}</span>}
+          </p>
+          {order.courier_tracking_url && (
+            <a href={order.courier_tracking_url} target="_blank" rel="noreferrer" className="rounded-lg bg-[var(--store)] px-3 py-2 text-sm font-semibold text-white">
+              Track driver
+            </a>
+          )}
+        </div>
+      )}
       <p className="mt-6 text-center text-xs text-slate-400">This page updates by itself.</p>
       <div className="mt-8 rounded-xl bg-slate-50 p-5">
         <ul className="space-y-2 text-sm">

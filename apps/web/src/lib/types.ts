@@ -401,4 +401,12 @@ export interface FoodOrder {
   created_at: string;
   updated_at: string;
   items: { name: string; choices: { group: string; option: string; price_cents: number }[]; notes: string | null; unit_price_cents: number; quantity: number }[];
+  source: "online" | "uber_eats" | "doordash";
+  courier_provider: "test" | "doordash" | "uber" | null;
+  courier_status: "requested" | "assigned" | "picked_up" | "delivered" | "cancelled" | "failed" | null;
+  courier_name: string | null;
+  courier_eta: string | null;
+  courier_tracking_url: string | null;
+  courier_fee_cents: number | null;
+  notice?: string | null;
 }

@@ -4,17 +4,19 @@ Owners and admins edit the menu and settings. Everyone on the team can mark item
 pause ordering when it's busy, and move orders along in the kitchen.
 """
 
+import csv
+import io
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import couriers, emails
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, FoodOrder, FoodOrderItem, MenuItem, MenuSection
@@ -71,6 +73,9 @@ class OrderingSettings(BaseModel):
     delivery_min_cents: int = Field(ge=0, le=1_000_000)
     delivery_area: str | None = Field(default=None, max_length=200)
     prep_minutes: int = Field(ge=0, le=480)
+    delivery_by: Literal["own", "courier"] = "own"
+    courier_provider: Literal["test", "doordash", "uber"] | None = None
+    courier_auto: bool = True
 
 
 class FoodOrderOut(BaseModel):
@@ -91,6 +96,14 @@ class FoodOrderOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     items: list[dict]  # name, choices, notes, unit_price_cents, quantity
+    source: str = "online"  # online | uber_eats | doordash
+    courier_provider: str | None = None
+    courier_status: str | None = None
+    courier_name: str | None = None
+    courier_eta: datetime | None = None
+    courier_tracking_url: str | None = None
+    courier_fee_cents: int | None = None  # what the restaurant pays; never shown to customers
+    notice: str | None = None  # e.g. why a courier couldn't be booked automatically
 
 
 class FoodStatusUpdate(BaseModel):
@@ -109,9 +122,10 @@ def food_orders_out(session: Session, orders: list[FoodOrder], tz: str) -> list[
     zone = ZoneInfo(tz)
     out = []
     for o in orders:
-        fields = {f: getattr(o, f) for f in FoodOrderOut.model_fields if f != "items"}
+        fields = {f: getattr(o, f) for f in FoodOrderOut.model_fields if f not in ("items", "notice")}
         fields["created_at"] = o.created_at.astimezone(zone)
         fields["scheduled_for"] = o.scheduled_for.astimezone(zone) if o.scheduled_for else None
+        fields["courier_eta"] = o.courier_eta.astimezone(zone) if o.courier_eta else None
         out.append(FoodOrderOut(**fields, items=items[o.id]))
     return out
 
@@ -205,6 +219,27 @@ def edit_item(business_id: uuid.UUID, item_id: uuid.UUID, data: ItemIn, user: Cu
     return item
 
 
+@router.get("/menu/export.csv")
+def export_menu(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Response:
+    """The menu as a spreadsheet, e.g. to send Uber Eats or DoorDash when signing up with them."""
+    require_member(session, user, business_id, minimum_role="admin")
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["Section", "Item", "Description", "Price", "Choice", "Required", "Up to", "Option", "Extra price", "Labels", "Photo"])
+    safe = lambda v: ("'" + v) if isinstance(v, str) and v[:1] in "=+-@" else v  # noqa: E731 - no spreadsheet formulas
+    for section in menu_out(session, business_id):
+        for item in section.items:
+            base = [section.name, item.name, item.description, f"{item.price_cents / 100:.2f}"]
+            tail = [", ".join(item.tags), item.image_url or ""]
+            if not item.choices:
+                writer.writerow([safe(v) for v in [*base, "", "", "", "", "", *tail]])
+            for group in item.choices:
+                for option in group.options:
+                    row = [*base, group.name, "yes" if group.min else "no", group.max, option.name, f"{option.price_cents / 100:.2f}", *tail]
+                    writer.writerow([safe(v) for v in row])
+    return Response(out.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="menu.csv"'})
+
+
 class SoldOut(BaseModel):
     sold_out: bool
 
@@ -242,6 +277,11 @@ def get_ordering(business_id: uuid.UUID, user: CurrentUser, session: SessionDep)
 def save_ordering(business_id: uuid.UUID, data: OrderingSettings, user: CurrentUser, session: SessionDep) -> OrderingSettings:
     require_member(session, user, business_id, minimum_role="admin")
     business = _business(session, business_id)
+    if data.delivery_by == "courier":
+        if data.courier_provider is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a courier service")
+        if not couriers.available()[data.courier_provider][0]:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{couriers.PROVIDERS[data.courier_provider]} isn't connected to KIKI yet")
     for key, value in data.model_dump().items():
         setattr(business, key, value)
     session.commit()
@@ -262,6 +302,98 @@ def pause_ordering(business_id: uuid.UUID, data: Pause, user: CurrentUser, sessi
     return _settings(business)
 
 
+# ---------- Couriers ----------
+
+class CourierOption(BaseModel):
+    id: str
+    name: str
+    available: bool
+    note: str
+
+
+@router.get("/couriers", response_model=list[CourierOption])
+def courier_options(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[CourierOption]:
+    require_member(session, user, business_id)
+    return [CourierOption(id=k, name=couriers.PROVIDERS[k], available=ok, note=note) for k, (ok, note) in couriers.available().items()]
+
+
+def book_courier(business: Business, order: FoodOrder) -> None:
+    """Books the business's courier service for a delivery order (raises if it can't)."""
+    if order.kind != "delivery":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only delivery orders need a courier")
+    if order.courier_status in ("requested", "assigned", "picked_up"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "A courier is already on this order")
+    if not business.courier_provider:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Choose a courier service in Menu → Online ordering first")
+    now = datetime.now(UTC)
+    remaining = 0 if order.status == "ready" else business.prep_minutes
+    ready_at = max(now + timedelta(minutes=remaining), order.scheduled_for or now)
+    booked = couriers.book(business.courier_provider, business, order, ready_at)
+    order.courier_provider, order.courier_ref, order.courier_status = business.courier_provider, booked.ref, "requested"
+    order.courier_fee_cents, order.courier_eta, order.courier_tracking_url = booked.fee_cents, booked.eta, booked.tracking_url
+    order.courier_name, order.courier_requested_at = None, now
+
+
+def sync_courier(session: Session, business: Business, order: FoodOrder) -> list[str]:
+    """Brings the order up to date with its courier. Returns the order's new statuses (for emails)."""
+    if not order.courier_provider or order.courier_status in (None, "delivered", "cancelled", "failed"):
+        return []
+    try:
+        snap = couriers.check(order)
+    except HTTPException:
+        return []
+    changes: list[str] = []
+    order.courier_status, order.courier_name = snap.status, snap.courier_name or order.courier_name
+    if snap.status == "picked_up" and order.status == "ready":
+        order.status = "out_for_delivery"
+        changes.append(order.status)
+    elif snap.status == "delivered" and order.status in ("ready", "out_for_delivery"):
+        order.status = "completed"
+        changes.append(order.status)
+    session.commit()
+    return changes
+
+
+def send_status_emails(session: Session, business: Business, order: FoodOrder, background: BackgroundTasks) -> None:
+    out = food_orders_out(session, [order], business.timezone)[0]
+    if message := emails.food_status_email(business.name, emails.store_url(session, business), out, order.access_key):
+        background.add_task(emails.deliver, message)
+
+
+def _order(session: Session, business_id: uuid.UUID, order_id: uuid.UUID) -> FoodOrder:
+    order = session.scalar(select(FoodOrder).where(FoodOrder.id == order_id, FoodOrder.business_id == business_id).with_for_update())
+    if order is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+    return order
+
+
+@router.post("/food-orders/{order_id}/courier", response_model=FoodOrderOut)
+def request_courier(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> FoodOrderOut:
+    """Books a courier for this delivery order now."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    order = _order(session, business_id, order_id)
+    if order.status in ("completed", "cancelled"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This order is already finished")
+    book_courier(business, order)
+    session.commit()
+    return food_orders_out(session, [order], business.timezone)[0]
+
+
+@router.delete("/food-orders/{order_id}/courier", response_model=FoodOrderOut)
+def cancel_courier(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> FoodOrderOut:
+    """Cancels the courier (e.g. to deliver it yourself). Not possible once the food is picked up."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    order = _order(session, business_id, order_id)
+    if order.courier_status not in ("requested", "assigned"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "There's no courier to cancel" if not order.courier_status else "The courier already has the food")
+    couriers.cancel(order)
+    order.courier_status = "cancelled"
+    session.commit()
+    return food_orders_out(session, [order], business.timezone)[0]
+
+
 # ---------- Kitchen ----------
 
 @router.get("/food-orders", response_model=list[FoodOrderOut])
@@ -269,6 +401,7 @@ def kitchen(
     business_id: uuid.UUID,
     user: CurrentUser,
     session: SessionDep,
+    background: BackgroundTasks,
     view: Annotated[Literal["active", "day"], Query()] = "active",
     day: Annotated[date | None, Query(description="For view=day, in the business's time zone")] = None,
 ) -> list[FoodOrderOut]:
@@ -288,6 +421,11 @@ def kitchen(
             )
         )
     orders = list(session.scalars(query.order_by(FoodOrder.created_at)))
+    for o in orders:
+        if sync_courier(session, business, o):
+            send_status_emails(session, business, o, background)
+    if view == "active":
+        orders = [o for o in orders if o.status not in ("completed", "cancelled")]
     return food_orders_out(session, orders, business.timezone)
 
 
@@ -306,9 +444,24 @@ def move_order(
         raise HTTPException(status.HTTP_409_CONFLICT, f"An order that's {order.status.replace('_', ' ')} can't become {data.status.replace('_', ' ')}")
     if data.status == "out_for_delivery" and order.kind != "delivery":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only delivery orders go out for delivery")
+    if data.status == "out_for_delivery" and order.courier_status in ("requested", "assigned"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "A courier is picking this up. Cancel the courier to deliver it yourself.")
     order.status = data.status
+    courier_note = None
+    if data.status == "cancelled" and order.courier_status in ("requested", "assigned"):
+        couriers.cancel(order)
+        order.courier_status = "cancelled"
+    elif (
+        data.status == "preparing" and order.kind == "delivery" and business.delivery_by == "courier"
+        and business.courier_auto and order.courier_status in (None, "cancelled", "failed")
+    ):
+        try:
+            book_courier(business, order)
+        except HTTPException as problem:  # the order still moves on; the team can book by hand
+            courier_note = problem.detail
     session.commit()
+    send_status_emails(session, business, order, background)
     out = food_orders_out(session, [order], business.timezone)[0]
-    if message := emails.food_status_email(business.name, emails.store_url(session, business), out, order.access_key):
-        background.add_task(emails.deliver, message)
+    if courier_note:
+        out.notice = f"No courier was booked: {courier_note}. Try Request courier, or deliver it yourself."
     return out

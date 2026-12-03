@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import emails
-from app.api.menu import FoodOrderOut, SectionOut, food_orders_out, menu_out
+from app.api.menu import FoodOrderOut, SectionOut, food_orders_out, menu_out, send_status_emails, sync_courier
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
@@ -88,7 +88,7 @@ def order(data: FoodCheckout, session: SessionDep, host: HostQuery, background: 
     business = _restaurant(session, host)
     customer = _customer(session, business, email)
     placed = place(session, business, data, customer.id if customer else None)
-    out = food_orders_out(session, [placed], business.timezone)[0]
+    out = _for_customer(food_orders_out(session, [placed], business.timezone)[0])
     url = emails.store_url(session, business)
     background.add_task(emails.deliver, emails.food_received(business.name, url, out, placed.access_key))
     if team := emails.team_emails(session, business.id):
@@ -97,13 +97,21 @@ def order(data: FoodCheckout, session: SessionDep, host: HostQuery, background: 
 
 
 @router.get("/food-orders/{order_id}", response_model=FoodOrderOut)
-def follow(order_id: uuid.UUID, session: SessionDep, host: HostQuery, key: Annotated[str, Query(max_length=60)]) -> FoodOrderOut:
-    """The order's live status, for whoever has its private link."""
+def follow(
+    order_id: uuid.UUID, session: SessionDep, host: HostQuery, background: BackgroundTasks, key: Annotated[str, Query(max_length=60)]
+) -> FoodOrderOut:
+    """The order's live status (and its courier's), for whoever has its private link."""
     business = _restaurant(session, host)
     found = session.scalar(select(FoodOrder).where(FoodOrder.id == order_id, FoodOrder.business_id == business.id))
     if found is None or not secrets.compare_digest(found.access_key, key):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
-    return food_orders_out(session, [found], business.timezone)[0]
+    if sync_courier(session, business, found):
+        send_status_emails(session, business, found, background)
+    return _for_customer(food_orders_out(session, [found], business.timezone)[0])
+
+
+def _for_customer(order: FoodOrderOut) -> FoodOrderOut:
+    return order.model_copy(update={"courier_fee_cents": None})
 
 
 class MyFoodOrder(BaseModel):
@@ -122,4 +130,7 @@ def my_orders(email: CustomerEmail, session: SessionDep, host: HostQuery) -> lis
             select(FoodOrder).where(FoodOrder.business_id == business.id, FoodOrder.customer_id == customer.id).order_by(FoodOrder.created_at.desc()).limit(30)
         )
     )
-    return [MyFoodOrder(order=o, access_key=f.access_key) for o, f in zip(food_orders_out(session, found, business.timezone), found, strict=True)]
+    return [
+        MyFoodOrder(order=_for_customer(o), access_key=f.access_key)
+        for o, f in zip(food_orders_out(session, found, business.timezone), found, strict=True)
+    ]
