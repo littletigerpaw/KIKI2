@@ -4,7 +4,8 @@ are made in it at checkout, so seats are never guessed or held.
 - Viewing a tour asks the operator for its departures (cached for at most a minute).
 - Booking re-checks that departure with the operator, then books it there. If the seats just
   went, the customer is told and nothing is kept. If the operator's system is down, the
-  booking becomes a request the team confirms by hand, so the sale isn't lost.
+  customer is asked to try again shortly (never left waiting), unless the agency chose to take
+  requests during outages for that tour.
 - Each live departure gets a stable id, and is saved locally the first time someone books it
   (so passenger lists and check-in work like any other tour).
 """
@@ -85,11 +86,12 @@ def buy_live(session: Session, business: Business, tour: Tour, data: TicketCheck
     supplier = adapter(tour.supplier)
     view = fetch(business, tour, fresh=True) if supplier else LiveView("down", [])
 
+    unreachable = f"We can't reach {tour.operator_name}'s booking system right now. Please try again in a few minutes."
     if view.status == "down":
-        # The operator's system isn't answering: take it as a request on a departure we already know.
+        # Only if the agency chose it: take a request on a departure we already know.
         known = session.get(TicketSession, data.session_id)
-        if known is None or known.parent_id != tour.id:
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"We can't reach {tour.operator_name}'s booking system right now. Please try again in a few minutes.")
+        if not tour.fallback_to_request or known is None or known.parent_id != tour.id:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, unreachable)
         parent.booking_mode, parent.confirm_hours = "request", tour.confirm_hours
         return buy(session, business.id, parent, data, customer_id)
 
@@ -116,10 +118,14 @@ def buy_live(session: Session, business: Business, tour: Tour, data: TicketCheck
         forget(tour.id)
         raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. You haven't been charged. Please pick another.") from None
     except SupplierDown:
-        # It may or may not have gone through: the team checks with the operator and confirms.
-        order.status, order.confirm_by = "requested", datetime.now(UTC) + timedelta(hours=tour.confirm_hours)
+        if tour.fallback_to_request:
+            # It may or may not have gone through: the team checks with the operator and confirms.
+            order.status, order.confirm_by = "requested", datetime.now(UTC) + timedelta(hours=tour.confirm_hours)
+            session.commit()
+            return order
+        order.status, order.decided_at, order.decline_reason = "declined", datetime.now(UTC), "The operator's system didn't answer"
         session.commit()
-        return order
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"{unreachable} You haven't been charged.") from None
     order.supplier_confirmation = confirmation.reference
     session.commit()
     forget(tour.id)

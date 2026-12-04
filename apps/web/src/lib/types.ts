@@ -530,6 +530,7 @@ export interface TourDetail extends PublicTour {
 export interface Tour extends TourFields {
   id: string;
   active: boolean;
+  fallback_to_request: boolean;
   next_departure: string | null;
   supplier: Supplier | null;
   supplier_ref: string | null;

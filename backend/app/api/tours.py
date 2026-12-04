@@ -62,6 +62,7 @@ class TourIn(BaseModel):
     commission_percent: Decimal | None = Field(default=None, ge=0, le=100, decimal_places=2)
     booking_mode: Literal["instant", "request", "live"] = "instant"
     confirm_hours: int = Field(default=24, ge=1, le=24 * 14)
+    fallback_to_request: bool = Field(default=False, description="Live tours: take requests while the operator's system is down")
 
     @model_validator(mode="after")
     def _partner(self) -> "TourIn":

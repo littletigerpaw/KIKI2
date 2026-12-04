@@ -34,7 +34,8 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
     supplier: t?.supplier ?? "direct",
     supplier_ref: t?.supplier_ref ?? "",
     commission: t?.commission_percent != null ? String(Number(t.commission_percent)) : "",
-    booking_mode: t?.booking_mode ?? "request",
+    booking_mode: t?.booking_mode ?? "live",
+    fallback_to_request: t?.fallback_to_request ?? false,
     confirm_hours: String(t?.confirm_hours ?? 24),
   });
   const [stops, setStops] = useState(t?.itinerary ?? []);
@@ -73,7 +74,8 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
       supplier: v.partner ? v.supplier : null,
       supplier_ref: v.partner ? v.supplier_ref.trim() || null : null,
       commission_percent: v.partner && v.commission ? Number(v.commission) : null,
-      booking_mode: v.partner ? v.booking_mode : "instant",
+      booking_mode: v.partner ? (v.booking_mode === "live" && !connected ? "instant" : v.booking_mode) : "instant",
+      fallback_to_request: v.partner && v.booking_mode === "live" ? v.fallback_to_request : false,
       confirm_hours: Number(v.confirm_hours) || 24,
     };
     try {
@@ -146,16 +148,22 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
                   <input required={v.booking_mode === "live"} maxLength={500} value={v.supplier_ref} onChange={set("supplier_ref")} placeholder={v.booking_mode === "live" ? "e.g. 123456" : "Their product link, item ID, or 'Call Leilani 808-555-0199, agent code …'"} className={input} />
                 </label>
                 <div className="space-y-2">
-                  <p className={label}>How seats are confirmed</p>
+                  <p className={label}>How customers book it</p>
                   <label className={`flex items-start gap-2 text-sm ${connected ? "" : "opacity-50"}`}>
-                    <input type="radio" className="mt-1" disabled={!connected} checked={v.booking_mode === "live"} onChange={() => setV({ ...v, booking_mode: "live" })} />
+                    <input type="radio" className="mt-1" disabled={!connected} checked={v.booking_mode === "live" && connected} onChange={() => setV({ ...v, booking_mode: "live" })} />
                     <span>
-                      <strong>Live.</strong> Times and seats come straight from the operator&apos;s system, and bookings are made there automatically.
+                      <strong>Live (recommended).</strong> Real times and seats from the operator&apos;s system; booked there instantly, confirmed on the spot.
                       {!connected && <span className="block text-xs text-slate-500">Needs a connected platform (Tours → Connections).</span>}
                     </span>
                   </label>
-                  <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={v.booking_mode === "instant"} onChange={() => setV({ ...v, booking_mode: "instant" })} /><span><strong>Instant.</strong> The operator set seats aside for you; add them as departures below. Customers are confirmed right away.</span></label>
-                  <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={v.booking_mode === "request"} onChange={() => setV({ ...v, booking_mode: "request" })} /><span><strong>On request.</strong> Customers request a spot; you confirm it with the operator, then confirm here. Unanswered requests are declined automatically.</span></label>
+                  {v.booking_mode === "live" && connected && (
+                    <label className="ml-6 flex items-start gap-2 text-xs text-slate-600">
+                      <input type="checkbox" className="mt-0.5" checked={v.fallback_to_request} onChange={set("fallback_to_request")} />
+                      If the operator&apos;s system is down, take requests your team confirms (otherwise customers are asked to try again in a few minutes)
+                    </label>
+                  )}
+                  <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={v.booking_mode === "instant" || (v.booking_mode === "live" && !connected)} onChange={() => setV({ ...v, booking_mode: "instant" })} /><span><strong>Instant, from seats set aside for you.</strong> The operator gave you a block of seats; add them as departures. Confirmed on the spot.</span></label>
+                  <label className="flex items-start gap-2 text-sm text-slate-600"><input type="radio" className="mt-1" checked={v.booking_mode === "request"} onChange={() => setV({ ...v, booking_mode: "request" })} /><span><strong>Manual request.</strong> Only for operators with no booking system: customers request, and your team confirms within the hours below. Customers wait for an email.</span></label>
                   {v.booking_mode === "request" && (
                     <label className="ml-6 flex items-center gap-2 text-sm text-slate-700">Confirm within<input type="number" min={1} max={336} value={v.confirm_hours} onChange={set("confirm_hours")} className="w-20 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />hours</label>
                   )}

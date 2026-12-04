@@ -104,10 +104,22 @@ def test_sold_out_between_viewing_and_booking(client: TestClient, agency: dict) 
     assert client.get(f"{agency['url']}/booking-requests", headers=AGENT).json() == []
 
 
-def test_operator_down_falls_back_to_a_request(client: TestClient, agency: dict) -> None:
+def test_operator_down_asks_customers_to_try_again(client: TestClient, agency: dict) -> None:
+    departure = roomy(client, agency)
+    assert book(client, agency, departure, 1).status_code == 201
+    client.put(f"{agency['url']}/tours/{agency['tour']['id']}", json={**LIVE, "supplier_ref": "snorkel-123-down"}, headers=OWNER)
+    live._cache.clear()
+    shown = detail(client, agency)
+    assert (shown["live_status"], shown["departures"]) == ("down", [])  # nobody is left waiting for a confirmation
+    res = book(client, agency, departure, 1)
+    assert res.status_code == 503 and "try again" in res.json()["detail"]
+    assert client.get(f"{agency['url']}/booking-requests", headers=AGENT).json() == []
+
+
+def test_operator_down_can_take_requests_if_the_agency_wants(client: TestClient, agency: dict) -> None:
     departure = roomy(client, agency)
     assert book(client, agency, departure, 1).status_code == 201  # the departure is now known locally
-    client.put(f"{agency['url']}/tours/{agency['tour']['id']}", json={**LIVE, "supplier_ref": "snorkel-123-down"}, headers=OWNER)
+    client.put(f"{agency['url']}/tours/{agency['tour']['id']}", json={**LIVE, "supplier_ref": "snorkel-123-down", "fallback_to_request": True}, headers=OWNER)
     live._cache.clear()
     shown = detail(client, agency)
     assert (shown["live_status"], shown["booking_mode"]) == ("down", "request")
@@ -121,7 +133,12 @@ def test_operator_fails_while_booking(client: TestClient, agency: dict) -> None:
     client.put(f"{agency['url']}/tours/{agency['tour']['id']}", json={**LIVE, "supplier_ref": "snorkel-flaky"}, headers=OWNER)
     departure = detail(client, agency)["departures"][0]
     res = book(client, agency, departure, 1)
-    assert res.status_code == 201 and res.json()["order"]["status"] == "requested"  # the team checks and confirms
+    assert res.status_code == 503 and "haven't been charged" in res.json()["detail"]
+    assert client.get(f"{agency['url']}/booking-requests", headers=AGENT).json() == []
+    # With requests switched on, the team checks with the operator and confirms instead.
+    client.put(f"{agency['url']}/tours/{agency['tour']['id']}", json={**LIVE, "supplier_ref": "snorkel-flaky", "fallback_to_request": True}, headers=OWNER)
+    res = book(client, agency, departure, 1)
+    assert res.status_code == 201 and res.json()["order"]["status"] == "requested"
     assert any(e["kind"] == "tickets_requested" for e in read_outbox())
 
 

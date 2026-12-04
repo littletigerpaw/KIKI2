@@ -118,8 +118,9 @@ def tour(tour_id: uuid.UUID, session: SessionDep, host: HostQuery) -> TourDetail
             ]
             tour_out = _public(found, departures[0].starts_at if departures else None).model_dump()
             return TourDetail(**{**tour_out, "booking_mode": "instant"}, departures=departures, live_status="ok")
-        # The operator's system is down: offer departures we know about as requests.
-        known = sessions_out(session, live.known_sessions(session, found), types)
+        # The operator's system is down: no dates (customers try again shortly), unless the
+        # agency chose to take requests on departures we already know about.
+        known = sessions_out(session, live.known_sessions(session, found), types) if found.fallback_to_request else []
         tour_out = _public(found, known[0].starts_at if known else None).model_dump()
         return TourDetail(**{**tour_out, "booking_mode": "request"}, departures=[d for d in known if d.left > 0], live_status="down")
     upcoming = _upcoming(session, [found.id])

@@ -579,8 +579,9 @@ class Tour(Base):
     supplier: Mapped[str | None] = mapped_column(String(12))
     supplier_ref: Mapped[str | None] = mapped_column(String(500))  # team only
     commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    booking_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="instant")  # instant | request
+    booking_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="instant")  # instant | request | live
     confirm_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24)
+    fallback_to_request: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # live: take requests if the operator is down
     created_at: Mapped[datetime] = _created()
 
 
