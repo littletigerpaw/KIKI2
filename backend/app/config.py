@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     outbox_dir: str = "outbox"
     # How links in emails reach a store: {host} is its address, e.g. luna.kiki.localhost.
     storefront_url: str = "http://{host}:3000"
+    # Custom domains point here: www/subdomains with a CNAME, the bare domain with an A record.
+    domains_cname: str = "domains.kiki.localhost"
+    domains_ip: str = "127.0.0.1"
+    max_custom_domains: int = 5
     dashboard_url: str = "http://localhost:3000"
 
     # Largest site design the API accepts, in bytes.

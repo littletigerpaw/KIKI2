@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
+import { DomainsCard } from "@/components/domains-card";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
@@ -36,6 +37,7 @@ export default function SettingsPage() {
     <fieldset disabled={readOnly} className="space-y-6">
       {readOnly && <p className="text-sm text-slate-500">Only owners and admins can change store settings.</p>}
       {business.role !== "staff" && <PaymentsCard businessId={business.id} isOwner={business.role === "owner"} />}
+      {business.role !== "staff" && <DomainsCard businessId={business.id} />}
       <NameCard business={business} onSaved={setBusiness} />
       <LookCard businessId={business.id} />
     </fieldset>
