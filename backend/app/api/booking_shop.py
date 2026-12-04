@@ -1,6 +1,7 @@
 """Booking from the store: services, free times, booking, and a customer's own bookings."""
 
 import uuid
+from zoneinfo import ZoneInfo
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
@@ -9,7 +10,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import emails, waivers
 from app.api.bookings import BookingOut, booking_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
@@ -195,7 +196,12 @@ def create_booking(
         staff_id=data.staff_id, party_size=data.party_size, name=data.name, email=str(data.email),
         phone=data.phone, notes=data.notes, customer_id=customer.id if customer else None,
     )
+    link = waivers.offer(session, business, background, source_kind="booking", source_id=booking.id, subject_kind="service", subject_id=booking.service_id,
+                         label=f"{booking.service_name}, {booking.starts_at.astimezone(ZoneInfo(business.timezone)).strftime('%a %b %-d, %-I:%M %p')}",
+                         starts_at=booking.starts_at, needed=booking.party_size, name=booking.name, email=booking.email)
     out = booking_out(session, [booking], business.timezone, full_names=False)[0]
+    if link is not None:
+        out.waiver_url = waivers.url(session, business, link)
     url = emails.store_url(session, business)
     background.add_task(emails.deliver, emails.booking_email(business.name, url, out, "confirmed"))
     if team := emails.team_emails(session, business.id):

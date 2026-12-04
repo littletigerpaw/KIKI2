@@ -216,7 +216,14 @@ export function Manifest({ businessId, sessionId }: { businessId: string; sessio
           {confirmed.map((o) => (
             <li key={o.id} className="rounded-md bg-white p-3 text-sm ring-1 ring-slate-200">
               <div className="flex flex-wrap justify-between gap-2">
-                <span className="font-semibold text-slate-900">#{o.number} {o.name}</span>
+                <span className="font-semibold text-slate-900">
+                  #{o.number} {o.name}
+                  {o.waivers_needed != null && (
+                    <span className={`ml-2 rounded px-1.5 py-0.5 text-xs font-medium ${(o.waivers_signed ?? 0) >= o.waivers_needed ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-800"}`}>
+                      Waivers {o.waivers_signed}/{o.waivers_needed}
+                    </span>
+                  )}
+                </span>
                 <span className="text-slate-500">
                   {o.phone ? <a href={`tel:${o.phone}`} className="text-indigo-600">{o.phone}</a> : o.email}
                   <button onClick={() => cancelOrder(o)} className="ml-3 text-xs text-slate-400 hover:text-red-600">Cancel booking</button>
@@ -251,11 +258,12 @@ export function CheckInBox({ businessId }: { businessId: string }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     try {
-      const r = await api<{ already: boolean; name: string; parent_name: string; ticket: { type_name: string }; starts_at: string }>(
+      const r = await api<{ already: boolean; name: string; parent_name: string; ticket: { type_name: string }; starts_at: string; waivers_missing: number }>(
         `/businesses/${businessId}/tickets/check-in`,
         { method: "POST", body: JSON.stringify({ code }) },
       );
-      setResult({ ok: !r.already, text: `${r.already ? "Already checked in" : "Checked in"}: ${r.name} · ${r.ticket.type_name} · ${r.parent_name}, ${when(r.starts_at)}` });
+      const waiver = r.waivers_missing ? ` · ⚠️ ${r.waivers_missing} waiver${r.waivers_missing > 1 ? "s" : ""} not signed` : "";
+      setResult({ ok: !r.already && !r.waivers_missing, text: `${r.already ? "Already checked in" : "Checked in"}: ${r.name} · ${r.ticket.type_name} · ${r.parent_name}, ${when(r.starts_at)}${waiver}` });
       setCode("");
     } catch (err) {
       setResult({ ok: false, text: (err as Error).message });

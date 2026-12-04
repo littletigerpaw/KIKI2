@@ -5,12 +5,12 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, emails, memberships, payments, stripe_pay
+from app import billing, emails, memberships, payments, stripe_pay, waivers
 from app.api.members import end
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
@@ -59,6 +59,7 @@ class MemberPage(BaseModel):
     started_at: datetime | None
     ended_at: datetime | None
     access_key: str
+    waiver_url: str | None = None  # a form still to sign
 
 
 def _store(session: Session, host: str) -> Business:
@@ -79,7 +80,7 @@ def plans(session: SessionDep, host: HostQuery) -> list[PublicPlan]:
 
 
 @router.post("/member-plans/{plan_id}/join", response_model=Joined)
-def join(plan_id: uuid.UUID, data: JoinIn, session: SessionDep, host: HostQuery, email: MaybeCustomerEmail = None) -> Joined:
+def join(plan_id: uuid.UUID, data: JoinIn, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None) -> Joined:
     """Starts a membership. With Stripe: returns Stripe Checkout, where the member pays; it becomes
     active once Stripe confirms. Test mode (local): active straight away."""
     business = _store(session, host)
@@ -97,6 +98,7 @@ def join(plan_id: uuid.UUID, data: JoinIn, session: SessionDep, host: HostQuery,
     member = memberships.new_member(session, business, plan, data.name, who, customer.id if customer else None, "test" if mode == "test" else "pending")
     if mode == "test":
         session.commit()
+        _offer_waiver(session, business, plan, member, background)
         return Joined(checkout_url=None, member_id=member.id, access_key=member.access_key)
     assert business.stripe_account_id
     page = f"{emails.store_url(session, business)}/member/{member.id}?key={member.access_key}"
@@ -110,14 +112,24 @@ def join(plan_id: uuid.UUID, data: JoinIn, session: SessionDep, host: HostQuery,
         session.rollback()
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
     session.commit()
+    _offer_waiver(session, business, plan, member, background)
     return Joined(checkout_url=url, member_id=member.id, access_key=member.access_key)
+
+
+def _offer_waiver(session: Session, business: Business, plan: MemberPlan, member: Member, background: BackgroundTasks) -> None:
+    waivers.offer(session, business, background, source_kind="member", source_id=member.id, subject_kind="plan", subject_id=plan.id,
+                  label=f"{plan.name} membership", starts_at=None, needed=1, name=member.name, email=member.email)
 
 
 def _page(session: Session, member: Member) -> MemberPage:
     plan = session.get(MemberPlan, member.plan_id)
+    link = waivers.link_for(session, member.business_id, "member", member.id)
+    business = session.get(Business, member.business_id)
+    signed = waivers.signed_count(session, link) if link else 0
     return MemberPage(
-        **{f: getattr(member, f) for f in MemberPage.model_fields if f not in ("plan_name", "perks")},
+        **{f: getattr(member, f) for f in MemberPage.model_fields if f not in ("plan_name", "perks", "waiver_url")},
         plan_name=plan.name if plan else "", perks=plan.perks if plan else [],
+        waiver_url=waivers.url(session, business, link) if link and business and signed < link.needed else None,
     )
 
 

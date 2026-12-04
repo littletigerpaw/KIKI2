@@ -15,6 +15,9 @@ interface Page {
   meeting_point: string | null;
   operator_name: string | null;
   online_url: string | null; // online events, once confirmed
+  waiver_url: string | null;
+  waivers_needed: number;
+  waivers_signed: number;
   timezone: string;
 }
 
@@ -57,6 +60,12 @@ export function TicketPage({ host, base, orderId, accessKey }: { host: string; b
         <p className="mt-3 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
           {o.decline_reason ?? "Not available on that date"}. You haven&apos;t been charged. <Link href={`${base}/${o.kind === "event" ? "events" : "tours"}`} className="font-semibold text-[var(--store)]">Choose another date</Link>
         </p>
+      )}
+      {page.waiver_url && page.waivers_signed < page.waivers_needed && o.status !== "cancelled" && o.status !== "declined" && (
+        <a href={page.waiver_url} className="mt-4 block rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
+          <span className="font-semibold">Please sign before you arrive ✍️ ({page.waivers_signed} of {page.waivers_needed} signed)</span>
+          <span className="block">{page.waivers_needed > 1 ? "Everyone in your group signs once. Share this link with them." : "It takes about a minute."}</span>
+        </a>
       )}
       <div className="mt-6 rounded-2xl bg-slate-50 p-5">
         <p className="text-lg font-semibold text-slate-900">{o.parent_name}</p>

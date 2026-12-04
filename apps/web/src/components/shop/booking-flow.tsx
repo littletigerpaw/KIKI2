@@ -127,6 +127,12 @@ export function BookingFlow({
             {dayIn(booked.starts_at, timeZone)} at {timeIn(booked.starts_at, timeZone)}
           </span>
         </p>
+        {booked.waiver_url && (
+          <a href={booked.waiver_url} className="mt-6 block rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
+            <span className="font-semibold">One more step: sign before you arrive ✍️</span>
+            <span className="block">It takes about a minute{booked.party_size > 1 ? `; everyone in your group signs the same link` : ""}.</span>
+          </a>
+        )}
         <p className="mt-4 text-sm text-slate-500">
           A confirmation is on its way to {booked.email}.
           {booked.price_cents > 0 && ` ${money(booked.price_cents)}, paid at your visit.`}

@@ -108,6 +108,7 @@ class BookingOut(BaseModel):
     price_cents: int
     status: str
     created_at: datetime
+    waiver_url: str | None = None  # forms to sign before the appointment (right after booking)
 
 
 class BookingStatusUpdate(BaseModel):
@@ -133,7 +134,7 @@ def booking_out(session: Session, bookings: list[Booking], tz: str, full_names: 
     zone = ZoneInfo(tz)
     return [
         BookingOut(
-            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at")},
+            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at", "waiver_url")},
             staff_name=staff(b.staff_user_id),
             starts_at=b.starts_at.astimezone(zone),
             ends_at=b.ends_at.astimezone(zone),

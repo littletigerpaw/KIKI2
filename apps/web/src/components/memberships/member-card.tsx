@@ -58,6 +58,12 @@ export function MemberCard({ host, base, memberId, accessKey, storeName }: { hos
         </div>
       )}
       <p className="mt-3 text-center text-xs text-slate-500">Show this card (or your member number) when you visit.</p>
+      {m.waiver_url && (
+        <a href={m.waiver_url} className="mt-6 block rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
+            <span className="font-semibold">One more step: sign before you arrive ✍️</span>
+            <span className="block">Please sign the membership form before your first visit.</span>
+          </a>
+      )}
 
       {m.perks.length > 0 && (
         <section className="mt-8">

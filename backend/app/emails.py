@@ -594,3 +594,17 @@ def document_team_alert(store: str, dashboard: str, label: str, event: str, deta
     body = f'<p style="margin:0;color:#475569">{escape(detail)}</p>'
     return Email(to=to, subject=f"{label} {event} – {store}", html=_layout(store, f"{label} {event}", body, dashboard, "Open in the dashboard"),
                  text=f"{label} {event}: {detail}", kind="document_alert", business=store)
+
+
+# ---------- Waivers ----------
+
+def waiver_request(store: str, to: str, name: str, label: str, link: str, needed: int) -> Email:
+    """Asks the customer (and their group) to sign the forms before they arrive."""
+    first = name.split()[0] if name.split() else "there"
+    group = f"Everyone in your group ({needed} people) needs to sign. Share this link with them; each person signs once." if needed > 1 else ""
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Hi {escape(first)}, before <strong>{escape(label)}</strong>, please sign the form {escape(store)} needs. It takes about a minute.</p>'
+        + (f'<p style="margin:0;color:#64748b;font-size:13px">{escape(group)}</p>' if group else "")
+    )
+    return Email(to=[to], subject=f"Please sign before you arrive – {store}", html=_layout(store, "One quick step", body, link, "Sign now"),
+                 text=f"Please sign before {label}: {link}", kind="waiver_request", business=store)

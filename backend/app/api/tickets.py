@@ -10,10 +10,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, stripe_pay, ticket_payments
+from app import emails, stripe_pay, ticket_payments, waivers
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Business, Ticket, TicketOrder, TicketSession, Tour
+from app.models import Business, Ticket, TicketOrder, TicketSession, Tour, WaiverLink
 from app.live import cancel_live
 from app.ticketing import overdue_requests
 
@@ -45,6 +45,8 @@ class OrderOut(BaseModel):
     total_cents: int
     status: str  # requested | confirmed | declined | cancelled
     payment_status: str = "test"  # test | authorized | captured | canceled | refunded
+    waivers_needed: int | None = None  # on passenger/guest lists, when forms are required
+    waivers_signed: int | None = None
     gift_cents: int = 0  # paid with a gift card
     confirm_by: datetime | None = None
     supplier_confirmation: str | None = None
@@ -59,7 +61,8 @@ def orders_out(session: Session, orders: list[TicketOrder]) -> list[OrderOut]:
         for t in session.scalars(select(Ticket).where(Ticket.order_id.in_(tickets)).order_by(Ticket.type_name, Ticket.code)):
             tickets[t.order_id].append(TicketOut(id=t.id, type_name=t.type_name, code=t.code, checked_in_at=t.checked_in_at))
     return [
-        OrderOut(**{f: getattr(o, f) for f in OrderOut.model_fields if f != "tickets"}, tickets=tickets[o.id]) for o in orders
+        OrderOut(**{f: getattr(o, f) for f in OrderOut.model_fields if f not in ("tickets", "waivers_needed", "waivers_signed")}, tickets=tickets[o.id])
+        for o in orders
     ]
 
 
@@ -96,7 +99,13 @@ def manifest(business_id: uuid.UUID, session_id: uuid.UUID, user: CurrentUser, s
             select(TicketOrder).where(TicketOrder.business_id == business_id, TicketOrder.session_id == session_id).order_by(TicketOrder.name)
         )
     )
-    return orders_out(session, orders)
+    out = orders_out(session, orders)
+    links = {lk.source_id: lk for lk in session.scalars(select(WaiverLink).where(
+        WaiverLink.business_id == business_id, WaiverLink.source_kind == "tickets", WaiverLink.source_id.in_([o.id for o in orders])))} if orders else {}
+    for item in out:
+        if link := links.get(item.id):
+            item.waivers_needed, item.waivers_signed = link.needed, waivers.signed_count(session, link)
+    return out
 
 
 class CheckIn(BaseModel):
@@ -112,6 +121,7 @@ class CheckInResult(BaseModel):
     parent_name: str
     starts_at: datetime
     already: bool  # was already checked in
+    waivers_missing: int = 0  # people on this booking who haven't signed the required forms
 
 
 @router.post("/tickets/check-in", response_model=CheckInResult)
@@ -133,7 +143,10 @@ def check_in(business_id: uuid.UUID, data: CheckIn, user: CurrentUser, session: 
     already = ticket.checked_in_at is not None
     ticket.checked_in_at = None if data.undo else (ticket.checked_in_at or datetime.now(UTC))
     session.commit()
+    link = waivers.link_for(session, business_id, "tickets", order.id)
+    missing = max(link.needed - waivers.signed_count(session, link), 0) if link else 0
     return CheckInResult(
+        waivers_missing=missing,
         ticket=TicketOut(id=ticket.id, type_name=ticket.type_name, code=ticket.code, checked_in_at=ticket.checked_in_at),
         order_number=order.number, name=order.name, parent_name=order.parent_name, starts_at=order.starts_at, already=already and not data.undo,
     )

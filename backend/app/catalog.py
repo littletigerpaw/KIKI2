@@ -3,7 +3,7 @@
 from typing import Literal
 
 Industry = Literal["retail", "beauty", "restaurant", "real_estate", "travel", "services", "other"]
-Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "events", "gift_cards", "reviews", "invoices"]
+Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "events", "gift_cards", "reviews", "invoices", "waivers"]
 Role = Literal["owner", "admin", "staff"]
 
 INDUSTRIES: dict[str, str] = {
@@ -28,16 +28,17 @@ MODULES: dict[str, str] = {
     "gift_cards": "Gift cards",
     "reviews": "Reviews",
     "invoices": "Quotes & invoices",
+    "waivers": "Waivers & forms",
 }
 
 # What a new business starts with, based on its industry. It can change these any time.
 DEFAULT_MODULES: dict[str, list[str]] = {
     "retail": ["products", "gift_cards", "reviews"],
-    "beauty": ["products", "bookings", "gift_cards", "reviews"],
+    "beauty": ["products", "bookings", "gift_cards", "reviews", "waivers"],
     "restaurant": ["menu", "reservations", "gift_cards", "reviews"],
     "real_estate": ["listings"],
-    "travel": ["tours", "gift_cards", "reviews"],
-    "services": ["bookings", "gift_cards", "reviews", "invoices"],
+    "travel": ["tours", "gift_cards", "reviews", "waivers"],
+    "services": ["bookings", "gift_cards", "reviews", "invoices", "waivers"],
     "other": [],
 }
 

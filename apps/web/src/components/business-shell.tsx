@@ -63,6 +63,7 @@ function Header() {
     ...(on("gift_cards") ? [{ href: `${root}/gift-cards`, label: "Gift cards" }] : []),
     ...(on("reviews") ? [{ href: `${root}/reviews`, label: "Reviews" }] : []),
     ...(on("invoices") ? [{ href: `${root}/invoices`, label: "Quotes & invoices" }] : []),
+    ...(on("waivers") ? [{ href: `${root}/waivers`, label: "Waivers" }] : []),
     ...(books ? [{ href: `${root}/bookings`, label: on("bookings") ? "Bookings" : "Reservations" }] : []),
     ...(on("listings") ? [{ href: `${root}/listings`, label: "Listings" }] : []),
     ...(business.role !== "staff" ? [{ href: `${root}/marketing`, label: "Marketing" }] : []),

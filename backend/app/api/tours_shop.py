@@ -7,6 +7,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
@@ -15,7 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, giftcards, live, payments, stripe_pay, ticket_payments
+from app import emails, giftcards, live, payments, stripe_pay, ticket_payments, waivers
 from app.api.tickets import OrderOut, expire, orders_out
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
@@ -293,6 +294,10 @@ def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, backgro
     if order.status in ("declined", "cancelled"):  # e.g. a live operator turned it down
         ticket_payments.gift_back(session, order, "not available")
         session.commit()
+    if order.status in ("confirmed", "requested"):
+        waivers.offer(session, business, background, source_kind="tickets", source_id=order.id, subject_kind=order.kind, subject_id=order.parent_id,
+                      label=f"{order.parent_name}, {order.starts_at.astimezone(ZoneInfo(business.timezone)).strftime('%a %b %-d, %-I:%M %p')}",
+                      starts_at=order.starts_at, needed=order.quantity, name=order.name, email=order.email)
     out = orders_out(session, [order])[0]
     url = emails.store_url(session, business)
     if order.status == "requested":
@@ -311,6 +316,9 @@ class TicketPage(BaseModel):
     meeting_point: str | None  # tours: where to meet; events: the venue
     operator_name: str | None
     online_url: str | None = None  # online events, once confirmed
+    waiver_url: str | None = None  # forms to sign before arriving
+    waivers_needed: int = 0
+    waivers_signed: int = 0
     timezone: str
 
 
@@ -319,6 +327,13 @@ def _by_key(session: Session, business: Business, order_id: uuid.UUID, key: str)
     if order is None or not secrets.compare_digest(order.access_key, key):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
     return order
+
+
+def _waiver_status(session: Session, business: Business, source_kind: str, source_id: uuid.UUID) -> dict:
+    link = waivers.link_for(session, business.id, source_kind, source_id)
+    if link is None:
+        return {}
+    return {"waiver_url": waivers.url(session, business, link), "waivers_needed": link.needed, "waivers_signed": waivers.signed_count(session, link)}
 
 
 def _page(session: Session, business: Business, order: TicketOrder) -> TicketPage:
@@ -333,7 +348,7 @@ def _page(session: Session, business: Business, order: TicketOrder) -> TicketPag
     if order.status != "confirmed":
         out.tickets = []  # codes only once the booking is confirmed
     return TicketPage(order=out, can_cancel=can_customer_cancel(order, hours), cancel_hours=hours, meeting_point=meeting,
-                      operator_name=operator, online_url=online, timezone=business.timezone)
+                      operator_name=operator, online_url=online, timezone=business.timezone, **_waiver_status(session, business, "tickets", order.id))
 
 
 @router.get("/tickets/{order_id}", response_model=TicketPage)

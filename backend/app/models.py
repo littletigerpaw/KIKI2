@@ -9,7 +9,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Time, UniqueConstraint, func
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, Time, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -935,3 +935,67 @@ class DocumentPayment(Base):
     ref: Mapped[str | None] = mapped_column(String(120))
     by_email: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
+
+
+class WaiverTemplate(Base):
+    """A waiver or intake form, and which tours/events/services/plans need it."""
+
+    __tablename__ = "waiver_templates"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    kind: Mapped[str] = mapped_column(String(7), nullable=False, default="waiver")  # waiver | intake
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    ask_age: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    applies_to: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = _created()
+
+
+class WaiverLink(Base):
+    """The signing link for one purchase; everyone in the group signs it."""
+
+    __tablename__ = "waiver_links"
+    __table_args__ = (UniqueConstraint("business_id", "source_kind", "source_id"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    source_kind: Mapped[str] = mapped_column(String(8), nullable=False)  # tickets | booking | member
+    source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    subject_kind: Mapped[str] = mapped_column(String(8), nullable=False)  # tour | event | service | plan
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    needed: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class WaiverSignature(Base):
+    """One participant's signed form, with a copy of exactly what they agreed to."""
+
+    __tablename__ = "waiver_signatures"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    template_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("waiver_templates.id", ondelete="SET NULL"))
+    link_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("waiver_links.id", ondelete="SET NULL"))
+    person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    template_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    template_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    answers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    participant_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    participant_email: Mapped[str | None] = mapped_column(String(320))
+    participant_dob: Mapped[date | None] = mapped_column(Date)
+    guardian_name: Mapped[str | None] = mapped_column(String(120))
+    signed_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    signature_png: Mapped[str] = mapped_column(Text, nullable=False)
+    ip_address: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(400))
+    signed_at: Mapped[datetime] = _created()

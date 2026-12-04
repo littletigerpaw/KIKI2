@@ -109,6 +109,7 @@ export interface PublicBusiness {
   has_gift_cards: boolean;
   has_reviews: boolean;
   has_invoices: boolean;
+  has_waivers: boolean;
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
@@ -324,6 +325,7 @@ export interface Booking {
   price_cents: number;
   status: "confirmed" | "completed" | "no_show" | "cancelled";
   created_at: string;
+  waiver_url?: string | null;
 }
 
 // ---------- Restaurants ----------
@@ -566,6 +568,8 @@ export interface TicketOrder {
   decline_reason: string | null;
   created_at: string;
   tickets: { id: string; type_name: string; code: string; checked_in_at: string | null }[];
+  waivers_needed?: number | null;
+  waivers_signed?: number | null;
 }
 
 // ---------- Travel agency ----------
@@ -754,6 +758,7 @@ export interface PublicMemberPlan {
 export interface MemberPage extends Omit<ClubMember, "plan_id"> {
   perks: string[];
   access_key: string;
+  waiver_url?: string | null;
 }
 
 // ---------- Quotes & invoices ----------
