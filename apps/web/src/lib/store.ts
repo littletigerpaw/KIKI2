@@ -66,6 +66,11 @@ export const loadTours = (host: string) => getJson<import("./types").PublicTour[
 export const loadTour = (host: string, id: string) =>
   getJson<import("./types").TourDetail>(`/shop/tours/${encodeURIComponent(id)}?host=${encodeURIComponent(host)}`);
 
+export const loadEvents = (host: string) => getJson<import("./types").PublicEvent[]>(`/shop/events?host=${encodeURIComponent(host)}`);
+
+export const loadEvent = (host: string, id: string) =>
+  getJson<import("./types").PublicEvent>(`/shop/events/${encodeURIComponent(id)}?host=${encodeURIComponent(host)}`);
+
 export const loadPartnerTours = (host: string) =>
   getJson<import("./types").PublicPartnerTour[]>(`/shop/partner-tours?host=${encodeURIComponent(host)}`);
 

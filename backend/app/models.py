@@ -599,6 +599,31 @@ class Tour(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class Event(Base):
+    """A ticketed event: a concert, a cooking class, a workshop series, a festival."""
+
+    __tablename__ = "events"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    summary: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    description: Mapped[str] = mapped_column(String(8000), nullable=False, default="")
+    category: Mapped[str] = mapped_column(String(12), nullable=False, default="other")
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    venue_name: Mapped[str | None] = mapped_column(String(160))
+    venue_address: Mapped[str | None] = mapped_column(String(300))
+    online_url: Mapped[str | None] = mapped_column(String(500))  # only on confirmed tickets
+    lineup: Mapped[list[str]] = mapped_column(ARRAY(String(120)), nullable=False, default=list)
+    min_age: Mapped[int | None] = mapped_column(Integer)
+    images: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    ticket_types: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    max_per_order: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    cancel_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=48)  # -1 = no customer cancellations
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = _created()
+
+
 class TicketSession(Base):
     """A dated session of something ticketed: a tour's departure (or an event's date)."""
 

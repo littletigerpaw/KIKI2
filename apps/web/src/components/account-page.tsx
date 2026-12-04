@@ -46,7 +46,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
           </div>
         ))}
       </dl>
-      {business.has_tours && <MyTickets host={host} base={base} email={email} timeZone={business.timezone} />}
+      {(business.has_tours || business.has_events) && <MyTickets host={host} base={base} email={email} timeZone={business.timezone} />}
       {business.has_listings && <MyHomes host={host} base={base} email={email} />}
       {business.takes_orders && <MyFoodOrders host={host} base={base} email={email} />}
       {(business.takes_bookings || business.takes_reservations) && (

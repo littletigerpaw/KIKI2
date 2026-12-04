@@ -186,6 +186,8 @@ def can_customer_cancel(order: TicketOrder, cancel_hours: int, now: datetime | N
     now = now or datetime.now(UTC)
     if order.status == "requested":
         return order.starts_at > now
+    if cancel_hours < 0:  # "no refunds" events
+        return False
     return order.status == "confirmed" and order.starts_at - timedelta(hours=cancel_hours) > now
 
 

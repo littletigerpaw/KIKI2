@@ -129,6 +129,7 @@ class PublicBusiness(BaseModel):
     takes_reservations: bool = False  # Table reservations is switched on
     has_listings: bool = False  # Property listings is switched on
     has_tours: bool = False  # Tours & trips is switched on
+    has_events: bool = False  # Events & tickets is switched on
     credentials: list[str] = []  # e.g. "IATA 12345678", "Seller of Travel (CA) #2123456-50"
     timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).

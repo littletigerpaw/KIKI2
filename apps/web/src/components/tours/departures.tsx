@@ -4,27 +4,30 @@ import { useState, type FormEvent } from "react";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
-import type { Departure, TicketOrder, Tour } from "@/lib/types";
+import type { Departure, EventItem, TicketOrder, Tour } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function Departures({ businessId, tour, manager }: { businessId: string; tour: Tour; manager: boolean }) {
+/** A tour's departures or an event's dates: schedule them, change seats, cancel, and work the guest list. */
+export function Departures({ businessId, tour, event, manager }: { businessId: string; tour?: Tour; event?: EventItem; manager: boolean }) {
   const [past, setPast] = useState(false);
-  const path = `/businesses/${businessId}/tours/${tour.id}/departures`;
+  const parent = (tour ?? event)!;
+  const w = event ? EVENT_WORDS : TOUR_WORDS;
+  const path = event ? `/businesses/${businessId}/events/${event.id}/dates` : `/businesses/${businessId}/tours/${parent.id}/departures`;
   const { data: list, error, reload } = useApi<Departure[]>(`${path}?past=${past}`);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string>();
   const [actionError, setActionError] = useState<string>();
-  const isLive = tour.booking_mode === "live";
+  const isLive = tour?.booking_mode === "live";
 
   async function edit(d: Departure) {
-    const seats = prompt("Seats for this departure", String(d.capacity));
+    const seats = prompt(`${w.Seats} for this ${w.one}`, String(d.capacity));
     if (seats === null) return;
     const note = prompt("Note for the team (e.g. Guide: Sam)", d.note ?? "");
     try {
-      await api(`/businesses/${businessId}/departures/${d.id}`, { method: "PATCH", body: JSON.stringify({ capacity: Number(seats), note: note || null }) });
+      await api(`/businesses/${businessId}/${event ? "event-dates" : "departures"}/${d.id}`, { method: "PATCH", body: JSON.stringify({ capacity: Number(seats), note: note || null }) });
       reload();
     } catch (e) {
       setActionError((e as Error).message);
@@ -32,7 +35,7 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
   }
 
   async function cancel(d: Departure) {
-    if (!confirm(`Cancel the ${when(d.starts_at)} departure? ${d.sold} booked ${d.sold === 1 ? "person is" : "people are"} cancelled and emailed.`)) return;
+    if (!confirm(`Cancel the ${when(d.starts_at)} ${w.one}? ${d.sold} booked ${d.sold === 1 ? "person is" : "people are"} cancelled and emailed.`)) return;
     try {
       await api(`/businesses/${businessId}/sessions/${d.id}/cancel`, { method: "POST" });
       reload();
@@ -43,27 +46,27 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
 
   return (
     <Card
-      title="Departures"
+      title={w.Many}
       action={
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={past} onChange={(e) => setPast(e.target.checked)} /> Show past</label>
-          {manager && !adding && !isLive && <Button onClick={() => setAdding(true)}>Add departures</Button>}
+          {manager && !adding && !isLive && <Button onClick={() => setAdding(true)}>Add {w.many}</Button>}
         </div>
       }
     >
       {isLive && (
         <p className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800 ring-1 ring-green-200">
-          Live: these times and seats come straight from {tour.operator_name}&apos;s system, and bookings are made there automatically.
+          Live: these times and seats come straight from {tour?.operator_name}&apos;s system, and bookings are made there automatically.
         </p>
       )}
-      {adding && <AddDepartures path={path} onDone={() => { setAdding(false); reload(); }} />}
+      {adding && <AddDepartures path={path} words={w} onDone={() => { setAdding(false); reload(); }} />}
       <ErrorNote>{actionError}</ErrorNote>
       {error ? (
         <ErrorNote>{error}</ErrorNote>
       ) : !list ? (
         <Loading />
       ) : list.length === 0 ? (
-        <p className="rounded-lg bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">No departures scheduled. Add one, or a repeating schedule.</p>
+        <p className="rounded-lg bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">No {w.many} scheduled. Add one, or a repeating schedule.</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {list.map((d) => (
@@ -81,8 +84,8 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
                   <span className="text-xs text-slate-400">Cancelled</span>
                 ) : (
                   <span className="flex gap-3 text-sm font-medium">
-                    <button onClick={() => setOpenId(openId === d.id ? undefined : d.id)} className="text-indigo-600">{openId === d.id ? "Hide list" : "Passenger list"}</button>
-                    {manager && !isLive && <button onClick={() => edit(d)} className="text-slate-500 hover:text-slate-800">Seats</button>}
+                    <button onClick={() => setOpenId(openId === d.id ? undefined : d.id)} className="text-indigo-600">{openId === d.id ? "Hide list" : w.list}</button>
+                    {manager && !isLive && <button onClick={() => edit(d)} className="text-slate-500 hover:text-slate-800">{w.Seats}</button>}
                     {manager && !isLive && <button onClick={() => cancel(d)} className="text-slate-400 hover:text-red-600">Cancel</button>}
                   </span>
                 )}
@@ -92,12 +95,15 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs text-slate-400">Tickets: {tour.ticket_types.map((t) => `${t.name} ${money(t.price_cents)}${t.capacity ? ` (max ${t.capacity})` : ""}`).join(" · ")}</p>
+      <p className="mt-3 text-xs text-slate-400">Tickets: {parent.ticket_types.map((t) => `${t.name} ${money(t.price_cents)}${t.capacity ? ` (max ${t.capacity})` : ""}`).join(" · ")}</p>
     </Card>
   );
 }
 
-function AddDepartures({ path, onDone }: { path: string; onDone: () => void }) {
+const TOUR_WORDS = { one: "departure", many: "departures", Many: "Departures", Seats: "Seats", list: "Passenger list", note: "Guide: Sam" };
+const EVENT_WORDS = { one: "date", many: "dates", Many: "Dates", Seats: "Tickets", list: "Guest list", note: "Doors: Alex" };
+
+function AddDepartures({ path, words: w, onDone }: { path: string; words: typeof TOUR_WORDS; onDone: () => void }) {
   const [mode, setMode] = useState<"one" | "repeat">("repeat");
   const [startsAt, setStartsAt] = useState("");
   const [first, setFirst] = useState("");
@@ -119,7 +125,7 @@ function AddDepartures({ path, onDone }: { path: string; onDone: () => void }) {
         : { first_day: first, last_day: last, weekdays: days, times: times.split(",").map((t) => t.trim()).filter(Boolean), capacity: Number(capacity), note: note || null };
     try {
       const created = await api<Departure[]>(path, { method: "POST", body: JSON.stringify(body) });
-      if (created.length === 0) throw new Error("Those departures already exist");
+      if (created.length === 0) throw new Error(`Those ${w.many} already exist`);
       onDone();
     } catch (err) {
       setError((err as Error).message);
@@ -132,7 +138,7 @@ function AddDepartures({ path, onDone }: { path: string; onDone: () => void }) {
     <form onSubmit={save} className="mb-5 space-y-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200">
       <div className="flex gap-4 text-sm">
         <label className="flex items-center gap-2"><input type="radio" checked={mode === "repeat"} onChange={() => setMode("repeat")} /> Repeating schedule</label>
-        <label className="flex items-center gap-2"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} /> One departure</label>
+        <label className="flex items-center gap-2"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} /> One {w.one}</label>
       </div>
       {mode === "one" ? (
         <label className={label}>Starts<input type="datetime-local" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={`mt-1 max-w-xs ${inputClass}`} /></label>
@@ -154,13 +160,13 @@ function AddDepartures({ path, onDone }: { path: string; onDone: () => void }) {
         </>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className={label}>Seats per departure<input type="number" min={1} required value={capacity} onChange={(e) => setCapacity(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
-        <label className={label}>Team note (optional)<input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Guide: Sam" className={`mt-1 ${inputClass}`} /></label>
+        <label className={label}>{w.Seats} per {w.one}<input type="number" min={1} required value={capacity} onChange={(e) => setCapacity(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
+        <label className={label}>Team note (optional)<input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={w.note} className={`mt-1 ${inputClass}`} /></label>
       </div>
-      <p className="text-xs text-slate-500">Times are in your business time zone (Bookings → Hours &amp; rules). Departures that already exist are skipped.</p>
+      <p className="text-xs text-slate-500">Times are in your business time zone (Bookings → Hours &amp; rules). {w.Many} that already exist are skipped.</p>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex gap-3">
-        <Button type="submit" disabled={busy}>{busy ? "Adding…" : "Add departures"}</Button>
+        <Button type="submit" disabled={busy}>{busy ? "Adding…" : `Add ${w.many}`}</Button>
         <Button type="button" variant="secondary" onClick={onDone}>Cancel</Button>
       </div>
     </form>

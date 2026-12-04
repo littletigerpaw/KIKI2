@@ -14,6 +14,7 @@ interface Page {
   cancel_hours: number;
   meeting_point: string | null;
   operator_name: string | null;
+  online_url: string | null; // online events, once confirmed
   timezone: string;
 }
 
@@ -54,7 +55,7 @@ export function TicketPage({ host, base, orderId, accessKey }: { host: string; b
       )}
       {o.status === "declined" && (
         <p className="mt-3 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
-          {o.decline_reason ?? "Not available on that date"}. You haven&apos;t been charged. <Link href={`${base}/tours`} className="font-semibold text-[var(--store)]">Choose another date</Link>
+          {o.decline_reason ?? "Not available on that date"}. You haven&apos;t been charged. <Link href={`${base}/${o.kind === "event" ? "events" : "tours"}`} className="font-semibold text-[var(--store)]">Choose another date</Link>
         </p>
       )}
       <div className="mt-6 rounded-2xl bg-slate-50 p-5">
@@ -63,11 +64,16 @@ export function TicketPage({ host, base, orderId, accessKey }: { host: string; b
         <p className="text-slate-700">{dayIn(o.starts_at, timezone)} at {timeIn(o.starts_at, timezone)}</p>
         {page.meeting_point && (
           <p className="mt-2 text-sm text-slate-600">
-            Meet at:{" "}
+            {o.kind === "event" ? "Venue" : "Meet at"}:{" "}
             <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.meeting_point)}`} target="_blank" rel="noreferrer" className="font-medium text-[var(--store)]">
               {page.meeting_point} ↗
             </a>
           </p>
+        )}
+        {page.online_url && (
+          <a href={page.online_url} target="_blank" rel="noreferrer" className="mt-3 inline-block rounded-lg bg-[var(--store)] px-4 py-2 text-sm font-semibold text-white">
+            Join online ↗
+          </a>
         )}
         <ul className="mt-4 space-y-1 border-t border-slate-200 pt-3 text-sm">
           {o.lines.map((l) => (

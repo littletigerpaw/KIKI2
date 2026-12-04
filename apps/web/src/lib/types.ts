@@ -104,6 +104,7 @@ export interface PublicBusiness {
   takes_reservations: boolean;
   has_listings: boolean;
   has_tours: boolean;
+  has_events: boolean;
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
@@ -654,4 +655,51 @@ export interface Billing {
   design_status: "none" | "paid" | "in_progress" | "delivered";
   fee_percent: number;
   can_manage: boolean;
+}
+
+// ---------- Events ----------
+
+export type EventCategory = "music" | "class" | "workshop" | "food" | "sports" | "festival" | "nightlife" | "community" | "other";
+
+export interface EventItem {
+  id: string;
+  name: string;
+  summary: string;
+  description: string;
+  category: EventCategory;
+  duration_minutes: number;
+  venue_name: string | null;
+  venue_address: string | null;
+  online_url: string | null;
+  lineup: string[];
+  min_age: number | null;
+  images: string[];
+  ticket_types: TicketType[];
+  max_per_order: number;
+  cancel_hours: number; // -1 = no cancellations
+  active: boolean;
+  next_date: string | null;
+  dates_ahead: number;
+  sold_ahead: number;
+}
+
+export interface PublicEvent {
+  id: string;
+  name: string;
+  summary: string;
+  description: string;
+  category: EventCategory;
+  duration_minutes: number;
+  venue_name: string | null;
+  venue_address: string | null;
+  online: boolean;
+  lineup: string[];
+  min_age: number | null;
+  images: string[];
+  ticket_types: TicketType[];
+  max_per_order: number;
+  cancel_hours: number;
+  from_price_cents: number;
+  next_date: string | null;
+  dates: Departure[];
 }

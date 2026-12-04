@@ -251,7 +251,13 @@ def add_departures(
     tour = _tour(session, business_id, tour_id)
     business = session.get(Business, business_id)
     assert business is not None
-    length = timedelta(minutes=tour.duration_minutes)
+    created = create_sessions(session, business, "tour", tour.id, tour.duration_minutes, data)
+    return sessions_out(session, created, _types(tour))
+
+
+def create_sessions(session: Session, business: Business, kind: str, parent_id: uuid.UUID, minutes: int, data: DepartureIn | RepeatIn) -> list[TicketSession]:
+    """Adds one date or a repeating schedule for a tour or an event (never the same start twice)."""
+    length = timedelta(minutes=minutes)
     if isinstance(data, DepartureIn):
         starts = [data.starts_at]
     else:
@@ -267,16 +273,16 @@ def add_departures(
     if not starts:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No future dates match")
     if len(starts) > MAX_DEPARTURES_AT_ONCE:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"That's {len(starts)} departures; add up to {MAX_DEPARTURES_AT_ONCE} at a time")
-    existing = set(session.scalars(select(TicketSession.starts_at).where(TicketSession.parent_id == tour.id, TicketSession.status == "scheduled")))
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"That's {len(starts)} dates; add up to {MAX_DEPARTURES_AT_ONCE} at a time")
+    existing = set(session.scalars(select(TicketSession.starts_at).where(TicketSession.parent_id == parent_id, TicketSession.status == "scheduled")))
     created = [
-        TicketSession(business_id=business_id, kind="tour", parent_id=tour.id, starts_at=s, ends_at=s + length, capacity=data.capacity, note=data.note)
+        TicketSession(business_id=business.id, kind=kind, parent_id=parent_id, starts_at=s, ends_at=s + length, capacity=data.capacity, note=data.note)
         for s in starts
-        if s not in existing  # never the same departure twice
+        if s not in existing
     ]
     session.add_all(created)
     session.commit()
-    return sessions_out(session, created, _types(tour))
+    return created
 
 
 @router.patch("/departures/{session_id}", response_model=SessionOut)

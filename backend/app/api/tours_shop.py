@@ -21,7 +21,7 @@ from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Business, Customer, PartnerClick, PartnerTour, TicketOrder, TicketSession, Tour
+from app.models import Business, Customer, Event, PartnerClick, PartnerTour, TicketOrder, TicketSession, Tour
 from app.partners import PROVIDER_NAMES, lightframe_url, tracked_link
 from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel, price_of, seats_left, sold
 
@@ -129,7 +129,60 @@ def tour(tour_id: uuid.UUID, session: SessionDep, host: HostQuery) -> TourDetail
     return TourDetail(**_public(found, upcoming[0].starts_at if upcoming else None).model_dump(), departures=departures)
 
 
-# ---------- Buying and managing tickets (tours now, events later) ----------
+# ---------- Events ----------
+
+class PublicEvent(BaseModel):
+    id: uuid.UUID
+    name: str
+    summary: str
+    description: str
+    category: str
+    duration_minutes: int
+    venue_name: str | None
+    venue_address: str | None
+    online: bool  # the link itself is only on confirmed tickets
+    lineup: list[str]
+    min_age: int | None
+    images: list[str]
+    ticket_types: list[TicketType]
+    max_per_order: int
+    cancel_hours: int  # -1 = no cancellations
+    from_price_cents: int
+    next_date: datetime | None
+    dates: list[SessionOut] = []  # filled on the event's own page
+
+
+def _public_event(event: Event, nxt: datetime | None) -> PublicEvent:
+    types = [TicketType.model_validate(t) for t in event.ticket_types]
+    keep = set(PublicEvent.model_fields) - {"ticket_types", "from_price_cents", "next_date", "dates", "online"}
+    return PublicEvent(**{f: getattr(event, f) for f in keep}, online=bool(event.online_url), ticket_types=types,
+                       from_price_cents=min(t.price_cents for t in types), next_date=nxt)
+
+
+@router.get("/events", response_model=list[PublicEvent])
+def events(session: SessionDep, host: HostQuery) -> list[PublicEvent]:
+    """Upcoming events, soonest first (events with no dates ahead are left out)."""
+    business = _store(session, host, "events")
+    found = list(session.scalars(select(Event).where(Event.business_id == business.id, Event.active)))
+    nxt: dict[uuid.UUID, datetime] = {}
+    for s in _upcoming(session, [e.id for e in found]):
+        nxt.setdefault(s.parent_id, s.starts_at)
+    return sorted((_public_event(e, nxt[e.id]) for e in found if e.id in nxt), key=lambda e: e.next_date or datetime.max.replace(tzinfo=UTC))
+
+
+@router.get("/events/{event_id}", response_model=PublicEvent)
+def event(event_id: uuid.UUID, session: SessionDep, host: HostQuery) -> PublicEvent:
+    business = _store(session, host, "events")
+    found = session.scalar(select(Event).where(Event.id == event_id, Event.business_id == business.id, Event.active))
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This event isn't available")
+    upcoming = _upcoming(session, [found.id])
+    out = _public_event(found, upcoming[0].starts_at if upcoming else None)
+    out.dates = sessions_out(session, upcoming, out.ticket_types)  # sold-out dates too, shown as sold out
+    return out
+
+
+# ---------- Buying and managing tickets (tours and events) ----------
 
 class Purchase(BaseModel):
     order: OrderOut
@@ -146,6 +199,12 @@ def _parent(session: Session, business: Business, sess: TicketSession) -> Parent
             "tour", found.id, found.name, [TicketType.model_validate(t) for t in found.ticket_types], found.max_per_order,
             booking_mode=found.booking_mode, confirm_hours=found.confirm_hours,
         )
+    if sess.kind == "event":
+        require_module(session, business, "events")
+        ev = session.scalar(select(Event).where(Event.id == sess.parent_id, Event.business_id == business.id, Event.active))
+        if ev is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This event isn't available")
+        return Parent("event", ev.id, ev.name, [TicketType.model_validate(t) for t in ev.ticket_types], ev.max_per_order)
     raise HTTPException(status.HTTP_404_NOT_FOUND, "Not available")
 
 
@@ -153,6 +212,9 @@ def _cancel_hours(session: Session, order: TicketOrder) -> int:
     if order.kind == "tour":
         found = session.get(Tour, order.parent_id)
         return found.cancel_hours if found else 24
+    if order.kind == "event":
+        ev = session.get(Event, order.parent_id)
+        return ev.cancel_hours if ev else 48
     return 24
 
 
@@ -240,8 +302,9 @@ class TicketPage(BaseModel):
     order: OrderOut
     can_cancel: bool
     cancel_hours: int
-    meeting_point: str | None
+    meeting_point: str | None  # tours: where to meet; events: the venue
     operator_name: str | None
+    online_url: str | None = None  # online events, once confirmed
     timezone: str
 
 
@@ -254,14 +317,17 @@ def _by_key(session: Session, business: Business, order_id: uuid.UUID, key: str)
 
 def _page(session: Session, business: Business, order: TicketOrder) -> TicketPage:
     hours = _cancel_hours(session, order)
-    meeting = operator = None
+    meeting = operator = online = None
     if order.kind == "tour" and (found := session.get(Tour, order.parent_id)):
         meeting, operator = found.meeting_point, found.operator_name
+    elif order.kind == "event" and (ev := session.get(Event, order.parent_id)):
+        meeting = ", ".join(x for x in (ev.venue_name, ev.venue_address) if x) or None
+        online = ev.online_url if order.status == "confirmed" else None
     out = orders_out(session, [order])[0]
     if order.status != "confirmed":
         out.tickets = []  # codes only once the booking is confirmed
     return TicketPage(order=out, can_cancel=can_customer_cancel(order, hours), cancel_hours=hours, meeting_point=meeting,
-                      operator_name=operator, timezone=business.timezone)
+                      operator_name=operator, online_url=online, timezone=business.timezone)
 
 
 @router.get("/tickets/{order_id}", response_model=TicketPage)

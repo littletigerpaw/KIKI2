@@ -8,13 +8,23 @@ import { ErrorNote, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
 import { shopApi } from "@/lib/shop-api";
-import type { Customer, TicketOrder, TourDetail } from "@/lib/types";
+import type { Customer, PublicEvent, TicketOrder, TourDetail } from "@/lib/types";
 
 const REFRESH_SECONDS = 30;
 
 /** Pick a departure and how many of each ticket, enter details, then pay by card
  *  (on the business's own Stripe account; local test mode when it has none yet). */
-export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: TourDetail; host: string; base: string; timeZone: string }) {
+/** An event in the shape the picker uses (events are always booked instantly, never live). */
+export function eventAsDetail(e: PublicEvent): TourDetail {
+  return {
+    ...e, itinerary: [], meeting_point: null, includes: [], excludes: [], bring: [], languages: [], difficulty: null,
+    operator_name: null, booking_mode: "instant", confirm_hours: 0, next_departure: e.next_date, departures: e.dates, live_status: null,
+  };
+}
+
+export function TicketPicker({ tour: start, event, host, base, timeZone }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string }) {
+  const initial = start ?? eventAsDetail(event!);
+  const load = () => (event ? shopApi<PublicEvent>(host, `/events/${initial.id}`).then(eventAsDetail) : shopApi<TourDetail>(host, `/tours/${initial.id}`));
   const router = useRouter();
   const customer = useCustomerEmail(host);
   const [tour, setTour] = useState(initial);
@@ -25,7 +35,7 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
   // Keep seats current while the page is open (live tours ask the operator each time).
   useEffect(() => {
     const refresh = setInterval(() => {
-      shopApi<TourDetail>(host, `/tours/${initial.id}`).then((fresh) => {
+      load().then((fresh) => {
         setTour(fresh);
         setUpdatedAt(Date.now());
       }, () => {});
@@ -35,6 +45,8 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
       clearInterval(refresh);
       clearInterval(tick);
     };
+    // `load` only depends on host and the id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, initial.id]);
   const [counts, setCounts] = useState<Record<string, number>>(() => Object.fromEntries(tour.ticket_types.map((t, i) => [t.name, i === 0 ? 1 : 0])));
   const [name, setName] = useState("");
@@ -97,7 +109,7 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
   }
 
   function refreshSeats() {
-    shopApi<TourDetail>(host, `/tours/${initial.id}`).then((fresh) => {
+    load().then((fresh) => {
       setTour(fresh);
       setUpdatedAt(Date.now());
     }, () => {});
@@ -222,7 +234,7 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
         </p>
       )}
       <p className="text-center text-xs text-slate-400">
-        Free cancellation up to {tour.cancel_hours} hours before
+        {tour.cancel_hours < 0 ? "All sales final" : `Free cancellation up to ${tour.cancel_hours} hours before`}
       </p>
     </form>
   );
