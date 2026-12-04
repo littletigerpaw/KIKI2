@@ -498,11 +498,11 @@ export interface TourFields {
   max_per_order: number;
   cancel_hours: number;
   operator_name: string | null; // a partner's tour, sold and booked on this site
-  booking_mode: "instant" | "request";
+  booking_mode: "instant" | "request" | "live";
   confirm_hours: number;
 }
 
-export type Supplier = "fareharbor" | "viator" | "bokun" | "rezdy" | "peek" | "direct";
+export type Supplier = "fareharbor" | "viator" | "bokun" | "rezdy" | "peek" | "direct" | "test";
 
 export interface Departure {
   id: string;
@@ -524,6 +524,7 @@ export interface PublicTour extends TourFields {
 
 export interface TourDetail extends PublicTour {
   departures: Departure[];
+  live_status: "ok" | "down" | null; // live tours: times straight from the operator's system
 }
 
 export interface Tour extends TourFields {

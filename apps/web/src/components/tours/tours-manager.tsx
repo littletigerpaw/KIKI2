@@ -55,7 +55,7 @@ export function ToursManager({ businessId, manager }: { businessId: string; mana
                   </span>
                   {t.operator_name && (
                     <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs text-indigo-700">
-                      {t.operator_name} · {t.booking_mode === "request" ? "on request" : "instant"}
+                      {t.operator_name} · {{ request: "on request", instant: "instant", live: "live" }[t.booking_mode]}
                     </span>
                   )}
                   {!t.active && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-500">Hidden</span>}

@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import emails, live
 from app.api.tickets import OrderOut, orders_out, send_decisions
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
@@ -58,6 +58,7 @@ class PublicTour(BaseModel):
 
 class TourDetail(PublicTour):
     departures: list[SessionOut]
+    live_status: str | None = None  # ok | down, for live tours
 
 
 def _store(session: Session, host: str, module: str) -> Business:
@@ -106,8 +107,23 @@ def tour(tour_id: uuid.UUID, session: SessionDep, host: HostQuery) -> TourDetail
     found = session.scalar(select(Tour).where(Tour.id == tour_id, Tour.business_id == business.id, Tour.active))
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
+    types = [TicketType.model_validate(t) for t in found.ticket_types]
+    if found.booking_mode == "live":
+        view = live.fetch(business, found)
+        if view.status == "ok":
+            departures = [
+                SessionOut(id=live.departure_id(found.id, s.ref), starts_at=s.starts_at, ends_at=s.ends_at, capacity=s.seats_left, status="scheduled",
+                           note=None, sold=0, left=s.seats_left, left_by_type={t.name: s.seats_left for t in types})
+                for s in view.slots
+            ]
+            tour_out = _public(found, departures[0].starts_at if departures else None).model_dump()
+            return TourDetail(**{**tour_out, "booking_mode": "instant"}, departures=departures, live_status="ok")
+        # The operator's system is down: offer departures we know about as requests.
+        known = sessions_out(session, live.known_sessions(session, found), types)
+        tour_out = _public(found, known[0].starts_at if known else None).model_dump()
+        return TourDetail(**{**tour_out, "booking_mode": "request"}, departures=[d for d in known if d.left > 0], live_status="down")
     upcoming = _upcoming(session, [found.id])
-    departures = [d for d in sessions_out(session, upcoming, [TicketType.model_validate(t) for t in found.ticket_types]) if d.left > 0]
+    departures = [d for d in sessions_out(session, upcoming, types) if d.left > 0]
     return TourDetail(**_public(found, upcoming[0].starts_at if upcoming else None).model_dump(), departures=departures)
 
 
@@ -141,12 +157,19 @@ def _cancel_hours(session: Session, order: TicketOrder) -> int:
 @router.post("/tickets", status_code=status.HTTP_201_CREATED, response_model=Purchase)
 def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None) -> Purchase:
     business, _ = business_for_host(session, host)
-    sess = session.scalar(select(TicketSession).where(TicketSession.id == data.session_id, TicketSession.business_id == business.id))
-    if sess is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This date isn't available")
-    parent = _parent(session, business, sess)
     customer = session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email)) if email else None
-    order = buy(session, business.id, parent, data, customer.id if customer else None)
+    if data.tour_id is not None:  # live tours: the departure lives in the operator's system
+        require_module(session, business, "tours")
+        tour_found = session.scalar(select(Tour).where(Tour.id == data.tour_id, Tour.business_id == business.id, Tour.active))
+        if tour_found is None or tour_found.booking_mode != "live":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
+        order = live.buy_live(session, business, tour_found, data, customer.id if customer else None)
+    else:
+        sess = session.scalar(select(TicketSession).where(TicketSession.id == data.session_id, TicketSession.business_id == business.id))
+        if sess is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This date isn't available")
+        parent = _parent(session, business, sess)
+        order = buy(session, business.id, parent, data, customer.id if customer else None)
     out = orders_out(session, [order])[0]
     url = emails.store_url(session, business)
     if order.status == "requested":
@@ -206,6 +229,8 @@ def cancel(order_id: uuid.UUID, session: SessionDep, host: HostQuery, background
         if order.status in ("cancelled", "declined"):
             raise HTTPException(status.HTTP_409_CONFLICT, f"This booking is already {order.status}")
         raise HTTPException(status.HTTP_409_CONFLICT, f"Bookings can be cancelled up to {hours} hours before the start")
+    if order.kind == "tour":
+        live.cancel_live(session.get(Tour, order.parent_id), order)
     order.status = "cancelled"
     session.commit()
     out = orders_out(session, [order])[0]

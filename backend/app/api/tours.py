@@ -19,6 +19,8 @@ from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, TicketSession, Tour
 from app.schemas import URL_PATTERN
+from app.live import departure_id, fetch
+from app.suppliers import PLATFORMS, adapter
 from app.ticketing import TicketType, check_types, seats_left, sold
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["tours"])
@@ -55,10 +57,10 @@ class TourIn(BaseModel):
     active: bool = True
     # A partner-operated tour (booked on this site; the business books it with the operator)
     operator_name: str | None = Field(default=None, max_length=120, description="Empty = your own tour")
-    supplier: Literal["fareharbor", "viator", "bokun", "rezdy", "peek", "direct"] | None = None
+    supplier: Literal["fareharbor", "viator", "bokun", "rezdy", "peek", "direct", "test"] | None = None
     supplier_ref: str | None = Field(default=None, max_length=500, description="Their product link or id (team only)")
     commission_percent: Decimal | None = Field(default=None, ge=0, le=100, decimal_places=2)
-    booking_mode: Literal["instant", "request"] = "instant"
+    booking_mode: Literal["instant", "request", "live"] = "instant"
     confirm_hours: int = Field(default=24, ge=1, le=24 * 14)
 
     @model_validator(mode="after")
@@ -67,6 +69,12 @@ class TourIn(BaseModel):
         if self.operator_name is None:  # your own tour: no supplier details, always instant
             self.supplier = self.supplier_ref = self.commission_percent = None
             self.booking_mode = "instant"
+        if self.booking_mode == "live":
+            if adapter(self.supplier) is None:
+                raise ValueError(f"{PLATFORMS.get(self.supplier or '', ('That platform', ''))[0]} isn't connected to KIKI yet, so live booking isn't available")
+            if not (self.supplier_ref or "").strip():
+                raise ValueError("Enter the tour's product ID in the operator's system")
+            self.supplier_ref = (self.supplier_ref or "").strip()
         return self
 
     @field_validator("includes", "excludes", "bring", "languages")
@@ -222,6 +230,8 @@ def departures(
 ) -> list[SessionOut]:
     require_member(session, user, business_id)
     tour = _tour(session, business_id, tour_id)
+    if tour.booking_mode == "live":
+        return live_departures(session, business_id, tour)
     since = datetime.now(UTC) - (timedelta(days=30) if past else timedelta(hours=12))
     found = list(
         session.scalars(
@@ -282,3 +292,37 @@ def edit_departure(business_id: uuid.UUID, session_id: uuid.UUID, data: Capacity
     session.commit()
     tour = _tour(session, business_id, sess.parent_id)
     return sessions_out(session, [sess], _types(tour))[0]
+
+
+def live_departures(session: Session, business_id: uuid.UUID, tour: Tour) -> list[SessionOut]:
+    """A live tour's departures as the operator reports them, with what this business sold on each."""
+    business = session.get(Business, business_id)
+    assert business is not None
+    view = fetch(business, tour)
+    ours = {s.id: s for s in session.scalars(select(TicketSession).where(TicketSession.parent_id == tour.id))}
+    counts = sold(session, list(ours))
+    out = []
+    for slot in view.slots:
+        sid = departure_id(tour.id, slot.ref)
+        mine = counts.get(sid, {}).get("", 0)
+        out.append(SessionOut(id=sid, starts_at=slot.starts_at, ends_at=slot.ends_at, capacity=slot.seats_left + mine, status="scheduled",
+                              note=f"Live · {slot.ref}", sold=mine, left=slot.seats_left, left_by_type={t["name"]: slot.seats_left for t in tour.ticket_types}))
+    return out
+
+
+class Connection(BaseModel):
+    id: str
+    name: str
+    connected: bool
+    note: str
+
+
+@router.get("/supplier-connections", response_model=list[Connection])
+def connections(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[Connection]:
+    """Which operator platforms KIKI can book live with."""
+    require_member(session, user, business_id)
+    return [
+        Connection(id=k, name=name, connected=adapter(k) is not None, note=note)
+        for k, (name, note) in PLATFORMS.items()
+        if k != "test" or adapter("test") is not None
+    ]

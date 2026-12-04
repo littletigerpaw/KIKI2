@@ -60,6 +60,7 @@ class Line(BaseModel):
 
 class TicketCheckout(BaseModel):
     session_id: uuid.UUID
+    tour_id: uuid.UUID | None = Field(default=None, description="For live tours: the departure is checked with the operator")
     lines: list[Line] = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr

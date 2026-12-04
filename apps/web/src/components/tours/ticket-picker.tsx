@@ -43,7 +43,13 @@ export function TicketPicker({ tour, host, base, timeZone }: { tour: TourDetail;
   }, [tour.departures, timeZone]);
 
   if (tour.departures.length === 0) {
-    return <p className="rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">No dates are open right now. Check back soon.</p>;
+    return (
+      <p className="rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">
+        {tour.live_status === "down"
+          ? `We can't reach ${tour.operator_name ?? "the operator"}'s booking system right now. Please try again in a few minutes.`
+          : "No dates are open right now. Check back soon."}
+      </p>
+    );
   }
 
   async function book(e: FormEvent) {
@@ -57,6 +63,7 @@ export function TicketPicker({ tour, host, base, timeZone }: { tour: TourDetail;
         customer,
         body: JSON.stringify({
           session_id: departure.id,
+          tour_id: tour.live_status ? tour.id : null,
           lines: Object.entries(counts).map(([type, q]) => ({ type, quantity: q })),
           name,
           email,
@@ -74,6 +81,15 @@ export function TicketPicker({ tour, host, base, timeZone }: { tour: TourDetail;
   const left = (type: string) => departure?.left_by_type[type] ?? 0;
   return (
     <form onSubmit={book} className="space-y-5 rounded-2xl p-5 ring-1 ring-slate-200">
+      {tour.live_status === "ok" && (
+        <p className="flex items-center gap-2 text-xs font-medium text-green-700">
+          <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-green-400 opacity-75" /><span className="relative inline-flex size-2 rounded-full bg-green-600" /></span>
+          Live availability{tour.operator_name ? ` from ${tour.operator_name}` : ""}
+        </p>
+      )}
+      {tour.live_status === "down" && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Live availability is briefly unavailable. You can still request a spot and we&apos;ll confirm it.</p>
+      )}
       <div>
         <p className="text-sm font-semibold text-slate-900">Choose a date</p>
         <div className="mt-2 max-h-64 space-y-3 overflow-y-auto pr-1">

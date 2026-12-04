@@ -89,6 +89,13 @@ modules that each business switches on.
      number; unanswered requests are declined in time and the customer isn't charged).
      Optional affiliate links (FareHarbor overlay, Viator) remain; commission log; agency
      profile with IATA, IATAN, CLIA and Seller of Travel numbers in the store footer.
+   - ✅ Live connections engine: "Live" partner tours show the operator's real times and seats
+     (fetched when the page opens, cached at most a minute), re-check and book in the
+     operator's system at checkout, show "just sold out" if seats went, fall back to a request
+     if the operator is down, and cancel at the operator. Works today with a test operator.
+     *Next:* the Bókun adapter once the agency's Bókun account and API keys exist (keys stored
+     encrypted); then FareHarbor, Viator, Rezdy and Peek as each approves access. Official
+     APIs only, never scraping their websites.
      *Still to do:* live availability and booking inside KIKI via the FareHarbor and Viator
      APIs (needs approval from each program); more platforms (Peek, Rezdy, Bókun).
    - Events & tickets: next, on the same ticket engine.

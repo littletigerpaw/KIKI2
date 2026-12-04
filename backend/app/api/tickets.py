@@ -14,6 +14,7 @@ from app import emails
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, Ticket, TicketOrder, TicketSession, Tour
+from app.live import cancel_live
 from app.ticketing import overdue_requests
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["tickets"])
@@ -137,6 +138,8 @@ def cancel_order(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser,
     order = session.scalar(select(TicketOrder).where(TicketOrder.id == order_id, TicketOrder.business_id == business_id))
     if order is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if order.kind == "tour" and order.status == "confirmed":
+        cancel_live(session.get(Tour, order.parent_id), order)
     cancel_orders(session, business, [order], background, "cancelled by the business")
     return orders_out(session, [order])[0]
 

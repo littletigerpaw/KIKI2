@@ -17,6 +17,7 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string>();
   const [actionError, setActionError] = useState<string>();
+  const isLive = tour.booking_mode === "live";
 
   async function edit(d: Departure) {
     const seats = prompt("Seats for this departure", String(d.capacity));
@@ -46,10 +47,15 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
       action={
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={past} onChange={(e) => setPast(e.target.checked)} /> Show past</label>
-          {manager && !adding && <Button onClick={() => setAdding(true)}>Add departures</Button>}
+          {manager && !adding && !isLive && <Button onClick={() => setAdding(true)}>Add departures</Button>}
         </div>
       }
     >
+      {isLive && (
+        <p className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800 ring-1 ring-green-200">
+          Live: these times and seats come straight from {tour.operator_name}&apos;s system, and bookings are made there automatically.
+        </p>
+      )}
       {adding && <AddDepartures path={path} onDone={() => { setAdding(false); reload(); }} />}
       <ErrorNote>{actionError}</ErrorNote>
       {error ? (
@@ -65,7 +71,7 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
               <div className="flex flex-wrap items-center gap-4">
                 <span className={`w-44 font-medium ${d.status === "cancelled" ? "text-slate-400 line-through" : "text-slate-900"}`}>{when(d.starts_at)}</span>
                 <span className="flex-1 text-sm text-slate-600">
-                  {d.sold}/{d.capacity} booked
+                  {isLive ? `${d.left} left at the operator · ${d.sold} booked by you` : `${d.sold}/${d.capacity} booked`}
                   <span className="mx-2 inline-block h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 align-middle">
                     <span className="block h-full bg-indigo-500" style={{ width: `${Math.min(100, (d.sold / d.capacity) * 100)}%` }} />
                   </span>
@@ -76,8 +82,8 @@ export function Departures({ businessId, tour, manager }: { businessId: string; 
                 ) : (
                   <span className="flex gap-3 text-sm font-medium">
                     <button onClick={() => setOpenId(openId === d.id ? undefined : d.id)} className="text-indigo-600">{openId === d.id ? "Hide list" : "Passenger list"}</button>
-                    {manager && <button onClick={() => edit(d)} className="text-slate-500 hover:text-slate-800">Seats</button>}
-                    {manager && <button onClick={() => cancel(d)} className="text-slate-400 hover:text-red-600">Cancel</button>}
+                    {manager && !isLive && <button onClick={() => edit(d)} className="text-slate-500 hover:text-slate-800">Seats</button>}
+                    {manager && !isLive && <button onClick={() => cancel(d)} className="text-slate-400 hover:text-red-600">Cancel</button>}
                   </span>
                 )}
               </div>

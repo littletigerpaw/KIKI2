@@ -6,6 +6,7 @@ import { Button, Card, ErrorNote, inputClass } from "@/components/ui";
 import { api, uploadPhoto } from "@/lib/api";
 import { toCents, toDollars } from "@/lib/money";
 import type { Tour } from "@/lib/types";
+import { useApi } from "@/lib/use-api";
 
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
@@ -41,6 +42,8 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
     (t?.ticket_types ?? [{ name: "Adult", price_cents: 0, capacity: null }]).map((x) => ({ name: x.name, price: x.price_cents ? toDollars(x.price_cents) : "", capacity: x.capacity?.toString() ?? "" })),
   );
   const [images, setImages] = useState<string[]>(t?.images ?? []);
+  const { data: connections } = useApi<{ id: string; name: string; connected: boolean; note: string }[]>(`/businesses/${businessId}/supplier-connections`);
+  const connected = connections?.find((c) => c.id === v.supplier)?.connected ?? false;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -133,19 +136,30 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
                       <option value="bokun">Bókun</option>
                       <option value="rezdy">Rezdy</option>
                       <option value="peek">Peek</option>
+                      {connections?.some((c) => c.id === "test") && <option value="test">Test operator (try live booking)</option>}
                     </select>
                   </label>
                   <label className={label}>Your commission %<input type="number" min={0} max={100} step={0.5} value={v.commission} onChange={set("commission")} className={input} /></label>
                 </div>
-                <label className={label}>How your team books it (private)<input maxLength={500} value={v.supplier_ref} onChange={set("supplier_ref")} placeholder="Their product link, item ID, or 'Call Leilani 808-555-0199, agent code …'" className={input} /></label>
+                <label className={label}>
+                  {v.booking_mode === "live" ? "The tour's product ID in their system" : "How your team books it (private)"}
+                  <input required={v.booking_mode === "live"} maxLength={500} value={v.supplier_ref} onChange={set("supplier_ref")} placeholder={v.booking_mode === "live" ? "e.g. 123456" : "Their product link, item ID, or 'Call Leilani 808-555-0199, agent code …'"} className={input} />
+                </label>
                 <div className="space-y-2">
                   <p className={label}>How seats are confirmed</p>
+                  <label className={`flex items-start gap-2 text-sm ${connected ? "" : "opacity-50"}`}>
+                    <input type="radio" className="mt-1" disabled={!connected} checked={v.booking_mode === "live"} onChange={() => setV({ ...v, booking_mode: "live" })} />
+                    <span>
+                      <strong>Live.</strong> Times and seats come straight from the operator&apos;s system, and bookings are made there automatically.
+                      {!connected && <span className="block text-xs text-slate-500">Needs a connected platform (Tours → Connections).</span>}
+                    </span>
+                  </label>
                   <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={v.booking_mode === "instant"} onChange={() => setV({ ...v, booking_mode: "instant" })} /><span><strong>Instant.</strong> The operator set seats aside for you; add them as departures below. Customers are confirmed right away.</span></label>
                   <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={v.booking_mode === "request"} onChange={() => setV({ ...v, booking_mode: "request" })} /><span><strong>On request.</strong> Customers request a spot; you confirm it with the operator, then confirm here. Unanswered requests are declined automatically.</span></label>
                   {v.booking_mode === "request" && (
                     <label className="ml-6 flex items-center gap-2 text-sm text-slate-700">Confirm within<input type="number" min={1} max={336} value={v.confirm_hours} onChange={set("confirm_hours")} className="w-20 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />hours</label>
                   )}
-                  <p className="text-xs text-slate-400">Live availability straight from FareHarbor or Viator arrives once they approve KIKI&apos;s connection.</p>
+                  {v.booking_mode !== "live" && <p className="text-xs text-slate-400">Live works with platforms connected under Tours → Connections.</p>}
                 </div>
               </div>
             )}
