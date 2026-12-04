@@ -31,7 +31,11 @@ class Settings(BaseSettings):
     # Stripe (Connect, direct charges): the platform's secret key, and KIKI's cut of each sale
     # until plan billing sets it per plan.
     stripe_secret_key: str = ""
+    # Verifies Stripe's webhook calls (from `stripe listen` locally, or the dashboard in production).
+    stripe_webhook_secret: str = ""
+    # KIKI's cut of online sales for businesses without a plan yet (each plan sets its own).
     platform_fee_percent: float = 2.0
+    trial_days: int = 14
 
     # Uploaded photos. Locally they're saved in this folder and served by the API at
     # <public_api_url>/uploads/...; in production they move to cloud storage.

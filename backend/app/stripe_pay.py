@@ -153,5 +153,6 @@ def refund(account_id: str, intent_id: str) -> None:
     _client().v1.refunds.create(params={"payment_intent": intent_id, "refund_application_fee": True}, options={"stripe_account": account_id})
 
 
-def platform_fee(amount: int) -> int:
-    return round(amount * get_settings().platform_fee_percent / 100)
+def platform_fee(amount: int, percent: float | None = None) -> int:
+    """KIKI's cut of a sale (each plan has its own percent)."""
+    return round(amount * (get_settings().platform_fee_percent if percent is None else percent) / 100)

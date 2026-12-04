@@ -27,7 +27,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import stripe_pay
+from app import billing, stripe_pay
 from app.config import get_settings
 from app.models import Business, Domain
 
@@ -86,7 +86,7 @@ def start(business: Business, amount: int, email: str, description: str, kind: s
     assert business.stripe_account_id
     try:
         intent = stripe_pay.create_intent(
-            business.stripe_account_id, amount, stripe_pay.platform_fee(amount), email, description,
+            business.stripe_account_id, amount, stripe_pay.platform_fee(amount, billing.fee_percent(business)), email, description,
             {"kind": kind, "match": match, "kiki_business": str(business.id)},
         )
     except stripe_pay.PaymentError as e:

@@ -6,7 +6,7 @@ until the team confirms, then it's charged; declined or expired requests release
 
 from datetime import UTC, datetime, timedelta
 
-from app import payments, stripe_pay
+from app import billing, payments, stripe_pay
 from app.models import Business, TicketOrder
 
 HOLD_LIMIT = timedelta(days=6)  # card authorizations expire after about a week
@@ -21,7 +21,7 @@ def settle(business: Business, order: TicketOrder, card: payments.Card | None) -
     """Right after booking: record the payment; charge it now unless it's a request awaiting confirmation."""
     if card is None:
         return
-    order.payment_intent_id, order.platform_fee_cents = card.intent_id, stripe_pay.platform_fee(order.total_cents)
+    order.payment_intent_id, order.platform_fee_cents = card.intent_id, stripe_pay.platform_fee(order.total_cents, billing.fee_percent(business))
     if order.status == "requested":
         order.payment_status = "authorized"
         if order.confirm_by:

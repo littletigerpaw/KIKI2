@@ -629,3 +629,29 @@ export interface PaymentSetup {
   balance_pending_cents: number;
   fee_percent: number;
 }
+
+// ---------- KIKI plans (billing) ----------
+
+export type PlanKey = "starter" | "growth" | "pro" | "premium";
+export type DesignKey = "studio" | "quick" | "custom";
+
+export interface PlanCatalog {
+  plans: { key: PlanKey; name: string; tagline: string; monthly_cents: number; yearly_cents: number; fee_percent: number; features: string[] }[];
+  designs: { key: DesignKey; name: string; price_cents: number; description: string }[];
+  trial_days: number;
+}
+
+export interface Billing {
+  available: boolean;
+  plan: PlanKey;
+  status: string;
+  interval: "month" | "year" | null;
+  renews_at: string | null;
+  trial_ends_at: string | null;
+  cancel_at_period_end: boolean;
+  trial_available: boolean;
+  design_choice: DesignKey;
+  design_status: "none" | "paid" | "in_progress" | "delivered";
+  fee_percent: number;
+  can_manage: boolean;
+}

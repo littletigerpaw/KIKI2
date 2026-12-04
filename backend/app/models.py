@@ -52,6 +52,17 @@ class Business(Base):
     slug: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)  # its free web address
     industry: Mapped[str] = mapped_column(String(30), nullable=False)
     plan: Mapped[str] = mapped_column(String(20), nullable=False, default="starter")
+    # KIKI subscription (Stripe Billing on KIKI's own account); kept in sync from Stripe
+    billing_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    subscription_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    subscription_status: Mapped[str] = mapped_column(String(24), nullable=False, default="none")
+    billing_interval: Mapped[str | None] = mapped_column(String(8))
+    renews_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    had_trial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    design_choice: Mapped[str] = mapped_column(String(10), nullable=False, default="studio")  # studio | quick | custom
+    design_status: Mapped[str] = mapped_column(String(12), nullable=False, default="none")  # none | paid | in_progress | delivered
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20))
     google_tag_id: Mapped[str | None] = mapped_column(String(20))
