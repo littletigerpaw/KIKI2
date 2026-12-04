@@ -13,12 +13,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
-from app import emails
+from app import emails, payments
 from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Customer, Order, Product
-from app.orders import order_out, place_order
+from app.orders import SHOP, order_out, place_order, shop_match
 from app.pricing import public_product, quote, running_sales, variants_by_product
 from app.schemas import CartIn, CheckoutIn, CustomerOut, CustomerSignup, OrderOut, PublicProduct, Quote
 
@@ -96,6 +96,21 @@ def price_cart(data: CartIn, session: SessionDep, host: HostQuery) -> Quote:
     return quote(session, business.id, data.items, data.code)
 
 
+@router.post("/checkout/pay", response_model=payments.PaymentStart)
+def start_payment(data: CheckoutIn, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
+    """Step 1 of a card checkout: prices the cart and starts a card authorization on the store's
+    own Stripe account. Nothing is charged until the order is placed with the items secured."""
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    priced = quote(session, business.id, data.items, data.code)
+    if priced.problems:
+        raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
+    if data.code and priced.code_error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, priced.code_error)
+    count = sum(line.quantity for line in priced.lines)
+    return payments.start(business, priced.total_cents, str(data.email), f"{business.name} order · {count} {'item' if count == 1 else 'items'}", SHOP, shop_match(data))
+
+
 @router.post("/checkout", status_code=status.HTTP_201_CREATED, response_model=OrderOut)
 def checkout(
     data: CheckoutIn, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None
@@ -105,7 +120,16 @@ def checkout(
     business, _ = business_for_host(session, host)
     require_module(session, business, "products")
     customer = _customer(session, business.id, email)
-    order = order_out(session, [place_order(session, business.id, data, customer.id if customer else None)])[0]
+    try:
+        card = payments.verify(business, data.payment_intent_id, quote(session, business.id, data.items, data.code).total_cents, SHOP, shop_match(data))
+        if card and session.scalar(select(Order.id).where(Order.business_id == business.id, Order.payment_ref == card.intent_id)) is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)
+        placed = place_order(session, business.id, data, customer.id if customer else None, card)
+    except HTTPException as problem:
+        if problem.detail != payments.ALREADY_USED:
+            payments.release(business, data.payment_intent_id)  # no order, so no charge
+        raise
+    order = order_out(session, [placed])[0]
 
     url = emails.store_url(session, business)
     dashboard = f"{get_settings().dashboard_url}/dashboard/{business.id}/orders"

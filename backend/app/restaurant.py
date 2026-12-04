@@ -197,6 +197,7 @@ class FoodCheckout(BagIn):
     address: Address | None = None
     notes: str | None = Field(default=None, max_length=500)
     scheduled_for: datetime | None = Field(default=None, description="Empty = as soon as possible")
+    payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/food-orders/pay
 
     @model_validator(mode="after")
     def _address(self) -> "FoodCheckout":
@@ -207,7 +208,15 @@ class FoodCheckout(BagIn):
         return self
 
 
-def place(session: Session, business: Business, data: FoodCheckout, customer_id: uuid.UUID | None) -> FoodOrder:
+FOOD = "food"
+
+
+def food_match(data: FoodCheckout) -> str:
+    """What a card payment for a food order must match: the same bag, kind and tip."""
+    return payments.match_key(data.model_dump(mode="json", include={"lines", "kind", "tip_cents"}))
+
+
+def check_open(session: Session, business: Business, data: FoodCheckout) -> None:
     if business.ordering_paused:
         raise HTTPException(status.HTTP_409_CONFLICT, f"{business.name} isn't taking online orders right now")
     if data.scheduled_for is None:
@@ -216,13 +225,16 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
     elif data.scheduled_for.astimezone(zone(business)) not in later_times(session, business):
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available. Please choose another.")
 
+
+def place(session: Session, business: Business, data: FoodCheckout, customer_id: uuid.UUID | None, card: payments.Card | None = None) -> FoodOrder:
+    check_open(session, business, data)
     priced = price_bag(session, business, data)
     if priced.problems:
         raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
     if not priced.lines:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Your bag is empty")
 
-    payment_ref = payments.charge(business_id=business.id, amount_cents=priced.total_cents, email=str(data.email))
+    payment_ref = card.intent_id if card else payments.charge(business_id=business.id, amount_cents=priced.total_cents, email=str(data.email))
     number = (session.scalar(select(func.max(FoodOrder.number)).where(FoodOrder.business_id == business.id)) or FIRST_NUMBER - 1) + 1
     order = FoodOrder(
         business_id=business.id,
@@ -252,6 +264,7 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
         )
         for line in priced.lines
     )
+    payments.capture(session, card, priced.total_cents)
     session.commit()
     return order
 

@@ -2,7 +2,7 @@
 
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { ErrorNote } from "@/components/ui";
 import { money } from "@/lib/money";
 
@@ -65,8 +65,7 @@ function Form({ start, label, onAuthorized, onBack, resume }: Props) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  async function pay(e: FormEvent) {
-    e.preventDefault();
+  async function pay() {
     if (!stripe || !elements) return;
     setBusy(true);
     setError(undefined);
@@ -90,10 +89,11 @@ function Form({ start, label, onAuthorized, onBack, resume }: Props) {
   }
 
   return (
-    <form onSubmit={pay} className="space-y-4">
+    // Not a <form>: checkout pages are forms already, and forms can't be nested.
+    <div className="space-y-4">
       <PaymentElement options={{ layout: "tabs" }} />
       <ErrorNote>{error}</ErrorNote>
-      <button type="submit" disabled={!stripe || busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
+      <button type="button" onClick={pay} disabled={!stripe || busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
         {busy ? "Processing…" : `${label} · ${money(start.amount_cents)}`}
       </button>
       <button type="button" onClick={onBack} disabled={busy} className="w-full text-sm text-slate-500 hover:text-slate-800">
@@ -103,6 +103,6 @@ function Form({ start, label, onAuthorized, onBack, resume }: Props) {
         <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 fill-current"><path d="M8 1a3.5 3.5 0 0 0-3.5 3.5V6H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-.5V4.5A3.5 3.5 0 0 0 8 1Zm2 5H6V4.5a2 2 0 1 1 4 0V6Z" /></svg>
         Secure payment by Stripe
       </p>
-    </form>
+    </div>
   );
 }

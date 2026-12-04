@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { ProductImage } from "@/components/shop/price";
 import { Summary } from "@/components/shop/summary";
 import { useQuote } from "@/components/shop/use-quote";
@@ -26,6 +27,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
   const [error, setError] = useState<string>();
   const [paying, setPaying] = useState(false);
   const [order, setOrder] = useState<Order>();
+  const [payment, setPayment] = useState<PaymentStart>();
 
   // Tell the ad platforms a checkout started (once the cart is priced).
   const started = quote?.total_cents;
@@ -49,6 +51,14 @@ export function CheckoutView({ business, host, base }: StoreContext) {
     );
   }, [customer, host]);
 
+  // Back from a payment method that left the page (some banks and wallets): finish that order.
+  useEffect(() => {
+    const back = resumedPayment();
+    if (back) place(JSON.stringify({ ...JSON.parse(back.saved), payment_intent_id: back.intentId })).catch((err: Error) => setError(err.message));
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (order) return <Confirmation order={order} base={base} storeName={business.name} signedIn={!!customer} />;
   if (cart === undefined) return <Loading />;
   if (empty) {
@@ -62,31 +72,44 @@ export function CheckoutView({ business, host, base }: StoreContext) {
     );
   }
 
+  function details(paymentIntentId: string | null = null) {
+    return JSON.stringify({
+      items: quote!.lines.map((l) => ({ product_id: l.product_id, variant_id: l.variant_id, quantity: l.quantity })),
+      code: quote!.discount_code,
+      email,
+      name,
+      shipping_address: { ...address, line2: address.line2 || null, region: address.region || null },
+      attribution: getAttribution(host),
+      payment_intent_id: paymentIntentId,
+    });
+  }
+
+  // Places the order (with a card, only once it's approved). Errors go to the caller.
+  async function place(body: string) {
+    const placed = await shopApi<Order>(host, "/checkout", { method: "POST", customer, body });
+    track("Purchase", {
+      value_cents: placed.total_cents,
+      ids: placed.items.map((i) => i.product_id).filter((id): id is string => !!id),
+      quantity: placed.items.reduce((n, i) => n + i.quantity, 0),
+    });
+    clearCart(host);
+    setOrder(placed);
+  }
+
+  // Step 1: price it on the server and start the payment (card stores); test mode places it straight away.
   async function pay(e: FormEvent) {
     e.preventDefault();
     if (!cart || !quote) return;
     setPaying(true);
     setError(undefined);
     try {
-      const placed = await shopApi<Order>(host, "/checkout", {
-        method: "POST",
-        customer,
-        body: JSON.stringify({
-          items: quote.lines.map((l) => ({ product_id: l.product_id, variant_id: l.variant_id, quantity: l.quantity })),
-          code: quote.discount_code,
-          email,
-          name,
-          shipping_address: { ...address, line2: address.line2 || null, region: address.region || null },
-          attribution: getAttribution(host),
-        }),
-      });
-      track("Purchase", {
-        value_cents: placed.total_cents,
-        ids: placed.items.map((i) => i.product_id).filter((id): id is string => !!id),
-        quantity: placed.items.reduce((n, i) => n + i.quantity, 0),
-      });
-      clearCart(host);
-      setOrder(placed);
+      const start = await shopApi<PaymentStart>(host, "/checkout/pay", { method: "POST", customer, body: details() });
+      if (start.required) {
+        setPayment(start);
+        setPaying(false);
+      } else {
+        await place(details());
+      }
     } catch (err) {
       setError((err as Error).message);
       setPaying(false);
@@ -108,7 +131,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
 
   return (
     <form onSubmit={pay} className="mx-auto grid max-w-5xl gap-10 px-6 py-12 md:grid-cols-[1fr_340px]">
-      <div className="space-y-8">
+      <fieldset disabled={!!payment} className="space-y-8">
         <h1 className="text-3xl font-bold text-slate-900">Checkout</h1>
         <section className="space-y-4">
           <h2 className="font-semibold text-slate-900">Contact</h2>
@@ -143,13 +166,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
             {field("country", "Country", { auto: "country" })}
           </div>
         </section>
-        <section className="space-y-2">
-          <h2 className="font-semibold text-slate-900">Payment</h2>
-          <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
-            Test mode: no card is needed and nothing is charged. Card payments arrive when the store connects Stripe.
-          </p>
-        </section>
-      </div>
+      </fieldset>
 
       <aside className="h-fit space-y-5 rounded-xl bg-slate-50 p-6">
         <h2 className="font-semibold text-slate-900">Order summary</h2>
@@ -181,13 +198,17 @@ export function CheckoutView({ business, host, base }: StoreContext) {
             )}
             <Summary quote={quote} />
             <ErrorNote>{error}</ErrorNote>
-            <button
-              type="submit"
-              disabled={paying || quote.lines.length === 0}
-              className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50"
-            >
-              {paying ? "Placing order…" : `Pay ${money(quote.total_cents)}`}
-            </button>
+            {payment ? (
+              <CardStep start={payment} label="Pay" onAuthorized={(id) => place(details(id))} onBack={() => setPayment(undefined)} resume={details()} />
+            ) : (
+              <button
+                type="submit"
+                disabled={paying || quote.lines.length === 0}
+                className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {paying ? "One moment…" : `Continue to payment · ${money(quote.total_cents)}`}
+              </button>
+            )}
           </>
         )}
       </aside>

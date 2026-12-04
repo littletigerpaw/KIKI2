@@ -10,13 +10,13 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import emails, payments
 from app.api.menu import FoodOrderOut, SectionOut, food_orders_out, menu_out, send_status_emails, sync_courier
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Business, Customer, FoodOrder
-from app.restaurant import BagIn, BagQuote, FoodCheckout, later_times, open_now, place, price_bag
+from app.restaurant import FOOD, BagIn, BagQuote, FoodCheckout, check_open, food_match, later_times, open_now, place, price_bag
 
 router = APIRouter(prefix="/shop", tags=["restaurant (store)"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -83,11 +83,30 @@ def quote(data: BagIn, session: SessionDep, host: HostQuery) -> BagQuote:
     return price_bag(session, _restaurant(session, host), data)
 
 
+@router.post("/food-orders/pay", response_model=payments.PaymentStart)
+def start_payment(data: FoodCheckout, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
+    """Step 1 of paying for a food order: checks it can be made, prices it, starts a card authorization."""
+    business = _restaurant(session, host)
+    check_open(session, business, data)
+    priced = price_bag(session, business, data)
+    if priced.problems:
+        raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
+    return payments.start(business, priced.total_cents, str(data.email), f"{business.name} {data.kind} order", FOOD, food_match(data))
+
+
 @router.post("/food-orders", status_code=status.HTTP_201_CREATED, response_model=PlacedOrder)
 def order(data: FoodCheckout, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None) -> PlacedOrder:
     business = _restaurant(session, host)
     customer = _customer(session, business, email)
-    placed = place(session, business, data, customer.id if customer else None)
+    try:
+        card = payments.verify(business, data.payment_intent_id, price_bag(session, business, data).total_cents, FOOD, food_match(data))
+        if card and session.scalar(select(FoodOrder.id).where(FoodOrder.business_id == business.id, FoodOrder.payment_ref == card.intent_id)) is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)
+        placed = place(session, business, data, customer.id if customer else None, card)
+    except HTTPException as problem:
+        if problem.detail != payments.ALREADY_USED:
+            payments.release(business, data.payment_intent_id)  # no order, so no charge
+        raise
     out = _for_customer(food_orders_out(session, [placed], business.timezone)[0])
     url = emails.store_url(session, business)
     background.add_task(emails.deliver, emails.food_received(business.name, url, out, placed.access_key))

@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
-from app import stripe_pay, ticket_payments
+from app import payments, stripe_pay
 from tests.conftest import auth
 
 OWNER = auth("owner@paid.com")
@@ -35,7 +35,7 @@ class FakeStripe:
         mp.setattr(stripe_pay, "capture", self.capture)
         mp.setattr(stripe_pay, "release", lambda acct, i: self.intents[i].update(status="canceled"))
         mp.setattr(stripe_pay, "refund", lambda acct, i: self.intents[i].update(status="refunded"))
-        ticket_payments._ready.clear()
+        payments._ready.clear()
 
     def create(self, acct: str, amount: int, fee: int, email: str, description: str, metadata: dict) -> stripe_pay.Intent:
         i = f"pi_{next(self.ids)}"
@@ -181,3 +181,64 @@ def test_store_addresses_get_apple_pay(client: TestClient, fake: FakeStripe, mon
     client.get(f"{biz['url']}/payments", headers=OWNER)
     client.get(f"{biz['url']}/payments", headers=OWNER)
     assert registered == ["tours.paid-example.com"]  # local *.localhost addresses are skipped; each address once
+
+
+# ---------- Store orders and food orders use the same steps ----------
+
+from tests import test_commerce as shop, test_restaurant as food  # noqa: E402
+from tests.test_commerce import store  # noqa: E402,F401  (fixture)
+from tests.test_restaurant import osteria  # noqa: E402,F401  (fixture)
+
+
+def _pay(client: TestClient, fake: FakeStripe, path: str, body: dict, host: dict) -> tuple[str, dict]:
+    start = client.post(f"{path}/pay", params=host, json=body)
+    assert start.status_code == 200, start.text
+    pi = start.json()["payment_intent_id"]
+    fake.pay(pi)
+    return pi, {**body, "payment_intent_id": pi}
+
+
+def test_store_checkout_by_card(client: TestClient, fake: FakeStripe, store: str) -> None:
+    hat = shop.product(client, store, "Hat", 2000, stock=1)
+    assert client.post(f"/businesses/{store}/payments/setup", headers=shop.OWNER).status_code == 200
+    body = {"items": [{"product_id": hat, "quantity": 1}], "email": "kim@mail.com", "name": "Kim", "shipping_address": shop.ADDRESS}
+
+    assert client.post("/shop/checkout", params=shop.HOST, json=body).status_code == 402  # card stores need a payment
+    pi, paid = _pay(client, fake, "/shop/checkout", body, shop.HOST)
+    assert fake.intents[pi]["amount"] == 2000 and fake.intents[pi]["fee"] == 40
+    # Two shoppers paid for the last hat: the second is released, never charged.
+    pi2, paid2 = _pay(client, fake, "/shop/checkout", body, shop.HOST)
+    placed = client.post("/shop/checkout", params=shop.HOST, json=paid)
+    assert placed.status_code == 201 and fake.intents[pi]["status"] == "succeeded"
+    assert client.post("/shop/checkout", params=shop.HOST, json=paid2).status_code == 409
+    assert fake.intents[pi2]["status"] == "canceled"
+
+    # Cancelling refunds the card.
+    oid = placed.json()["id"]
+    assert client.patch(f"/businesses/{store}/orders/{oid}", json={"status": "cancelled"}, headers=shop.OWNER).status_code == 200
+    assert fake.intents[pi]["status"] == "refunded"
+
+
+def test_store_checkout_declined_card_keeps_the_stock(client: TestClient, fake: FakeStripe, store: str) -> None:
+    hat = shop.product(client, store, "Hat", 2000, stock=1)
+    client.post(f"/businesses/{store}/payments/setup", headers=shop.OWNER)
+    body = {"items": [{"product_id": hat, "quantity": 1}], "email": "kim@mail.com", "name": "Kim", "shipping_address": shop.ADDRESS}
+    _, paid = _pay(client, fake, "/shop/checkout", body, shop.HOST)
+    fake.fail_capture = True
+    assert client.post("/shop/checkout", params=shop.HOST, json=paid).status_code == 402
+    assert client.get(f"/shop/products/{hat}", params=shop.HOST).json()["in_stock"] is True
+
+
+def test_food_order_by_card(client: TestClient, fake: FakeStripe, osteria: dict) -> None:
+    client.post(f"{osteria['url']}/payments/setup", headers=food.OWNER)
+    body = {"lines": [food.large_pizza(osteria)], "kind": "pickup", "tip_cents": 200, "name": "Kim Lee", "email": "kim@mail.com", "phone": "512-555-0100"}
+    pi, paid = _pay(client, fake, "/shop/food-orders", body, food.HOST)
+    assert fake.intents[pi]["amount"] == 1800 + 200
+    # Changing the tip after paying doesn't sneak through.
+    assert client.post("/shop/food-orders", params=food.HOST, json={**paid, "tip_cents": 0}).status_code == 409
+    pi, paid = _pay(client, fake, "/shop/food-orders", body, food.HOST)
+    placed = client.post("/shop/food-orders", params=food.HOST, json=paid)
+    assert placed.status_code == 201 and fake.intents[pi]["status"] == "succeeded"
+    oid = placed.json()["order"]["id"]
+    assert client.patch(f"{osteria['url']}/food-orders/{oid}", json={"status": "cancelled"}, headers=food.OWNER).status_code == 200
+    assert fake.intents[pi]["status"] == "refunded"

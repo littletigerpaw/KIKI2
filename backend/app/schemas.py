@@ -345,6 +345,7 @@ class CheckoutIn(CartIn):
     name: str = Field(min_length=1, max_length=120)
     shipping_address: Address
     attribution: Attribution | None = None
+    payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/checkout/pay (card stores)
 
 
 class OrderItemOut(BaseModel):

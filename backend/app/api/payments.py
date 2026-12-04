@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app import stripe_pay, ticket_payments
+from app import payments, stripe_pay
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
@@ -52,7 +52,7 @@ def payment_setup(business_id: uuid.UUID, user: CurrentUser, session: SessionDep
         st = stripe_pay.account_status(business.stripe_account_id)
         available, pending = stripe_pay.balance(business.stripe_account_id) if st.ready else (0, 0)
         if st.ready:
-            ticket_payments.register_wallets(session, business)
+            payments.register_wallets(session, business)
     except stripe_pay.PaymentError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
     return PaymentSetup(available=True, connected=True, ready=st.ready, needs_info=st.needs_info,

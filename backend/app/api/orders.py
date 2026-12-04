@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import emails, payments
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, Order, OrderItem, Product, ProductVariant
@@ -48,6 +48,9 @@ def set_status(
         raise HTTPException(status.HTTP_409_CONFLICT, "A delivered order can't be cancelled")
 
     if data.status == "cancelled" and order.status != "cancelled":
+        business = session.get(Business, business_id)
+        if business is not None:
+            payments.refund(business, order.payment_ref)  # refunds the customer's card first
         for item in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id)):
             if item.variant_id:
                 holder: Product | ProductVariant | None = session.get(ProductVariant, item.variant_id)

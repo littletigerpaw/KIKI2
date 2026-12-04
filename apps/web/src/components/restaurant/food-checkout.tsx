@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import type { StoreContext } from "@/components/store-shell";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { clearBag, useBag } from "@/lib/bag";
@@ -30,6 +31,22 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [payment, setPayment] = useState<PaymentStart>();
+
+  // Sends the order (with a card, only once it's approved) and opens its tracking page.
+  async function submit(body: string) {
+    const placed = await shopApi<{ order: FoodOrder; access_key: string }>(host, "/food-orders", { method: "POST", customer, body });
+    clearBag(host);
+    router.push(`${base}/order/${placed.order.id}?key=${encodeURIComponent(placed.access_key)}`);
+  }
+
+  // Back from a payment method that left the page (some banks and wallets): finish that order.
+  useEffect(() => {
+    const back = resumedPayment();
+    if (back) submit(JSON.stringify({ ...JSON.parse(back.saved), payment_intent_id: back.intentId })).catch((err: Error) => setError(err.message));
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     shopApi<PublicMenu>(host, "/menu").then((m) => {
@@ -81,28 +98,34 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
   }
   const o = menu.ordering;
 
+  function details(paymentIntentId: string | null = null) {
+    return JSON.stringify({
+      lines,
+      kind,
+      tip_cents: tip,
+      name,
+      email,
+      phone,
+      notes: notes.trim() || null,
+      scheduled_for: when === "asap" ? null : when,
+      address: kind === "delivery" ? { ...address, line2: address.line2 || null, region: address.region || null } : null,
+      payment_intent_id: paymentIntentId,
+    });
+  }
+
+  // Step 1: check and price it on the server, then pay by card (test mode places it straight away).
   async function place(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
     try {
-      const placed = await shopApi<{ order: FoodOrder; access_key: string }>(host, "/food-orders", {
-        method: "POST",
-        customer,
-        body: JSON.stringify({
-          lines,
-          kind,
-          tip_cents: tip,
-          name,
-          email,
-          phone,
-          notes: notes.trim() || null,
-          scheduled_for: when === "asap" ? null : when,
-          address: kind === "delivery" ? { ...address, line2: address.line2 || null, region: address.region || null } : null,
-        }),
-      });
-      clearBag(host);
-      router.push(`${base}/order/${placed.order.id}?key=${encodeURIComponent(placed.access_key)}`);
+      const start = await shopApi<PaymentStart>(host, "/food-orders/pay", { method: "POST", customer, body: details() });
+      if (start.required) {
+        setPayment(start);
+        setBusy(false);
+      } else {
+        await submit(details());
+      }
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -119,7 +142,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
 
   return (
     <form onSubmit={place} className="mx-auto grid max-w-5xl gap-10 px-6 py-12 md:grid-cols-[1fr_340px]">
-      <div className="space-y-8">
+      <fieldset disabled={!!payment} className="space-y-8">
         <h1 className="text-3xl font-bold text-slate-900">Checkout</h1>
         <section className="space-y-3">
           <h2 className="font-semibold text-slate-900">How would you like it?</h2>
@@ -170,8 +193,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
           Note for the restaurant (optional)
           <input maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Allergies, cutlery, where to leave it…" className={`mt-1 ${inputClass}`} />
         </label>
-        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">Test mode: no card is needed and nothing is charged.</p>
-      </div>
+      </fieldset>
 
       <aside className="h-fit space-y-4 rounded-xl bg-slate-50 p-6">
         <h2 className="font-semibold text-slate-900">Your order</h2>
@@ -197,7 +219,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
               <p className="text-sm font-medium text-slate-700">Tip</p>
               <div className="mt-1 flex gap-2">
                 {TIPS.map((p) => (
-                  <button key={p} type="button" onClick={() => setTipPercent(p)} className={`flex-1 rounded-lg py-1.5 text-sm ring-1 ${tipPercent === p ? "bg-slate-900 text-white ring-slate-900" : "bg-white ring-slate-300"}`}>
+                  <button key={p} type="button" disabled={!!payment} onClick={() => setTipPercent(p)} className={`flex-1 rounded-lg py-1.5 text-sm ring-1 ${tipPercent === p ? "bg-slate-900 text-white ring-slate-900" : "bg-white ring-slate-300"}`}>
                     {p ? `${p}%` : "None"}
                   </button>
                 ))}
@@ -210,9 +232,13 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
               <div className="flex justify-between pt-1 text-base font-semibold"><dt>Total</dt><dd>{money(quote.total_cents)}</dd></div>
             </dl>
             <ErrorNote>{error}</ErrorNote>
-            <button type="submit" disabled={busy || quote.problems.length > 0 || !quote.lines.length} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-              {busy ? "Placing order…" : `Place order · ${money(quote.total_cents)}`}
-            </button>
+            {payment ? (
+              <CardStep start={payment} label="Pay" onAuthorized={(id) => submit(details(id))} onBack={() => setPayment(undefined)} resume={details()} />
+            ) : (
+              <button type="submit" disabled={busy || quote.problems.length > 0 || !quote.lines.length} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                {busy ? "One moment…" : `Continue to payment · ${money(quote.total_cents)}`}
+              </button>
+            )}
             <Link href={`${base}/menu`} className="block text-center text-sm text-slate-500 hover:text-slate-800">Add more</Link>
           </>
         )}

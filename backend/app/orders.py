@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import payments
 from app.models import Order, OrderItem, Product, ProductVariant
 from app.pricing import quote
-from app.schemas import CheckoutIn, OrderItemOut, OrderOut
+from app.schemas import CartIn, CheckoutIn, OrderItemOut, OrderOut
 from app.tracking import carrier_name, tracking_url
 
 FIRST_ORDER_NUMBER = 1001
@@ -34,7 +34,17 @@ def order_out(session: Session, orders: list[Order]) -> list[OrderOut]:
     ]
 
 
-def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, customer_id: uuid.UUID | None) -> Order:
+SHOP = "shop"
+
+
+def shop_match(data: CartIn) -> str:
+    """What a card payment for a store order must match: the same items and discount code."""
+    return payments.match_key({"items": [i.model_dump(mode="json") for i in data.items], "code": data.code})
+
+
+def place_order(
+    session: Session, business_id: uuid.UUID, data: CheckoutIn, customer_id: uuid.UUID | None, card: payments.Card | None = None
+) -> Order:
     """Checks prices and stock, takes payment, and saves the order, all in one transaction."""
     # Lock what's being bought, so two shoppers can't buy the last one at the same time.
     ids = [line.product_id for line in data.items]
@@ -64,7 +74,7 @@ def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, cust
         if holder.stock is not None:
             holder.stock -= line.quantity
 
-    payment_ref = payments.charge(business_id=business_id, amount_cents=priced.total_cents, email=str(data.email))
+    payment_ref = card.intent_id if card else payments.charge(business_id=business_id, amount_cents=priced.total_cents, email=str(data.email))
     number = (session.scalar(select(func.max(Order.number)).where(Order.business_id == business_id)) or FIRST_ORDER_NUMBER - 1) + 1
     order = Order(
         business_id=business_id,
@@ -97,5 +107,6 @@ def place_order(session: Session, business_id: uuid.UUID, data: CheckoutIn, cust
         )
         for line in priced.lines
     )
+    payments.capture(session, card, priced.total_cents)  # charged only now, with the stock secured
     session.commit()
     return order
