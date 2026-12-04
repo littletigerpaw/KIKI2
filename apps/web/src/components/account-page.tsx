@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { MyBookings } from "@/components/shop/my-bookings";
 import { MyFoodOrders } from "@/components/shop/my-food-orders";
 import { MyHomes } from "@/components/listings/my-homes";
+import { MyMemberships } from "@/components/memberships/member-card";
 import { MyTickets } from "@/components/tours/my-tickets";
 import { OrderTracker } from "@/components/shop/order-tracker";
 import type { StoreContext } from "@/components/store-shell";
@@ -47,6 +48,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
         ))}
       </dl>
       {(business.has_tours || business.has_events) && <MyTickets host={host} base={base} email={email} timeZone={business.timezone} />}
+      {business.has_memberships && <MyMemberships host={host} base={base} email={email} />}
       {business.has_listings && <MyHomes host={host} base={base} email={email} />}
       {business.takes_orders && <MyFoodOrders host={host} base={base} email={email} />}
       {(business.takes_bookings || business.takes_reservations) && (

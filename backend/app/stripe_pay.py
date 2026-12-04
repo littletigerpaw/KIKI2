@@ -156,3 +156,54 @@ def refund(account_id: str, intent_id: str) -> None:
 def platform_fee(amount: int, percent: float | None = None) -> int:
     """KIKI's cut of a sale (each plan has its own percent)."""
     return round(amount * (get_settings().platform_fee_percent if percent is None else percent) / 100)
+
+
+# ---------- Memberships: subscriptions on the business's own account ----------
+
+@_wrap
+def member_price(account_id: str, name: str, amount: int, interval: str) -> str:
+    """A recurring price (and its product) on the business's account."""
+    price = _client().v1.prices.create(
+        {"currency": "usd", "unit_amount": amount, "recurring": {"interval": interval}, "product_data": {"name": name[:250]}},
+        {"stripe_account": account_id},
+    )
+    return price.id
+
+
+@_wrap
+def member_checkout(account_id: str, price_id: str, email: str, fee_percent: float, success_url: str, cancel_url: str, metadata: dict) -> tuple[str, str]:
+    """Stripe Checkout for a membership; the business is paid, KIKI's cut is an application fee. -> (id, url)"""
+    sub: dict = {"metadata": metadata}
+    if fee_percent > 0:
+        sub["application_fee_percent"] = fee_percent
+    session = _client().v1.checkout.sessions.create(
+        {"mode": "subscription", "line_items": [{"price": price_id, "quantity": 1}], "customer_email": email,
+         "subscription_data": sub, "metadata": metadata, "success_url": success_url, "cancel_url": cancel_url},
+        {"stripe_account": account_id},
+    )
+    return session.id, session.url
+
+
+@_wrap
+def member_checkout_result(account_id: str, checkout_id: str) -> tuple[str, str | None, str | None]:
+    """(status, subscription id, customer id) of a membership checkout."""
+    s = _client().v1.checkout.sessions.retrieve(checkout_id, options={"stripe_account": account_id})
+    sub = s.subscription if isinstance(s.subscription, str) or s.subscription is None else s.subscription.id
+    cust = s.customer if isinstance(s.customer, str) or s.customer is None else s.customer.id
+    return s.status, sub, cust
+
+
+@_wrap
+def member_subscription(account_id: str, subscription_id: str) -> dict:
+    return _client().v1.subscriptions.retrieve(subscription_id, options={"stripe_account": account_id}).to_dict()
+
+
+@_wrap
+def member_set_cancel(account_id: str, subscription_id: str, at_period_end: bool) -> dict:
+    """Cancel at the end of the paid period (or undo that)."""
+    return _client().v1.subscriptions.update(subscription_id, {"cancel_at_period_end": at_period_end}, {"stripe_account": account_id}).to_dict()
+
+
+@_wrap
+def member_cancel_now(account_id: str, subscription_id: str) -> dict:
+    return _client().v1.subscriptions.cancel(subscription_id, options={"stripe_account": account_id}).to_dict()

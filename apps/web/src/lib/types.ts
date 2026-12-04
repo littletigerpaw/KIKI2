@@ -105,6 +105,7 @@ export interface PublicBusiness {
   has_listings: boolean;
   has_tours: boolean;
   has_events: boolean;
+  has_memberships: boolean;
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
@@ -702,4 +703,50 @@ export interface PublicEvent {
   from_price_cents: number;
   next_date: string | null;
   dates: Departure[];
+}
+
+// ---------- Memberships ----------
+
+export interface MemberPlan {
+  id: string;
+  name: string;
+  description: string;
+  perks: string[];
+  price_cents: number;
+  interval: "month" | "year";
+  max_members: number | null;
+  active: boolean;
+  position: number;
+  members: number;
+}
+
+export interface ClubMember {
+  id: string;
+  number: number;
+  plan_id: string;
+  plan_name: string;
+  name: string;
+  email: string;
+  status: string; // active | trialing | past_due | canceled | unpaid | test
+  price_cents: number;
+  interval: "month" | "year";
+  renews_at: string | null;
+  cancel_at_period_end: boolean;
+  started_at: string | null;
+  ended_at: string | null;
+}
+
+export interface PublicMemberPlan {
+  id: string;
+  name: string;
+  description: string;
+  perks: string[];
+  price_cents: number;
+  interval: "month" | "year";
+  full: boolean;
+}
+
+export interface MemberPage extends Omit<ClubMember, "plan_id"> {
+  perks: string[];
+  access_key: string;
 }

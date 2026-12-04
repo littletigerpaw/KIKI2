@@ -740,3 +740,50 @@ class PartnerBooking(Base):
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
     notes: Mapped[str | None] = mapped_column(String(1000))
     created_at: Mapped[datetime] = _created()
+
+
+class MemberPlan(Base):
+    """A membership plan a business sells: "Unlimited classes", "Wine club: 3 bottles a month"."""
+
+    __tablename__ = "member_plans"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
+    perks: Mapped[list[str]] = mapped_column(ARRAY(String(160)), nullable=False, default=list)
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    interval: Mapped[str] = mapped_column(String(5), nullable=False)  # month | year
+    max_members: Mapped[int | None] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    stripe_price_id: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _created()
+
+
+class Member(Base):
+    """A customer's membership on a plan, billed on the business's Stripe account.
+    (Not `Membership`, which is a team member's role in a business.)"""
+
+    __tablename__ = "members"
+    __table_args__ = (UniqueConstraint("business_id", "number"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("member_plans.id", ondelete="RESTRICT"), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    access_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False)
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    interval: Mapped[str] = mapped_column(String(5), nullable=False)
+    renews_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64))
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    checkout_id: Mapped[str | None] = mapped_column(String(80))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()

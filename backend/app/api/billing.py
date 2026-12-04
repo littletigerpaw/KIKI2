@@ -7,13 +7,14 @@ from typing import Annotated, Literal
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, stripe_pay
+from app import billing, memberships, stripe_pay
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import Business, User
+from app.models import Business, Member, User
 
 router = APIRouter(tags=["billing"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -158,12 +159,21 @@ async def webhook(request: Request, session: SessionDep) -> None:
     except (ValueError, stripe.SignatureVerificationError):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Bad signature") from None
     obj = event["data"]["object"]
-    business_id = (obj.get("metadata") or {}).get("kiki_business")
-    if not business_id or event.get("account"):  # events from businesses' own accounts aren't billing
+    meta = obj.get("metadata") or {}
+    business_id = meta.get("kiki_business")
+    if not business_id:
         return
     use_tenant(session, business_id=uuid.UUID(business_id))
     business = session.get(Business, uuid.UUID(business_id))
     if business is None:
+        return
+    if event.get("account"):  # from a business's own account: its members' subscriptions
+        member_id = meta.get("kiki_member")
+        if member_id and event["account"] == business.stripe_account_id and event["type"].startswith("customer.subscription."):
+            member = session.scalar(select(Member).where(Member.id == uuid.UUID(member_id), Member.business_id == business.id))
+            if member is not None:
+                memberships.apply(member, obj)
+                session.commit()
         return
     if event["type"].startswith("customer.subscription."):
         billing.apply(business, obj)
