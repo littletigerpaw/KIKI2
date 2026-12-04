@@ -22,7 +22,7 @@ from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Business, Customer, PartnerClick, PartnerTour, TicketOrder, TicketSession, Tour
-from app.partners import PROVIDER_NAMES, tracked_link
+from app.partners import PROVIDER_NAMES, lightframe_url, tracked_link
 from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel
 
 router = APIRouter(prefix="/shop", tags=["tours & tickets (store)"])
@@ -224,6 +224,8 @@ class PublicPartnerTour(BaseModel):
     image_url: str | None
     price_from_cents: int | None
     duration_minutes: int | None
+    # FareHarbor only: the tracked link their overlay opens on top of the page (else book via /go)
+    lightframe_url: str | None = None
 
 
 @router.get("/partner-tours", response_model=list[PublicPartnerTour])
@@ -233,9 +235,29 @@ def partner_tours(session: SessionDep, host: HostQuery) -> list[PublicPartnerTou
         select(PartnerTour).where(PartnerTour.business_id == business.id, PartnerTour.active).order_by(PartnerTour.position, PartnerTour.created_at)
     )
     return [
-        PublicPartnerTour(**{f: getattr(p, f) for f in PublicPartnerTour.model_fields if f != "provider_name"}, provider_name=PROVIDER_NAMES[p.provider])
+        PublicPartnerTour(
+            **{f: getattr(p, f) for f in PublicPartnerTour.model_fields if f not in ("provider_name", "lightframe_url")},
+            provider_name=PROVIDER_NAMES[p.provider],
+            lightframe_url=lightframe_url(p.provider, p.booking_url, business.travel_profile),
+        )
         for p in found
     ]
+
+
+def _count_click(session: Session, business: Business, partner_id: uuid.UUID) -> PartnerTour:
+    partner = session.scalar(select(PartnerTour).where(PartnerTour.id == partner_id, PartnerTour.business_id == business.id, PartnerTour.active))
+    if partner is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
+    stmt = insert(PartnerClick).values(business_id=business.id, partner_tour_id=partner.id, day=datetime.now(UTC).date(), clicks=1)
+    session.execute(stmt.on_conflict_do_update(index_elements=["business_id", "partner_tour_id", "day"], set_={"clicks": PartnerClick.clicks + 1}))
+    session.commit()
+    return partner
+
+
+@router.post("/partner-tours/{partner_id}/click", status_code=status.HTTP_204_NO_CONTENT)
+def count_partner_click(partner_id: uuid.UUID, session: SessionDep, host: HostQuery) -> None:
+    """Counts a Book click that opens the partner's booking window in place (FareHarbor overlay)."""
+    _count_click(session, _store(session, host, "tours"), partner_id)
 
 
 @router.get("/partner-tours/{partner_id}/go", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
@@ -243,11 +265,5 @@ def book_with_partner(partner_id: uuid.UUID, session: SessionDep, host: HostQuer
     """Counts the click, then sends the customer to the partner's booking page with the
     agency's affiliate id, so the booking is credited to the agency."""
     business = _store(session, host, "tours")
-    partner = session.scalar(select(PartnerTour).where(PartnerTour.id == partner_id, PartnerTour.business_id == business.id, PartnerTour.active))
-    if partner is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
-    today = datetime.now(UTC).date()
-    stmt = insert(PartnerClick).values(business_id=business.id, partner_tour_id=partner.id, day=today, clicks=1)
-    session.execute(stmt.on_conflict_do_update(index_elements=["business_id", "partner_tour_id", "day"], set_={"clicks": PartnerClick.clicks + 1}))
-    session.commit()
+    partner = _count_click(session, business, partner_id)
     return RedirectResponse(tracked_link(partner.provider, partner.booking_url, business.travel_profile), status_code=status.HTTP_307_TEMPORARY_REDIRECT)

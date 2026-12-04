@@ -1,4 +1,5 @@
 import { ProductImage } from "@/components/shop/price";
+import { OverlayBookButton } from "@/components/tours/overlay-book-button";
 import { money } from "@/lib/money";
 import { partnerBookUrl } from "@/lib/store";
 import type { PublicPartnerTour } from "@/lib/types";
@@ -25,9 +26,13 @@ export function PartnerCard({ t, host }: { t: PublicPartnerTour; host: string })
               </>
             )}
           </span>
-          <a href={partnerBookUrl(host, t.id)} target="_blank" rel="noopener" className="rounded-lg bg-[var(--store)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
-            Book ↗
-          </a>
+          {t.lightframe_url ? (
+            <OverlayBookButton host={host} partnerId={t.id} href={t.lightframe_url} />
+          ) : (
+            <a href={partnerBookUrl(host, t.id)} target="_blank" rel="noopener" className="rounded-lg bg-[var(--store)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+              Book ↗
+            </a>
+          )}
         </div>
         <p className="mt-2 text-[11px] text-slate-400">Booked securely on {t.provider_name === "Partner" ? "the operator's site" : t.provider_name}</p>
       </div>

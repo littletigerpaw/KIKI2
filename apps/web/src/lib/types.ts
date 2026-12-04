@@ -562,9 +562,10 @@ export interface PublicPartnerTour {
   image_url: string | null;
   price_from_cents: number | null;
   duration_minutes: number | null;
+  lightframe_url?: string | null; // FareHarbor: opens their booking window on top of the page
 }
 
-export interface PartnerTour extends Omit<PublicPartnerTour, "provider_name"> {
+export interface PartnerTour extends Omit<PublicPartnerTour, "provider_name" | "lightframe_url"> {
   booking_url: string;
   commission_percent: string | number | null;
   active: boolean;

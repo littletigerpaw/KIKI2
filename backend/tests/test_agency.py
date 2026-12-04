@@ -57,13 +57,16 @@ def test_customers_see_partner_tours_and_clicks_are_counted(client: TestClient, 
     shown = client.get("/shop/partner-tours", params=HOST).json()
     assert [(t["name"], t["provider_name"], t["operator_name"]) for t in shown] == [
         ("Molokini snorkel", "FareHarbor", "Hawaii Snorkel Co"), ("Haleakala sunrise", "Viator", "Maui Sunrise Tours")]
-    assert "booking_url" not in shown[0]  # the raw link stays server-side; customers go through /go
+    assert "booking_url" not in shown[0]  # the raw link stays server-side
+    # FareHarbor tours open in FareHarbor's overlay with the affiliate name; others go through /go.
+    assert "asn=islandtravel" in shown[0]["lightframe_url"] and shown[1]["lightframe_url"] is None
+    assert client.post(f"/shop/partner-tours/{agency['fh']['id']}/click", params=HOST).status_code == 204
 
     for _ in range(3):
         res = client.get(f"/shop/partner-tours/{agency['fh']['id']}/go", params=HOST, follow_redirects=False)
         assert res.status_code == 307 and "asn=islandtravel" in res.headers["location"]
     listed = {t["name"]: t for t in client.get(f"{agency['url']}/partner-tours", headers=AGENT).json()}
-    assert listed["Molokini snorkel"]["clicks"] == 3
+    assert listed["Molokini snorkel"]["clicks"] == 4  # 1 overlay click + 3 redirects
 
     assert client.get("/public/business", params=HOST).json()["credentials"] == [
         "IATA 12345678", "CLIA 00012345", "Seller of Travel (HI) #TAR-7654"]
@@ -90,3 +93,11 @@ def test_agencies_stay_apart(client: TestClient, agency: dict) -> None:
     assert client.get(f"/shop/partner-tours/{agency['fh']['id']}/go", params={"host": "other.kiki.localhost"}, follow_redirects=False).status_code == 404
     assert client.get(f"{agency['url']}/partner-bookings", headers=OTHER).status_code == 404
     assert client.get(f"{agency['url']}/travel-profile", headers=OTHER).status_code == 404
+
+
+def test_only_fareharbor_booking_links_open_in_the_overlay(agency: dict) -> None:
+    from app.partners import lightframe_url
+
+    assert lightframe_url("fareharbor", "https://fareharbor.com/embeds/book/x/items/1/", {}) == "https://fareharbor.com/embeds/book/x/items/1/"
+    assert lightframe_url("fareharbor", "https://fareharbor.com/x/", {}) is None  # not a booking link
+    assert lightframe_url("viator", "https://www.viator.com/tours/x", {}) is None

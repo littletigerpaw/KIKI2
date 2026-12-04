@@ -52,3 +52,11 @@ def footer_lines(profile: dict) -> list[str]:
     for reg in profile.get("seller_of_travel", []):
         lines.append(f"Seller of Travel ({reg['state']}) #{reg['number']}")
     return lines
+
+
+def lightframe_url(provider: str, url: str, profile: dict) -> str | None:
+    """For FareHarbor booking links: the tracked link FareHarbor's overlay script opens on top of
+    the page. Only FareHarbor's /embeds/book/ links work in the overlay."""
+    if provider != "fareharbor" or not urlsplit(url).path.startswith("/embeds/book/"):
+        return None
+    return tracked_link(provider, url, profile)

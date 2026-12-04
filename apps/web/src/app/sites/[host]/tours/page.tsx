@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Script from "next/script";
 import { StoreShell, storeTitle } from "@/components/store-shell";
 import { PartnerCard } from "@/components/tours/partner-card";
 import { TourCard } from "@/components/tours/tour-card";
@@ -27,6 +28,10 @@ async function Content({ params }: Props) {
               <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {own.map((t) => <li key={t.id}><TourCard t={t} base={base} timeZone={business.timezone} /></li>)}
               </ul>
+            )}
+            {others.some((t) => t.lightframe_url) && (
+              // FareHarbor's overlay: opens their live booking window on top of this page.
+              <Script src="https://fareharbor.com/embeds/api/v1/?autolightframe=yes" strategy="lazyOnload" />
             )}
             {others.length > 0 && (
               <section className="mt-16">
