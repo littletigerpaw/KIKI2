@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app import feeds
+from app.partners import footer_lines
 from app.db import get_session
 from app.emails import store_url
 from app.hosts import business_for_host, require_module
@@ -65,6 +66,7 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         takes_reservations="reservations" in modules,
         has_listings="listings" in modules,
         has_tours="tours" in modules,
+        credentials=footer_lines(business.travel_profile or {}),
         timezone=business.timezone,
         meta_pixel_id=business.meta_pixel_id,
         google_tag_id=business.google_tag_id,

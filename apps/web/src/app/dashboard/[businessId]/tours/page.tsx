@@ -1,9 +1,36 @@
 "use client";
 
+import { useState } from "react";
 import { useBusiness } from "@/components/business-context";
+import { AgencyProfile } from "@/components/tours/agency-profile";
+import { Commissions } from "@/components/tours/commissions";
+import { PartnerTours } from "@/components/tours/partner-tours";
 import { ToursManager } from "@/components/tours/tours-manager";
+
+const VIEWS = [
+  ["own", "Our tours"],
+  ["partners", "Partner tours"],
+  ["commissions", "Commissions"],
+  ["agency", "Agency profile"],
+] as const;
 
 export default function ToursPage() {
   const { business } = useBusiness();
-  return <ToursManager businessId={business.id} manager={business.role !== "staff"} />;
+  const manager = business.role !== "staff";
+  const [view, setView] = useState<(typeof VIEWS)[number][0]>("own");
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap gap-1 rounded-lg bg-slate-200/70 p-1 text-sm font-semibold sm:w-fit">
+        {VIEWS.map(([value, label]) => (
+          <button key={value} onClick={() => setView(value)} className={`rounded-md px-4 py-1.5 ${view === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "own" && <ToursManager businessId={business.id} manager={manager} />}
+      {view === "partners" && <PartnerTours businessId={business.id} manager={manager} />}
+      {view === "commissions" && <Commissions businessId={business.id} manager={manager} />}
+      {view === "agency" && <AgencyProfile businessId={business.id} manager={manager} />}
+    </div>
+  );
 }

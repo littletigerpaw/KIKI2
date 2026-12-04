@@ -9,6 +9,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
+from sqlalchemy.dialects.postgresql import insert
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,7 +21,8 @@ from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Business, Customer, TicketOrder, TicketSession, Tour
+from app.models import Business, Customer, PartnerClick, PartnerTour, TicketOrder, TicketSession, Tour
+from app.partners import PROVIDER_NAMES, tracked_link
 from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel
 
 router = APIRouter(prefix="/shop", tags=["tours & tickets (store)"])
@@ -206,3 +209,45 @@ def my_tickets(email: CustomerEmail, session: SessionDep, host: HostQuery) -> li
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no account for this email here yet")
     found = list(session.scalars(select(TicketOrder).where(TicketOrder.business_id == business.id, TicketOrder.customer_id == customer.id).order_by(TicketOrder.starts_at.desc())))
     return [MyBooking(order=o, access_key=f.access_key) for o, f in zip(orders_out(session, found), found, strict=True)]
+
+
+# ---------- Partner tours (other operators, resold by the agency) ----------
+
+class PublicPartnerTour(BaseModel):
+    id: uuid.UUID
+    provider: str
+    provider_name: str
+    operator_name: str
+    name: str
+    summary: str
+    location: str | None
+    image_url: str | None
+    price_from_cents: int | None
+    duration_minutes: int | None
+
+
+@router.get("/partner-tours", response_model=list[PublicPartnerTour])
+def partner_tours(session: SessionDep, host: HostQuery) -> list[PublicPartnerTour]:
+    business = _store(session, host, "tours")
+    found = session.scalars(
+        select(PartnerTour).where(PartnerTour.business_id == business.id, PartnerTour.active).order_by(PartnerTour.position, PartnerTour.created_at)
+    )
+    return [
+        PublicPartnerTour(**{f: getattr(p, f) for f in PublicPartnerTour.model_fields if f != "provider_name"}, provider_name=PROVIDER_NAMES[p.provider])
+        for p in found
+    ]
+
+
+@router.get("/partner-tours/{partner_id}/go", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+def book_with_partner(partner_id: uuid.UUID, session: SessionDep, host: HostQuery) -> RedirectResponse:
+    """Counts the click, then sends the customer to the partner's booking page with the
+    agency's affiliate id, so the booking is credited to the agency."""
+    business = _store(session, host, "tours")
+    partner = session.scalar(select(PartnerTour).where(PartnerTour.id == partner_id, PartnerTour.business_id == business.id, PartnerTour.active))
+    if partner is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
+    today = datetime.now(UTC).date()
+    stmt = insert(PartnerClick).values(business_id=business.id, partner_tour_id=partner.id, day=today, clicks=1)
+    session.execute(stmt.on_conflict_do_update(index_elements=["business_id", "partner_tour_id", "day"], set_={"clicks": PartnerClick.clicks + 1}))
+    session.commit()
+    return RedirectResponse(tracked_link(partner.provider, partner.booking_url, business.travel_profile), status_code=status.HTTP_307_TEMPORARY_REDIRECT)

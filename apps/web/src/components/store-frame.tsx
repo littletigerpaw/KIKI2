@@ -62,6 +62,7 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 text-xs text-slate-400">
           <span>
             © {business.name} · Made with <span className="font-semibold text-indigo-500">KIKI</span>
+            {business.credentials.length > 0 && <span className="block pt-1 text-slate-400">{business.credentials.join(" · ")}</span>}
           </span>
           <Link href={`${base}/staff`} className="hover:text-slate-600">
             Employee login

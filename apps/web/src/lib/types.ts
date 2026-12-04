@@ -104,6 +104,7 @@ export interface PublicBusiness {
   takes_reservations: boolean;
   has_listings: boolean;
   has_tours: boolean;
+  credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
   google_tag_id: string | null;
@@ -544,4 +545,60 @@ export interface TicketOrder {
   status: "confirmed" | "cancelled";
   created_at: string;
   tickets: { id: string; type_name: string; code: string; checked_in_at: string | null }[];
+}
+
+// ---------- Travel agency ----------
+
+export type PartnerProvider = "fareharbor" | "viator" | "other";
+
+export interface PublicPartnerTour {
+  id: string;
+  provider: PartnerProvider;
+  provider_name: string;
+  operator_name: string;
+  name: string;
+  summary: string;
+  location: string | null;
+  image_url: string | null;
+  price_from_cents: number | null;
+  duration_minutes: number | null;
+}
+
+export interface PartnerTour extends Omit<PublicPartnerTour, "provider_name"> {
+  booking_url: string;
+  commission_percent: string | number | null;
+  active: boolean;
+  position: number;
+  tracked_url: string;
+  clicks: number;
+  bookings: number;
+  commission_cents: number;
+}
+
+export interface PartnerBooking {
+  id: string;
+  partner_tour_id: string | null;
+  tour_name: string;
+  operator_name: string;
+  provider: PartnerProvider;
+  reference: string | null;
+  customer_name: string | null;
+  travel_date: string | null;
+  travelers: number | null;
+  gross_cents: number;
+  commission_cents: number;
+  status: "pending" | "paid" | "cancelled";
+  notes: string | null;
+  created_at: string;
+}
+
+export interface TravelProfile {
+  iata_number: string | null;
+  iatan_number: string | null;
+  clia_number: string | null;
+  seller_of_travel: { state: string; number: string }[];
+  fareharbor_asn: string | null;
+  viator_pid: string | null;
+  viator_mcid: string | null;
+  show_on_site: boolean;
 }

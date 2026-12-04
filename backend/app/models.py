@@ -72,6 +72,8 @@ class Business(Base):
     delivery_by: Mapped[str] = mapped_column(String(10), nullable=False, default="own")  # own | courier
     courier_provider: Mapped[str | None] = mapped_column(String(10))  # test | doordash | uber
     courier_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # book when the kitchen starts
+    # Travel agencies: IATA/IATAN/CLIA, Seller of Travel registrations, FareHarbor/Viator affiliate ids
+    travel_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = _created()
 
 
@@ -631,3 +633,56 @@ class Ticket(Base):
     type_name: Mapped[str] = mapped_column(String(60), nullable=False)
     code: Mapped[str] = mapped_column(String(12), nullable=False)
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PartnerTour(Base):
+    """Another operator's tour the agency resells (via FareHarbor, Viator or a direct link)."""
+
+    __tablename__ = "partner_tours"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    provider: Mapped[str] = mapped_column(String(12), nullable=False)
+    operator_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    summary: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    location: Mapped[str | None] = mapped_column(String(120))
+    image_url: Mapped[str | None] = mapped_column(String(2000))
+    price_from_cents: Mapped[int | None] = mapped_column(Integer)
+    duration_minutes: Mapped[int | None] = mapped_column(Integer)
+    booking_url: Mapped[str] = mapped_column(String(2000), nullable=False)
+    commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = _created()
+
+
+class PartnerClick(Base):
+    __tablename__ = "partner_clicks"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    partner_tour_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("partner_tours.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    clicks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class PartnerBooking(Base):
+    """A partner booking the agency was credited for: what's owed and whether it's paid."""
+
+    __tablename__ = "partner_bookings"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    partner_tour_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("partner_tours.id", ondelete="SET NULL"))
+    tour_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    operator_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    provider: Mapped[str] = mapped_column(String(12), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(100))
+    customer_name: Mapped[str | None] = mapped_column(String(120))
+    travel_date: Mapped[date | None] = mapped_column(Date)
+    travelers: Mapped[int | None] = mapped_column(Integer)
+    gross_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    commission_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = _created()
