@@ -999,3 +999,67 @@ class WaiverSignature(Base):
     ip_address: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(400))
     signed_at: Mapped[datetime] = _created()
+
+
+class RentalItem(Base):
+    """Something rented out: kayaks by the hour, a camper by the day, a cabin by the night."""
+
+    __tablename__ = "rental_items"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    category: Mapped[str | None] = mapped_column(String(60))
+    description: Mapped[str] = mapped_column(String(8000), nullable=False, default="")
+    images: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    rate_unit: Mapped[str] = mapped_column(String(5), nullable=False)  # hour | day | night
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    units: Mapped[int] = mapped_column(Integer, nullable=False)
+    min_length: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    max_length: Mapped[int] = mapped_column(Integer, nullable=False, default=14)
+    deposit_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    pickup_time: Mapped[time] = mapped_column(Time, nullable=False, default=time(9))
+    return_time: Mapped[time] = mapped_column(Time, nullable=False, default=time(17))
+    buffer_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    location: Mapped[str | None] = mapped_column(String(300))
+    cancel_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=48)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class Rental(Base):
+    """A rental booking: which item, how many, from when to when, and its payment."""
+
+    __tablename__ = "rentals"
+    __table_args__ = (UniqueConstraint("business_id", "number"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    access_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rental_items.id", ondelete="RESTRICT"), nullable=False)
+    item_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    rate_unit: Mapped[str] = mapped_column(String(5), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    length: Mapped[int] = mapped_column(Integer, nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    blocked_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    deposit_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(9), nullable=False, default="confirmed")  # confirmed | out | returned | cancelled
+    payment_ref: Mapped[str | None] = mapped_column(String(200))
+    gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
+    gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    card_customer: Mapped[str | None] = mapped_column(String(64))
+    card_method: Mapped[str | None] = mapped_column(String(64))
+    damage_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    damage_note: Mapped[str | None] = mapped_column(String(500))
+    picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()

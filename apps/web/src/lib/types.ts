@@ -35,6 +35,7 @@ export interface Domain {
 }
 
 export interface BusinessDetail extends Omit<MyBusiness, "address"> {
+  timezone: string;
   modules: ModuleState[];
   domains: Domain[];
 }
@@ -110,6 +111,7 @@ export interface PublicBusiness {
   has_reviews: boolean;
   has_invoices: boolean;
   has_waivers: boolean;
+  has_rentals: boolean;
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
@@ -799,4 +801,52 @@ export interface Doc {
   created_at: string;
   payments: { amount_cents: number; method: string; ref: string | null; by_email: string | null; created_at: string }[];
   link: string;
+}
+
+// ---------- Rentals ----------
+
+export interface RentalItem {
+  id: string;
+  name: string;
+  category: string | null;
+  description: string;
+  images: string[];
+  rate_unit: "hour" | "day" | "night";
+  price_cents: number;
+  units: number;
+  min_length: number;
+  max_length: number;
+  deposit_cents: number;
+  pickup_time: string;
+  return_time: string;
+  buffer_minutes?: number;
+  location: string | null;
+  cancel_hours: number;
+  active?: boolean;
+}
+
+export interface Rental {
+  id: string;
+  number: number;
+  item_id: string;
+  item_name: string;
+  rate_unit: "hour" | "day" | "night";
+  quantity: number;
+  length: number;
+  starts_at: string;
+  ends_at: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  notes: string | null;
+  total_cents: number;
+  gift_cents: number;
+  deposit_cents: number;
+  damage_cents: number;
+  damage_note: string | null;
+  card_on_file: boolean;
+  status: "confirmed" | "out" | "returned" | "cancelled";
+  picked_up_at: string | null;
+  returned_at: string | null;
+  created_at: string;
 }

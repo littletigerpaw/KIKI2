@@ -28,6 +28,7 @@ class BusinessOut(BaseModel):
     industry: str
     plan: str
     status: str
+    timezone: str = "UTC"  # where the business is (times are shown in it)
     created_at: datetime
 
 
@@ -135,6 +136,7 @@ class PublicBusiness(BaseModel):
     has_reviews: bool = False  # Reviews is switched on
     has_invoices: bool = False  # Quotes & invoices is switched on
     has_waivers: bool = False  # Waivers & forms is switched on
+    has_rentals: bool = False  # Rentals is switched on
     credentials: list[str] = []  # e.g. "IATA 12345678", "Seller of Travel (CA) #2123456-50"
     timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).

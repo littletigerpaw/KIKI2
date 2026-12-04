@@ -23,7 +23,7 @@ from app.schemas import URL_PATTERN
 router = APIRouter(tags=["reviews"])
 SessionDep = Annotated[Session, Depends(get_session)]
 HostQuery = Annotated[str, Query(max_length=253)]
-SubjectKind = Literal["product", "tour", "event", "service", "business"]
+SubjectKind = Literal["product", "tour", "event", "service", "business", "rental"]
 HideReason = Literal["spam", "abuse", "private_info", "off_topic"]
 
 

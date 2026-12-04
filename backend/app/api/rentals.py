@@ -1,0 +1,425 @@
+"""Rentals: the dashboard (items, pickups and returns, damage charges) and the store (browse,
+see what's free, book and pay, cancel)."""
+
+import secrets
+import uuid
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import billing, emails, giftcards, payments, rentals, stripe_pay, waivers
+from app.auth import CurrentUser, MaybeCustomerEmail, require_member
+from app.db import get_session
+from app.hosts import business_for_host, require_module
+from app.models import Business, Customer, Rental, RentalItem
+from app.schemas import URL_PATTERN
+
+router = APIRouter(tags=["rentals"])
+SessionDep = Annotated[Session, Depends(get_session)]
+HostQuery = Annotated[str, Query(max_length=253)]
+KIND = "rental"
+
+
+class ItemIn(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    category: str | None = Field(default=None, max_length=60)
+    description: str = Field(default="", max_length=8000)
+    images: list[Annotated[str, Field(max_length=2000, pattern=URL_PATTERN)]] = Field(default=[], max_length=30)
+    rate_unit: Literal["hour", "day", "night"]
+    price_cents: int = Field(ge=0, le=10_000_000)
+    units: int = Field(ge=1, le=10_000)
+    min_length: int = Field(default=1, ge=1, le=365)
+    max_length: int = Field(default=14, ge=1, le=365)
+    deposit_cents: int = Field(default=0, ge=0, le=10_000_000)
+    pickup_time: time = time(9)
+    return_time: time = time(17)
+    buffer_minutes: int = Field(default=0, ge=0, le=7 * 24 * 60)
+    location: str | None = Field(default=None, max_length=300)
+    cancel_hours: int = Field(default=48, ge=0, le=24 * 60)
+    active: bool = True
+
+
+class ItemOut(ItemIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+
+
+class RentalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    number: int
+    item_id: uuid.UUID
+    item_name: str
+    rate_unit: str
+    quantity: int
+    length: int
+    starts_at: datetime
+    ends_at: datetime
+    name: str
+    email: str
+    phone: str | None
+    notes: str | None
+    total_cents: int
+    gift_cents: int
+    deposit_cents: int
+    damage_cents: int
+    damage_note: str | None
+    card_on_file: bool = False
+    status: str
+    picked_up_at: datetime | None
+    returned_at: datetime | None
+    created_at: datetime
+
+
+class RentalIn(BaseModel):
+    item_id: uuid.UUID
+    start_date: date | None = None  # daily / nightly
+    start: datetime | None = None  # hourly
+    length: int = Field(ge=1, le=365)
+    quantity: int = Field(default=1, ge=1, le=100)
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    phone: str | None = Field(default=None, pattern=r"^[0-9+()\-. ]{5,40}$")
+    notes: str | None = Field(default=None, max_length=1000)
+    gift_code: str | None = Field(default=None, max_length=30)
+    payment_intent_id: str | None = Field(default=None, max_length=64)
+
+
+class StatusIn(BaseModel):
+    status: Literal["out", "returned", "cancelled"]
+
+
+class DamageIn(BaseModel):
+    amount_cents: int = Field(gt=0, le=10_000_000)
+    note: str = Field(min_length=3, max_length=500)
+
+
+def _out(r: Rental) -> RentalOut:
+    out = RentalOut.model_validate(r)
+    out.card_on_file = bool(r.card_method) or (r.payment_ref or "").startswith("test_")
+    return out
+
+
+# ---------- Dashboard ----------
+
+def _item(session: Session, business_id: uuid.UUID, item_id: uuid.UUID, lock: bool = False) -> RentalItem:
+    q = select(RentalItem).where(RentalItem.id == item_id, RentalItem.business_id == business_id)
+    item = session.scalar(q.with_for_update() if lock else q)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found")
+    return item
+
+
+@router.get("/businesses/{business_id}/rental-items", response_model=list[ItemOut])
+def list_items(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[RentalItem]:
+    require_member(session, user, business_id)
+    return list(session.scalars(select(RentalItem).where(RentalItem.business_id == business_id).order_by(RentalItem.created_at)))
+
+
+@router.post("/businesses/{business_id}/rental-items", status_code=status.HTTP_201_CREATED, response_model=ItemOut)
+def add_item(business_id: uuid.UUID, data: ItemIn, user: CurrentUser, session: SessionDep) -> RentalItem:
+    require_member(session, user, business_id, minimum_role="admin")
+    if data.min_length > data.max_length:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The shortest rental can't be longer than the longest")
+    item = RentalItem(business_id=business_id, **data.model_dump())
+    session.add(item)
+    session.commit()
+    return item
+
+
+@router.put("/businesses/{business_id}/rental-items/{item_id}", response_model=ItemOut)
+def edit_item(business_id: uuid.UUID, item_id: uuid.UUID, data: ItemIn, user: CurrentUser, session: SessionDep) -> RentalItem:
+    """Changes apply to new rentals (booked ones keep their price and times)."""
+    require_member(session, user, business_id, minimum_role="admin")
+    if data.min_length > data.max_length:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The shortest rental can't be longer than the longest")
+    item = _item(session, business_id, item_id)
+    for key, value in data.model_dump().items():
+        setattr(item, key, value)
+    session.commit()
+    return item
+
+
+@router.get("/businesses/{business_id}/rentals", response_model=list[RentalOut])
+def list_rentals(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, view: Literal["upcoming", "today", "past"] = "upcoming") -> list[RentalOut]:
+    """`today`: pickups and returns today; `upcoming`: everything not finished; `past`: returned and cancelled."""
+    require_member(session, user, business_id)
+    business = session.get(Business, business_id)
+    assert business is not None
+    q = select(Rental).where(Rental.business_id == business_id)
+    if view == "today":
+        zone = ZoneInfo(business.timezone)
+        start = datetime.combine(datetime.now(zone).date(), time(0), tzinfo=zone)
+        end = start + timedelta(days=1)
+        q = q.where(Rental.status.in_(rentals.ACTIVE), ((Rental.starts_at >= start) & (Rental.starts_at < end)) | ((Rental.ends_at >= start) & (Rental.ends_at < end)) | (Rental.status == "out"))
+        q = q.order_by(Rental.starts_at)
+    elif view == "upcoming":
+        q = q.where(Rental.status.in_(rentals.ACTIVE)).order_by(Rental.starts_at)
+    else:
+        q = q.where(Rental.status.in_(["returned", "cancelled"])).order_by(Rental.starts_at.desc())
+    return [_out(r) for r in session.scalars(q.limit(500))]
+
+
+def _rental(session: Session, business_id: uuid.UUID, rental_id: uuid.UUID) -> Rental:
+    r = session.scalar(select(Rental).where(Rental.id == rental_id, Rental.business_id == business_id).with_for_update())
+    if r is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rental not found")
+    return r
+
+
+def _cancel(session: Session, business: Business, r: Rental) -> None:
+    payments.refund(business, r.payment_ref)
+    giftcards.restore(session, r.gift_card_id, r.gift_cents, f"Rental #{r.number} cancelled")
+    r.status = "cancelled"
+
+
+@router.post("/businesses/{business_id}/rentals/{rental_id}/status", response_model=RentalOut)
+def set_status(business_id: uuid.UUID, rental_id: uuid.UUID, data: StatusIn, user: CurrentUser, session: SessionDep) -> RentalOut:
+    """Picked up, returned, or cancelled (cancelling refunds the customer). Anyone on the team can
+    hand out and take back; cancelling needs an owner or admin."""
+    require_member(session, user, business_id, minimum_role="admin" if data.status == "cancelled" else "staff")
+    business = session.get(Business, business_id)
+    assert business is not None
+    r = _rental(session, business_id, rental_id)
+    allowed = {"confirmed": {"out", "cancelled"}, "out": {"returned"}, "returned": set(), "cancelled": set()}
+    if data.status not in allowed[r.status]:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"A rental that's {r.status} can't become {data.status}")
+    now = datetime.now(UTC)
+    if data.status == "out":
+        r.status, r.picked_up_at = "out", now
+    elif data.status == "returned":
+        r.status, r.returned_at = "returned", now
+        r.blocked_until = max(min(r.blocked_until, now + timedelta(minutes=session.get(RentalItem, r.item_id).buffer_minutes)), now)  # early returns free the units
+    else:
+        _cancel(session, business, r)
+    session.commit()
+    return _out(r)
+
+
+@router.post("/businesses/{business_id}/rentals/{rental_id}/damage", response_model=RentalOut)
+def charge_damage(business_id: uuid.UUID, rental_id: uuid.UUID, data: DamageIn, user: CurrentUser, session: SessionDep) -> RentalOut:
+    """Charges the card on file for damage, up to the deposit. Owners and admins."""
+    require_member(session, user, business_id, minimum_role="admin")
+    business = session.get(Business, business_id)
+    assert business is not None
+    r = _rental(session, business_id, rental_id)
+    if r.status not in ("out", "returned"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Damage can be charged once the rental has been picked up")
+    if r.damage_cents + data.amount_cents > r.deposit_cents:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"That's more than the ${r.deposit_cents / 100:.2f} damage deposit")
+    if r.card_customer and r.card_method and business.stripe_account_id:
+        try:
+            stripe_pay.charge_saved(business.stripe_account_id, r.card_customer, r.card_method, data.amount_cents,
+                                    stripe_pay.platform_fee(data.amount_cents, billing.fee_percent(business)),
+                                    f"{business.name} · Damage, rental #{r.number}: {data.note}", {"kiki_rental": str(r.id)})
+        except stripe_pay.PaymentError as e:
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, f"The card couldn't be charged: {e}") from None
+    elif not (r.payment_ref or "").startswith("test_"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "There's no card on file for this rental")
+    r.damage_cents += data.amount_cents
+    r.damage_note = "; ".join(x for x in (r.damage_note, data.note.strip()) if x)[:500]
+    session.commit()
+    return _out(r)
+
+
+# ---------- Store ----------
+
+class PublicItem(BaseModel):
+    id: uuid.UUID
+    name: str
+    category: str | None
+    description: str
+    images: list[str]
+    rate_unit: str
+    price_cents: int
+    units: int
+    min_length: int
+    max_length: int
+    deposit_cents: int
+    pickup_time: time
+    return_time: time
+    location: str | None
+    cancel_hours: int
+
+
+class DayOut(BaseModel):
+    date: date
+    left: int
+
+
+class SlotOut(BaseModel):
+    start: datetime
+    left: int
+
+
+class Placed(BaseModel):
+    rental: RentalOut
+    access_key: str
+
+
+class RentalPage(BaseModel):
+    rental: RentalOut
+    location: str | None
+    can_cancel: bool
+    cancel_hours: int
+    waiver_url: str | None
+    timezone: str
+
+
+def _store(session: Session, host: str) -> Business:
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "rentals")
+    return business
+
+
+def _public(session: Session, business: Business, item_id: uuid.UUID, lock: bool = False) -> RentalItem:
+    q = select(RentalItem).where(RentalItem.id == item_id, RentalItem.business_id == business.id, RentalItem.active)
+    item = session.scalar(q.with_for_update() if lock else q)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This item isn't available")
+    return item
+
+
+@router.get("/shop/rentals", response_model=list[PublicItem])
+def items(session: SessionDep, host: HostQuery) -> list[PublicItem]:
+    business = _store(session, host)
+    found = session.scalars(select(RentalItem).where(RentalItem.business_id == business.id, RentalItem.active).order_by(RentalItem.created_at))
+    return [PublicItem.model_validate(i, from_attributes=True) for i in found]
+
+
+@router.get("/shop/rentals/{item_id}", response_model=PublicItem)
+def item(item_id: uuid.UUID, session: SessionDep, host: HostQuery) -> PublicItem:
+    business = _store(session, host)
+    return PublicItem.model_validate(_public(session, business, item_id), from_attributes=True)
+
+
+@router.get("/shop/rentals/{item_id}/calendar", response_model=list[DayOut])
+def calendar(item_id: uuid.UUID, session: SessionDep, host: HostQuery, month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")],
+             length: Annotated[int, Query(ge=1, le=365)] = 1) -> list[DayOut]:
+    """Daily/nightly items: how many are free for a rental of `length` starting on each day."""
+    business = _store(session, host)
+    it = _public(session, business, item_id)
+    if it.rate_unit == "hour":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Hourly items use /times")
+    first = date.fromisoformat(f"{month}-01")
+    return [DayOut(date=d.date, left=d.left) for d in rentals.month(session, it, business.timezone, first, max(length, it.min_length))]
+
+
+@router.get("/shop/rentals/{item_id}/times", response_model=list[SlotOut])
+def start_times(item_id: uuid.UUID, session: SessionDep, host: HostQuery, day: date, hours: Annotated[int, Query(ge=1, le=24)] = 1) -> list[SlotOut]:
+    """Hourly items: start times on that day and how many are free."""
+    business = _store(session, host)
+    it = _public(session, business, item_id)
+    if it.rate_unit != "hour":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Daily and nightly items use /calendar")
+    return [SlotOut(start=s.start, left=s.left) for s in rentals.times(session, it, business.timezone, day, hours)]
+
+
+def _priced(session: Session, business: Business, it: RentalItem, data: RentalIn) -> tuple[datetime, datetime, int]:
+    starts, ends = rentals.window(it, business.timezone, data.length, data.start_date, data.start)
+    rentals.check(it, data.length, starts)
+    if data.quantity > it.units:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"There are only {it.units} in total")
+    free = rentals.left(session, it, starts, ends)
+    if data.quantity > free:
+        raise HTTPException(status.HTTP_409_CONFLICT, "None left for those dates. Please pick others." if free == 0 else f"Only {free} left for those dates")
+    return starts, ends, rentals.price(it, data.length, data.quantity)
+
+
+def _match(data: RentalIn) -> str:
+    return payments.match_key({"item": str(data.item_id), "start": str(data.start_date or data.start), "length": data.length, "qty": data.quantity})
+
+
+@router.post("/shop/rentals/pay", response_model=payments.PaymentStart)
+def start_payment(data: RentalIn, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
+    """Step 1: checks it's free and the price, then starts the card payment (keeping the card on
+    file when the item has a damage deposit)."""
+    business = _store(session, host)
+    it = _public(session, business, data.item_id)
+    _, _, total = _priced(session, business, it, data)
+    due = total - giftcards.preview(session, business.id, data.gift_code, total)
+    return payments.start(business, due, str(data.email), f"{business.name} · {it.name} rental", KIND, _match(data), save_card=it.deposit_cents > 0)
+
+
+@router.post("/shop/rentals", status_code=status.HTTP_201_CREATED, response_model=Placed)
+def book(data: RentalIn, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None) -> Placed:
+    """Step 2: books it (the item is locked so nobody takes the last one at the same moment), then charges."""
+    business = _store(session, host)
+    customer = session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email)) if email else None
+    try:
+        it = _public(session, business, data.item_id, lock=True)
+        starts, ends, total = _priced(session, business, it, data)
+        card = payments.verify(business, data.payment_intent_id, total - giftcards.preview(session, business.id, data.gift_code, total), KIND, _match(data))
+        if card and session.scalar(select(Rental.id).where(Rental.business_id == business.id, Rental.payment_ref == card.intent_id)):
+            raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)
+        gift_card, gift, entry = giftcards.redeem(session, business.id, data.gift_code, total)
+        due = total - gift
+        number = rentals.next_number(session, business.id)
+        if entry is not None:
+            entry.ref = f"Rental #{number}"
+        r = Rental(
+            business_id=business.id, number=number, access_key=secrets.token_urlsafe(18), item_id=it.id, item_name=it.name, rate_unit=it.rate_unit,
+            quantity=data.quantity, length=data.length, starts_at=starts, ends_at=ends, blocked_until=ends + timedelta(minutes=it.buffer_minutes),
+            customer_id=customer.id if customer else None, name=data.name.strip(), email=str(data.email).lower(), phone=data.phone, notes=data.notes,
+            total_cents=total, deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
+            payment_ref=card.intent_id if card else (payments.charge(business_id=business.id, amount_cents=due, email=str(data.email)) if due else None),
+            card_customer=card.customer if card else None, card_method=card.payment_method if card else None,
+        )
+        session.add(r)
+        session.flush()
+        payments.capture(session, card, due)
+        session.commit()
+    except HTTPException as problem:
+        if problem.detail != payments.ALREADY_USED:
+            payments.release(business, data.payment_intent_id)
+        raise
+    zone = ZoneInfo(business.timezone)
+    when = f"{r.starts_at.astimezone(zone):%a %b %-d, %-I:%M %p} to {r.ends_at.astimezone(zone):%a %b %-d, %-I:%M %p}"
+    link = f"{emails.store_url(session, business)}/rental/{r.id}?key={r.access_key}"
+    label = f"{r.quantity} × {r.item_name}" if r.quantity > 1 else r.item_name
+    background.add_task(emails.deliver, emails.rental_confirmed(business.name, r.email, r.name, label, when, link, r.deposit_cents, it.location))
+    waivers.offer(session, business, background, source_kind="rental", source_id=r.id, subject_kind="rental", subject_id=it.id,
+                  label=f"{label}, {r.starts_at.astimezone(zone):%a %b %-d}", starts_at=r.starts_at, needed=r.quantity, name=r.name, email=r.email)
+    return Placed(rental=_out(r), access_key=r.access_key)
+
+
+def _by_key(session: Session, business: Business, rental_id: uuid.UUID, key: str) -> Rental:
+    r = session.scalar(select(Rental).where(Rental.id == rental_id, Rental.business_id == business.id).with_for_update())
+    if r is None or not secrets.compare_digest(r.access_key, key):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rental not found")
+    return r
+
+
+def _page(session: Session, business: Business, r: Rental) -> RentalPage:
+    it = session.get(RentalItem, r.item_id)
+    hours = it.cancel_hours if it else 48
+    link = waivers.link_for(session, business.id, "rental", r.id)
+    unsigned = link is not None and waivers.signed_count(session, link) < link.needed
+    return RentalPage(
+        rental=_out(r), location=it.location if it else None, cancel_hours=hours, timezone=business.timezone,
+        can_cancel=r.status == "confirmed" and r.starts_at - timedelta(hours=hours) > datetime.now(UTC),
+        waiver_url=waivers.url(session, business, link) if link and unsigned and r.status in rentals.ACTIVE else None,
+    )
+
+
+@router.get("/shop/rental-bookings/{rental_id}", response_model=RentalPage)
+def rental_page(rental_id: uuid.UUID, session: SessionDep, host: HostQuery, key: Annotated[str, Query(max_length=60)]) -> RentalPage:
+    business = _store(session, host)
+    return _page(session, business, _by_key(session, business, rental_id, key))
+
+
+@router.post("/shop/rental-bookings/{rental_id}/cancel", response_model=RentalPage)
+def customer_cancel(rental_id: uuid.UUID, session: SessionDep, host: HostQuery, key: Annotated[str, Query(max_length=60)]) -> RentalPage:
+    """Customers cancel up to the item's cutoff and get their money back."""
+    business = _store(session, host)
+    r = _by_key(session, business, rental_id, key)
+    if not _page(session, business, r).can_cancel:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This rental can't be cancelled online anymore. Please contact the store.")
+    _cancel(session, business, r)
+    session.commit()
+    return _page(session, business, r)

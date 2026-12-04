@@ -15,7 +15,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app import emails
-from app.models import Booking, Business, FoodOrder, Order, OrderItem, Product, Review, ReviewRequest, TicketOrder, TicketSession
+from app.models import Booking, Business, FoodOrder, Order, OrderItem, Product, Rental, Review, ReviewRequest, TicketOrder, TicketSession
 
 WINDOW = timedelta(days=14)
 AFTER = timedelta(hours=1)  # give them a moment after it ends
@@ -66,6 +66,9 @@ def _finished(session: Session, business: Business) -> list[Finished]:
     ).scalars()
     for t in rows:
         out.append(Finished("tickets", t.id, t.name, t.email, [{"kind": t.kind, "id": str(t.parent_id), "name": t.parent_name, "image": None}]))
+    for r in session.scalars(select(Rental).where(Rental.business_id == business.id, Rental.status == "returned",
+                                                  Rental.returned_at.between(since, now), _not_asked(business, "rental", Rental.id)).limit(BATCH)):
+        out.append(Finished("rental", r.id, r.name, r.email, [{"kind": "rental", "id": str(r.item_id), "name": r.item_name, "image": None}]))
     for b in session.scalars(select(Booking).where(Booking.business_id == business.id, Booking.status.in_(["confirmed", "completed"]),
                                                    Booking.ends_at.between(since, until), _not_asked(business, "booking", Booking.id)).limit(BATCH)):
         subject = {"kind": "service", "id": str(b.service_id), "name": b.service_name, "image": None} if b.service_id else \

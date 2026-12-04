@@ -37,9 +37,9 @@ class FakeStripe:
         mp.setattr(stripe_pay, "refund", lambda acct, i: self.intents[i].update(status="refunded"))
         payments._ready.clear()
 
-    def create(self, acct: str, amount: int, fee: int, email: str, description: str, metadata: dict) -> stripe_pay.Intent:
+    def create(self, acct: str, amount: int, fee: int, email: str, description: str, metadata: dict, save_card: bool = False) -> stripe_pay.Intent:
         i = f"pi_{next(self.ids)}"
-        self.intents[i] = {"status": "requires_payment_method", "amount": amount, "fee": fee, "metadata": metadata, "acct": acct}
+        self.intents[i] = {"status": "requires_payment_method", "amount": amount, "fee": fee, "metadata": metadata, "acct": acct, "save_card": save_card}
         return self._intent(i, secret=f"{i}_secret")
 
     def pay(self, i: str) -> None:  # what the customer's browser does with Stripe.js
@@ -52,7 +52,8 @@ class FakeStripe:
 
     def _intent(self, i: str, secret: str = "") -> stripe_pay.Intent:
         d = self.intents[i]
-        return stripe_pay.Intent(i, secret, d["status"], d["amount"], d["metadata"])
+        saved = d.get("save_card") and d["status"] != "requires_payment_method"
+        return stripe_pay.Intent(i, secret, d["status"], d["amount"], d["metadata"], "cus_1" if saved else None, "pm_1" if saved else None)
 
 
 @pytest.fixture

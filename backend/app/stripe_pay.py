@@ -32,6 +32,8 @@ class Intent:
     status: str  # requires_payment_method | requires_capture | succeeded | canceled ...
     amount: int
     metadata: dict
+    customer: str | None = None  # set when the card was saved for later charges (rental damage)
+    payment_method: str | None = None
 
 
 def enabled() -> bool:
@@ -114,17 +116,36 @@ def balance(account_id: str) -> tuple[int, int]:
 
 
 def _intent(pi: stripe.PaymentIntent) -> Intent:
-    return Intent(id=pi.id, client_secret=pi.client_secret, status=pi.status, amount=pi.amount, metadata=pi.metadata.to_dict())
+    def ref(x) -> str | None:  # type: ignore[no-untyped-def]
+        return x if isinstance(x, str) or x is None else x.id
+
+    return Intent(id=pi.id, client_secret=pi.client_secret, status=pi.status, amount=pi.amount, metadata=pi.metadata.to_dict(),
+                  customer=ref(getattr(pi, "customer", None)), payment_method=ref(getattr(pi, "payment_method", None)))
 
 
 @_wrap
-def create_intent(account_id: str, amount: int, fee: int, email: str, description: str, metadata: dict) -> Intent:
-    """An authorization-only payment on the business's account (captured once the booking is secured)."""
+def create_intent(account_id: str, amount: int, fee: int, email: str, description: str, metadata: dict, save_card: bool = False) -> Intent:
+    """An authorization-only payment on the business's account (captured once the booking is secured).
+    `save_card` also keeps the card on file with Stripe (for a rental's damage deposit)."""
+    params: dict = {
+        "amount": amount, "currency": "usd", "capture_method": "manual", "application_fee_amount": fee,
+        "automatic_payment_methods": {"enabled": True}, "receipt_email": email, "description": description[:500],
+        "metadata": {k: (v if isinstance(v, str) else json.dumps(v))[:500] for k, v in metadata.items()},
+    }
+    if save_card:
+        customer = _client().v1.customers.create({"email": email}, {"stripe_account": account_id})
+        params |= {"customer": customer.id, "setup_future_usage": "off_session"}
+    pi = _client().v1.payment_intents.create(params=params, options={"stripe_account": account_id})
+    return _intent(pi)
+
+
+@_wrap
+def charge_saved(account_id: str, customer: str, payment_method: str, amount: int, fee: int, description: str, metadata: dict) -> Intent:
+    """Charges a card saved earlier, without the customer present (e.g. damage to a rental)."""
     pi = _client().v1.payment_intents.create(
         params={
-            "amount": amount, "currency": "usd", "capture_method": "manual", "application_fee_amount": fee,
-            "automatic_payment_methods": {"enabled": True}, "receipt_email": email, "description": description[:500],
-            "metadata": {k: (v if isinstance(v, str) else json.dumps(v))[:500] for k, v in metadata.items()},
+            "amount": amount, "currency": "usd", "customer": customer, "payment_method": payment_method, "off_session": True, "confirm": True,
+            "application_fee_amount": fee, "description": description[:500], "metadata": {k: str(v)[:500] for k, v in metadata.items()},
         },
         options={"stripe_account": account_id},
     )

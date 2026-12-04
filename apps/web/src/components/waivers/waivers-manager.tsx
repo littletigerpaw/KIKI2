@@ -7,14 +7,14 @@ import { useApi } from "@/lib/use-api";
 
 type QType = "text" | "long_text" | "yes_no" | "checkbox" | "date" | "choice";
 interface Question { id: string; label: string; type: QType; required: boolean; options: string[] }
-interface Rule { kind: "tour" | "event" | "service" | "plan"; id: string | null }
+interface Rule { kind: "tour" | "event" | "service" | "plan" | "rental"; id: string | null }
 interface Form { id: string; name: string; kind: "waiver" | "intake"; body: string; questions: Question[]; ask_age: boolean; applies_to: Rule[]; active: boolean; version: number; signed: number }
 interface Option { kind: Rule["kind"]; id: string; name: string }
 interface Pending { label: string; name: string; email: string; starts_at: string | null; needed: number; signed: number; url: string }
 interface Signed { id: string; template_name: string; participant_name: string; participant_email: string | null; guardian_name: string | null; label: string | null; signed_at: string }
 interface Detail extends Signed { template_version: number; body: string; answers: { label: string; answer: unknown }[]; participant_dob: string | null; signed_name: string; signature_png: string; ip_address: string | null; user_agent: string | null }
 
-const KINDS: [Rule["kind"], string][] = [["tour", "tours"], ["event", "events"], ["service", "services"], ["plan", "membership plans"]];
+const KINDS: [Rule["kind"], string][] = [["tour", "tours"], ["event", "events"], ["service", "services"], ["plan", "membership plans"], ["rental", "rentals"]];
 const TYPES: [QType, string][] = [["text", "Short answer"], ["long_text", "Paragraph"], ["yes_no", "Yes / No"], ["checkbox", "Checkbox"], ["date", "Date"], ["choice", "Choose one"]];
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 

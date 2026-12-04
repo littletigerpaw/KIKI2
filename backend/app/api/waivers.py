@@ -15,7 +15,7 @@ from app import waivers
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Business, Event, MemberPlan, Service, Tour, WaiverLink, WaiverSignature, WaiverTemplate
+from app.models import Business, Event, MemberPlan, RentalItem, Service, Tour, WaiverLink, WaiverSignature, WaiverTemplate
 
 router = APIRouter(tags=["waivers"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -33,7 +33,7 @@ class Question(BaseModel):
 
 
 class Rule(BaseModel):
-    kind: Literal["tour", "event", "service", "plan"]
+    kind: Literal["tour", "event", "service", "plan", "rental"]
     id: uuid.UUID | None = None  # None = all of that kind
 
 
@@ -191,6 +191,7 @@ def options(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> l
     out += [Option(kind="event", id=i, name=n) for i, n in session.execute(select(Event.id, Event.name).where(Event.business_id == business_id))]
     out += [Option(kind="service", id=i, name=n) for i, n in session.execute(select(Service.id, Service.name).where(Service.business_id == business_id))]
     out += [Option(kind="plan", id=i, name=n) for i, n in session.execute(select(MemberPlan.id, MemberPlan.name).where(MemberPlan.business_id == business_id))]
+    out += [Option(kind="rental", id=i, name=n) for i, n in session.execute(select(RentalItem.id, RentalItem.name).where(RentalItem.business_id == business_id))]
     return out
 
 

@@ -80,14 +80,14 @@ class PaymentStart(BaseModel):
     amount_cents: int = 0
 
 
-def start(business: Business, amount: int, email: str, description: str, kind: str, match: str) -> PaymentStart:
+def start(business: Business, amount: int, email: str, description: str, kind: str, match: str, save_card: bool = False) -> PaymentStart:
     if amount == 0 or card_mode(business) == "test":
         return PaymentStart(required=False, amount_cents=amount)
     assert business.stripe_account_id
     try:
         intent = stripe_pay.create_intent(
             business.stripe_account_id, amount, stripe_pay.platform_fee(amount, billing.fee_percent(business)), email, description,
-            {"kind": kind, "match": match, "kiki_business": str(business.id)},
+            {"kind": kind, "match": match, "kiki_business": str(business.id)}, save_card=save_card,
         )
     except stripe_pay.PaymentError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
@@ -103,6 +103,8 @@ class Card:
     account_id: str
     intent_id: str
     amount: int
+    customer: str | None = None  # the saved card, when it was kept for later charges
+    payment_method: str | None = None
 
 
 def verify(business: Business, intent_id: str | None, amount: int, kind: str, match: str) -> Card | None:
@@ -123,7 +125,7 @@ def verify(business: Business, intent_id: str | None, amount: int, kind: str, ma
     if intent.amount != amount or meta.get("kind") != kind or meta.get("match") != match:
         release(business, intent_id)
         raise HTTPException(status.HTTP_409_CONFLICT, "Your order changed. Please review it and pay again (you weren't charged).")
-    return Card(business.stripe_account_id, intent_id, amount)
+    return Card(business.stripe_account_id, intent_id, amount, intent.customer, intent.payment_method)
 
 
 ALREADY_USED = "This payment was already used"

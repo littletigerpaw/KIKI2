@@ -72,6 +72,7 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         has_reviews="reviews" in modules,
         has_invoices="invoices" in modules,
         has_waivers="waivers" in modules,
+        has_rentals="rentals" in modules,
         credentials=footer_lines(business.travel_profile or {}),
         timezone=business.timezone,
         meta_pixel_id=business.meta_pixel_id,

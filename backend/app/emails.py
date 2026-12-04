@@ -608,3 +608,16 @@ def waiver_request(store: str, to: str, name: str, label: str, link: str, needed
     )
     return Email(to=[to], subject=f"Please sign before you arrive – {store}", html=_layout(store, "One quick step", body, link, "Sign now"),
                  text=f"Please sign before {label}: {link}", kind="waiver_request", business=store)
+
+
+# ---------- Rentals ----------
+
+def rental_confirmed(store: str, to: str, name: str, item: str, when: str, link: str, deposit_cents: int, location: str | None) -> Email:
+    first = name.split()[0] if name.split() else "there"
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Hi {escape(first)}, your rental is booked: <strong>{escape(item)}</strong><br>{escape(when)}</p>'
+        + (f'<p style="margin:0 0 8px;color:#475569">Pick up at: {escape(location)}</p>' if location else "")
+        + (f'<p style="margin:0;color:#64748b;font-size:13px">Your card is kept on file for a {_money(deposit_cents)} damage deposit. It\'s only charged if something comes back damaged.</p>' if deposit_cents else "")
+    )
+    return Email(to=[to], subject=f"Rental confirmed: {item} – {store}", html=_layout(store, "You're all set!", body, link, "See your rental"),
+                 text=f"Rental confirmed: {item}, {when}. {link}", kind="rental_confirmed", business=store)

@@ -76,6 +76,11 @@ export const loadMemberPlans = (host: string) =>
 export const loadGiftCardInfo = (host: string) =>
   getJson<{ presets: number[]; min_cents: number; max_cents: number }>(`/shop/gift-cards?host=${encodeURIComponent(host)}`);
 
+export const loadRentalItems = (host: string) => getJson<import("./types").RentalItem[]>(`/shop/rentals?host=${encodeURIComponent(host)}`);
+
+export const loadRentalItem = (host: string, id: string) =>
+  getJson<import("./types").RentalItem>(`/shop/rentals/${encodeURIComponent(id)}?host=${encodeURIComponent(host)}`);
+
 export const loadPartnerTours = (host: string) =>
   getJson<import("./types").PublicPartnerTour[]>(`/shop/partner-tours?host=${encodeURIComponent(host)}`);
 

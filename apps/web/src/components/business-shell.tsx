@@ -59,6 +59,7 @@ function Header() {
       : []),
     ...(on("tours") ? [{ href: `${root}/tours`, label: "Tours" }] : []),
     ...(on("events") ? [{ href: `${root}/events`, label: "Events" }] : []),
+    ...(on("rentals") ? [{ href: `${root}/rentals`, label: "Rentals" }] : []),
     ...(on("memberships") ? [{ href: `${root}/memberships`, label: "Memberships" }] : []),
     ...(on("gift_cards") ? [{ href: `${root}/gift-cards`, label: "Gift cards" }] : []),
     ...(on("reviews") ? [{ href: `${root}/reviews`, label: "Reviews" }] : []),

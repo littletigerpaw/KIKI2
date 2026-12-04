@@ -3,7 +3,7 @@
 from typing import Literal
 
 Industry = Literal["retail", "beauty", "restaurant", "real_estate", "travel", "services", "other"]
-Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "events", "gift_cards", "reviews", "invoices", "waivers"]
+Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "events", "gift_cards", "reviews", "invoices", "waivers", "rentals"]
 Role = Literal["owner", "admin", "staff"]
 
 INDUSTRIES: dict[str, str] = {
@@ -29,6 +29,7 @@ MODULES: dict[str, str] = {
     "reviews": "Reviews",
     "invoices": "Quotes & invoices",
     "waivers": "Waivers & forms",
+    "rentals": "Rentals",
 }
 
 # What a new business starts with, based on its industry. It can change these any time.
