@@ -28,6 +28,13 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
     max_per_order: String(t?.max_per_order ?? 10),
     cancel_hours: String(t?.cancel_hours ?? 24),
     active: t?.active ?? true,
+    partner: !!t?.operator_name,
+    operator_name: t?.operator_name ?? "",
+    supplier: t?.supplier ?? "direct",
+    supplier_ref: t?.supplier_ref ?? "",
+    commission: t?.commission_percent != null ? String(Number(t.commission_percent)) : "",
+    booking_mode: t?.booking_mode ?? "request",
+    confirm_hours: String(t?.confirm_hours ?? 24),
   });
   const [stops, setStops] = useState(t?.itinerary ?? []);
   const [types, setTypes] = useState(
@@ -59,6 +66,12 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
       languages: v.languages.split(",").map((x) => x.trim()).filter(Boolean),
       difficulty: v.difficulty || null, min_age: v.min_age ? Number(v.min_age) : null,
       images, ticket_types, max_per_order: Number(v.max_per_order), cancel_hours: Number(v.cancel_hours), active: v.active,
+      operator_name: v.partner ? v.operator_name : null,
+      supplier: v.partner ? v.supplier : null,
+      supplier_ref: v.partner ? v.supplier_ref.trim() || null : null,
+      commission_percent: v.partner && v.commission ? Number(v.commission) : null,
+      booking_mode: v.partner ? v.booking_mode : "instant",
+      confirm_hours: Number(v.confirm_hours) || 24,
     };
     try {
       await api(`/businesses/${businessId}/tours${t ? `/${t.id}` : ""}`, { method: t ? "PUT" : "POST", body: JSON.stringify(body) });
@@ -102,6 +115,40 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
                 <label className={label}>Languages (comma separated)<input value={v.languages} onChange={set("languages")} className={input} /></label>
               </div>
             </div>
+          </Card>
+          <Card title="Who runs this tour?" description="Partner tours are sold and booked on your site, under your name. You book the seats with the operator.">
+            <div className="flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2"><input type="radio" checked={!v.partner} onChange={() => setV({ ...v, partner: false })} /> We run it</label>
+              <label className="flex items-center gap-2"><input type="radio" checked={v.partner} onChange={() => setV({ ...v, partner: true })} /> A partner operator runs it</label>
+            </div>
+            {v.partner && (
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <label className={label}>Operator<input required maxLength={120} value={v.operator_name} onChange={set("operator_name")} placeholder="Go Tours Hawaii" className={input} /></label>
+                  <label className={label}>You book it through
+                    <select value={v.supplier} onChange={set("supplier")} className={input}>
+                      <option value="direct">The operator directly</option>
+                      <option value="fareharbor">FareHarbor</option>
+                      <option value="viator">Viator</option>
+                      <option value="bokun">Bókun</option>
+                      <option value="rezdy">Rezdy</option>
+                      <option value="peek">Peek</option>
+                    </select>
+                  </label>
+                  <label className={label}>Your commission %<input type="number" min={0} max={100} step={0.5} value={v.commission} onChange={set("commission")} className={input} /></label>
+                </div>
+                <label className={label}>How your team books it (private)<input maxLength={500} value={v.supplier_ref} onChange={set("supplier_ref")} placeholder="Their product link, item ID, or 'Call Leilani 808-555-0199, agent code …'" className={input} /></label>
+                <div className="space-y-2">
+                  <p className={label}>How seats are confirmed</p>
+                  <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={v.booking_mode === "instant"} onChange={() => setV({ ...v, booking_mode: "instant" })} /><span><strong>Instant.</strong> The operator set seats aside for you; add them as departures below. Customers are confirmed right away.</span></label>
+                  <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={v.booking_mode === "request"} onChange={() => setV({ ...v, booking_mode: "request" })} /><span><strong>On request.</strong> Customers request a spot; you confirm it with the operator, then confirm here. Unanswered requests are declined automatically.</span></label>
+                  {v.booking_mode === "request" && (
+                    <label className="ml-6 flex items-center gap-2 text-sm text-slate-700">Confirm within<input type="number" min={1} max={336} value={v.confirm_hours} onChange={set("confirm_hours")} className="w-20 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />hours</label>
+                  )}
+                  <p className="text-xs text-slate-400">Live availability straight from FareHarbor or Viator arrives once they approve KIKI&apos;s connection.</p>
+                </div>
+              </div>
+            )}
           </Card>
           <Card title="Tickets" description="Each type has its own price. Add an optional limit, e.g. only 4 child seats.">
             <div className="space-y-2">

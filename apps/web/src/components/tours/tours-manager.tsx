@@ -37,7 +37,7 @@ export function ToursManager({ businessId, manager }: { businessId: string; mana
   return (
     <div className="space-y-6">
       <CheckInBox businessId={businessId} />
-      <Card title="Tours & trips" description="Open a tour to schedule departures and see who's coming." action={manager && <Button onClick={() => setEditing("new")}>Add tour</Button>}>
+      <Card title="Tours & trips" description="Your own tours and partners' tours, all booked on your site. Open one to schedule departures and see who's coming." action={manager && <Button onClick={() => setEditing("new")}>Add tour</Button>}>
         {tours.length === 0 ? (
           <p className="rounded-lg bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">No tours yet. Add your first one.</p>
         ) : (
@@ -53,6 +53,11 @@ export function ToursManager({ businessId, manager }: { businessId: string; mana
                       {t.next_departure ? `next ${new Date(t.next_departure).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "no dates scheduled"}
                     </span>
                   </span>
+                  {t.operator_name && (
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs text-indigo-700">
+                      {t.operator_name} · {t.booking_mode === "request" ? "on request" : "instant"}
+                    </span>
+                  )}
                   {!t.active && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-500">Hidden</span>}
                   <span className="text-sm font-medium text-indigo-600">Departures →</span>
                 </button>

@@ -420,6 +420,8 @@ def tickets_confirmed(store: str, url: str, order: "OrderOut", key: str, tz: str
         f'<p style="margin:16px 0 6px;font-weight:600;font-size:14px">Your ticket codes</p><div>{codes}</div>'
         '<p style="margin:8px 0 0;color:#64748b;font-size:13px">Show these (or the page below) when you arrive.</p>'
     )
+    if order.supplier_confirmation:
+        body += f'<p style="margin:12px 0 0;color:#475569;font-size:14px">Operator confirmation: <strong>{escape(order.supplier_confirmation)}</strong></p>'
     return Email(
         to=[order.email],
         subject=f"You're booked: {order.parent_name}, {_ticket_when(order, tz)} – {store}",
@@ -431,10 +433,16 @@ def tickets_confirmed(store: str, url: str, order: "OrderOut", key: str, tz: str
 
 
 def new_tickets_alert(store: str, order: "OrderOut", to: list[str], tz: str) -> Email:
-    body = f'<p style="margin:0 0 12px;color:#475569">{escape(order.name)} ({escape(order.email)}) booked {escape(order.parent_name)}, {escape(_ticket_when(order, tz))}.</p>{_ticket_lines(order)}'
+    request = order.status == "requested"
+    action = (
+        f' <strong>Confirm it with the operator by {escape(order.confirm_by.astimezone(ZoneInfo(tz)).strftime("%a %-I:%M %p"))}</strong> (Tours → Requests).'
+        if request and order.confirm_by
+        else ""
+    )
+    body = f'<p style="margin:0 0 12px;color:#475569">{escape(order.name)} ({escape(order.email)}) {"requested" if request else "booked"} {escape(order.parent_name)}, {escape(_ticket_when(order, tz))}.{action}</p>{_ticket_lines(order)}'
     return Email(
         to=to,
-        subject=f"New booking: {order.parent_name} · {order.quantity} {'ticket' if order.quantity == 1 else 'tickets'}",
+        subject=f"{'Booking request' if request else 'New booking'}: {order.parent_name} · {order.quantity} {'ticket' if order.quantity == 1 else 'tickets'}",
         html=_layout(store, "New booking", body, f"{get_settings().dashboard_url}/dashboard", "Open dashboard"),
         text=f"{order.name} booked {order.quantity} for {order.parent_name}",
         kind="new_tickets",
@@ -454,5 +462,40 @@ def tickets_cancelled(store: str, url: str, order: "OrderOut", reason: str, to: 
         html=_layout(store, "Booking cancelled", body, url, f"Visit {store}"),
         text=f"Booking #{order.number} for {order.parent_name} was cancelled ({reason}).",
         kind="tickets_cancelled",
+        business=store,
+    )
+
+
+def tickets_requested(store: str, url: str, order: "OrderOut", key: str, tz: str) -> Email:
+    link = f"{url}/ticket/{order.id}?key={key}"
+    by = order.confirm_by.astimezone(ZoneInfo(tz)).strftime("%A, %B %-d at %-I:%M %p") if order.confirm_by else "soon"
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">{escape(order.parent_name)}<br><strong>{escape(_ticket_when(order, tz))}</strong></p>'
+        f"{_ticket_lines(order)}"
+        f'<p style="margin:16px 0 0;color:#475569;font-size:14px">We\'re confirming your spots with the tour operator and will email you by '
+        f"<strong>{escape(by)}</strong>. You're only charged if it's confirmed.</p>"
+    )
+    return Email(
+        to=[order.email],
+        subject=f"Request received: {order.parent_name} – {store}",
+        html=_layout(store, "Request received", body, link, "See your request"),
+        text=f"We got your request for {order.parent_name}, {_ticket_when(order, tz)}. We'll confirm by {by}. {link}",
+        kind="tickets_requested",
+        business=store,
+    )
+
+
+def tickets_declined(store: str, url: str, order: "OrderOut") -> Email:
+    reason = order.decline_reason or "Not available on that date"
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Sorry, we couldn\'t confirm {escape(order.parent_name)} ({escape(reason)}). '
+        "You haven't been charged.</p>"
+    )
+    return Email(
+        to=[order.email],
+        subject=f"Not available: {order.parent_name} – {store}",
+        html=_layout(store, "We couldn't confirm your booking", body, f"{url}/tours", "Choose another date"),
+        text=f"Sorry, we couldn't confirm {order.parent_name} ({reason}). You haven't been charged.",
+        kind="tickets_declined",
         business=store,
     )

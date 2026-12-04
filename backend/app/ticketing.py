@@ -46,6 +46,11 @@ class Parent:
     name: str
     ticket_types: list[TicketType]
     max_per_order: int
+    booking_mode: str = "instant"  # instant | request (the business confirms with the operator first)
+    confirm_hours: int = 24
+
+
+HOLDING = ("requested", "confirmed")  # orders that take up seats
 
 
 class Line(BaseModel):
@@ -78,7 +83,7 @@ def sold(session: Session, session_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict
     rows = session.execute(
         select(Ticket.session_id, Ticket.type_name, func.count())
         .join(TicketOrder, TicketOrder.id == Ticket.order_id)
-        .where(Ticket.session_id.in_(session_ids), TicketOrder.status == "confirmed")
+        .where(Ticket.session_id.in_(session_ids), TicketOrder.status.in_(HOLDING))
         .group_by(Ticket.session_id, Ticket.type_name)
     )
     for sid, type_name, count in rows:
@@ -135,11 +140,17 @@ def buy(
     total = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
     payment_ref = payments.charge(business_id=business_id, amount_cents=total, email=str(data.email)) if total else None
     number = (session.scalar(select(func.max(TicketOrder.number)).where(TicketOrder.business_id == business_id)) or FIRST_NUMBER - 1) + 1
+    now = datetime.now(UTC)
+    requested = parent.booking_mode == "request"
+    # A request must be answered in time, and always before the tour starts.
+    confirm_by = min(now + timedelta(hours=parent.confirm_hours), sess.starts_at - timedelta(minutes=30)) if requested else None
+    if requested and confirm_by is not None and confirm_by <= now:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This date is too soon to request. Please pick a later one.")
     order = TicketOrder(
         business_id=business_id, number=number, access_key=secrets.token_urlsafe(18), kind=parent.kind, parent_id=parent.id,
         parent_name=parent.name, session_id=sess.id, starts_at=sess.starts_at, customer_id=customer_id, name=data.name.strip(),
         email=str(data.email).lower(), phone=data.phone, notes=data.notes, lines=lines, quantity=quantity, total_cents=total,
-        status="confirmed", payment_ref=payment_ref,
+        status="requested" if requested else "confirmed", payment_ref=payment_ref, confirm_by=confirm_by,
     )
     session.add(order)
     session.flush()
@@ -152,5 +163,26 @@ def buy(
 
 
 def can_customer_cancel(order: TicketOrder, cancel_hours: int, now: datetime | None = None) -> bool:
+    """Requests can be withdrawn any time before the start; confirmed bookings up to the cutoff."""
     now = now or datetime.now(UTC)
+    if order.status == "requested":
+        return order.starts_at > now
     return order.status == "confirmed" and order.starts_at - timedelta(hours=cancel_hours) > now
+
+
+def overdue_requests(session: Session, business_id: uuid.UUID) -> list[TicketOrder]:
+    """Requests nobody confirmed in time: they're declined (the customer isn't charged)."""
+    now = datetime.now(UTC)
+    found = list(
+        session.scalars(
+            select(TicketOrder).where(
+                TicketOrder.business_id == business_id, TicketOrder.status == "requested", TicketOrder.confirm_by <= now
+            ).with_for_update()
+        )
+    )
+    for order in found:
+        order.status, order.decided_at = "declined", now
+        order.decline_reason = "We couldn't confirm it with the operator in time"
+    if found:
+        session.commit()
+    return found

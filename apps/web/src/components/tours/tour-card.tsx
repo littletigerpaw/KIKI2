@@ -12,6 +12,7 @@ export function TourCard({ t, base, timeZone }: { t: PublicTour; base: string; t
         <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{tripLength(t.duration_minutes)}{t.difficulty ? ` · ${t.difficulty}` : ""}</p>
         <p className="mt-1 font-semibold text-slate-900">{t.name}</p>
         {t.summary && <p className="mt-1 line-clamp-2 text-sm text-slate-600">{t.summary}</p>}
+        {t.operator_name && <p className="mt-1 text-xs text-slate-500">Operated by {t.operator_name}</p>}
         <p className="mt-3 flex items-baseline justify-between text-sm">
           <span>
             <span className="text-slate-500">From </span>

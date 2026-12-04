@@ -54,6 +54,7 @@ async function Content({ params }: Props) {
                 <div>
                   <h1 className="text-3xl font-bold text-slate-900">{t.name}</h1>
                   {t.summary && <p className="mt-2 text-lg text-slate-600">{t.summary}</p>}
+                  {t.operator_name && <p className="mt-1 text-sm text-slate-500">Operated by {t.operator_name} · Booked with {business.name}</p>}
                 </div>
                 {t.images.length > 0 && <Gallery images={t.images} name={t.name} />}
                 <dl className="grid grid-cols-2 gap-4 rounded-2xl bg-slate-50 p-5 sm:grid-cols-4">

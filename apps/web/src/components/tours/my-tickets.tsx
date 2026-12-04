@@ -23,7 +23,9 @@ export function MyTickets({ host, base, email, timeZone }: { host: string; base:
                 <span className="font-medium text-slate-900">{o.parent_name}</span>
                 <span className="block text-slate-500">{dayIn(o.starts_at, timeZone, "short")} · {timeIn(o.starts_at, timeZone)} · {o.quantity} {o.quantity === 1 ? "ticket" : "tickets"}</span>
               </span>
-              <span className={o.status === "cancelled" ? "text-slate-400" : "text-slate-600"}>{o.status === "cancelled" ? "Cancelled" : "Tickets →"}</span>
+              <span className={o.status === "confirmed" ? "text-slate-600" : "text-slate-400"}>
+                {{ requested: "Waiting for confirmation", confirmed: "Tickets →", declined: "Not available", cancelled: "Cancelled" }[o.status]}
+              </span>
             </Link>
           </li>
         ))}

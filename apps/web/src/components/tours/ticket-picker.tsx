@@ -131,8 +131,13 @@ export function TicketPicker({ tour, host, base, timeZone }: { tour: TourDetail;
       )}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" disabled={busy || quantity === 0 || !departure} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {busy ? "Booking…" : quantity ? `Book ${quantity} · ${money(total)}` : "Choose tickets"}
+        {busy ? "Sending…" : quantity ? `${tour.booking_mode === "request" ? "Request to book" : "Book"} ${quantity} · ${money(total)}` : "Choose tickets"}
       </button>
+      {tour.booking_mode === "request" && (
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">
+          We confirm your spots with {tour.operator_name ?? "the operator"} within {tour.confirm_hours} hours. You&apos;re only charged if it&apos;s confirmed.
+        </p>
+      )}
       <p className="text-center text-xs text-slate-400">
         Free cancellation up to {tour.cancel_hours} hours before · Test mode: nothing is charged
       </p>

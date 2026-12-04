@@ -497,7 +497,12 @@ export interface TourFields {
   ticket_types: TicketType[];
   max_per_order: number;
   cancel_hours: number;
+  operator_name: string | null; // a partner's tour, sold and booked on this site
+  booking_mode: "instant" | "request";
+  confirm_hours: number;
 }
+
+export type Supplier = "fareharbor" | "viator" | "bokun" | "rezdy" | "peek" | "direct";
 
 export interface Departure {
   id: string;
@@ -525,6 +530,9 @@ export interface Tour extends TourFields {
   id: string;
   active: boolean;
   next_departure: string | null;
+  supplier: Supplier | null;
+  supplier_ref: string | null;
+  commission_percent: string | number | null;
 }
 
 export interface TicketOrder {
@@ -542,7 +550,10 @@ export interface TicketOrder {
   lines: { type: string; quantity: number; unit_price_cents: number }[];
   quantity: number;
   total_cents: number;
-  status: "confirmed" | "cancelled";
+  status: "requested" | "confirmed" | "declined" | "cancelled";
+  confirm_by: string | null;
+  supplier_confirmation: string | null;
+  decline_reason: string | null;
   created_at: string;
   tickets: { id: string; type_name: string; code: string; checked_in_at: string | null }[];
 }

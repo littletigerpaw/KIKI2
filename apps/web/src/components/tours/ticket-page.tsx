@@ -13,6 +13,7 @@ interface Page {
   can_cancel: boolean;
   cancel_hours: number;
   meeting_point: string | null;
+  operator_name: string | null;
   timezone: string;
 }
 
@@ -38,14 +39,27 @@ export function TicketPage({ host, base, orderId, accessKey }: { host: string; b
   if (error && !page) return <div className="mx-auto max-w-xl px-6 py-24"><ErrorNote>{error}</ErrorNote></div>;
   if (!page) return <Loading />;
   const { order: o, timezone } = page;
-  const cancelled = o.status === "cancelled";
+  const cancelled = o.status === "cancelled" || o.status === "declined";
+  const headline = { requested: "Request received", confirmed: "You're booked!", declined: "We couldn't confirm this", cancelled: "Booking cancelled" }[o.status];
 
   return (
     <div className="mx-auto max-w-xl px-6 py-12">
       <p className="text-sm text-slate-500">Booking #{o.number}</p>
-      <h1 className={`mt-1 text-3xl font-bold ${cancelled ? "text-slate-500" : "text-slate-900"}`}>{cancelled ? "Booking cancelled" : "You're booked!"}</h1>
+      <h1 className={`mt-1 text-3xl font-bold ${cancelled ? "text-slate-500" : "text-slate-900"}`}>{headline}</h1>
+      {o.status === "requested" && (
+        <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          We&apos;re confirming your spots with {page.operator_name ?? "the operator"}
+          {o.confirm_by && <> and will email you by <strong>{dayIn(o.confirm_by, timezone, "short")}, {timeIn(o.confirm_by, timezone)}</strong></>}. You&apos;re only charged if it&apos;s confirmed.
+        </p>
+      )}
+      {o.status === "declined" && (
+        <p className="mt-3 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
+          {o.decline_reason ?? "Not available on that date"}. You haven&apos;t been charged. <Link href={`${base}/tours`} className="font-semibold text-[var(--store)]">Choose another date</Link>
+        </p>
+      )}
       <div className="mt-6 rounded-2xl bg-slate-50 p-5">
         <p className="text-lg font-semibold text-slate-900">{o.parent_name}</p>
+        {page.operator_name && <p className="text-xs text-slate-500">Operated by {page.operator_name}</p>}
         <p className="text-slate-700">{dayIn(o.starts_at, timezone)} at {timeIn(o.starts_at, timezone)}</p>
         {page.meeting_point && (
           <p className="mt-2 text-sm text-slate-600">
@@ -62,7 +76,8 @@ export function TicketPage({ host, base, orderId, accessKey }: { host: string; b
           <li className="flex justify-between pt-1 font-semibold"><span>Total</span><span>{money(o.total_cents)}</span></li>
         </ul>
       </div>
-      {!cancelled && (
+      {o.supplier_confirmation && <p className="mt-3 text-sm text-slate-600">Operator confirmation: <span className="font-mono font-semibold">{o.supplier_confirmation}</span></p>}
+      {o.status === "confirmed" && (
         <section className="mt-8">
           <h2 className="font-semibold text-slate-900">Your tickets</h2>
           <p className="text-sm text-slate-500">Show these codes when you arrive.</p>
@@ -81,7 +96,7 @@ export function TicketPage({ host, base, orderId, accessKey }: { host: string; b
       <div className="mt-8 flex flex-wrap justify-between gap-4 text-sm">
         <Link href={`${base}/tours`} className="font-semibold text-[var(--store)]">See more tours</Link>
         {page.can_cancel ? (
-          <button onClick={cancel} className="text-slate-500 hover:text-red-600">Cancel booking</button>
+          <button onClick={cancel} className="text-slate-500 hover:text-red-600">{o.status === "requested" ? "Withdraw request" : "Cancel booking"}</button>
         ) : (
           !cancelled && <span className="text-slate-400">Cancellation closes {page.cancel_hours} hours before the start</span>
         )}

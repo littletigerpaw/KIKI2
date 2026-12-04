@@ -5,12 +5,14 @@ import { useBusiness } from "@/components/business-context";
 import { AgencyProfile } from "@/components/tours/agency-profile";
 import { Commissions } from "@/components/tours/commissions";
 import { PartnerTours } from "@/components/tours/partner-tours";
+import { Requests } from "@/components/tours/requests";
 import { ToursManager } from "@/components/tours/tours-manager";
 
 const VIEWS = [
-  ["own", "Our tours"],
-  ["partners", "Partner tours"],
+  ["own", "Tours"],
+  ["requests", "Requests"],
   ["commissions", "Commissions"],
+  ["partners", "Affiliate links"],
   ["agency", "Agency profile"],
 ] as const;
 
@@ -28,6 +30,7 @@ export default function ToursPage() {
         ))}
       </div>
       {view === "own" && <ToursManager businessId={business.id} manager={manager} />}
+      {view === "requests" && <Requests businessId={business.id} />}
       {view === "partners" && <PartnerTours businessId={business.id} manager={manager} />}
       {view === "commissions" && <Commissions businessId={business.id} manager={manager} />}
       {view === "agency" && <AgencyProfile businessId={business.id} manager={manager} />}

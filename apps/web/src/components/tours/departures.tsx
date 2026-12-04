@@ -167,6 +167,7 @@ export function Manifest({ businessId, sessionId }: { businessId: string; sessio
   const [error, setError] = useState<string>();
   if (!orders) return <Loading />;
   const confirmed = orders.filter((o) => o.status === "confirmed");
+  const waiting = orders.filter((o) => o.status === "requested");
   const tickets = confirmed.flatMap((o) => o.tickets);
 
   async function toggle(code: string, undo: boolean) {
@@ -191,6 +192,11 @@ export function Manifest({ businessId, sessionId }: { businessId: string; sessio
         {tickets.filter((t) => t.checked_in_at).length}/{tickets.length} checked in
       </p>
       <ErrorNote>{error}</ErrorNote>
+      {waiting.length > 0 && (
+        <p className="mb-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">
+          {waiting.length} {waiting.length === 1 ? "request" : "requests"} waiting for confirmation ({waiting.map((o) => o.name).join(", ")}). See Requests.
+        </p>
+      )}
       {confirmed.length === 0 ? (
         <p className="text-sm text-slate-500">Nobody booked yet.</p>
       ) : (

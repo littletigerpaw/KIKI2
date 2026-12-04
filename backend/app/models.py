@@ -574,6 +574,13 @@ class Tour(Base):
     max_per_order: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     cancel_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Partner-operated tours (still booked on this site): who runs it and how seats are secured
+    operator_name: Mapped[str | None] = mapped_column(String(120))  # None = the business's own tour
+    supplier: Mapped[str | None] = mapped_column(String(12))
+    supplier_ref: Mapped[str | None] = mapped_column(String(500))  # team only
+    commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    booking_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="instant")  # instant | request
+    confirm_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24)
     created_at: Mapped[datetime] = _created()
 
 
@@ -615,8 +622,12 @@ class TicketOrder(Base):
     lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
-    status: Mapped[str] = mapped_column(String(12), nullable=False, default="confirmed")
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="confirmed")  # requested|confirmed|declined|cancelled
     payment_ref: Mapped[str | None] = mapped_column(String(200))
+    confirm_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    supplier_confirmation: Mapped[str | None] = mapped_column(String(100))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decline_reason: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = _created()
 
 

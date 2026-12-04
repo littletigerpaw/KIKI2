@@ -23,13 +23,13 @@ export function PartnerTours({ businessId, manager }: { businessId: string; mana
   if (!list) return <Loading />;
   return (
     <Card
-      title="Partner tours"
-      description="Other companies' tours you sell. Customers book on the partner's site through your tracked link, and the partner pays you commission."
-      action={manager && !editing && <Button onClick={() => setEditing("new")}>Add partner tour</Button>}
+      title="Affiliate links"
+      description="Optional: send customers to a partner's own booking page with your affiliate ID. To keep the booking on your site instead, add the tour under Tours and choose 'A partner operator runs it'."
+      action={manager && !editing && <Button onClick={() => setEditing("new")}>Add affiliate link</Button>}
     >
       {editing && <PartnerForm path={path} tour={editing === "new" ? undefined : editing} onDone={() => { setEditing(null); reload(); }} />}
       {list.length === 0 && !editing ? (
-        <p className="rounded-lg bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">No partner tours yet. Add one from FareHarbor, Viator or any operator.</p>
+        <p className="rounded-lg bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">No affiliate links. Most agencies sell partner tours on their own site instead (Tours → Add tour).</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {list.map((t) => (

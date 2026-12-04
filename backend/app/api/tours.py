@@ -6,6 +6,7 @@ works the passenger lists (see tickets.py).
 
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -52,6 +53,21 @@ class TourIn(BaseModel):
     max_per_order: int = Field(default=10, ge=1, le=500)
     cancel_hours: int = Field(default=24, ge=0, le=24 * 60)
     active: bool = True
+    # A partner-operated tour (booked on this site; the business books it with the operator)
+    operator_name: str | None = Field(default=None, max_length=120, description="Empty = your own tour")
+    supplier: Literal["fareharbor", "viator", "bokun", "rezdy", "peek", "direct"] | None = None
+    supplier_ref: str | None = Field(default=None, max_length=500, description="Their product link or id (team only)")
+    commission_percent: Decimal | None = Field(default=None, ge=0, le=100, decimal_places=2)
+    booking_mode: Literal["instant", "request"] = "instant"
+    confirm_hours: int = Field(default=24, ge=1, le=24 * 14)
+
+    @model_validator(mode="after")
+    def _partner(self) -> "TourIn":
+        self.operator_name = (self.operator_name or "").strip() or None
+        if self.operator_name is None:  # your own tour: no supplier details, always instant
+            self.supplier = self.supplier_ref = self.commission_percent = None
+            self.booking_mode = "instant"
+        return self
 
     @field_validator("includes", "excludes", "bring", "languages")
     @classmethod

@@ -83,10 +83,12 @@ modules that each business switches on.
      types with prices and optional limits; one-off or repeating departures; seats never
      oversold; individual tickets with check-in codes; ticket pages, cancellation cutoff;
      passenger lists, check-in, cancelling a departure. Built on a shared ticket engine.
-   - ✅ Travel agency: resell other operators' tours (FareHarbor affiliate links, Viator
-     partner links, or any operator's link) next to your own, with the agency's affiliate id
-     added automatically; Book clicks counted; a commission log (owed / paid); agency profile
-     with IATA, IATAN, CLIA and Seller of Travel numbers shown in the store footer.
+   - ✅ Travel agency: partner operators' tours are sold and booked on the agency's own site
+     ("Operated by ..."), either instant (seats the operator set aside) or on request (the
+     team confirms with the operator, then confirms in KIKI with the operator's confirmation
+     number; unanswered requests are declined in time and the customer isn't charged).
+     Optional affiliate links (FareHarbor overlay, Viator) remain; commission log; agency
+     profile with IATA, IATAN, CLIA and Seller of Travel numbers in the store footer.
      *Still to do:* live availability and booking inside KIKI via the FareHarbor and Viator
      APIs (needs approval from each program); more platforms (Peek, Rezdy, Bókun).
    - Events & tickets: next, on the same ticket engine.

@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from app import emails
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Business, Ticket, TicketOrder, TicketSession
+from app.models import Business, Ticket, TicketOrder, TicketSession, Tour
+from app.ticketing import overdue_requests
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["tickets"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -41,7 +42,10 @@ class OrderOut(BaseModel):
     lines: list[dict]
     quantity: int
     total_cents: int
-    status: str
+    status: str  # requested | confirmed | declined | cancelled
+    confirm_by: datetime | None = None
+    supplier_confirmation: str | None = None
+    decline_reason: str | None = None
     created_at: datetime
     tickets: list[TicketOut]
 
@@ -66,7 +70,7 @@ def _business(session: Session, business_id: uuid.UUID) -> Business:
 def cancel_orders(session: Session, business: Business, orders: list[TicketOrder], background: BackgroundTasks, reason: str) -> None:
     url = emails.store_url(session, business)
     for o in orders:
-        if o.status == "cancelled":
+        if o.status in ("cancelled", "declined"):
             continue
         o.status = "cancelled"
         background.add_task(emails.deliver, emails.tickets_cancelled(business.name, url, orders_out(session, [o])[0], reason))
@@ -110,6 +114,8 @@ def check_in(business_id: uuid.UUID, data: CheckIn, user: CurrentUser, session: 
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No ticket with that code")
     order = session.get(TicketOrder, ticket.order_id)
     assert order is not None
+    if order.status == "requested":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This booking is still waiting for confirmation")
     if order.status != "confirmed":
         raise HTTPException(status.HTTP_409_CONFLICT, "This ticket was cancelled")
     if data.session_id and ticket.session_id != data.session_id:
@@ -144,5 +150,92 @@ def cancel_session(business_id: uuid.UUID, session_id: uuid.UUID, user: CurrentU
     if sess is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Date not found")
     sess.status = "cancelled"
-    orders = list(session.scalars(select(TicketOrder).where(TicketOrder.session_id == sess.id, TicketOrder.status == "confirmed")))
+    orders = list(session.scalars(select(TicketOrder).where(TicketOrder.session_id == sess.id, TicketOrder.status.in_(["requested", "confirmed"]))))
     cancel_orders(session, business, orders, background, "this date was cancelled")
+
+
+# ---------- Booking requests (partner tours booked "on request") ----------
+
+def send_decisions(session: Session, business: Business, orders: list[TicketOrder], background: BackgroundTasks) -> None:
+    url = emails.store_url(session, business)
+    for o in orders:
+        out = orders_out(session, [o])[0]
+        if o.status == "confirmed":
+            background.add_task(emails.deliver, emails.tickets_confirmed(business.name, url, out, o.access_key, business.timezone))
+        elif o.status == "declined":
+            background.add_task(emails.deliver, emails.tickets_declined(business.name, url, out))
+
+
+def expire(session: Session, business: Business, background: BackgroundTasks) -> None:
+    send_decisions(session, business, overdue_requests(session, business.id), background)
+
+
+class RequestOut(OrderOut):
+    operator_name: str | None
+    supplier: str | None
+    supplier_ref: str | None  # where the team books it with the operator
+
+
+@router.get("/booking-requests", response_model=list[RequestOut])
+def booking_requests(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, background: BackgroundTasks) -> list[RequestOut]:
+    """Requests waiting for the team to confirm with the operator, soonest deadline first."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    expire(session, business, background)
+    found = list(
+        session.scalars(
+            select(TicketOrder).where(TicketOrder.business_id == business_id, TicketOrder.status == "requested").order_by(TicketOrder.confirm_by)
+        )
+    )
+    tours = {t.id: t for t in session.scalars(select(Tour).where(Tour.id.in_({o.parent_id for o in found})))} if found else {}
+    out = []
+    for order, base in zip(found, orders_out(session, found), strict=True):
+        tour = tours.get(order.parent_id)
+        out.append(RequestOut(**base.model_dump(), operator_name=tour.operator_name if tour else None,
+                              supplier=tour.supplier if tour else None, supplier_ref=tour.supplier_ref if tour else None))
+    return out
+
+
+class Decision(BaseModel):
+    supplier_confirmation: str | None = Field(default=None, max_length=100, description="The operator's confirmation number")
+    reason: str | None = Field(default=None, max_length=300)
+
+
+def _requested(session: Session, business_id: uuid.UUID, order_id: uuid.UUID) -> TicketOrder:
+    order = session.scalar(select(TicketOrder).where(TicketOrder.id == order_id, TicketOrder.business_id == business_id).with_for_update())
+    if order is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if order.status != "requested":
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This booking is already {order.status}")
+    return order
+
+
+@router.post("/ticket-orders/{order_id}/confirm", response_model=OrderOut)
+def confirm_request(
+    business_id: uuid.UUID, order_id: uuid.UUID, data: Decision, user: CurrentUser, session: SessionDep, background: BackgroundTasks
+) -> OrderOut:
+    """The operator confirmed it: the customer gets their tickets (and the operator's confirmation #)."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    expire(session, business, background)
+    order = _requested(session, business_id, order_id)
+    order.status, order.decided_at = "confirmed", datetime.now(UTC)
+    order.supplier_confirmation = (data.supplier_confirmation or "").strip() or None
+    session.commit()
+    send_decisions(session, business, [order], background)
+    return orders_out(session, [order])[0]
+
+
+@router.post("/ticket-orders/{order_id}/decline", response_model=OrderOut)
+def decline_request(
+    business_id: uuid.UUID, order_id: uuid.UUID, data: Decision, user: CurrentUser, session: SessionDep, background: BackgroundTasks
+) -> OrderOut:
+    """Not available with the operator: the request is declined and the customer isn't charged."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    order = _requested(session, business_id, order_id)
+    order.status, order.decided_at = "declined", datetime.now(UTC)
+    order.decline_reason = (data.reason or "").strip() or "Not available on that date"
+    session.commit()
+    send_decisions(session, business, [order], background)
+    return orders_out(session, [order])[0]

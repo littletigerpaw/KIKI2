@@ -16,14 +16,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import emails
-from app.api.tickets import OrderOut, orders_out
+from app.api.tickets import OrderOut, orders_out, send_decisions
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Business, Customer, PartnerClick, PartnerTour, TicketOrder, TicketSession, Tour
 from app.partners import PROVIDER_NAMES, lightframe_url, tracked_link
-from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel
+from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel, overdue_requests
 
 router = APIRouter(prefix="/shop", tags=["tours & tickets (store)"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -49,6 +49,9 @@ class PublicTour(BaseModel):
     ticket_types: list[TicketType]
     max_per_order: int
     cancel_hours: int
+    operator_name: str | None  # shown as "Operated by ..." for partner tours
+    booking_mode: str  # instant | request
+    confirm_hours: int
     from_price_cents: int
     next_departure: datetime | None
 
@@ -121,7 +124,10 @@ def _parent(session: Session, business: Business, sess: TicketSession) -> Parent
         found = session.scalar(select(Tour).where(Tour.id == sess.parent_id, Tour.business_id == business.id, Tour.active))
         if found is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
-        return Parent("tour", found.id, found.name, [TicketType.model_validate(t) for t in found.ticket_types], found.max_per_order)
+        return Parent(
+            "tour", found.id, found.name, [TicketType.model_validate(t) for t in found.ticket_types], found.max_per_order,
+            booking_mode=found.booking_mode, confirm_hours=found.confirm_hours,
+        )
     raise HTTPException(status.HTTP_404_NOT_FOUND, "Not available")
 
 
@@ -143,7 +149,10 @@ def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, backgro
     order = buy(session, business.id, parent, data, customer.id if customer else None)
     out = orders_out(session, [order])[0]
     url = emails.store_url(session, business)
-    background.add_task(emails.deliver, emails.tickets_confirmed(business.name, url, out, order.access_key, business.timezone))
+    if order.status == "requested":
+        background.add_task(emails.deliver, emails.tickets_requested(business.name, url, out, order.access_key, business.timezone))
+    else:
+        background.add_task(emails.deliver, emails.tickets_confirmed(business.name, url, out, order.access_key, business.timezone))
     if team := emails.team_emails(session, business.id):
         background.add_task(emails.deliver, emails.new_tickets_alert(business.name, out, team, business.timezone))
     return Purchase(order=out, access_key=order.access_key)
@@ -154,6 +163,7 @@ class TicketPage(BaseModel):
     can_cancel: bool
     cancel_hours: int
     meeting_point: str | None
+    operator_name: str | None
     timezone: str
 
 
@@ -166,16 +176,23 @@ def _by_key(session: Session, business: Business, order_id: uuid.UUID, key: str)
 
 def _page(session: Session, business: Business, order: TicketOrder) -> TicketPage:
     hours = _cancel_hours(session, order)
-    meeting = None
+    meeting = operator = None
     if order.kind == "tour" and (found := session.get(Tour, order.parent_id)):
-        meeting = found.meeting_point
-    return TicketPage(order=orders_out(session, [order])[0], can_cancel=can_customer_cancel(order, hours), cancel_hours=hours, meeting_point=meeting, timezone=business.timezone)
+        meeting, operator = found.meeting_point, found.operator_name
+    out = orders_out(session, [order])[0]
+    if order.status != "confirmed":
+        out.tickets = []  # codes only once the booking is confirmed
+    return TicketPage(order=out, can_cancel=can_customer_cancel(order, hours), cancel_hours=hours, meeting_point=meeting,
+                      operator_name=operator, timezone=business.timezone)
 
 
 @router.get("/tickets/{order_id}", response_model=TicketPage)
-def ticket_page(order_id: uuid.UUID, session: SessionDep, host: HostQuery, key: Annotated[str, Query(max_length=60)]) -> TicketPage:
+def ticket_page(
+    order_id: uuid.UUID, session: SessionDep, host: HostQuery, background: BackgroundTasks, key: Annotated[str, Query(max_length=60)]
+) -> TicketPage:
     """A booking and its tickets, for whoever has its private link."""
     business, _ = business_for_host(session, host)
+    send_decisions(session, business, overdue_requests(session, business.id), background)
     return _page(session, business, _by_key(session, business, order_id, key))
 
 
@@ -186,6 +203,8 @@ def cancel(order_id: uuid.UUID, session: SessionDep, host: HostQuery, background
     order = _by_key(session, business, order_id, key)
     hours = _cancel_hours(session, order)
     if not can_customer_cancel(order, hours):
+        if order.status in ("cancelled", "declined"):
+            raise HTTPException(status.HTTP_409_CONFLICT, f"This booking is already {order.status}")
         raise HTTPException(status.HTTP_409_CONFLICT, f"Bookings can be cancelled up to {hours} hours before the start")
     order.status = "cancelled"
     session.commit()
