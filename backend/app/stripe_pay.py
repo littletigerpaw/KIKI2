@@ -84,7 +84,9 @@ def account_status(account_id: str) -> AccountStatus:
     acct = _v2("get", f"/v2/core/accounts/{account_id}", include=["configuration.merchant", "requirements"])
     cap = ((acct.get("configuration") or {}).get("merchant") or {}).get("capabilities", {}).get("card_payments", {})
     entries = ((acct.get("requirements") or {}).get("entries")) or []
-    return AccountStatus(ready=cap.get("status") == "active", needs_info=len(entries))
+    # Only what the owner must still provide; entries awaiting Stripe are just being verified.
+    yours = [e for e in entries if e.get("awaiting_action_from") != "stripe"]
+    return AccountStatus(ready=cap.get("status") == "active", needs_info=len(yours))
 
 
 @_wrap
