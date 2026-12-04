@@ -1,18 +1,19 @@
-"""Photo uploads (product photos, team profile photos).
+"""Photo uploads (products, tours, events, menu items, listings, team profiles).
 
-Only real JPEG, PNG, WebP and GIF images are accepted: the file's first bytes are checked,
-not its name, and it's saved under a random name with the matching extension. SVG is refused
-because it can contain scripts.
+Only real JPEG, PNG, WebP and GIF images are accepted: the file's first bytes are checked, not
+its name, and SVG is refused because it can contain scripts. Each photo is then cleaned (hidden
+GPS location and other metadata removed, turned upright, shrunk if huge; see images.py) and
+stored under a random name, locally or in cloud storage (see storage.py).
 """
 
 import uuid
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app import images, storage
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
@@ -37,8 +38,7 @@ def image_kind(head: bytes) -> str | None:
     return None
 
 
-def upload_root() -> Path:
-    return Path(get_settings().upload_dir).resolve()
+upload_root = storage.upload_root  # (the API serves local uploads from here)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=UploadOut)
@@ -55,8 +55,8 @@ async def upload(
     if kind is None:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Please upload a JPEG, PNG, WebP or GIF photo")
 
-    folder = upload_root() / str(business_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4().hex}.{kind}"
-    (folder / name).write_bytes(data)
-    return UploadOut(url=f"{settings.public_api_url}/uploads/{business_id}/{name}")
+    try:
+        cleaned = images.clean(data, kind)
+    except images.BadImage as e:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(e)) from None
+    return UploadOut(url=storage.save(business_id, cleaned, kind, images.CONTENT_TYPES[kind]))

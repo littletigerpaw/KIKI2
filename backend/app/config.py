@@ -37,9 +37,16 @@ class Settings(BaseSettings):
     platform_fee_percent: float = 2.0
     trial_days: int = 14
 
-    # Uploaded photos. Locally they're saved in this folder and served by the API at
-    # <public_api_url>/uploads/...; in production they move to cloud storage.
+    # Uploaded photos. "local": saved in upload_dir and served by the API at <public_api_url>/uploads/...
+    # "s3": cloud storage (Cloudflare R2 recommended; Amazon S3 and Backblaze B2 also work).
+    storage_mode: Literal["local", "s3"] = "local"
     upload_dir: str = "uploads"
+    s3_endpoint_url: str = ""  # R2: https://<account id>.r2.cloudflarestorage.com (empty for Amazon S3)
+    s3_region: str = "auto"  # R2 uses "auto"; Amazon S3 e.g. "us-east-1"
+    s3_bucket: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_public_url: str = ""  # where the bucket's files are served, e.g. https://media.yourkikidomain
     public_api_url: str = "http://localhost:8000"
     max_upload_bytes: int = 10_000_000
 
@@ -70,6 +77,10 @@ class Settings(BaseSettings):
             raise ValueError("AUTH_MODE=dev is not allowed when APP_ENV=production")
         if self.app_env == "production" and self.email_mode == "outbox":
             raise ValueError("EMAIL_MODE=outbox is not allowed when APP_ENV=production")
+        if self.app_env == "production" and self.storage_mode == "local":
+            raise ValueError("STORAGE_MODE=local is not allowed when APP_ENV=production (photos would be lost on redeploy)")
+        if self.storage_mode == "s3" and not (self.s3_bucket and self.s3_public_url and self.s3_access_key_id and self.s3_secret_access_key):
+            raise ValueError("STORAGE_MODE=s3 needs S3_BUCKET, S3_PUBLIC_URL, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY")
         if self.app_env == "production" and self.payments_mode == "test":
             raise ValueError("PAYMENTS_MODE=test is not allowed when APP_ENV=production")
         return self

@@ -61,9 +61,10 @@ if get_settings().app_env != "production":
     app.include_router(dev.router)
 
 # Uploaded photos (local storage; production serves these from cloud storage instead).
-_uploads = uploads.upload_root()
-_uploads.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=_uploads), name="uploads")
+if get_settings().storage_mode == "local":  # in production photos are served from cloud storage
+    _uploads = uploads.upload_root()
+    _uploads.mkdir(parents=True, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=_uploads), name="uploads")
 
 
 @app.get("/health", tags=["platform"])

@@ -13,7 +13,19 @@ STAFF = auth("sam@boutique.com")
 OTHER = auth("leo@luna.com")
 HOST = {"host": "mayas.kiki.localhost"}
 ADDRESS = {"line1": "1 Main St", "city": "Austin", "postal_code": "78701", "country": "US"}
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def _png(size: tuple[int, int] = (4, 4)) -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 90)).save(out, "PNG")
+    return out.getvalue()
+
+
+PNG = _png()
 
 
 @pytest.fixture
@@ -116,12 +128,14 @@ def test_owner_uploads_photos_and_only_images_are_accepted(client: TestClient, s
     photo = res.json()["url"]
     assert photo.endswith(".png") and f"/uploads/{store}/" in photo
     saved = Path(get_settings().upload_dir) / store / photo.rsplit("/", 1)[1]
-    assert saved.read_bytes() == PNG
+    assert saved.read_bytes().startswith(b"\x89PNG")
     assert client.get(photo.replace(get_settings().public_api_url, "")).status_code == 200
 
     # A script renamed to .png, or an SVG, is refused; so is anyone outside the business.
     assert client.post(url, files={"file": ("x.png", b"<script>alert(1)</script>", "image/png")}, headers=OWNER).status_code == 415
     assert client.post(url, files={"file": ("x.svg", b"<svg onload=alert(1)>", "image/svg+xml")}, headers=OWNER).status_code == 415
+    broken = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64  # looks like a PNG, isn't one
+    assert client.post(url, files={"file": ("x.png", broken, "image/png")}, headers=OWNER).status_code == 415
     assert client.post(url, files={"file": ("d.png", PNG, "image/png")}, headers=STAFF).status_code == 201  # e.g. a profile photo
     assert client.post(url, files={"file": ("d.png", PNG, "image/png")}, headers=OTHER).status_code == 404
 
@@ -133,3 +147,41 @@ def test_photos_have_a_size_limit(client: TestClient, store: str, monkeypatch: p
     monkeypatch.setattr(get_settings(), "max_upload_bytes", 100)
     res = client.post(f"/businesses/{store}/uploads", files={"file": ("big.png", PNG + b"\x00" * 200, "image/png")}, headers=OWNER)
     assert res.status_code == 413
+
+
+def test_photos_lose_their_location_and_huge_ones_shrink(client: TestClient, store: str) -> None:
+    import io
+
+    from PIL import Image
+
+    img = Image.new("RGB", (3000, 1500), (10, 120, 200))
+    exif = Image.Exif()
+    exif[0x010F] = "PhoneMaker"  # camera make
+    exif[0x8825] = {1: "N", 2: (30.0, 16.0, 0.0), 3: "W", 4: (97.0, 44.0, 0.0)}  # GPS: Austin, TX
+    raw = io.BytesIO()
+    img.save(raw, "JPEG", exif=exif)
+    assert Image.open(io.BytesIO(raw.getvalue())).getexif().get(0x8825)  # the original carries GPS
+
+    photo = client.post(f"/businesses/{store}/uploads", files={"file": ("me.jpg", raw.getvalue(), "image/jpeg")}, headers=OWNER).json()["url"]
+    saved = Image.open(Path(get_settings().upload_dir) / store / photo.rsplit("/", 1)[1])
+    assert saved.size == (2000, 1000)  # shrunk, same shape
+    assert not saved.getexif()  # no GPS, no camera details
+
+
+def test_photos_go_to_cloud_storage(client: TestClient, store: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import storage
+
+    stored: list[dict] = []
+
+    class Bucket:
+        def put_object(self, **kw):  # noqa: ANN003, ANN201
+            stored.append(kw)
+
+    s = get_settings()
+    for key, value in {"storage_mode": "s3", "s3_bucket": "kiki-media", "s3_public_url": "https://media.kiki.example/"}.items():
+        monkeypatch.setattr(s, key, value)
+    monkeypatch.setattr(storage, "_bucket_client", lambda: Bucket())
+    photo = client.post(f"/businesses/{store}/uploads", files={"file": ("d.png", PNG, "image/png")}, headers=OWNER).json()["url"]
+    put = stored[0]
+    assert photo == f"https://media.kiki.example/{put['Key']}" and put["Key"].startswith(f"businesses/{store}/")
+    assert (put["Bucket"], put["ContentType"]) == ("kiki-media", "image/png") and "immutable" in put["CacheControl"]
