@@ -151,12 +151,7 @@ class Domain(Base):
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     problem: Mapped[str | None] = mapped_column(String(300))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Bought through KIKI (Vercel Registrar), included with the plan
-    source: Mapped[str] = mapped_column(String(5), nullable=False, default="own")  # own | kiki
-    order_id: Mapped[str | None] = mapped_column(String(80))
-    purchase_status: Mapped[str | None] = mapped_column(String(8))  # pending | active | failed | test
-    price_cents: Mapped[int | None] = mapped_column(Integer)
-    renewal_cents: Mapped[int | None] = mapped_column(Integer)
+    # Vercel's ownership records for a connected domain
     verification: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = _created()
 

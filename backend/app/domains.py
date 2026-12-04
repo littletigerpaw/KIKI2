@@ -1,14 +1,12 @@
-"""A business's web addresses beyond its free <slug>.<KIKI domain> one.
+"""Connecting a domain a business already owns (e.g. joesbakery.com) to its KIKI site.
 
-Two ways to get a real domain:
-- **Through KIKI** (the main way): search, pick one, done. KIKI buys it on Vercel in the business's
-  name (one is included with every plan), attaches it to KIKI's Vercel project, and Vercel issues
-  HTTPS. No DNS for the owner to touch. See `suggest`, `purchase` and `advance`.
-- **Connect one they already own**: they add two DNS records where they bought it (pointing it at
-  KIKI and proving it's theirs); `check` confirms them.
+Every business's main address is its free <slug>.<KIKI domain>. Owners who already have a domain
+can also connect it: they add two DNS records where they bought it (one pointing it at KIKI, one
+proving it's theirs) and `check` confirms them. The domain is added to KIKI's Vercel project,
+which issues HTTPS. KIKI doesn't buy domains.
 
-Without Vercel configured (local development), own domains are checked with plain DNS lookups and a
-KIKI TXT token, and purchases are simulated. Any *.localhost name verifies without DNS.
+Without Vercel configured (local development), domains are checked with plain DNS lookups and a
+KIKI TXT token. Any *.localhost name verifies without DNS.
 """
 
 import re
@@ -147,64 +145,3 @@ def connect_own(domain: Domain) -> None:
     if vercel.enabled() and not local(domain.hostname):
         state = vercel.attach(domain.hostname)
         domain.verification = state.get("verification") or []
-
-
-# ---------- Getting a domain through KIKI ----------
-
-ENDINGS = ["com", "co", "net", "shop", "store", "us", "biz", "online", "site"]
-
-
-def suggest(query: str) -> list[str]:
-    """Names to look up for what the owner typed: 'Austin Adventures' -> austinadventures.com, getaustinadventures.com..."""
-    raw = clean(query).removeprefix("www.")
-    if "." in raw and HOSTNAME.match(raw):
-        base, exact = raw.split(".")[0], [raw]
-    else:
-        base, exact = re.sub(r"[^a-z0-9-]", "", raw.replace(" ", "")), []
-    base = base.strip("-")[:50]
-    if len(base) < 2:
-        return exact
-    names = exact + [f"{base}.{e}" for e in ENDINGS] + [f"{v}.com" for v in (f"get{base}", f"{base}hq", f"the{base}", f"shop{base}")]
-    return list(dict.fromkeys(names))
-
-
-def included(offer: "vercel.Offer", already_used: bool) -> bool:
-    """Free with the plan: available, not premium, and cheap enough every year (renewals included)."""
-    cap = get_settings().free_domain_cap_cents
-    return (offer.available and not offer.premium and not already_used and offer.price_cents is not None
-            and offer.renewal_cents is not None and offer.price_cents <= cap and offer.renewal_cents <= cap)
-
-
-def purchase(domain: Domain, contact: dict) -> None:
-    """Buys the domain on Vercel in the business's name (or simulates it locally)."""
-    if not vercel.enabled():
-        domain.purchase_status, domain.verified, domain.verified_at = "test", True, datetime.now(UTC)
-        return
-    first, renewal = vercel.price(domain.hostname)
-    cap = get_settings().free_domain_cap_cents
-    if round(first * 100) > cap or round(renewal * 100) > cap:
-        raise vercel.VercelError("That domain's price changed and it's no longer included. Please pick another.")
-    domain.price_cents, domain.renewal_cents = round(first * 100), round(renewal * 100)
-    domain.order_id = vercel.buy(domain.hostname, first, contact)
-    domain.purchase_status = "pending"
-
-
-def advance(domain: Domain) -> bool:
-    """Moves a bought domain along: once registered, it's attached to KIKI's project (HTTPS follows).
-    True when it just became ready."""
-    if domain.purchase_status != "pending" or not domain.order_id:
-        return False
-    try:
-        state = vercel.order_state(domain.order_id)
-        if state == "failed":
-            domain.purchase_status, domain.problem = "failed", "The registration didn't go through. You haven't used your included domain; please pick another."
-            return False
-        if state != "done":
-            return False
-        vercel.attach(domain.hostname)  # our own registration: Vercel trusts it straight away
-    except vercel.VercelError as e:
-        domain.problem = str(e)
-        return False
-    domain.purchase_status, domain.problem = "active", None
-    domain.verified, domain.verified_at = True, datetime.now(UTC)
-    return True

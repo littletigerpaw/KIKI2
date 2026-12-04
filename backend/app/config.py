@@ -60,12 +60,10 @@ class Settings(BaseSettings):
     domains_cname: str = "domains.kiki.localhost"
     domains_ip: str = "127.0.0.1"
     max_custom_domains: int = 5
-    # Vercel: buys domains for businesses and serves their stores with HTTPS.
+    # Vercel: serves the stores with HTTPS (also on domains businesses connect).
     vercel_token: str = ""
     vercel_team_id: str = ""
     vercel_project: str = ""  # the KIKI web app's project id or name
-    # One domain is included with every KIKI plan, up to this first-year price.
-    free_domain_cap_cents: int = 2500
     dashboard_url: str = "http://localhost:3000"
 
     # Largest site design the API accepts, in bytes.
