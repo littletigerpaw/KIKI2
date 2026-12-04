@@ -14,12 +14,16 @@ paid bookings until they do.
 import json
 import time
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from fastapi import HTTPException, status
 
 from app import stripe_pay
 from app.config import get_settings
 from app.models import Business, TicketOrder
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 HOLD_LIMIT = timedelta(days=6)  # card authorizations expire after about a week
 
@@ -122,3 +126,26 @@ def cancelled(business: Business, order: TicketOrder) -> None:
     elif order.payment_status == "authorized":
         failed(business, order.payment_intent_id)
         order.payment_status = "canceled"
+
+
+def register_wallets(session: "Session", business: Business) -> None:
+    """Makes sure each of the store's public addresses can show Apple Pay / Google Pay.
+    Runs when payments are ready and whenever a new address (e.g. a custom domain) is added."""
+    from sqlalchemy import select
+
+    from app.models import Domain
+
+    if not business.stripe_account_id:
+        return
+    pending = session.scalars(select(Domain).where(Domain.business_id == business.id, ~Domain.wallets_ready)).all()
+    changed = False
+    for domain in pending:
+        if not stripe_pay.public_host(domain.hostname):
+            continue
+        try:
+            domain.wallets_ready = stripe_pay.register_domain(business.stripe_account_id, domain.hostname)
+            changed = True
+        except stripe_pay.PaymentError:
+            pass  # tried again next time
+    if changed:
+        session.commit()

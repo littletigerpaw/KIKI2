@@ -133,6 +133,8 @@ class Domain(Base):
     kind: Mapped[str] = mapped_column(String(20), nullable=False)  # "subdomain" or "custom"
     verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Registered with the business's Stripe account, so Apple Pay / Google Pay show at checkout.
+    wallets_ready: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = _created()
 
 

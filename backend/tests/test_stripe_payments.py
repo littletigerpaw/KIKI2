@@ -165,3 +165,19 @@ def test_requests_hold_the_card_until_decided(client: TestClient, fake: FakeStri
     assert fake.intents[pi_yes]["status"] == "succeeded"
     assert client.post(f"{biz['url']}/ticket-orders/{no}/decline", json={"reason": "Full"}, headers=OWNER).json()["payment_status"] == "canceled"
     assert fake.intents[pi_no]["status"] == "canceled"
+
+
+def test_store_addresses_get_apple_pay(client: TestClient, fake: FakeStripe, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sqlalchemy import text
+
+    from tests.conftest import owner_engine
+
+    registered: list[str] = []
+    monkeypatch.setattr(stripe_pay, "register_domain", lambda acct, host: registered.append(host) or True)
+    biz = _setup(client)
+    with owner_engine.begin() as conn:  # a custom domain (that step is built later)
+        conn.execute(text("INSERT INTO domains (id, business_id, hostname, kind, verified, is_primary) VALUES (gen_random_uuid(), :b, 'tours.paid-example.com', 'custom', true, false)"), {"b": biz["id"]})
+    _connect(client, biz)
+    client.get(f"{biz['url']}/payments", headers=OWNER)
+    client.get(f"{biz['url']}/payments", headers=OWNER)
+    assert registered == ["tours.paid-example.com"]  # local *.localhost addresses are skipped; each address once

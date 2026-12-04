@@ -89,6 +89,22 @@ def account_status(account_id: str) -> AccountStatus:
     return AccountStatus(ready=cap.get("status") == "active", needs_info=len(yours))
 
 
+def public_host(hostname: str) -> bool:
+    """Apple and Google can only check real web addresses, not local ones."""
+    return "." in hostname and not hostname.endswith((".localhost", ".local", ".test")) and hostname != "localhost"
+
+
+@_wrap
+def register_domain(account_id: str, hostname: str) -> bool:
+    """Registers a store address on the business's account so Apple Pay / Google Pay appear there
+    (direct charges: wallets are checked against the connected account). Safe to repeat."""
+    found = _client().v1.payment_method_domains.list({"domain_name": hostname, "limit": 1}, {"stripe_account": account_id})
+    pmd = found.data[0] if found.data else _client().v1.payment_method_domains.create({"domain_name": hostname}, {"stripe_account": account_id})
+    if pmd.apple_pay.status != "active":
+        pmd = _client().v1.payment_method_domains.validate(pmd.id, options={"stripe_account": account_id})
+    return pmd.enabled
+
+
 @_wrap
 def balance(account_id: str) -> tuple[int, int]:
     """(available, on its way) in cents (USD)."""
