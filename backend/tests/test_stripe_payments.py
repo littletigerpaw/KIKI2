@@ -258,3 +258,22 @@ def test_gift_card_pays_part_and_the_card_the_rest(client: TestClient, fake: Fak
     start = client.post("/shop/checkout/pay", params=shop.HOST, json={**body, "gift_code": code2}).json()
     assert start["required"] is False and start["amount_cents"] == 0
     assert client.post("/shop/checkout", params=shop.HOST, json={**body, "gift_code": code2}).status_code == 201
+
+
+def test_paying_an_invoice_by_card(client: TestClient, fake: FakeStripe, store: str) -> None:
+    import re
+
+    client.put(f"/businesses/{store}/modules", json={"enabled": ["products", "invoices"]}, headers=shop.OWNER)
+    client.post(f"/businesses/{store}/payments/setup", headers=shop.OWNER)
+    inv = client.post(f"/businesses/{store}/documents", json={"kind": "invoice", "customer_name": "Dana", "customer_email": "dana@mail.com",
+                                                              "lines": [{"description": "Styling session", "quantity": 1, "unit_cents": 12000}]}, headers=shop.OWNER).json()
+    link = client.post(f"/businesses/{store}/documents/{inv['id']}/send", headers=shop.OWNER).json()["link"]
+    doc_id, key = re.search(r"/doc/([\w-]+)\?key=([\w-]+)", link).groups()
+    keyed = {**shop.HOST, "key": key}
+    assert client.post(f"/shop/documents/{doc_id}/pay", params=keyed, json={}).status_code == 402  # a card store needs the card payment
+    start = client.post(f"/shop/documents/{doc_id}/pay/start", params=keyed).json()
+    assert (start["required"], start["amount_cents"]) == (True, 12000) and fake.intents[start["payment_intent_id"]]["fee"] == 240
+    fake.pay(start["payment_intent_id"])
+    paid = client.post(f"/shop/documents/{doc_id}/pay", params=keyed, json={"payment_intent_id": start["payment_intent_id"]}).json()
+    assert paid["status"] == "paid" and fake.intents[start["payment_intent_id"]]["status"] == "succeeded"
+    assert client.post(f"/shop/documents/{doc_id}/pay", params=keyed, json={"payment_intent_id": start["payment_intent_id"]}).status_code == 409

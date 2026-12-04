@@ -9,7 +9,7 @@ import type { PublicBusiness } from "@/lib/types";
 export function StoreFrame({ business, base, children }: { business: PublicBusiness; base: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-white" style={{ "--store": business.primary_color } as CSSProperties}>
-      <header className="border-b border-slate-100">
+      <header className="border-b border-slate-100 print:hidden">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
           <Link href={base || "/"} className="font-semibold text-slate-900">
             {business.name}
@@ -78,7 +78,7 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
         </div>
       </header>
       <div className="flex-1">{children}</div>
-      <footer className="border-t border-slate-100">
+      <footer className="border-t border-slate-100 print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 text-xs text-slate-400">
           <span>
             © {business.name} · Made with <span className="font-semibold text-indigo-500">KIKI</span>

@@ -566,3 +566,31 @@ def new_review_alert(store: str, dashboard: str, reviews: list[tuple[str, int, s
         html=_layout(store, "New review", rows + ('<p style="margin:8px 0 0;color:#64748b;font-size:13px">A quick, kind reply shows future customers you care.</p>' if lowest <= 3 else ""), dashboard, "Reply in the dashboard"),
         text=f"New review from {who}: " + "; ".join(f"{w} {s}/5" for w, s, _ in reviews), kind="new_review", business=store,
     )
+
+
+# ---------- Quotes & invoices ----------
+
+def document_email(store: str, kind: str, label: str, title: str, total_cents: int, due_cents: int, link: str, to: str, name: str,
+                   due_date: str | None = None, reminder: bool = False) -> Email:
+    """A quote or invoice sent to the customer (or a friendly reminder for an unpaid invoice)."""
+    first = name.split()[0] if name.split() else "there"
+    what = title or ("your quote" if kind == "quote" else "your invoice")
+    if kind == "quote":
+        body = f'<p style="margin:0 0 12px;color:#475569">Hi {escape(first)}, here\'s your quote from {escape(store)} for <strong>{escape(what)}</strong>: <strong>{_money(total_cents)}</strong>.</p>' \
+               '<p style="margin:0;color:#64748b;font-size:13px">You can review it, accept it online and ask any questions.</p>'
+        heading, button, subject = f"Quote {label}", "View and accept", f"Your quote {label} from {store}"
+    else:
+        lead = "Just a friendly reminder: " if reminder else ""
+        body = f'<p style="margin:0 0 12px;color:#475569">Hi {escape(first)}, {lead}your invoice from {escape(store)} for <strong>{escape(what)}</strong> ' \
+               f'has <strong>{_money(due_cents)}</strong> due{f" by {escape(due_date)}" if due_date else ""}.</p>' \
+               '<p style="margin:0;color:#64748b;font-size:13px">You can pay securely online by card, Apple Pay or Google Pay.</p>'
+        heading, button = f"Invoice {label}", "View and pay"
+        subject = f"{'Reminder: ' if reminder else ''}Invoice {label} from {store}, {_money(due_cents)} due"
+    return Email(to=[to], subject=subject, html=_layout(store, heading, body, link, button), text=f"{subject}. {link}", kind=f"{kind}_sent", business=store)
+
+
+def document_team_alert(store: str, dashboard: str, label: str, event: str, detail: str, to: list[str]) -> Email:
+    """Tells the team a quote was accepted/declined or a payment came in."""
+    body = f'<p style="margin:0;color:#475569">{escape(detail)}</p>'
+    return Email(to=to, subject=f"{label} {event} – {store}", html=_layout(store, f"{label} {event}", body, dashboard, "Open in the dashboard"),
+                 text=f"{label} {event}: {detail}", kind="document_alert", business=store)

@@ -880,3 +880,58 @@ class Review(Base):
     reply: Mapped[str | None] = mapped_column(String(2000))
     replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
+
+
+class Document(Base):
+    """A quote or an invoice for a job (cleaning, a shoot, catering, a repair...)."""
+
+    __tablename__ = "documents"
+    __table_args__ = (UniqueConstraint("business_id", "kind", "number"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    kind: Mapped[str] = mapped_column(String(7), nullable=False)  # quote | invoice
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    access_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(9), nullable=False, default="draft")
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    customer_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    customer_email: Mapped[str] = mapped_column(String(320), nullable=False)
+    customer_phone: Mapped[str | None] = mapped_column(String(40))
+    customer_address: Mapped[str | None] = mapped_column(String(300))
+    title: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    discount_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tax_percent: Mapped[Decimal] = mapped_column(Numeric(5, 3), nullable=False, default=0)
+    subtotal_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    tax_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    paid_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    deposit_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    notes: Mapped[str] = mapped_column(String(4000), nullable=False, default="")
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    from_quote_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+    signed_name: Mapped[str | None] = mapped_column(String(120))
+    decline_reason: Mapped[str | None] = mapped_column(String(500))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class DocumentPayment(Base):
+    """Money received against a quote (its deposit) or an invoice."""
+
+    __tablename__ = "document_payments"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
+    amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    ref: Mapped[str | None] = mapped_column(String(120))
+    by_email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()

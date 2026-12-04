@@ -108,6 +108,7 @@ export interface PublicBusiness {
   has_memberships: boolean;
   has_gift_cards: boolean;
   has_reviews: boolean;
+  has_invoices: boolean;
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
@@ -753,4 +754,44 @@ export interface PublicMemberPlan {
 export interface MemberPage extends Omit<ClubMember, "plan_id"> {
   perks: string[];
   access_key: string;
+}
+
+// ---------- Quotes & invoices ----------
+
+export interface DocLine { description: string; quantity: number; unit_cents: number }
+
+export interface Doc {
+  id: string;
+  kind: "quote" | "invoice";
+  number: number;
+  label: string;
+  status: "draft" | "sent" | "accepted" | "declined" | "invoiced" | "paid" | "void" | "overdue" | "expired";
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string | null;
+  customer_address: string | null;
+  title: string;
+  lines: DocLine[];
+  discount_cents: number;
+  tax_percent: string;
+  subtotal_cents: number;
+  tax_cents: number;
+  total_cents: number;
+  paid_cents: number;
+  deposit_percent: number;
+  deposit_cents: number;
+  due_now_cents: number;
+  notes: string;
+  valid_until: string | null;
+  due_date: string | null;
+  from_quote_id: string | null;
+  signed_name: string | null;
+  decline_reason: string | null;
+  sent_at: string | null;
+  viewed_at: string | null;
+  accepted_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+  payments: { amount_cents: number; method: string; ref: string | null; by_email: string | null; created_at: string }[];
+  link: string;
 }
