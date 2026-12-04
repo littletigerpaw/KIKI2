@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { Gallery } from "@/components/shop/gallery";
 import { StoreShell } from "@/components/store-shell";
 import { TicketPicker } from "@/components/tours/ticket-picker";
@@ -78,6 +79,7 @@ async function Content({ params }: Props) {
                     </a>
                   </section>
                 )}
+                {business.has_reviews && <ReviewsSection host={host} kind="event" id={e.id} storeName={business.name} />}
               </div>
               <aside className="lg:sticky lg:top-6 lg:h-fit">
                 <TicketPicker event={e} host={host} base={base} timeZone={business.timezone} giftCards={business.has_gift_cards} />

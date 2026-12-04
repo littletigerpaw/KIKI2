@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     vercel_project: str = ""  # the KIKI web app's project id or name
     dashboard_url: str = "http://localhost:3000"
 
+    # Scheduled jobs (e.g. sending review requests) must send this in the X-Cron-Secret header.
+    cron_secret: str = ""
+
     # Largest site design the API accepts, in bytes.
     max_design_bytes: int = 2_000_000
 

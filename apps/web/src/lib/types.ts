@@ -107,6 +107,7 @@ export interface PublicBusiness {
   has_events: boolean;
   has_memberships: boolean;
   has_gift_cards: boolean;
+  has_reviews: boolean;
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;

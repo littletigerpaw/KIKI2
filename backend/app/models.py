@@ -63,6 +63,7 @@ class Business(Base):
     had_trial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     design_choice: Mapped[str] = mapped_column(String(10), nullable=False, default="studio")  # studio | quick | custom
     design_status: Mapped[str] = mapped_column(String(12), nullable=False, default="none")  # none | paid | in_progress | delivered
+    google_review_url: Mapped[str | None] = mapped_column(String(500))  # happy reviewers are invited to post there too
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20))
     google_tag_id: Mapped[str | None] = mapped_column(String(20))
@@ -838,4 +839,44 @@ class GiftCardEntry(Base):
     ref: Mapped[str | None] = mapped_column(String(80))
     balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
     by_email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+
+
+class ReviewRequest(Base):
+    """The emailed link to review a finished purchase (one per purchase)."""
+
+    __tablename__ = "review_requests"
+    __table_args__ = (UniqueConstraint("business_id", "source_kind", "source_id"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    source_kind: Mapped[str] = mapped_column(String(8), nullable=False)  # order | food | tickets | booking
+    source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    subjects: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class Review(Base):
+    """A customer's review of something they bought (only real customers can leave one)."""
+
+    __tablename__ = "reviews"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    request_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("review_requests.id", ondelete="SET NULL"))
+    subject_kind: Mapped[str] = mapped_column(String(8), nullable=False)  # product | tour | event | service | business
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    subject_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    body: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
+    display_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    status: Mapped[str] = mapped_column(String(9), nullable=False, default="published")  # published | hidden
+    hidden_reason: Mapped[str | None] = mapped_column(String(20))
+    reply: Mapped[str | None] = mapped_column(String(2000))
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()

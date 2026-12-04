@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { BuyBox } from "@/components/shop/add-to-cart";
 import { Gallery } from "@/components/shop/gallery";
 import { StoreShell } from "@/components/store-shell";
@@ -18,7 +19,7 @@ async function Content({ params, searchParams }: Props) {
   const { variant } = await searchParams;
   return (
     <StoreShell hostParam={hostParam}>
-      {async ({ host, base }) => {
+      {async ({ business, host, base }) => {
         const product = await loadProduct(host, productId);
         if (!product) {
           return (
@@ -44,6 +45,7 @@ async function Content({ params, searchParams }: Props) {
               {product.description && (
                 <p className="mt-8 leading-relaxed whitespace-pre-line text-slate-600">{product.description}</p>
               )}
+              {business.has_reviews && <div className="mt-10"><ReviewsSection host={host} kind="product" id={product.id} storeName={business.name} /></div>}
             </div>
           </div>
         );

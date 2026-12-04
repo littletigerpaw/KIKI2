@@ -533,3 +533,36 @@ def gift_card_receipt(store: str, url: str, amount_cents: int, to: str, recipien
         html=_layout(store, "Gift card sent", body, f"{url}/gift-cards", "Visit the store"),
         text=f"Your {_money(amount_cents)} gift card was emailed to {recipient}.", kind="gift_card_receipt", business=store,
     )
+
+
+
+# ---------- Reviews ----------
+
+def review_request(store: str, url: str, to: str, name: str, link: str, subjects: list[str]) -> Email:
+    """Asks a customer to review what they bought (one email per finished purchase)."""
+    first = name.split()[0] if name.split() else "there"
+    what = subjects[0] if len(subjects) == 1 else f"your {len(subjects)} items"
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Hi {escape(first)}, thanks for choosing {escape(store)}! How was {escape(what)}?</p>'
+        '<p style="margin:0;font-size:28px;letter-spacing:4px;color:#f59e0b">★★★★★</p>'
+        '<p style="margin:8px 0 0;color:#64748b;font-size:13px">It takes 30 seconds and really helps a small business.</p>'
+    )
+    return Email(
+        to=[to], subject=f"How was it? Rate {what} – {store}", html=_layout(store, "How did we do?", body, link, "Leave a review"),
+        text=f"How was {what}? Leave a review: {link}", kind="review_request", business=store,
+    )
+
+
+def new_review_alert(store: str, dashboard: str, reviews: list[tuple[str, int, str]], who: str, to: list[str]) -> Email:
+    """Tells the team a review came in: [(what, stars, text)]. Low ratings say so in the subject."""
+    lowest = min(r[1] for r in reviews)
+    rows = "".join(
+        f'<p style="margin:0 0 10px"><strong>{escape(what)}</strong> <span style="color:#f59e0b">{"★" * stars}{"☆" * (5 - stars)}</span>'
+        + (f'<br><span style="color:#475569">“{escape(text)}”</span>' if text else "") + "</p>"
+        for what, stars, text in reviews
+    )
+    return Email(
+        to=to, subject=f"{'⚠️ ' if lowest <= 2 else ''}New {lowest}-star review from {who} – {store}" if len(reviews) == 1 else f"New reviews from {who} – {store}",
+        html=_layout(store, "New review", rows + ('<p style="margin:8px 0 0;color:#64748b;font-size:13px">A quick, kind reply shows future customers you care.</p>' if lowest <= 3 else ""), dashboard, "Reply in the dashboard"),
+        text=f"New review from {who}: " + "; ".join(f"{w} {s}/5" for w, s, _ in reviews), kind="new_review", business=store,
+    )

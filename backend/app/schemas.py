@@ -132,6 +132,7 @@ class PublicBusiness(BaseModel):
     has_events: bool = False  # Events & tickets is switched on
     has_memberships: bool = False  # Memberships is switched on
     has_gift_cards: bool = False  # Gift cards is switched on
+    has_reviews: bool = False  # Reviews is switched on
     credentials: list[str] = []  # e.g. "IATA 12345678", "Seller of Travel (CA) #2123456-50"
     timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
