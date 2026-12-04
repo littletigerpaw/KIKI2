@@ -68,6 +68,7 @@ class BookingIn(BaseModel):
     email: EmailStr
     phone: str | None = Field(default=None, max_length=40, pattern=r"^[0-9+()\-. ]{5,40}$")
     notes: str | None = Field(default=None, max_length=1000)
+    sms_ok: bool = False  # agreed to text reminders
 
 
 def _store(session: Session, host: str, module: str | None = "bookings") -> Business:
@@ -196,6 +197,9 @@ def create_booking(
         staff_id=data.staff_id, party_size=data.party_size, name=data.name, email=str(data.email),
         phone=data.phone, notes=data.notes, customer_id=customer.id if customer else None,
     )
+    if data.sms_ok and data.phone:
+        booking.sms_ok = True
+        session.commit()
     link = waivers.offer(session, business, background, source_kind="booking", source_id=booking.id, subject_kind="service", subject_id=booking.service_id,
                          label=f"{booking.service_name}, {booking.starts_at.astimezone(ZoneInfo(business.timezone)).strftime('%a %b %-d, %-I:%M %p')}",
                          starts_at=booking.starts_at, needed=booking.party_size, name=booking.name, email=booking.email)

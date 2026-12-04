@@ -1,5 +1,6 @@
 "use client";
 
+import { SmsOptIn } from "@/components/reminders/sms-opt-in";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
@@ -53,6 +54,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [smsOk, setSmsOk] = useState(false);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -105,6 +107,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
       name,
       email,
       phone: phone.trim() || null,
+      sms_ok: smsOk,
       notes: notes.trim() || null,
       payment_intent_id: paymentIntentId,
       gift_code: gift?.code ?? null,
@@ -224,6 +227,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
           <input required maxLength={120} autoComplete="name" placeholder="Lead traveler's name" aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
           <input required type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
           <input type="tel" pattern="[0-9+()\-. ]{5,40}" autoComplete="tel" placeholder="Phone (for day-of updates)" aria-label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
+          <SmsOptIn phone={phone} checked={smsOk} onChange={setSmsOk} />
           <input maxLength={1000} placeholder="Allergies, accessibility, questions (optional)" aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </div>
       )}

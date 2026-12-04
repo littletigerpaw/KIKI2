@@ -64,6 +64,7 @@ class Business(Base):
     design_choice: Mapped[str] = mapped_column(String(10), nullable=False, default="studio")  # studio | quick | custom
     design_status: Mapped[str] = mapped_column(String(12), nullable=False, default="none")  # none | paid | in_progress | delivered
     google_review_url: Mapped[str | None] = mapped_column(String(500))  # happy reviewers are invited to post there too
+    reminder_settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=lambda: {"email_hours": [24], "sms_hours": [2]})
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20))
     google_tag_id: Mapped[str | None] = mapped_column(String(20))
@@ -398,6 +399,7 @@ class Booking(Base):
     blocked_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
+    sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     created_at: Mapped[datetime] = _created()
 
 
@@ -685,6 +687,7 @@ class TicketOrder(Base):
     payment_intent_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     payment_status: Mapped[str] = mapped_column(String(12), nullable=False, default="test")
     platform_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     created_at: Mapped[datetime] = _created()
 
 
@@ -1062,4 +1065,22 @@ class Rental(Base):
     damage_note: Mapped[str | None] = mapped_column(String(500))
     picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     created_at: Mapped[datetime] = _created()
+
+
+class ReminderLog(Base):
+    """A reminder that was sent (so each is sent once)."""
+
+    __tablename__ = "reminder_log"
+    __table_args__ = (UniqueConstraint("business_id", "source_kind", "source_id", "channel", "lead_hours"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    source_kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    channel: Mapped[str] = mapped_column(String(5), nullable=False)
+    lead_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    sent_to: Mapped[str] = mapped_column(String(320), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    sent_at: Mapped[datetime] = _created()

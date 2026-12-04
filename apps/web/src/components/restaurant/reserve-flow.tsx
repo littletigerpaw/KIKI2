@@ -1,5 +1,6 @@
 "use client";
 
+import { SmsOptIn } from "@/components/reminders/sms-opt-in";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import type { StoreContext } from "@/components/store-shell";
@@ -27,6 +28,7 @@ export function ReserveFlow({ business, host, base }: StoreContext) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [smsOk, setSmsOk] = useState(false);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -78,7 +80,7 @@ export function ReserveFlow({ business, host, base }: StoreContext) {
         await shopApi<Booking>(host, "/bookings", {
           method: "POST",
           customer,
-          body: JSON.stringify({ service_id: info.service_id, start: time, party_size: party, name, email, phone: phone.trim() || null, notes: notes.trim() || null }),
+          body: JSON.stringify({ service_id: info.service_id, start: time, party_size: party, name, email, phone: phone.trim() || null, notes: notes.trim() || null, sms_ok: smsOk }),
         }),
       );
     } catch (err) {
@@ -172,6 +174,7 @@ export function ReserveFlow({ business, host, base }: StoreContext) {
             <label className="block text-sm font-medium text-slate-700">Name<input required maxLength={120} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
             <label className="block text-sm font-medium text-slate-700">Email<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
             <label className="block text-sm font-medium text-slate-700">Phone (optional)<input type="tel" pattern="[0-9+()\-. ]{5,40}" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
+            <SmsOptIn phone={phone} checked={smsOk} onChange={setSmsOk} />
             <label className="block text-sm font-medium text-slate-700">Occasion or requests (optional)<input maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Birthday, high chair, window seat…" className={`mt-1 ${inputClass}`} /></label>
             <ErrorNote>{error}</ErrorNote>
             <button type="submit" disabled={busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">{busy ? "Reserving…" : "Reserve"}</button>

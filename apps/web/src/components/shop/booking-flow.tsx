@@ -1,5 +1,6 @@
 "use client";
 
+import { SmsOptIn } from "@/components/reminders/sms-opt-in";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/bookings/team-profiles";
@@ -38,6 +39,7 @@ export function BookingFlow({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [smsOk, setSmsOk] = useState(false);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -101,6 +103,7 @@ export function BookingFlow({
             name,
             email,
             phone: phone.trim() || null,
+            sms_ok: smsOk,
             notes: notes.trim() || null,
           }),
         }),
@@ -306,6 +309,7 @@ export function BookingFlow({
             <label className="block text-sm font-medium text-slate-700">
               Phone (optional)
               <input type="tel" autoComplete="tel" pattern="[0-9+()\-. ]{5,40}" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${inputClass}`} />
+              <span className="mt-1 block"><SmsOptIn phone={phone} checked={smsOk} onChange={setSmsOk} /></span>
             </label>
             <label className="block text-sm font-medium text-slate-700">
               Anything we should know? (optional)

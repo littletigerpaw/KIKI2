@@ -135,7 +135,7 @@ def _layout(store: str, heading: str, body_html: str, link: str, link_label: str
 <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:28px">
 <h1 style="font-size:22px;margin:0 0 12px">{escape(heading)}</h1>
 {body_html}
-<p style="margin:24px 0 0"><a href="{escape(link)}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">{escape(link_label)}</a></p>
+{f'<p style="margin:24px 0 0"><a href="{escape(link)}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">{escape(link_label)}</a></p>' if link else ""}
 </div>
 <p style="color:#94a3b8;font-size:12px;margin-top:20px">Sent by {escape(store)} · Powered by KIKI</p>
 </div></body></html>"""
@@ -621,3 +621,18 @@ def rental_confirmed(store: str, to: str, name: str, item: str, when: str, link:
     )
     return Email(to=[to], subject=f"Rental confirmed: {item} – {store}", html=_layout(store, "You're all set!", body, link, "See your rental"),
                  text=f"Rental confirmed: {item}, {when}. {link}", kind="rental_confirmed", business=store)
+
+
+# ---------- Reminders ----------
+
+def reminder_email(store: str, to: str, name: str, what: str, at: str, where: str | None, link: str | None, waiver: str | None) -> Email:
+    """A friendly 'see you soon' before an appointment, reservation, tour, event or rental pickup."""
+    first = name.split()[0] if name.split() else "there"
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Hi {escape(first)}, just a reminder: <strong>{escape(what)}</strong> is <strong>{escape(at)}</strong>.</p>'
+        + (f'<p style="margin:0 0 12px;color:#475569">Where: {escape(where)}</p>' if where else "")
+        + (f'<p style="margin:0 0 12px;padding:10px 12px;background:#fffbeb;border-radius:8px;color:#92400e">Please sign your waiver before you arrive: <a href="{escape(waiver)}">sign now</a>.</p>' if waiver else "")
+        + '<p style="margin:0;color:#64748b;font-size:13px">See you soon! If your plans changed, please let us know.</p>'
+    )
+    return Email(to=[to], subject=f"Reminder: {what}, {at} – {store}", html=_layout(store, "See you soon!", body, waiver or link or "", "Sign your waiver" if waiver else "See details"),
+                 text=f"Reminder: {what}, {at}." + (f" Where: {where}." if where else ""), kind="reminder", business=store)

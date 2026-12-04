@@ -88,6 +88,7 @@ class RentalIn(BaseModel):
     notes: str | None = Field(default=None, max_length=1000)
     gift_code: str | None = Field(default=None, max_length=30)
     payment_intent_id: str | None = Field(default=None, max_length=64)
+    sms_ok: bool = False  # agreed to text reminders
 
 
 class StatusIn(BaseModel):
@@ -369,6 +370,7 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
             total_cents=total, deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
             payment_ref=card.intent_id if card else (payments.charge(business_id=business.id, amount_cents=due, email=str(data.email)) if due else None),
             card_customer=card.customer if card else None, card_method=card.payment_method if card else None,
+            sms_ok=data.sms_ok and bool(data.phone),
         )
         session.add(r)
         session.flush()

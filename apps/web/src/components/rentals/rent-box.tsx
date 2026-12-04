@@ -1,5 +1,6 @@
 "use client";
 
+import { SmsOptIn } from "@/components/reminders/sms-opt-in";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
@@ -27,6 +28,7 @@ export function RentBox({ item, host, base, timeZone, giftCards }: { item: Renta
   const [slots, setSlots] = useState<{ start: string; left: number }[]>();
   const [v, setV] = useState({ name: "", email: "", phone: "", notes: "" });
   const [gift, setGift] = useState<AppliedGift>();
+  const [smsOk, setSmsOk] = useState(false);
   const [payment, setPayment] = useState<PaymentStart>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export function RentBox({ item, host, base, timeZone, giftCards }: { item: Renta
   function details(paymentIntentId: string | null = null) {
     return JSON.stringify({
       item_id: item.id, start_date: hourly ? null : day, start: hourly ? start : null, length, quantity,
-      name: v.name, email: v.email, phone: v.phone || null, notes: v.notes || null, gift_code: gift?.code ?? null, payment_intent_id: paymentIntentId,
+      name: v.name, email: v.email, phone: v.phone || null, notes: v.notes || null, gift_code: gift?.code ?? null, payment_intent_id: paymentIntentId, sms_ok: smsOk,
     });
   }
 
@@ -165,6 +167,7 @@ export function RentBox({ item, host, base, timeZone, giftCards }: { item: Renta
           <input required maxLength={120} autoComplete="name" placeholder="Your name" aria-label="Name" value={v.name} onChange={set("name")} className={inputClass} />
           <input required type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={v.email} onChange={set("email")} className={inputClass} />
           <input type="tel" pattern="[0-9+()\-. ]{5,40}" autoComplete="tel" placeholder="Phone (for pickup)" aria-label="Phone" value={v.phone} onChange={set("phone")} className={inputClass} />
+          <SmsOptIn phone={v.phone} checked={smsOk} onChange={setSmsOk} />
           {giftCards && total > 0 && <GiftCodeField host={host} total={total} gift={gift} onChange={setGift} />}
         </div>
       )}

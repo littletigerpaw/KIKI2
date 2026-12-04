@@ -63,6 +63,7 @@ class TicketCheckout(BaseModel):
     tour_id: uuid.UUID | None = Field(default=None, description="For live tours: the departure is checked with the operator")
     payment_intent_id: str | None = Field(default=None, max_length=64, description="The card payment, once authorized")
     gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
+    sms_ok: bool = False  # agreed to text reminders
     lines: list[Line] = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
@@ -175,7 +176,7 @@ def buy(
         parent_name=parent.name, session_id=sess.id, starts_at=sess.starts_at, customer_id=customer_id, name=data.name.strip(),
         email=str(data.email).lower(), phone=data.phone, notes=data.notes, lines=lines, quantity=quantity, total_cents=total,
         status="requested" if requested else "confirmed", payment_ref=payment_ref, confirm_by=confirm_by,
-        gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
+        gift_card_id=gift_card.id if gift_card else None, gift_cents=gift, sms_ok=data.sms_ok and bool(data.phone),
     )
     session.add(order)
     session.flush()

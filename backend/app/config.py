@@ -66,6 +66,12 @@ class Settings(BaseSettings):
     vercel_project: str = ""  # the KIKI web app's project id or name
     dashboard_url: str = "http://localhost:3000"
 
+    # Text messages. "outbox" = saved next to the email outbox (local); "twilio" = really sent.
+    sms_mode: Literal["outbox", "twilio"] = "outbox"
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_messaging_service_sid: str = ""  # a Messaging Service (handles STOP replies and US A2P registration)
+
     # Scheduled jobs (e.g. sending review requests) must send this in the X-Cron-Secret header.
     cron_secret: str = ""
 
