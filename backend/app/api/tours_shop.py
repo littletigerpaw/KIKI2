@@ -57,7 +57,7 @@ class PublicTour(BaseModel):
 
 
 class TourDetail(PublicTour):
-    departures: list[SessionOut]
+    departures: list[SessionOut]  # including sold-out ones (left = 0), for the calendar
     live_status: str | None = None  # ok | down, for live tours
 
 
@@ -116,15 +116,16 @@ def tour(tour_id: uuid.UUID, session: SessionDep, host: HostQuery) -> TourDetail
                            note=None, sold=0, left=s.seats_left, left_by_type={t.name: s.seats_left for t in types})
                 for s in view.slots
             ]
-            tour_out = _public(found, departures[0].starts_at if departures else None).model_dump()
+            open_ones = [d for d in departures if d.left > 0]
+            tour_out = _public(found, open_ones[0].starts_at if open_ones else None).model_dump()
             return TourDetail(**{**tour_out, "booking_mode": "instant"}, departures=departures, live_status="ok")
         # The operator's system is down: no dates (customers try again shortly), unless the
         # agency chose to take requests on departures we already know about.
         known = sessions_out(session, live.known_sessions(session, found), types) if found.fallback_to_request else []
         tour_out = _public(found, known[0].starts_at if known else None).model_dump()
-        return TourDetail(**{**tour_out, "booking_mode": "request"}, departures=[d for d in known if d.left > 0], live_status="down")
+        return TourDetail(**{**tour_out, "booking_mode": "request"}, departures=known, live_status="down")
     upcoming = _upcoming(session, [found.id])
-    departures = [d for d in sessions_out(session, upcoming, types) if d.left > 0]
+    departures = sessions_out(session, upcoming, types)  # sold-out ones too: the calendar shows them greyed out
     return TourDetail(**_public(found, upcoming[0].starts_at if upcoming else None).model_dump(), departures=departures)
 
 

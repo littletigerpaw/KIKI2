@@ -43,8 +43,8 @@ class TestOperator(Supplier):
             for t in TIMES:
                 start = datetime.combine(day, t, tzinfo=zone)
                 ref = start.strftime("%Y%m%d%H%M")
-                if start > datetime.now(zone) and (left := seats_left(product, ref)) > 0:
-                    slots.append(LiveSlot(ref=ref, starts_at=start, ends_at=start + timedelta(hours=3), seats_left=left))
+                if start > datetime.now(zone):  # sold-out departures too, like real systems report them
+                    slots.append(LiveSlot(ref=ref, starts_at=start, ends_at=start + timedelta(hours=3), seats_left=seats_left(product, ref)))
             day += timedelta(days=1)
         return slots
 

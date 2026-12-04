@@ -1,7 +1,7 @@
 """Live partner tours: times and seats come from the operator's booking system, and bookings
 are made in it at checkout, so seats are never guessed or held.
 
-- Viewing a tour asks the operator for its departures (cached for at most a minute).
+- Viewing a tour asks the operator for its departures (cached for at most 30 seconds).
 - Booking re-checks that departure with the operator, then books it there. If the seats just
   went, the customer is told and nothing is kept. If the operator's system is down, the
   customer is asked to try again shortly (never left waiting), unless the agency chose to take
@@ -23,7 +23,7 @@ from app.models import Business, TicketOrder, TicketSession, Tour
 from app.suppliers import PLATFORMS, Contact, LiveSlot, Passenger, SoldOut, SupplierDown, adapter
 from app.ticketing import Parent, TicketCheckout, TicketType, buy
 
-CACHE_SECONDS = 60
+CACHE_SECONDS = 30  # the booking calendar refreshes about this often
 WINDOW_DAYS = 60
 NAMESPACE = uuid.UUID("7d5e2a40-1f2b-4f7e-9a51-6c3b8d0e2f11")
 _cache: dict[uuid.UUID, tuple[float, list[LiveSlot]]] = {}
@@ -96,7 +96,7 @@ def buy_live(session: Session, business: Business, tour: Tour, data: TicketCheck
         return buy(session, business.id, parent, data, customer_id)
 
     slot = next((s for s in view.slots if departure_id(tour.id, s.ref) == data.session_id), None)
-    if slot is None:
+    if slot is None or slot.seats_left == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another.")
     wanted = sum(line.quantity for line in data.lines)
     if wanted > slot.seats_left:

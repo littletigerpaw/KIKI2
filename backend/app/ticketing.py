@@ -130,6 +130,8 @@ def buy(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {parent.max_per_order} tickets per booking")
 
     total_left, per_type = seats_left(sess, parent.ticket_types, sold(session, [sess.id])[sess.id])
+    if total_left == 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another.")
     if quantity > total_left:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Only {total_left} {'spot' if total_left == 1 else 'spots'} left on this date")
     for line in data.lines:

@@ -131,7 +131,7 @@ def test_operator_down_can_take_requests_if_the_agency_wants(client: TestClient,
 
 def test_operator_fails_while_booking(client: TestClient, agency: dict) -> None:
     client.put(f"{agency['url']}/tours/{agency['tour']['id']}", json={**LIVE, "supplier_ref": "snorkel-flaky"}, headers=OWNER)
-    departure = detail(client, agency)["departures"][0]
+    departure = roomy(client, agency)
     res = book(client, agency, departure, 1)
     assert res.status_code == 503 and "haven't been charged" in res.json()["detail"]
     assert client.get(f"{agency['url']}/booking-requests", headers=AGENT).json() == []
@@ -149,3 +149,11 @@ def test_cancelling_releases_the_seat_at_the_operator(client: TestClient, agency
     res = client.post(f"/shop/tickets/{placed['order']['id']}/cancel", params={**HOST, "key": placed["access_key"]})
     assert res.json()["order"]["status"] == "cancelled"
     assert sum(test_operator.TAKEN.values()) == 0
+
+
+def test_sold_out_times_stay_on_the_calendar(client: TestClient, agency: dict) -> None:
+    departure = roomy(client, agency)
+    test_operator.TAKEN[("snorkel-123", slot_ref(agency, departure))] = 99
+    live._cache.clear()
+    shown = next(d for d in detail(client, agency)["departures"] if d["id"] == departure["id"])
+    assert shown["left"] == 0  # greyed out, not hidden

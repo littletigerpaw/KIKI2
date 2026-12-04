@@ -82,7 +82,7 @@ def test_buying_tickets_never_oversells(client: TestClient, trips: dict) -> None
     assert buy(client, trips, 5).status_code == 201  # 3 + 5 = 8, full
     assert buy(client, trips, 1).status_code == 409
     detail = client.get(f"/shop/tours/{trips['tour']['id']}", params=HOST).json()
-    assert detail["departures"] == [] and detail["from_price_cents"] == 2500  # sold-out dates disappear
+    assert [d["left"] for d in detail["departures"]] == [0] and detail["from_price_cents"] == 2500  # shown as sold out
 
 
 def test_ticket_page_cancelling_and_cutoff(client: TestClient, trips: dict) -> None:
