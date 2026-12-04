@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { ProductImage } from "@/components/shop/price";
 import { Summary } from "@/components/shop/summary";
@@ -28,6 +29,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
   const [paying, setPaying] = useState(false);
   const [order, setOrder] = useState<Order>();
   const [payment, setPayment] = useState<PaymentStart>();
+  const [gift, setGift] = useState<AppliedGift>();
 
   // Tell the ad platforms a checkout started (once the cart is priced).
   const started = quote?.total_cents;
@@ -81,6 +83,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
       shipping_address: { ...address, line2: address.line2 || null, region: address.region || null },
       attribution: getAttribution(host),
       payment_intent_id: paymentIntentId,
+      gift_code: gift?.code ?? null,
     });
   }
 
@@ -197,6 +200,8 @@ export function CheckoutView({ business, host, base }: StoreContext) {
               </p>
             )}
             <Summary quote={quote} />
+            {business.has_gift_cards && <GiftCodeField host={host} total={quote.total_cents} gift={gift} onChange={setGift} disabled={!!payment} />}
+            {gift && <p className="flex justify-between font-semibold text-slate-900"><span>To pay</span><span>{money(quote.total_cents - Math.min(gift.balance_cents, quote.total_cents))}</span></p>}
             <ErrorNote>{error}</ErrorNote>
             {payment ? (
               <CardStep start={payment} label="Pay" onAuthorized={(id) => place(details(id))} onBack={() => setPayment(undefined)} resume={details()} />
@@ -206,7 +211,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
                 disabled={paying || quote.lines.length === 0}
                 className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50"
               >
-                {paying ? "One moment…" : `Continue to payment · ${money(quote.total_cents)}`}
+                {paying ? "One moment…" : quote.total_cents - (gift ? Math.min(gift.balance_cents, quote.total_cents) : 0) === 0 && gift ? "Place order" : `Continue to payment · ${money(quote.total_cents - (gift ? Math.min(gift.balance_cents, quote.total_cents) : 0))}`}
               </button>
             )}
           </>

@@ -45,6 +45,7 @@ class OrderOut(BaseModel):
     total_cents: int
     status: str  # requested | confirmed | declined | cancelled
     payment_status: str = "test"  # test | authorized | captured | canceled | refunded
+    gift_cents: int = 0  # paid with a gift card
     confirm_by: datetime | None = None
     supplier_confirmation: str | None = None
     decline_reason: str | None = None
@@ -80,6 +81,7 @@ def cancel_orders(session: Session, business: Business, orders: list[TicketOrder
         except stripe_pay.PaymentError as e:
             session.commit()
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't refund booking #{o.number} ({e}). Nothing else was changed; please try again.") from None
+        ticket_payments.gift_back(session, o, "cancelled")
         o.status = "cancelled"
         background.add_task(emails.deliver, emails.tickets_cancelled(business.name, url, orders_out(session, [o])[0], reason))
     session.commit()
@@ -181,6 +183,7 @@ def expire(session: Session, business: Business, background: BackgroundTasks) ->
     overdue = overdue_requests(session, business.id)
     for order in overdue:
         ticket_payments.decided(business, order)
+        ticket_payments.gift_back(session, order, "not confirmed in time")
     if overdue:
         session.commit()
     send_decisions(session, business, overdue, background)
@@ -258,6 +261,7 @@ def decline_request(
     order.status, order.decided_at = "declined", datetime.now(UTC)
     order.decline_reason = (data.reason or "").strip() or "Not available on that date"
     ticket_payments.decided(business, order)  # releases the hold
+    ticket_payments.gift_back(session, order, "declined")
     session.commit()
     send_decisions(session, business, [order], background)
     return orders_out(session, [order])[0]

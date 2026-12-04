@@ -131,6 +131,7 @@ class PublicBusiness(BaseModel):
     has_tours: bool = False  # Tours & trips is switched on
     has_events: bool = False  # Events & tickets is switched on
     has_memberships: bool = False  # Memberships is switched on
+    has_gift_cards: bool = False  # Gift cards is switched on
     credentials: list[str] = []  # e.g. "IATA 12345678", "Seller of Travel (CA) #2123456-50"
     timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
@@ -348,6 +349,7 @@ class CheckoutIn(CartIn):
     shipping_address: Address
     attribution: Attribution | None = None
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/checkout/pay (card stores)
+    gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
 
 
 class OrderItemOut(BaseModel):
@@ -374,6 +376,7 @@ class OrderOut(BaseModel):
     discount_cents: int
     total_cents: int
     discount_code: str | None
+    gift_cents: int = 0  # paid with a gift card (the rest by card)
     created_at: datetime
     items: list[OrderItemOut]
     carrier: str | None = None

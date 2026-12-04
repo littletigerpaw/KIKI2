@@ -6,8 +6,13 @@ until the team confirms, then it's charged; declined or expired requests release
 
 from datetime import UTC, datetime, timedelta
 
-from app import billing, payments, stripe_pay
+from typing import TYPE_CHECKING
+
+from app import billing, giftcards, payments, stripe_pay
 from app.models import Business, TicketOrder
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 HOLD_LIMIT = timedelta(days=6)  # card authorizations expire after about a week
 KIND = "tickets"
@@ -17,11 +22,17 @@ def match(session_id: str, lines: list[dict]) -> str:
     return payments.match_key({"session": session_id, "lines": sorted((line["type"], int(line["quantity"])) for line in lines if int(line["quantity"]) > 0)})
 
 
+def gift_back(session: "Session", order: TicketOrder, why: str) -> None:
+    """A booking that didn't happen or was cancelled: its gift card part goes back on the card."""
+    giftcards.restore(session, order.gift_card_id, order.gift_cents, f"Booking #{order.number} {why}")
+
+
 def settle(business: Business, order: TicketOrder, card: payments.Card | None) -> None:
     """Right after booking: record the payment; charge it now unless it's a request awaiting confirmation."""
     if card is None:
         return
-    order.payment_intent_id, order.platform_fee_cents = card.intent_id, stripe_pay.platform_fee(order.total_cents, billing.fee_percent(business))
+    order.payment_intent_id = card.intent_id
+    order.platform_fee_cents = stripe_pay.platform_fee(order.total_cents - order.gift_cents, billing.fee_percent(business))
     if order.status == "requested":
         order.payment_status = "authorized"
         if order.confirm_by:

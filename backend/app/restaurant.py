@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import payments
+from app import giftcards, payments
 from app.models import Business, FoodOrder, FoodOrderItem, MenuItem, OpeningHours
 from app.scheduling import zone
 from app.schemas import Address
@@ -198,6 +198,7 @@ class FoodCheckout(BagIn):
     notes: str | None = Field(default=None, max_length=500)
     scheduled_for: datetime | None = Field(default=None, description="Empty = as soon as possible")
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/food-orders/pay
+    gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
 
     @model_validator(mode="after")
     def _address(self) -> "FoodCheckout":
@@ -234,8 +235,12 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
     if not priced.lines:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Your bag is empty")
 
-    payment_ref = card.intent_id if card else payments.charge(business_id=business.id, amount_cents=priced.total_cents, email=str(data.email))
+    gift_card, gift, gift_entry = giftcards.redeem(session, business.id, data.gift_code, priced.total_cents)
+    due = priced.total_cents - gift
+    payment_ref = card.intent_id if card else (payments.charge(business_id=business.id, amount_cents=due, email=str(data.email)) if due else None)
     number = (session.scalar(select(func.max(FoodOrder.number)).where(FoodOrder.business_id == business.id)) or FIRST_NUMBER - 1) + 1
+    if gift_entry is not None:
+        gift_entry.ref = f"Food order #{number}"
     order = FoodOrder(
         business_id=business.id,
         number=number,
@@ -254,6 +259,8 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
         tip_cents=priced.tip_cents,
         total_cents=priced.total_cents,
         payment_ref=payment_ref,
+        gift_card_id=gift_card.id if gift_card else None,
+        gift_cents=gift,
     )
     session.add(order)
     session.flush()
@@ -264,7 +271,7 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
         )
         for line in priced.lines
     )
-    payments.capture(session, card, priced.total_cents)
+    payments.capture(session, card, due)
     session.commit()
     return order
 

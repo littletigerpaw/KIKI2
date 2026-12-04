@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import type { StoreContext } from "@/components/store-shell";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
@@ -32,6 +33,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState<PaymentStart>();
+  const [gift, setGift] = useState<AppliedGift>();
 
   // Sends the order (with a card, only once it's approved) and opens its tracking page.
   async function submit(body: string) {
@@ -110,6 +112,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
       scheduled_for: when === "asap" ? null : when,
       address: kind === "delivery" ? { ...address, line2: address.line2 || null, region: address.region || null } : null,
       payment_intent_id: paymentIntentId,
+      gift_code: gift?.code ?? null,
     });
   }
 
@@ -231,12 +234,13 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
               {quote.tip_cents > 0 && <div className="flex justify-between"><dt>Tip</dt><dd>{money(quote.tip_cents)}</dd></div>}
               <div className="flex justify-between pt-1 text-base font-semibold"><dt>Total</dt><dd>{money(quote.total_cents)}</dd></div>
             </dl>
+            {business.has_gift_cards && <GiftCodeField host={host} total={quote.total_cents} gift={gift} onChange={setGift} disabled={!!payment} />}
             <ErrorNote>{error}</ErrorNote>
             {payment ? (
               <CardStep start={payment} label="Pay" onAuthorized={(id) => submit(details(id))} onBack={() => setPayment(undefined)} resume={details()} />
             ) : (
               <button type="submit" disabled={busy || quote.problems.length > 0 || !quote.lines.length} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                {busy ? "One moment…" : `Continue to payment · ${money(quote.total_cents)}`}
+                {busy ? "One moment…" : gift && gift.balance_cents >= quote.total_cents ? "Place order" : `Continue to payment · ${money(quote.total_cents - (gift ? Math.min(gift.balance_cents, quote.total_cents) : 0))}`}
               </button>
             )}
             <Link href={`${base}/menu`} className="block text-center text-sm text-slate-500 hover:text-slate-800">Add more</Link>

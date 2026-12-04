@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, payments
+from app import emails, giftcards, payments
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, Order, OrderItem, Product, ProductVariant
@@ -51,6 +51,7 @@ def set_status(
         business = session.get(Business, business_id)
         if business is not None:
             payments.refund(business, order.payment_ref)  # refunds the customer's card first
+        giftcards.restore(session, order.gift_card_id, order.gift_cents, f"Order #{order.number} cancelled")
         for item in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id)):
             if item.variant_id:
                 holder: Product | ProductVariant | None = session.get(ProductVariant, item.variant_id)

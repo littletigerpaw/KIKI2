@@ -60,6 +60,7 @@ function Header() {
     ...(on("tours") ? [{ href: `${root}/tours`, label: "Tours" }] : []),
     ...(on("events") ? [{ href: `${root}/events`, label: "Events" }] : []),
     ...(on("memberships") ? [{ href: `${root}/memberships`, label: "Memberships" }] : []),
+    ...(on("gift_cards") ? [{ href: `${root}/gift-cards`, label: "Gift cards" }] : []),
     ...(books ? [{ href: `${root}/bookings`, label: on("bookings") ? "Bookings" : "Reservations" }] : []),
     ...(on("listings") ? [{ href: `${root}/listings`, label: "Listings" }] : []),
     ...(business.role !== "staff" ? [{ href: `${root}/marketing`, label: "Marketing" }] : []),

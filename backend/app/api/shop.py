@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
-from app import emails, payments
+from app import emails, giftcards, payments
 from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host, require_module
@@ -108,7 +108,8 @@ def start_payment(data: CheckoutIn, session: SessionDep, host: HostQuery) -> pay
     if data.code and priced.code_error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, priced.code_error)
     count = sum(line.quantity for line in priced.lines)
-    return payments.start(business, priced.total_cents, str(data.email), f"{business.name} order · {count} {'item' if count == 1 else 'items'}", SHOP, shop_match(data))
+    due = priced.total_cents - giftcards.preview(session, business.id, data.gift_code, priced.total_cents)
+    return payments.start(business, due, str(data.email), f"{business.name} order · {count} {'item' if count == 1 else 'items'}", SHOP, shop_match(data))
 
 
 @router.post("/checkout", status_code=status.HTTP_201_CREATED, response_model=OrderOut)
@@ -121,7 +122,8 @@ def checkout(
     require_module(session, business, "products")
     customer = _customer(session, business.id, email)
     try:
-        card = payments.verify(business, data.payment_intent_id, quote(session, business.id, data.items, data.code).total_cents, SHOP, shop_match(data))
+        total = quote(session, business.id, data.items, data.code).total_cents
+        card = payments.verify(business, data.payment_intent_id, total - giftcards.preview(session, business.id, data.gift_code, total), SHOP, shop_match(data))
         if card and session.scalar(select(Order.id).where(Order.business_id == business.id, Order.payment_ref == card.intent_id)) is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)
         placed = place_order(session, business.id, data, customer.id if customer else None, card)

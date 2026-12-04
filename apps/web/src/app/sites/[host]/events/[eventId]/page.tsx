@@ -80,7 +80,7 @@ async function Content({ params }: Props) {
                 )}
               </div>
               <aside className="lg:sticky lg:top-6 lg:h-fit">
-                <TicketPicker event={e} host={host} base={base} timeZone={business.timezone} />
+                <TicketPicker event={e} host={host} base={base} timeZone={business.timezone} giftCards={business.has_gift_cards} />
               </aside>
             </div>
           </div>

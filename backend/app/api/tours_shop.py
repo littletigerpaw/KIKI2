@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, live, payments, stripe_pay, ticket_payments
+from app import emails, giftcards, live, payments, stripe_pay, ticket_payments
 from app.api.tickets import OrderOut, expire, orders_out
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
@@ -249,6 +249,7 @@ def prepare_payment(data: TicketCheckout, session: SessionDep, host: HostQuery) 
         if quantity > left:
             raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another." if left == 0 else f"Only {left} spots left at that time")
     lines = [line.model_dump() for line in data.lines]
+    total -= giftcards.preview(session, business.id, data.gift_code, total)
     return payments.start(
         business, total, str(data.email), f"{parent.name} · {quantity} {'ticket' if quantity == 1 else 'tickets'}",
         ticket_payments.KIND, ticket_payments.match(str(data.session_id), lines),
@@ -263,6 +264,7 @@ def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, backgro
     customer = session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email)) if email else None
     parent, live_tour, _sess = _resolve(session, business, data)
     total, _ = price_of(parent, data)
+    total -= giftcards.preview(session, business.id, data.gift_code, total)
     card = payments.verify(business, data.payment_intent_id, total, ticket_payments.KIND,
                            ticket_payments.match(str(data.session_id), [line.model_dump() for line in data.lines]))
     if card and session.scalar(select(TicketOrder.id).where(TicketOrder.payment_intent_id == card.intent_id)) is not None:
@@ -283,9 +285,13 @@ def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, backgro
             if live_tour is not None:
                 live.cancel_live(live_tour, order)
             order.status, order.decided_at, order.decline_reason = "cancelled", datetime.now(UTC), "Payment didn't go through"
+            ticket_payments.gift_back(session, order, "payment failed")
             session.commit()
             payments.release(business, card.intent_id)
             raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, f"{e} You haven't been charged.") from None
+        session.commit()
+    if order.status in ("declined", "cancelled"):  # e.g. a live operator turned it down
+        ticket_payments.gift_back(session, order, "not available")
         session.commit()
     out = orders_out(session, [order])[0]
     url = emails.store_url(session, business)
@@ -356,6 +362,7 @@ def cancel(order_id: uuid.UUID, session: SessionDep, host: HostQuery, background
         ticket_payments.cancelled(business, order)
     except stripe_pay.PaymentError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"We couldn't refund your payment just now ({e}). Please try again.") from None
+    ticket_payments.gift_back(session, order, "cancelled")
     order.status = "cancelled"
     session.commit()
     out = orders_out(session, [order])[0]

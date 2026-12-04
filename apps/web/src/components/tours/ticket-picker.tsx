@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { LiveCalendar } from "@/components/tours/live-calendar";
 import { ErrorNote, inputClass } from "@/components/ui";
@@ -22,7 +23,7 @@ export function eventAsDetail(e: PublicEvent): TourDetail {
   };
 }
 
-export function TicketPicker({ tour: start, event, host, base, timeZone }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string }) {
+export function TicketPicker({ tour: start, event, host, base, timeZone, giftCards = false }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string; giftCards?: boolean }) {
   const initial = start ?? eventAsDetail(event!);
   const load = () => (event ? shopApi<PublicEvent>(host, `/events/${initial.id}`).then(eventAsDetail) : shopApi<TourDetail>(host, `/tours/${initial.id}`));
   const router = useRouter();
@@ -56,6 +57,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone }: { tou
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState<PaymentStart>();
+  const [gift, setGift] = useState<AppliedGift>();
 
   useEffect(() => {
     if (!customer) return;
@@ -105,6 +107,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone }: { tou
       phone: phone.trim() || null,
       notes: notes.trim() || null,
       payment_intent_id: paymentIntentId,
+      gift_code: gift?.code ?? null,
     });
   }
 
@@ -224,9 +227,10 @@ export function TicketPicker({ tour: start, event, host, base, timeZone }: { tou
           <input maxLength={1000} placeholder="Allergies, accessibility, questions (optional)" aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </div>
       )}
+      {giftCards && quantity > 0 && total > 0 && <GiftCodeField host={host} total={total} gift={gift} onChange={setGift} />}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" disabled={busy || quantity === 0 || !departure || departure.left === 0} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {busy ? "One moment…" : quantity ? `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total)}` : "Choose tickets"}
+        {busy ? "One moment…" : quantity ? `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total - (gift ? Math.min(gift.balance_cents, total) : 0))}` : "Choose tickets"}
       </button>
       {tour.booking_mode === "request" && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">

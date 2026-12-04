@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, payments
+from app import emails, giftcards, payments
 from app.api.menu import FoodOrderOut, SectionOut, food_orders_out, menu_out, send_status_emails, sync_courier
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
@@ -91,7 +91,8 @@ def start_payment(data: FoodCheckout, session: SessionDep, host: HostQuery) -> p
     priced = price_bag(session, business, data)
     if priced.problems:
         raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
-    return payments.start(business, priced.total_cents, str(data.email), f"{business.name} {data.kind} order", FOOD, food_match(data))
+    due = priced.total_cents - giftcards.preview(session, business.id, data.gift_code, priced.total_cents)
+    return payments.start(business, due, str(data.email), f"{business.name} {data.kind} order", FOOD, food_match(data))
 
 
 @router.post("/food-orders", status_code=status.HTTP_201_CREATED, response_model=PlacedOrder)
@@ -99,7 +100,8 @@ def order(data: FoodCheckout, session: SessionDep, host: HostQuery, background: 
     business = _restaurant(session, host)
     customer = _customer(session, business, email)
     try:
-        card = payments.verify(business, data.payment_intent_id, price_bag(session, business, data).total_cents, FOOD, food_match(data))
+        total = price_bag(session, business, data).total_cents
+        card = payments.verify(business, data.payment_intent_id, total - giftcards.preview(session, business.id, data.gift_code, total), FOOD, food_match(data))
         if card and session.scalar(select(FoodOrder.id).where(FoodOrder.business_id == business.id, FoodOrder.payment_ref == card.intent_id)) is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)
         placed = place(session, business, data, customer.id if customer else None, card)

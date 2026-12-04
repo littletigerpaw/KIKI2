@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import couriers, emails, payments
+from app import couriers, emails, giftcards, payments
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, FoodOrder, FoodOrderItem, MenuItem, MenuSection
@@ -93,6 +93,7 @@ class FoodOrderOut(BaseModel):
     delivery_fee_cents: int
     tip_cents: int
     total_cents: int
+    gift_cents: int = 0  # paid with a gift card
     created_at: datetime
     updated_at: datetime
     items: list[dict]  # name, choices, notes, unit_price_cents, quantity
@@ -448,6 +449,7 @@ def move_order(
         raise HTTPException(status.HTTP_409_CONFLICT, "A courier is picking this up. Cancel the courier to deliver it yourself.")
     if data.status == "cancelled":
         payments.refund(business, order.payment_ref)  # refunds the customer's card first
+        giftcards.restore(session, order.gift_card_id, order.gift_cents, f"Food order #{order.number} cancelled")
     order.status = data.status
     courier_note = None
     if data.status == "cancelled" and order.courier_status in ("requested", "assigned"):

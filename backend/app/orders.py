@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import payments
+from app import giftcards, payments
 from app.models import Order, OrderItem, Product, ProductVariant
 from app.pricing import quote
 from app.schemas import CartIn, CheckoutIn, OrderItemOut, OrderOut
@@ -74,8 +74,12 @@ def place_order(
         if holder.stock is not None:
             holder.stock -= line.quantity
 
-    payment_ref = card.intent_id if card else payments.charge(business_id=business_id, amount_cents=priced.total_cents, email=str(data.email))
+    gift_card, gift, gift_entry = giftcards.redeem(session, business_id, data.gift_code, priced.total_cents)
+    due = priced.total_cents - gift
+    payment_ref = card.intent_id if card else (payments.charge(business_id=business_id, amount_cents=due, email=str(data.email)) if due else None)
     number = (session.scalar(select(func.max(Order.number)).where(Order.business_id == business_id)) or FIRST_ORDER_NUMBER - 1) + 1
+    if gift_entry is not None:
+        gift_entry.ref = f"Order #{number}"
     order = Order(
         business_id=business_id,
         number=number,
@@ -89,6 +93,8 @@ def place_order(
         total_cents=priced.total_cents,
         discount_code=priced.discount_code,
         payment_ref=payment_ref,
+        gift_card_id=gift_card.id if gift_card else None,
+        gift_cents=gift,
         utm_source=data.attribution.source if data.attribution else None,
         utm_campaign=data.attribution.campaign if data.attribution else None,
     )
@@ -107,6 +113,6 @@ def place_order(
         )
         for line in priced.lines
     )
-    payments.capture(session, card, priced.total_cents)  # charged only now, with the stock secured
+    payments.capture(session, card, due)  # charged only now, with the stock and gift card secured
     session.commit()
     return order

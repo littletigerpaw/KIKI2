@@ -242,3 +242,19 @@ def test_food_order_by_card(client: TestClient, fake: FakeStripe, osteria: dict)
     oid = placed.json()["order"]["id"]
     assert client.patch(f"{osteria['url']}/food-orders/{oid}", json={"status": "cancelled"}, headers=food.OWNER).status_code == 200
     assert fake.intents[pi]["status"] == "refunded"
+
+
+def test_gift_card_pays_part_and_the_card_the_rest(client: TestClient, fake: FakeStripe, store: str) -> None:
+    hat = shop.product(client, store, "Hat", 2000, stock=3)
+    client.post(f"/businesses/{store}/payments/setup", headers=shop.OWNER)
+    code = client.post(f"/businesses/{store}/gift-cards", json={"amount_cents": 1500}, headers=shop.OWNER).json()["code"]
+    body = {"items": [{"product_id": hat, "quantity": 1}], "email": "kim@mail.com", "name": "Kim", "shipping_address": shop.ADDRESS, "gift_code": code}
+    pi, paid = _pay(client, fake, "/shop/checkout", body, shop.HOST)
+    assert fake.intents[pi]["amount"] == 500  # $20 hat - $15 gift card
+    order = client.post("/shop/checkout", params=shop.HOST, json=paid).json()
+    assert (order["gift_cents"], fake.intents[pi]["status"]) == (1500, "succeeded")
+    # Fully covered: no card payment at all.
+    code2 = client.post(f"/businesses/{store}/gift-cards", json={"amount_cents": 5000}, headers=shop.OWNER).json()["code"]
+    start = client.post("/shop/checkout/pay", params=shop.HOST, json={**body, "gift_code": code2}).json()
+    assert start["required"] is False and start["amount_cents"] == 0
+    assert client.post("/shop/checkout", params=shop.HOST, json={**body, "gift_code": code2}).status_code == 201

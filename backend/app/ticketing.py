@@ -16,7 +16,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import payments
+from app import giftcards, payments
 from app.models import Ticket, TicketOrder, TicketSession
 
 FIRST_NUMBER = 1001
@@ -62,6 +62,7 @@ class TicketCheckout(BaseModel):
     session_id: uuid.UUID
     tour_id: uuid.UUID | None = Field(default=None, description="For live tours: the departure is checked with the operator")
     payment_intent_id: str | None = Field(default=None, max_length=64, description="The card payment, once authorized")
+    gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
     lines: list[Line] = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
@@ -156,9 +157,13 @@ def buy(
 
     lines = [{"type": line.type, "quantity": line.quantity, "unit_price_cents": prices[line.type].price_cents} for line in data.lines]
     total = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
+    gift_card, gift, gift_entry = giftcards.redeem(session, business_id, data.gift_code, total)
+    due = total - gift
     # With a card payment the money moves when the booking is settled; otherwise (local) test mode.
-    payment_ref = None if card_paid or not total else payments.charge(business_id=business_id, amount_cents=total, email=str(data.email))
+    payment_ref = None if card_paid or not due else payments.charge(business_id=business_id, amount_cents=due, email=str(data.email))
     number = (session.scalar(select(func.max(TicketOrder.number)).where(TicketOrder.business_id == business_id)) or FIRST_NUMBER - 1) + 1
+    if gift_entry is not None:
+        gift_entry.ref = f"Booking #{number}"
     now = datetime.now(UTC)
     requested = parent.booking_mode == "request"
     # A request must be answered in time, and always before the tour starts.
@@ -170,6 +175,7 @@ def buy(
         parent_name=parent.name, session_id=sess.id, starts_at=sess.starts_at, customer_id=customer_id, name=data.name.strip(),
         email=str(data.email).lower(), phone=data.phone, notes=data.notes, lines=lines, quantity=quantity, total_cents=total,
         status="requested" if requested else "confirmed", payment_ref=payment_ref, confirm_by=confirm_by,
+        gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
     )
     session.add(order)
     session.flush()

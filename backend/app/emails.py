@@ -499,3 +499,37 @@ def tickets_declined(store: str, url: str, order: "OrderOut") -> Email:
         kind="tickets_declined",
         business=store,
     )
+
+
+# ---------- Gift cards ----------
+
+def gift_card_email(store: str, url: str, code: str, amount_cents: int, to: str, to_name: str | None, from_name: str | None, message: str | None) -> Email:
+    """The gift card itself: the code and how to use it."""
+    greeting = f"Hi {escape(to_name)}," if to_name else "Hi,"
+    who = f"{escape(from_name)} sent you" if from_name else "Here's"
+    note = f'<p style="margin:12px 0;padding:12px 14px;background:#f8fafc;border-radius:8px;color:#334155;font-style:italic">“{escape(message)}”</p>' if message else ""
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">{greeting} {who} a <strong>{_money(amount_cents)}</strong> gift card for {escape(store)}.</p>'
+        f"{note}"
+        '<p style="margin:16px 0 6px;font-weight:600;font-size:14px">Your gift card code</p>'
+        f'<p style="margin:0;font-family:monospace;font-size:22px;letter-spacing:2px;font-weight:700">{escape(code)}</p>'
+        '<p style="margin:8px 0 0;color:#64748b;font-size:13px">Enter it at checkout on our website, or show it when you visit. It doesn\'t expire.</p>'
+    )
+    return Email(
+        to=[to],
+        subject=f"{'A gift for you' if from_name else 'Your gift card'}: {_money(amount_cents)} at {store}",
+        html=_layout(store, "You've got a gift card!", body, f"{url}/gift-cards?code={code}", "Check your balance"),
+        text=f"{'From ' + from_name + ': ' if from_name else ''}{_money(amount_cents)} gift card for {store}. Code: {code}. {url}",
+        kind="gift_card",
+        business=store,
+    )
+
+
+def gift_card_receipt(store: str, url: str, amount_cents: int, to: str, recipient: str | None) -> Email:
+    """For the buyer, when the card went to someone else."""
+    body = f'<p style="margin:0;color:#475569">Thanks! Your <strong>{_money(amount_cents)}</strong> gift card was emailed to <strong>{escape(recipient or "")}</strong>.</p>'
+    return Email(
+        to=[to], subject=f"Your {_money(amount_cents)} gift card is on its way – {store}",
+        html=_layout(store, "Gift card sent", body, f"{url}/gift-cards", "Visit the store"),
+        text=f"Your {_money(amount_cents)} gift card was emailed to {recipient}.", kind="gift_card_receipt", business=store,
+    )

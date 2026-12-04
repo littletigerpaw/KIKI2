@@ -251,6 +251,8 @@ class Order(Base):
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     discount_code: Mapped[str | None] = mapped_column(String(40))
     payment_ref: Mapped[str | None] = mapped_column(String(200))
+    gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
+    gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with a gift card
     utm_source: Mapped[str | None] = mapped_column(String(40))  # where the shopper came from
     utm_campaign: Mapped[str | None] = mapped_column(String(60))
     carrier: Mapped[str | None] = mapped_column(String(20))  # usps | ups | fedex | dhl | other
@@ -471,6 +473,8 @@ class FoodOrder(Base):
     tip_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     payment_ref: Mapped[str | None] = mapped_column(String(200))
+    gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
+    gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with a gift card
     source: Mapped[str] = mapped_column(String(20), nullable=False, default="online")  # online | uber_eats | doordash
     external_id: Mapped[str | None] = mapped_column(String(100))
     courier_provider: Mapped[str | None] = mapped_column(String(10))
@@ -671,6 +675,8 @@ class TicketOrder(Base):
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="confirmed")  # requested|confirmed|declined|cancelled
     payment_ref: Mapped[str | None] = mapped_column(String(200))
+    gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
+    gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with a gift card
     confirm_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     supplier_confirmation: Mapped[str | None] = mapped_column(String(100))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -793,4 +799,43 @@ class Member(Base):
     checkout_id: Mapped[str | None] = mapped_column(String(80))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class GiftCard(Base):
+    """A gift card: bought on the store (or issued by the team) and spent at any checkout."""
+
+    __tablename__ = "gift_cards"
+    __table_args__ = (UniqueConstraint("business_id", "code"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    code: Mapped[str] = mapped_column(String(19), nullable=False)
+    initial_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    balance_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="active")  # active | disabled
+    source: Mapped[str] = mapped_column(String(8), nullable=False)  # sold | issued
+    purchaser_name: Mapped[str | None] = mapped_column(String(120))
+    purchaser_email: Mapped[str | None] = mapped_column(String(320))
+    recipient_name: Mapped[str | None] = mapped_column(String(120))
+    recipient_email: Mapped[str | None] = mapped_column(String(320))
+    message: Mapped[str | None] = mapped_column(String(500))
+    payment_ref: Mapped[str | None] = mapped_column(String(64), unique=True)
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = _created()
+
+
+class GiftCardEntry(Base):
+    """One change to a gift card's balance (the card's history)."""
+
+    __tablename__ = "gift_card_entries"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    card_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("gift_cards.id", ondelete="CASCADE"), nullable=False)
+    amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # issue | redeem | refund | adjust
+    ref: Mapped[str | None] = mapped_column(String(80))
+    balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
+    by_email: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()

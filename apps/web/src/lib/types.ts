@@ -106,6 +106,7 @@ export interface PublicBusiness {
   has_tours: boolean;
   has_events: boolean;
   has_memberships: boolean;
+  has_gift_cards: boolean;
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
@@ -225,6 +226,7 @@ export interface Order {
   subtotal_cents: number;
   discount_cents: number;
   total_cents: number;
+  gift_cents?: number; // paid with a gift card
   discount_code: string | null;
   created_at: string;
   items: {
@@ -556,6 +558,7 @@ export interface TicketOrder {
   total_cents: number;
   status: "requested" | "confirmed" | "declined" | "cancelled";
   payment_status: "test" | "authorized" | "captured" | "canceled" | "refunded";
+  gift_cents?: number;
   confirm_by: string | null;
   supplier_confirmation: string | null;
   decline_reason: string | null;

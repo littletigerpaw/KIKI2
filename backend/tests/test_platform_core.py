@@ -45,7 +45,7 @@ def test_new_business_gets_owner_modules_address_and_site(client: TestClient) ->
     shop = create(client, MAYA, "Maya's Boutique", "mayas-boutique", "beauty")
 
     assert shop["role"] == "owner"
-    assert {m["module"] for m in shop["modules"] if m["enabled"]} == {"products", "bookings"}
+    assert {m["module"] for m in shop["modules"] if m["enabled"]} == {"products", "bookings", "gift_cards"}
     assert shop["domains"] == [
         {"hostname": "mayas-boutique.kiki.localhost", "kind": "subdomain", "verified": True, "is_primary": True}
     ]
@@ -62,8 +62,8 @@ def test_each_industry_starts_with_the_right_modules(client: TestClient) -> None
     restaurant = create(client, LEO, "Osteria Luna", "osteria-luna", "restaurant")
     agency = create(client, LEO, "Harbor Homes", "harbor-homes", "real_estate")
     on = lambda b: {m["module"] for m in b["modules"] if m["enabled"]}  # noqa: E731
-    assert on(restaurant) == {"menu", "reservations"}
-    assert on(agency) == {"listings"}
+    assert on(restaurant) == {"menu", "reservations", "gift_cards"}
+    assert on(agency) == {"listings"}  # real estate doesn't sell gift cards
 
 
 def test_addresses_must_be_unique_and_not_reserved(client: TestClient) -> None:

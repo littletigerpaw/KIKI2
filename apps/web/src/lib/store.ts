@@ -73,6 +73,9 @@ export const loadEvent = (host: string, id: string) =>
 export const loadMemberPlans = (host: string) =>
   getJson<import("./types").PublicMemberPlan[]>(`/shop/member-plans?host=${encodeURIComponent(host)}`);
 
+export const loadGiftCardInfo = (host: string) =>
+  getJson<{ presets: number[]; min_cents: number; max_cents: number }>(`/shop/gift-cards?host=${encodeURIComponent(host)}`);
+
 export const loadPartnerTours = (host: string) =>
   getJson<import("./types").PublicPartnerTour[]>(`/shop/partner-tours?host=${encodeURIComponent(host)}`);
 
