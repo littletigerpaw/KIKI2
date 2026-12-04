@@ -70,3 +70,66 @@ def test_local_domains_verify_without_dns(client: TestClient, luna: str) -> None
     assert client.post(f"/businesses/{luna}/domains/{'lunaboutique.localhost'}/primary", headers=OWNER).status_code == 409  # verify first
     assert client.post(f"/businesses/{luna}/domains/lunaboutique.localhost/check", headers=OWNER).json()["verified"] is True
     assert client.get("/shop/products", params={"host": "lunaboutique.localhost"}).status_code == 200  # the store answers on it
+
+
+CONTACT = {"first_name": "Maya", "last_name": "Lopez", "email": "maya@luna.com", "phone": "+1.5125550100",
+           "address1": "1 Main St", "city": "Austin", "state": "TX", "zip": "78701", "country": "US"}
+
+
+def _offers(names: list[str]) -> list:
+    from app.vercel import Offer
+
+    prices = {"com": (1203, 1203), "shop": (299, 3839), "co": (61600, 61600)}
+    out = []
+    for n in names:
+        ending = n.rsplit(".", 1)[1]
+        first, renew = prices.get(ending, (1500, 1500))
+        out.append(Offer(n, available=not n.startswith("taken"), price_cents=first, renewal_cents=renew, premium=ending == "co"))
+    return out
+
+
+def test_getting_the_included_domain(client: TestClient, luna: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import vercel
+
+    monkeypatch.setattr(vercel, "search", _offers)
+    found = client.get(f"/businesses/{luna}/domains/search", params={"q": "Luna Boutique"}, headers=OWNER).json()
+    by_name = {o["domain"]: o for o in found["results"]}
+    assert found["included_left"] is True and found["results"][0]["included"] is True
+    assert by_name["lunaboutique.com"]["included"] is True
+    assert by_name["lunaboutique.shop"]["included"] is False  # cheap now, $38/yr later: not included
+    assert by_name["lunaboutique.co"]["included"] is False  # premium
+
+    url = f"/businesses/{luna}/domains/get"
+    body = {"domain": "lunaboutique.com", "contact": CONTACT}
+    assert client.post(url, json=body, headers=STAFF).status_code == 403
+    assert client.post(url, json={**body, "contact": {**CONTACT, "phone": "512-555"}}, headers=OWNER).status_code == 422
+    assert client.post(url, json={**body, "domain": "lunaboutique.shop"}, headers=OWNER).status_code == 409
+    assert client.post(url, json={**body, "domain": "taken-luna.com"}, headers=OWNER).status_code == 409
+    got = client.post(url, json=body, headers=OWNER).json()
+    assert (got["hostname"], got["source"], got["purchase_status"], got["verified"], got["records"]) == ("lunaboutique.com", "kiki", "test", True, [])
+    listed = client.get(f"/businesses/{luna}/domains", headers=OWNER).json()
+    assert (listed[0]["hostname"], listed[0]["is_primary"]) == ("lunaboutique.com", True)  # it became the main address
+    assert client.post(url, json={**body, "domain": "lunaboutique.net"}, headers=OWNER).status_code == 409  # one per plan
+    assert client.get(f"/businesses/{luna}/domains/search", params={"q": "luna"}, headers=OWNER).json()["included_left"] is False
+
+
+def test_buying_waits_for_the_registrar(client: TestClient, luna: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import vercel
+
+    state = {"order": "pending"}
+    attached: list[str] = []
+    monkeypatch.setattr(vercel, "enabled", lambda: True)
+    monkeypatch.setattr(vercel, "search", _offers)
+    monkeypatch.setattr(vercel, "price", lambda d: (12.03, 12.03))
+    monkeypatch.setattr(vercel, "buy", lambda d, price, contact: "ord_1")
+    monkeypatch.setattr(vercel, "order_state", lambda oid: state["order"])
+    monkeypatch.setattr(vercel, "attach", lambda d: attached.append(d) or {"verified": True})
+    got = client.post(f"/businesses/{luna}/domains/get", json={"domain": "lunaboutique.com", "contact": CONTACT}, headers=OWNER).json()
+    assert (got["purchase_status"], got["verified"]) == ("pending", False)
+    assert client.get("/shop/products", params={"host": "lunaboutique.com"}).status_code == 404  # not live yet
+    client.get(f"/businesses/{luna}/domains", headers=OWNER)
+    assert attached == []
+    state["order"] = "done"
+    listed = client.get(f"/businesses/{luna}/domains", headers=OWNER).json()
+    assert attached == ["lunaboutique.com"] and (listed[0]["hostname"], listed[0]["verified"], listed[0]["purchase_status"]) == ("lunaboutique.com", True, "active")
+    assert client.get("/shop/products", params={"host": "lunaboutique.com"}).status_code == 200

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import domains, payments
+from app import billing, domains, payments, vercel
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
@@ -30,6 +30,8 @@ class RecordOut(BaseModel):
 class DomainInfo(BaseModel):
     hostname: str
     kind: str  # subdomain (free KIKI address) | custom
+    source: str  # own (they already had it) | kiki (KIKI bought it for them)
+    purchase_status: str | None  # pending | active | failed | test
     verified: bool
     is_primary: bool
     problem: str | None
@@ -44,13 +46,14 @@ class DomainIn(BaseModel):
 
 def _info(domain: Domain) -> DomainInfo:
     return DomainInfo(
-        hostname=domain.hostname, kind=domain.kind, verified=domain.verified, is_primary=domain.is_primary, problem=domain.problem,
+        hostname=domain.hostname, kind=domain.kind, source=domain.source, purchase_status=domain.purchase_status, verified=domain.verified, is_primary=domain.is_primary, problem=domain.problem,
         checked_at=domain.checked_at, url=get_settings().storefront_url.format(host=domain.hostname),
-        records=[RecordOut(**r.__dict__) for r in domains.records(domain)] if domain.kind == "custom" and not domain.verified else [],
+        records=[RecordOut(**r.__dict__) for r in domains.records(domain)] if domain.kind == "custom" and domain.source == "own" and not domain.verified else [],
     )
 
 
 def _list(session: Session, business_id: uuid.UUID) -> list[DomainInfo]:
+    _advance(session, business_id)
     found = session.scalars(select(Domain).where(Domain.business_id == business_id).order_by(Domain.is_primary.desc(), Domain.kind.desc(), Domain.hostname))
     return [_info(d) for d in found]
 
@@ -60,6 +63,30 @@ def _domain(session: Session, business_id: uuid.UUID, hostname: str) -> Domain:
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Domain not found")
     return found
+
+
+def _advance(session: Session, business_id: uuid.UUID) -> None:
+    """Domains being bought: once registered they go live and become the main address."""
+    pending = list(session.scalars(select(Domain).where(Domain.business_id == business_id, Domain.purchase_status == "pending")))
+    ready = [d for d in pending if domains.advance(d)]
+    if pending:
+        session.commit()
+    for d in ready:
+        _go_live(session, business_id, d)
+
+
+def _go_live(session: Session, business_id: uuid.UUID, domain: Domain) -> None:
+    """A new real domain becomes the main address (unless they already chose another real one)."""
+    current = session.scalar(select(Domain).where(Domain.business_id == business_id, Domain.is_primary))
+    if current is None or current.kind == "subdomain":
+        if current is not None:
+            current.is_primary = False
+            session.flush()
+        domain.is_primary = True
+    session.commit()
+    business = session.get(Business, business_id)
+    if business is not None:
+        payments.register_wallets(session, business)
 
 
 @router.get("/businesses/{business_id}/domains", response_model=list[DomainInfo])
@@ -78,13 +105,118 @@ def add_domain(business_id: uuid.UUID, data: DomainIn, user: CurrentUser, sessio
     count = len(session.scalars(select(Domain.id).where(Domain.business_id == business_id, Domain.kind == "custom")).all())
     if count >= get_settings().max_custom_domains:
         raise HTTPException(status.HTTP_409_CONFLICT, f"You can connect up to {get_settings().max_custom_domains} domains")
+    if session.scalar(select(Domain.id).where(Domain.hostname == host)):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{host} is already connected to a KIKI site")
     domain = Domain(business_id=business_id, hostname=host, kind="custom", verified=False, is_primary=False, verify_token=domains.new_token())
+    try:
+        domains.connect_own(domain)
+    except vercel.VercelError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
     session.add(domain)
     try:
         session.commit()
     except IntegrityError:
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, f"{host} is already connected to a KIKI site") from None
+    return _info(domain)
+
+
+# ---------- Getting a domain through KIKI ----------
+
+class Offer(BaseModel):
+    domain: str
+    available: bool
+    price_cents: int | None
+    renewal_cents: int | None
+    included: bool  # free with the plan
+
+
+class Search(BaseModel):
+    included_left: bool  # the business hasn't used its included domain yet
+    results: list[Offer]
+
+
+class Contact(BaseModel):
+    """The domain's registered owner (the business), as registries require."""
+
+    first_name: str = Field(min_length=1, max_length=60, pattern=r"^\S(.*\S)?$")
+    last_name: str = Field(min_length=1, max_length=60, pattern=r"^\S(.*\S)?$")
+    company_name: str | None = Field(default=None, max_length=120)
+    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    phone: str = Field(description="With country code, e.g. +1.5125550100", pattern=r"^\+[1-9]\d{0,2}\.?\d{6,14}$")
+    address1: str = Field(min_length=1, max_length=120)
+    address2: str | None = Field(default=None, max_length=120)
+    city: str = Field(min_length=1, max_length=80)
+    state: str = Field(min_length=1, max_length=80)
+    zip: str = Field(min_length=2, max_length=20)
+    country: str = Field(pattern=r"^[A-Z]{2}$", description="Two letters, e.g. US")
+
+
+class GetDomainIn(BaseModel):
+    domain: str = Field(min_length=4, max_length=253)
+    contact: Contact
+
+
+def _used_included(session: Session, business_id: uuid.UUID) -> bool:
+    return session.scalar(select(Domain.id).where(Domain.business_id == business_id, Domain.source == "kiki",
+                                                  Domain.purchase_status.in_(["pending", "active", "test"])).limit(1)) is not None
+
+
+@router.get("/businesses/{business_id}/domains/search", response_model=Search)
+def search_domains(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, q: Annotated[str, Query(min_length=2, max_length=100)]) -> Search:
+    """Domain ideas for what the owner typed, with prices and which are included in their plan."""
+    require_member(session, user, business_id, minimum_role="admin")
+    used = _used_included(session, business_id)
+    try:
+        offers = vercel.search(domains.suggest(q))
+    except vercel.VercelError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
+    results = [Offer(domain=o.domain, available=o.available, price_cents=o.price_cents, renewal_cents=o.renewal_cents, included=domains.included(o, used)) for o in offers]
+    results.sort(key=lambda o: (not o.included, not o.available))
+    return Search(included_left=not used, results=results)
+
+
+@router.post("/businesses/{business_id}/domains/get", status_code=status.HTTP_201_CREATED, response_model=DomainInfo)
+def get_domain(business_id: uuid.UUID, data: GetDomainIn, user: CurrentUser, session: SessionDep) -> DomainInfo:
+    """Gets the business its included domain: KIKI registers it in the business's name, connects it
+    and turns on HTTPS. Owners only; needs a KIKI plan."""
+    require_member(session, user, business_id, minimum_role="owner")
+    business = session.get(Business, business_id)
+    assert business is not None
+    if get_settings().app_env == "production" and business.subscription_status not in billing.ACTIVE:
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "Choose a KIKI plan first: a domain is included with every plan")
+    if _used_included(session, business_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You've already used the domain included with your plan")
+    host = domains.clean(data.domain).removeprefix("www.")
+    if problem := domains.problem_with(host):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+    try:
+        offer = next(iter(vercel.search([host])), None)
+    except vercel.VercelError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
+    if offer is None or not offer.available:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{host} isn't available")
+    if not domains.included(offer, already_used=False):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That domain isn't included in your plan. Pick one marked Included.")
+    domain = Domain(business_id=business_id, hostname=host, kind="custom", source="kiki", verified=False, is_primary=False,
+                    price_cents=offer.price_cents, renewal_cents=offer.renewal_cents)
+    c = data.contact
+    contact = {k: v for k, v in {
+        "firstName": c.first_name, "lastName": c.last_name, "companyName": c.company_name or business.name, "email": c.email,
+        "phone": c.phone, "address1": c.address1, "address2": c.address2, "city": c.city, "state": c.state, "zip": c.zip, "country": c.country,
+    }.items() if v}
+    try:
+        domains.purchase(domain, contact)
+    except vercel.VercelError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
+    session.add(domain)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{host} is already connected to a KIKI site") from None
+    if domain.verified:  # test mode: ready straight away
+        _go_live(session, business_id, domain)
     return _info(domain)
 
 
@@ -125,6 +257,8 @@ def remove_domain(business_id: uuid.UUID, hostname: str, user: CurrentUser, sess
     domain = _domain(session, business_id, hostname)
     if domain.kind != "custom":
         raise HTTPException(status.HTTP_409_CONFLICT, "Your free KIKI address can't be removed")
+    if vercel.enabled():
+        vercel.detach(domain.hostname)  # a domain KIKI bought stays registered to the business
     if domain.is_primary:
         free = session.scalar(select(Domain).where(Domain.business_id == business_id, Domain.kind == "subdomain"))
         if free is not None:

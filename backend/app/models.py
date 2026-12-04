@@ -9,7 +9,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Time, UniqueConstraint, func
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Time, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -151,6 +151,13 @@ class Domain(Base):
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     problem: Mapped[str | None] = mapped_column(String(300))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Bought through KIKI (Vercel Registrar), included with the plan
+    source: Mapped[str] = mapped_column(String(5), nullable=False, default="own")  # own | kiki
+    order_id: Mapped[str | None] = mapped_column(String(80))
+    purchase_status: Mapped[str | None] = mapped_column(String(8))  # pending | active | failed | test
+    price_cents: Mapped[int | None] = mapped_column(Integer)
+    renewal_cents: Mapped[int | None] = mapped_column(Integer)
+    verification: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = _created()
 
 
