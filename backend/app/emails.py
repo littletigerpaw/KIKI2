@@ -23,6 +23,7 @@ from app.schemas import OrderOut
 
 if TYPE_CHECKING:
     from app.api.bookings import BookingOut
+    from app.api.listings import InquiryOut
     from app.api.menu import FoodOrderOut
 
 log = logging.getLogger(__name__)
@@ -339,5 +340,48 @@ def food_status_email(store: str, url: str, order: "FoodOrderOut", key: str) -> 
         html=_layout(store, heading, f'<p style="margin:0 0 16px;color:#475569">{escape(line)}</p>{_food_lines(order)}', link, "See your order"),
         text=f"{heading} {line} {link}",
         kind=f"food_{order.status}",
+        business=store,
+    )
+
+
+# ---------- Real estate leads ----------
+
+def inquiry_received(store: str, url: str, lead: "InquiryOut") -> Email:
+    what = "showing request" if lead.kind == "showing" else "question"
+    about = f" about {lead.property_title}" if lead.property_title else ""
+    body = (
+        f'<p style="margin:0 0 16px;color:#475569">Thanks, {escape(lead.name.split(" ")[0])}! We got your {what}{escape(about)} '
+        "and an agent will get back to you soon.</p>"
+        + (f'<p style="margin:0;color:#64748b;font-size:14px">“{escape(lead.message)}”</p>' if lead.message else "")
+    )
+    return Email(
+        to=[lead.email],
+        subject=f"We got your {what} – {store}",
+        html=_layout(store, f"We got your {what}", body, f"{url}/listings", "See more homes"),
+        text=f"We got your {what}{about}. An agent will be in touch.",
+        kind="inquiry_received",
+        business=store,
+    )
+
+
+def new_lead_alert(store: str, lead: "InquiryOut", to: list[str]) -> Email:
+    what = "Showing request" if lead.kind == "showing" else "New question"
+    rows = [("From", f"{lead.name} · {lead.email}" + (f" · {lead.phone}" if lead.phone else ""))]
+    if lead.property_title:
+        rows.append(("Listing", lead.property_title))
+    if lead.preferred_times:
+        rows.append(("Preferred times", lead.preferred_times))
+    if lead.message:
+        rows.append(("Message", lead.message))
+    cells = "".join(
+        f'<tr><td style="padding:4px 12px 4px 0;color:#64748b;vertical-align:top">{escape(k)}</td><td style="padding:4px 0">{escape(v)}</td></tr>'
+        for k, v in rows
+    )
+    return Email(
+        to=to,
+        subject=f"{what}: {lead.property_title or 'general'} – {lead.name}",
+        html=_layout(store, what, f'<table style="font-size:14px;border-collapse:collapse">{cells}</table>', f"{get_settings().dashboard_url}/dashboard", "Open leads"),
+        text=f"{what} from {lead.name} ({lead.email})",
+        kind="new_lead",
         business=store,
     )

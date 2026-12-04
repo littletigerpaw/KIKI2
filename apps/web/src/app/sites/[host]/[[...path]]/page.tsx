@@ -3,9 +3,10 @@ import Link from "next/link";
 import { SiteRenderer } from "@/components/site-renderer";
 import { ProductGrid } from "@/components/shop/product-grid";
 import { ServiceList } from "@/components/shop/service-list";
+import { PropertyCard } from "@/components/listings/property-card";
 import { StoreShell, storeTitle } from "@/components/store-shell";
 import { API_URL } from "@/lib/config";
-import { loadProducts, loadServices } from "@/lib/store";
+import { loadListings, loadProducts, loadServices } from "@/lib/store";
 import type { PublicSite } from "@/lib/types";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
@@ -29,10 +30,11 @@ async function Storefront({ params }: Props) {
   return (
     <StoreShell hostParam={hostParam}>
       {async ({ business, host, base }) => {
-        const [site, products, services] = await Promise.all([
+        const [site, products, services, homes] = await Promise.all([
           loadSite(host),
           isHome && business.sells_online ? loadProducts(host) : null,
           isHome && business.takes_bookings ? loadServices(host) : null,
+          isHome && business.has_listings ? loadListings(host, "") : null,
         ]);
         return (
           <>
@@ -56,6 +58,17 @@ async function Storefront({ params }: Props) {
                     Reserve a table
                   </Link>
                 )}
+              </section>
+            )}
+            {homes && homes.length > 0 && (
+              <section className="mx-auto max-w-6xl px-6 pb-20">
+                <div className="mb-6 flex items-baseline justify-between">
+                  <h2 className="text-2xl font-bold text-slate-900">Featured homes</h2>
+                  <Link href={`${base}/listings`} className="text-sm font-semibold text-[var(--store)]">See all →</Link>
+                </div>
+                <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {homes.slice(0, 6).map((p) => <li key={p.id}><PropertyCard p={p} host={host} base={base} /></li>)}
+                </ul>
               </section>
             )}
             {services && services.length > 0 && (

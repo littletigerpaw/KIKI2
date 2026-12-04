@@ -52,3 +52,11 @@ export const loadServices = (host: string) =>
 
 export const loadTeam = (host: string) =>
   getJson<import("./types").TeamMember[]>(`/shop/team?host=${encodeURIComponent(host)}`);
+
+export const loadListings = (host: string, query: string) =>
+  getJson<import("./types").PublicProperty[]>(`/shop/listings?host=${encodeURIComponent(host)}${query ? `&${query}` : ""}`);
+
+export const loadListing = (host: string, id: string) =>
+  getJson<import("./types").PublicProperty>(`/shop/listings/${encodeURIComponent(id)}?host=${encodeURIComponent(host)}`);
+
+export const loadCities = (host: string) => getJson<string[]>(`/shop/listings/cities?host=${encodeURIComponent(host)}`);

@@ -6,9 +6,10 @@ row-level security (see the first migration).
 
 import uuid
 from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Time, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Time, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -477,3 +478,71 @@ class FoodOrderItem(Base):
     notes: Mapped[str | None] = mapped_column(String(200))
     unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Property(Base):
+    """A home or space listed for sale or rent."""
+
+    __tablename__ = "properties"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    listing_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False)
+    property_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    price_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    address: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    show_address: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    city: Mapped[str] = mapped_column(String(100), nullable=False)
+    bedrooms: Mapped[int | None] = mapped_column(Integer)
+    bathrooms: Mapped[Decimal | None] = mapped_column(Numeric(3, 1))
+    area_sqft: Mapped[int | None] = mapped_column(Integer)
+    lot_sqft: Mapped[int | None] = mapped_column(Integer)
+    year_built: Mapped[int | None] = mapped_column(Integer)
+    parking: Mapped[int | None] = mapped_column(Integer)
+    features: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False, default=list)
+    description: Mapped[str] = mapped_column(String(8000), nullable=False, default="")
+    images: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    tour_url: Mapped[str | None] = mapped_column(String(2000))
+    open_houses: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class Inquiry(Base):
+    """A lead: someone asking about a property or requesting a showing."""
+
+    __tablename__ = "inquiries"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    property_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("properties.id", ondelete="SET NULL"))
+    property_title: Mapped[str | None] = mapped_column(String(160))
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("customers.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    message: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
+    preferred_times: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="new")
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    notes: Mapped[str | None] = mapped_column(String(2000))
+    created_at: Mapped[datetime] = _created()
+
+
+class SavedProperty(Base):
+    """A home a customer saved (hearted) at one agency."""
+
+    __tablename__ = "saved_properties"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True
+    )
+    customer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("customers.id", ondelete="CASCADE"), primary_key=True)
+    property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("properties.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = _created()

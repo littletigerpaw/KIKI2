@@ -72,7 +72,11 @@ modules that each business switches on.
      board, and the menu downloads as a CSV for signing up.
      *Still to do:* become an Uber Eats and DoorDash integration partner (or go through
      Deliverect/Otter) to sync menus and receive their orders.
-   - Property listings: next.
+   - ✅ Property listings: homes for sale or rent with photos, details, features, open houses,
+     virtual tour and listing agent; hidden-address option; search and filters; mortgage
+     estimate; showing requests and questions as leads (assigned to the listing agent, private
+     notes, statuses); saved homes and requests in customer accounts; emails.
+     *Still to do:* MLS/IDX feeds (needs an MLS data agreement), a real map.
 6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
 7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).
 8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.

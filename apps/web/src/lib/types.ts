@@ -102,6 +102,7 @@ export interface PublicBusiness {
   takes_bookings: boolean;
   takes_orders: boolean;
   takes_reservations: boolean;
+  has_listings: boolean;
   timezone: string;
   meta_pixel_id: string | null;
   google_tag_id: string | null;
@@ -409,4 +410,62 @@ export interface FoodOrder {
   courier_tracking_url: string | null;
   courier_fee_cents: number | null;
   notice?: string | null;
+}
+
+// ---------- Real estate ----------
+
+export type PropertyType = "house" | "condo" | "apartment" | "townhouse" | "land" | "commercial" | "other";
+export type ListingStatus = "draft" | "active" | "pending" | "sold" | "rented" | "off_market";
+
+export interface PropertyFields {
+  title: string;
+  listing_type: "sale" | "rent";
+  status: ListingStatus;
+  property_type: PropertyType;
+  price_cents: number;
+  bedrooms: number | null;
+  bathrooms: string | number | null;
+  area_sqft: number | null;
+  lot_sqft: number | null;
+  year_built: number | null;
+  parking: number | null;
+  features: string[];
+  description: string;
+  images: string[];
+  tour_url: string | null;
+  open_houses: { starts_at: string; ends_at: string }[];
+}
+
+export interface PublicProperty extends PropertyFields {
+  id: string;
+  address: Partial<Address>;
+  agent: { id: string; name: string; title: string | null; photo_url: string | null } | null;
+}
+
+export interface Property extends PropertyFields {
+  id: string;
+  address: Address;
+  show_address: boolean;
+  agent_id: string | null;
+  agent_name: string | null;
+  leads: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Inquiry {
+  id: string;
+  property_id: string | null;
+  property_title: string | null;
+  kind: "question" | "showing";
+  name: string;
+  email: string;
+  phone: string | null;
+  message: string;
+  preferred_times: string | null;
+  status: "new" | "contacted" | "showing" | "closed";
+  agent_id: string | null;
+  agent_name: string | null;
+  notes: string | null;
+  created_at: string;
 }
