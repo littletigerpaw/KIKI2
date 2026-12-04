@@ -1,0 +1,167 @@
+"""Card payments on the business's own Stripe account (direct charges), with a fake Stripe."""
+
+import itertools
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import stripe_pay, ticket_payments
+from tests.conftest import auth
+
+OWNER = auth("owner@paid.com")
+ADMIN = auth("admin@paid.com")
+HOST = {"host": "paid.kiki.localhost"}
+TZ = ZoneInfo("America/Chicago")
+TOUR = {"name": "Bat bridge cruise", "duration_minutes": 90, "ticket_types": [{"name": "Adult", "price_cents": 5000}], "max_per_order": 6}
+
+
+class FakeStripe:
+    def __init__(self) -> None:
+        self.ready = True
+        self.intents: dict[str, dict] = {}
+        self.ids = itertools.count(1)
+        self.fail_capture = False
+
+    def install(self, mp: pytest.MonkeyPatch) -> None:
+        mp.setattr(stripe_pay, "enabled", lambda: True)
+        mp.setattr(stripe_pay, "create_account", lambda email, name: "acct_test1")
+        mp.setattr(stripe_pay, "onboarding_link", lambda acct, refresh, ret: f"https://connect.stripe.com/setup/{acct}?return={ret}")
+        mp.setattr(stripe_pay, "account_status", lambda acct: stripe_pay.AccountStatus(self.ready, 0 if self.ready else 2))
+        mp.setattr(stripe_pay, "balance", lambda acct: (1200, 300))
+        mp.setattr(stripe_pay, "create_intent", self.create)
+        mp.setattr(stripe_pay, "get_intent", lambda acct, i: self._intent(i))
+        mp.setattr(stripe_pay, "capture", self.capture)
+        mp.setattr(stripe_pay, "release", lambda acct, i: self.intents[i].update(status="canceled"))
+        mp.setattr(stripe_pay, "refund", lambda acct, i: self.intents[i].update(status="refunded"))
+        ticket_payments._ready.clear()
+
+    def create(self, acct: str, amount: int, fee: int, email: str, description: str, metadata: dict) -> stripe_pay.Intent:
+        i = f"pi_{next(self.ids)}"
+        self.intents[i] = {"status": "requires_payment_method", "amount": amount, "fee": fee, "metadata": metadata, "acct": acct}
+        return self._intent(i, secret=f"{i}_secret")
+
+    def pay(self, i: str) -> None:  # what the customer's browser does with Stripe.js
+        self.intents[i]["status"] = "requires_capture"
+
+    def capture(self, acct: str, i: str) -> None:
+        if self.fail_capture:
+            raise stripe_pay.PaymentError("Your card was declined.")
+        self.intents[i]["status"] = "succeeded"
+
+    def _intent(self, i: str, secret: str = "") -> stripe_pay.Intent:
+        d = self.intents[i]
+        return stripe_pay.Intent(i, secret, d["status"], d["amount"], d["metadata"])
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch) -> FakeStripe:
+    f = FakeStripe()
+    f.install(monkeypatch)
+    return f
+
+
+def _setup(client: TestClient, booking_mode: str = "instant") -> dict:
+    bid = client.post("/businesses", json={"name": "Paid Tours", "slug": "paid", "industry": "travel"}, headers=OWNER).json()["id"]
+    client.post(f"/businesses/{bid}/members", json={"email": "admin@paid.com", "role": "admin"}, headers=OWNER)
+    client.put(f"/businesses/{bid}/booking-settings", json={"timezone": "America/Chicago", "slot_minutes": 30, "min_notice_minutes": 0, "max_days_ahead": 60, "hours": []}, headers=OWNER)
+    body = TOUR if booking_mode == "instant" else {**TOUR, "operator_name": "River Co", "supplier": "direct", "booking_mode": "request", "confirm_hours": 24}
+    tour = client.post(f"/businesses/{bid}/tours", json=body, headers=OWNER).json()
+    day = datetime.now(TZ).date() + timedelta(days=4)
+    start = datetime(day.year, day.month, day.day, 19, 0, tzinfo=TZ).isoformat()
+    dep = client.post(f"/businesses/{bid}/tours/{tour['id']}/departures", json={"starts_at": start, "capacity": 10}, headers=OWNER).json()[0]
+    return {"id": bid, "url": f"/businesses/{bid}", "dep": dep}
+
+
+def _checkout(biz: dict, qty: int, intent: str | None = None) -> dict:
+    body = {"session_id": biz["dep"]["id"], "lines": [{"type": "Adult", "quantity": qty}], "name": "Kim Lee", "email": "kim@mail.com"}
+    return {**body, "payment_intent_id": intent} if intent else body
+
+
+def _connect(client: TestClient, biz: dict) -> None:
+    link = client.post(f"{biz['url']}/payments/setup", headers=OWNER)
+    assert link.status_code == 200 and link.json()["url"].startswith("https://connect.stripe.com/")
+
+
+def test_setting_up_payments(client: TestClient, fake: FakeStripe) -> None:
+    biz = _setup(client)
+    assert client.get(f"{biz['url']}/payments", headers=OWNER).json()["connected"] is False
+    assert client.post(f"{biz['url']}/payments/setup", headers=ADMIN).status_code == 403  # owners only
+    fake.ready = False
+    _connect(client, biz)
+    st = client.get(f"{biz['url']}/payments", headers=ADMIN).json()
+    assert (st["connected"], st["ready"], st["needs_info"]) == (True, False, 2)
+    # Not ready yet: checkout stays in test mode locally.
+    assert client.post("/shop/tickets/pay", params=HOST, json=_checkout(biz, 1)).json()["required"] is False
+    fake.ready = True
+    st = client.get(f"{biz['url']}/payments", headers=OWNER).json()
+    assert (st["ready"], st["balance_available_cents"], st["fee_percent"]) == (True, 1200, 2.0)
+
+
+def test_paying_for_an_instant_tour(client: TestClient, fake: FakeStripe) -> None:
+    biz = _setup(client)
+    _connect(client, biz)
+    start = client.post("/shop/tickets/pay", params=HOST, json=_checkout(biz, 2)).json()
+    assert (start["required"], start["amount_cents"], start["stripe_account"]) == (True, 10000, "acct_test1")
+    pi = start["payment_intent_id"]
+    assert fake.intents[pi]["fee"] == 200  # KIKI's 2%
+
+    assert client.post("/shop/tickets", params=HOST, json=_checkout(biz, 2)).status_code == 402  # no payment
+    assert client.post("/shop/tickets", params=HOST, json=_checkout(biz, 2, pi)).status_code == 402  # card not confirmed yet
+    fake.pay(pi)
+    placed = client.post("/shop/tickets", params=HOST, json=_checkout(biz, 2, pi))
+    assert placed.status_code == 201
+    order = placed.json()["order"]
+    assert (order["status"], order["payment_status"]) == ("confirmed", "captured")
+    assert fake.intents[pi]["status"] == "succeeded"
+    assert client.post("/shop/tickets", params=HOST, json=_checkout(biz, 2, pi)).status_code in (402, 409)  # can't reuse a payment
+
+    # Cancelling refunds the customer.
+    key = placed.json()["access_key"]
+    page = client.post(f"/shop/tickets/{order['id']}/cancel", params={**HOST, "key": key})
+    assert page.status_code == 200 and fake.intents[pi]["status"] == "refunded"
+
+
+def test_tampered_payment_is_released(client: TestClient, fake: FakeStripe) -> None:
+    biz = _setup(client)
+    _connect(client, biz)
+    pi = client.post("/shop/tickets/pay", params=HOST, json=_checkout(biz, 1)).json()["payment_intent_id"]
+    fake.pay(pi)
+    # Paid for 1 ticket, tries to book 3.
+    assert client.post("/shop/tickets", params=HOST, json=_checkout(biz, 3, pi)).status_code == 409
+    assert fake.intents[pi]["status"] == "canceled"
+
+
+def test_declined_card_books_nothing(client: TestClient, fake: FakeStripe) -> None:
+    biz = _setup(client)
+    _connect(client, biz)
+    pi = client.post("/shop/tickets/pay", params=HOST, json=_checkout(biz, 6)).json()["payment_intent_id"]
+    fake.pay(pi)
+    fake.fail_capture = True
+    assert client.post("/shop/tickets", params=HOST, json=_checkout(biz, 6, pi)).status_code == 402
+    assert fake.intents[pi]["status"] == "canceled"
+    fake.fail_capture = False
+    # The 6 seats went back (only 10 in total), so someone else can book them.
+    pi2 = client.post("/shop/tickets/pay", params=HOST, json=_checkout(biz, 6)).json()["payment_intent_id"]
+    fake.pay(pi2)
+    assert client.post("/shop/tickets", params=HOST, json=_checkout(biz, 6, pi2)).status_code == 201
+
+
+def test_requests_hold_the_card_until_decided(client: TestClient, fake: FakeStripe) -> None:
+    biz = _setup(client, "request")
+    _connect(client, biz)
+    orders = []
+    for _ in range(2):
+        pi = client.post("/shop/tickets/pay", params=HOST, json=_checkout(biz, 1)).json()["payment_intent_id"]
+        fake.pay(pi)
+        order = client.post("/shop/tickets", params=HOST, json=_checkout(biz, 1, pi)).json()["order"]
+        assert (order["status"], order["payment_status"]) == ("requested", "authorized")
+        assert fake.intents[pi]["status"] == "requires_capture"  # held, not charged
+        orders.append((order["id"], pi))
+
+    (yes, pi_yes), (no, pi_no) = orders
+    assert client.post(f"{biz['url']}/ticket-orders/{yes}/confirm", json={}, headers=OWNER).json()["payment_status"] == "captured"
+    assert fake.intents[pi_yes]["status"] == "succeeded"
+    assert client.post(f"{biz['url']}/ticket-orders/{no}/decline", json={"reason": "Full"}, headers=OWNER).json()["payment_status"] == "canceled"
+    assert fake.intents[pi_no]["status"] == "canceled"

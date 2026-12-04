@@ -4,7 +4,8 @@ import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
-import type { BusinessDetail, Design, Site } from "@/lib/types";
+import { money } from "@/lib/money";
+import type { BusinessDetail, Design, PaymentSetup, Site } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 const SWATCHES = ["#4f46e5", "#0f172a", "#db2777", "#dc2626", "#ea580c", "#16a34a", "#0891b2", "#7c3aed"];
@@ -34,9 +35,73 @@ export default function SettingsPage() {
   return (
     <fieldset disabled={readOnly} className="space-y-6">
       {readOnly && <p className="text-sm text-slate-500">Only owners and admins can change store settings.</p>}
+      {business.role !== "staff" && <PaymentsCard businessId={business.id} isOwner={business.role === "owner"} />}
       <NameCard business={business} onSaved={setBusiness} />
       <LookCard businessId={business.id} />
     </fieldset>
+  );
+}
+
+function PaymentsCard({ businessId, isOwner }: { businessId: string; isOwner: boolean }) {
+  const { data, error: loadError } = useApi<PaymentSetup>(`/businesses/${businessId}/payments`);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function setup() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const { url } = await api<{ url: string }>(`/businesses/${businessId}/payments/setup`, { method: "POST" });
+      window.location.assign(url); // Stripe's secure sign-up; it sends you back here when done
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const description = "Customers pay you directly by card, Apple Pay and Google Pay. Money goes to your own Stripe account, then to your bank.";
+  if (loadError) return <Card title="Get paid" description={description}><ErrorNote>{loadError}</ErrorNote></Card>;
+  if (!data) return <Card title="Get paid" description={description}><Loading /></Card>;
+  if (!data.available) {
+    return <Card title="Get paid" description={description}><p className="text-sm text-slate-500">Card payments aren&apos;t switched on for this KIKI server yet. Checkout runs in test mode.</p></Card>;
+  }
+  return (
+    <Card
+      title="Get paid"
+      description={description}
+      action={data.ready ? <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 ring-1 ring-green-200">Taking payments</span> : undefined}
+    >
+      {data.ready ? (
+        <div className="space-y-4">
+          <dl className="grid grid-cols-2 gap-4 sm:max-w-md">
+            <div><dt className="text-xs text-slate-500">Ready to pay out</dt><dd className="text-2xl font-semibold text-slate-900">{money(data.balance_available_cents)}</dd></div>
+            <div><dt className="text-xs text-slate-500">On the way</dt><dd className="text-2xl font-semibold text-slate-900">{money(data.balance_pending_cents)}</dd></div>
+          </dl>
+          <p className="text-xs text-slate-500">
+            Stripe pays out to your bank automatically. KIKI&apos;s fee is {data.fee_percent}% per online sale, plus Stripe&apos;s card fees. Manage payouts, refunds and disputes in your Stripe dashboard.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer" className="rounded-lg px-3 py-2 text-sm font-semibold ring-1 ring-slate-300 hover:bg-slate-50">Open Stripe dashboard ↗</a>
+            {data.needs_info > 0 && isOwner && <Button variant="secondary" onClick={setup} disabled={busy}>Update details</Button>}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {data.connected && (
+            <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              {data.needs_info > 0 ? "Stripe still needs a few details from you before you can take payments." : "Stripe is reviewing your details. This usually takes a few minutes."}
+            </div>
+          )}
+          {isOwner ? (
+            <Button onClick={setup} disabled={busy}>{busy ? "Opening Stripe…" : data.connected ? "Finish setting up" : "Set up payments"}</Button>
+          ) : (
+            <p className="text-sm text-slate-500">Ask the store owner to set up payments.</p>
+          )}
+          <p className="text-xs text-slate-500">Takes about 5 minutes. Have your business details and bank account ready.</p>
+        </div>
+      )}
+      <div className="mt-2"><ErrorNote>{error}</ErrorNote></div>
+    </Card>
   );
 }
 

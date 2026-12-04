@@ -11,6 +11,7 @@ os.environ["AUTH_MODE"] = "dev"
 os.environ["DATABASE_URL"] = "postgresql+psycopg://kiki_app:kiki_app_dev@localhost:5432/kiki2_test"
 os.environ["MIGRATION_DATABASE_URL"] = "postgresql+psycopg:///kiki2_test"
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="kiki-test-uploads-")
+os.environ["STRIPE_SECRET_KEY"] = ""  # tests never call the real Stripe; payment tests use a fake
 os.environ["OUTBOX_DIR"] = tempfile.mkdtemp(prefix="kiki-test-outbox-")
 
 import pytest  # noqa: E402

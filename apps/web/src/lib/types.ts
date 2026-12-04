@@ -553,6 +553,7 @@ export interface TicketOrder {
   quantity: number;
   total_cents: number;
   status: "requested" | "confirmed" | "declined" | "cancelled";
+  payment_status: "test" | "authorized" | "captured" | "canceled" | "refunded";
   confirm_by: string | null;
   supplier_confirmation: string | null;
   decline_reason: string | null;
@@ -615,4 +616,16 @@ export interface TravelProfile {
   viator_pid: string | null;
   viator_mcid: string | null;
   show_on_site: boolean;
+}
+
+// ---------- Payments ----------
+
+export interface PaymentSetup {
+  available: boolean;
+  connected: boolean;
+  ready: boolean;
+  needs_info: number;
+  balance_available_cents: number;
+  balance_pending_cents: number;
+  fee_percent: number;
 }

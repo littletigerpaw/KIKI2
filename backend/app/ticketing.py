@@ -61,6 +61,7 @@ class Line(BaseModel):
 class TicketCheckout(BaseModel):
     session_id: uuid.UUID
     tour_id: uuid.UUID | None = Field(default=None, description="For live tours: the departure is checked with the operator")
+    payment_intent_id: str | None = Field(default=None, max_length=64, description="The card payment, once authorized")
     lines: list[Line] = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
@@ -108,8 +109,22 @@ def _new_code(session: Session, business_id: uuid.UUID) -> str:
             return code
 
 
+def price_of(parent: Parent, data: TicketCheckout) -> tuple[int, int]:
+    """(total in cents, number of tickets), from the parent's own prices."""
+    prices = {t.name: t for t in parent.ticket_types}
+    if any(line.type not in prices for line in data.lines):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please choose your tickets again")
+    quantity = sum(line.quantity for line in data.lines)
+    if quantity == 0:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose at least one ticket")
+    if quantity > parent.max_per_order:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {parent.max_per_order} tickets per booking")
+    return sum(line.quantity * prices[line.type].price_cents for line in data.lines), quantity
+
+
 def buy(
-    session: Session, business_id: uuid.UUID, parent: Parent, data: TicketCheckout, customer_id: uuid.UUID | None
+    session: Session, business_id: uuid.UUID, parent: Parent, data: TicketCheckout, customer_id: uuid.UUID | None,
+    card_paid: bool = False,
 ) -> TicketOrder:
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"session:{data.session_id}"})
     sess = session.scalar(
@@ -141,7 +156,8 @@ def buy(
 
     lines = [{"type": line.type, "quantity": line.quantity, "unit_price_cents": prices[line.type].price_cents} for line in data.lines]
     total = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
-    payment_ref = payments.charge(business_id=business_id, amount_cents=total, email=str(data.email)) if total else None
+    # With a card payment the money moves when the booking is settled; otherwise (local) test mode.
+    payment_ref = None if card_paid or not total else payments.charge(business_id=business_id, amount_cents=total, email=str(data.email))
     number = (session.scalar(select(func.max(TicketOrder.number)).where(TicketOrder.business_id == business_id)) or FIRST_NUMBER - 1) + 1
     now = datetime.now(UTC)
     requested = parent.booking_mode == "request"

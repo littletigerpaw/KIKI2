@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import emails, stripe_pay, ticket_payments
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, Ticket, TicketOrder, TicketSession, Tour
@@ -44,6 +44,7 @@ class OrderOut(BaseModel):
     quantity: int
     total_cents: int
     status: str  # requested | confirmed | declined | cancelled
+    payment_status: str = "test"  # test | authorized | captured | canceled | refunded
     confirm_by: datetime | None = None
     supplier_confirmation: str | None = None
     decline_reason: str | None = None
@@ -69,10 +70,16 @@ def _business(session: Session, business_id: uuid.UUID) -> Business:
 
 
 def cancel_orders(session: Session, business: Business, orders: list[TicketOrder], background: BackgroundTasks, reason: str) -> None:
+    """Cancels bookings: refunds what was charged, releases what was held, emails each customer."""
     url = emails.store_url(session, business)
     for o in orders:
         if o.status in ("cancelled", "declined"):
             continue
+        try:
+            ticket_payments.cancelled(business, o)
+        except stripe_pay.PaymentError as e:
+            session.commit()
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't refund booking #{o.number} ({e}). Nothing else was changed; please try again.") from None
         o.status = "cancelled"
         background.add_task(emails.deliver, emails.tickets_cancelled(business.name, url, orders_out(session, [o])[0], reason))
     session.commit()
@@ -170,7 +177,13 @@ def send_decisions(session: Session, business: Business, orders: list[TicketOrde
 
 
 def expire(session: Session, business: Business, background: BackgroundTasks) -> None:
-    send_decisions(session, business, overdue_requests(session, business.id), background)
+    """Declines requests nobody confirmed in time and releases their card holds."""
+    overdue = overdue_requests(session, business.id)
+    for order in overdue:
+        ticket_payments.decided(business, order)
+    if overdue:
+        session.commit()
+    send_decisions(session, business, overdue, background)
 
 
 class RequestOut(OrderOut):
@@ -224,6 +237,11 @@ def confirm_request(
     order = _requested(session, business_id, order_id)
     order.status, order.decided_at = "confirmed", datetime.now(UTC)
     order.supplier_confirmation = (data.supplier_confirmation or "").strip() or None
+    try:
+        ticket_payments.decided(business, order)  # charges the hold
+    except stripe_pay.PaymentError as e:
+        session.rollback()
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, f"The customer's card couldn't be charged ({e}). The request is still open.") from None
     session.commit()
     send_decisions(session, business, [order], background)
     return orders_out(session, [order])[0]
@@ -239,6 +257,7 @@ def decline_request(
     order = _requested(session, business_id, order_id)
     order.status, order.decided_at = "declined", datetime.now(UTC)
     order.decline_reason = (data.reason or "").strip() or "Not available on that date"
+    ticket_payments.decided(business, order)  # releases the hold
     session.commit()
     send_decisions(session, business, [order], background)
     return orders_out(session, [order])[0]

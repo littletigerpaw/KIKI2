@@ -81,7 +81,26 @@ def _session_for(session: Session, business: Business, tour: Tour, slot: LiveSlo
     return found
 
 
-def buy_live(session: Session, business: Business, tour: Tour, data: TicketCheckout, customer_id: uuid.UUID | None) -> TicketOrder:
+def check_live(business: Business, tour: Tour, data: TicketCheckout) -> None:
+    """Before taking payment: is that live departure still open with enough seats?"""
+    if adapter(tour.supplier) is None:
+        return
+    view = fetch(business, tour, fresh=True)
+    if view.status == "down":
+        if tour.fallback_to_request:
+            return
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"We can't reach {tour.operator_name}'s booking system right now. Please try again in a few minutes.")
+    slot = next((s for s in view.slots if departure_id(tour.id, s.ref) == data.session_id), None)
+    wanted = sum(line.quantity for line in data.lines)
+    if slot is None or slot.seats_left == 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another.")
+    if wanted > slot.seats_left:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Only {slot.seats_left} {'spot' if slot.seats_left == 1 else 'spots'} left at that time")
+
+
+def buy_live(
+    session: Session, business: Business, tour: Tour, data: TicketCheckout, customer_id: uuid.UUID | None, card_paid: bool = False
+) -> TicketOrder:
     parent = Parent("tour", tour.id, tour.name, [TicketType.model_validate(t) for t in tour.ticket_types], tour.max_per_order)
     supplier = adapter(tour.supplier)
     view = fetch(business, tour, fresh=True) if supplier else LiveView("down", [])
@@ -93,7 +112,7 @@ def buy_live(session: Session, business: Business, tour: Tour, data: TicketCheck
         if not tour.fallback_to_request or known is None or known.parent_id != tour.id:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, unreachable)
         parent.booking_mode, parent.confirm_hours = "request", tour.confirm_hours
-        return buy(session, business.id, parent, data, customer_id)
+        return buy(session, business.id, parent, data, customer_id, card_paid=card_paid)
 
     slot = next((s for s in view.slots if departure_id(tour.id, s.ref) == data.session_id), None)
     if slot is None or slot.seats_left == 0:
@@ -102,7 +121,7 @@ def buy_live(session: Session, business: Business, tour: Tour, data: TicketCheck
     if wanted > slot.seats_left:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Only {slot.seats_left} {'spot' if slot.seats_left == 1 else 'spots'} left at that time")
     _session_for(session, business, tour, slot)
-    order = buy(session, business.id, parent, data, customer_id)  # takes payment and issues our tickets
+    order = buy(session, business.id, parent, data, customer_id, card_paid=card_paid)  # issues our tickets
 
     assert supplier is not None
     try:

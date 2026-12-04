@@ -15,15 +15,15 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, live
-from app.api.tickets import OrderOut, orders_out, send_decisions
+from app import emails, live, stripe_pay, ticket_payments
+from app.api.tickets import OrderOut, expire, orders_out
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Business, Customer, PartnerClick, PartnerTour, TicketOrder, TicketSession, Tour
 from app.partners import PROVIDER_NAMES, lightframe_url, tracked_link
-from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel, overdue_requests
+from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel, price_of, seats_left, sold
 
 router = APIRouter(prefix="/shop", tags=["tours & tickets (store)"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -156,22 +156,93 @@ def _cancel_hours(session: Session, order: TicketOrder) -> int:
     return 24
 
 
+def _resolve(session: Session, business: Business, data: TicketCheckout) -> tuple[Parent, Tour | None, TicketSession | None]:
+    """What's being booked: a live tour's departure (checked with the operator) or a known session."""
+    if data.tour_id is not None:
+        require_module(session, business, "tours")
+        found = session.scalar(select(Tour).where(Tour.id == data.tour_id, Tour.business_id == business.id, Tour.active))
+        if found is None or found.booking_mode != "live":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
+        types = [TicketType.model_validate(t) for t in found.ticket_types]
+        return Parent("tour", found.id, found.name, types, found.max_per_order), found, None
+    sess = session.scalar(select(TicketSession).where(TicketSession.id == data.session_id, TicketSession.business_id == business.id))
+    if sess is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This date isn't available")
+    return _parent(session, business, sess), None, sess
+
+
+class PaymentStart(BaseModel):
+    required: bool  # false = no card needed (free, or local test mode)
+    client_secret: str | None = None
+    payment_intent_id: str | None = None
+    stripe_account: str | None = None  # the business's Stripe account (Stripe.js needs it)
+    amount_cents: int = 0
+
+
+@router.post("/tickets/pay", response_model=PaymentStart)
+def prepare_payment(data: TicketCheckout, session: SessionDep, host: HostQuery) -> PaymentStart:
+    """Step 1 of paying: checks the seats and price, then starts a card authorization on the
+    business's own Stripe account. Nothing is charged until the booking is secured."""
+    business, _ = business_for_host(session, host)
+    parent, live_tour, sess = _resolve(session, business, data)
+    total, quantity = price_of(parent, data)
+    if live_tour is not None:
+        live.check_live(business, live_tour, data)
+    elif sess is not None:
+        if sess.status != "scheduled" or sess.starts_at <= datetime.now(UTC):
+            raise HTTPException(status.HTTP_409_CONFLICT, "This date isn't available anymore. Please pick another.")
+        left, _ = seats_left(sess, parent.ticket_types, sold(session, [sess.id])[sess.id])
+        if quantity > left:
+            raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another." if left == 0 else f"Only {left} spots left at that time")
+    if total == 0 or ticket_payments.mode(business) == "test":
+        return PaymentStart(required=False, amount_cents=total)
+    assert business.stripe_account_id
+    try:
+        intent = stripe_pay.create_intent(
+            business.stripe_account_id, total, stripe_pay.platform_fee(total), str(data.email),
+            f"{parent.name} · {quantity} {'ticket' if quantity == 1 else 'tickets'}",
+            {"session_id": str(data.session_id), "lines": ticket_payments.lines_key([line.model_dump() for line in data.lines]),
+             "kiki_business": str(business.id), "kind": parent.kind},
+        )
+    except stripe_pay.PaymentError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
+    return PaymentStart(required=True, client_secret=intent.client_secret, payment_intent_id=intent.id,
+                        stripe_account=business.stripe_account_id, amount_cents=total)
+
+
 @router.post("/tickets", status_code=status.HTTP_201_CREATED, response_model=Purchase)
 def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None) -> Purchase:
+    """Step 2: books it. With a card, the authorization is checked first, the seats are secured,
+    and only then is the card charged (or held, for requests). If booking fails, the hold is released."""
     business, _ = business_for_host(session, host)
     customer = session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email)) if email else None
-    if data.tour_id is not None:  # live tours: the departure lives in the operator's system
-        require_module(session, business, "tours")
-        tour_found = session.scalar(select(Tour).where(Tour.id == data.tour_id, Tour.business_id == business.id, Tour.active))
-        if tour_found is None or tour_found.booking_mode != "live":
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "This tour isn't available")
-        order = live.buy_live(session, business, tour_found, data, customer.id if customer else None)
-    else:
-        sess = session.scalar(select(TicketSession).where(TicketSession.id == data.session_id, TicketSession.business_id == business.id))
-        if sess is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "This date isn't available")
-        parent = _parent(session, business, sess)
-        order = buy(session, business.id, parent, data, customer.id if customer else None)
+    parent, live_tour, _sess = _resolve(session, business, data)
+    total, _ = price_of(parent, data)
+    card = total > 0 and ticket_payments.mode(business) == "stripe"
+    if card:
+        ticket_payments.verify(business, data.payment_intent_id, total, str(data.session_id), [line.model_dump() for line in data.lines])
+        if session.scalar(select(TicketOrder.id).where(TicketOrder.payment_intent_id == data.payment_intent_id)) is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "This payment was already used")
+    try:
+        if live_tour is not None:
+            order = live.buy_live(session, business, live_tour, data, customer.id if customer else None, card_paid=card)
+        else:
+            order = buy(session, business.id, parent, data, customer.id if customer else None, card_paid=card)
+    except HTTPException:
+        if card:
+            ticket_payments.failed(business, data.payment_intent_id)
+        raise
+    if card:
+        try:
+            ticket_payments.settle(business, order, data.payment_intent_id)
+        except stripe_pay.PaymentError as e:
+            if live_tour is not None:
+                live.cancel_live(live_tour, order)
+            order.status, order.decided_at, order.decline_reason = "cancelled", datetime.now(UTC), "Payment didn't go through"
+            session.commit()
+            ticket_payments.failed(business, data.payment_intent_id)
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, f"{e} You haven't been charged.") from None
+        session.commit()
     out = orders_out(session, [order])[0]
     url = emails.store_url(session, business)
     if order.status == "requested":
@@ -217,7 +288,7 @@ def ticket_page(
 ) -> TicketPage:
     """A booking and its tickets, for whoever has its private link."""
     business, _ = business_for_host(session, host)
-    send_decisions(session, business, overdue_requests(session, business.id), background)
+    expire(session, business, background)
     return _page(session, business, _by_key(session, business, order_id, key))
 
 
@@ -233,6 +304,10 @@ def cancel(order_id: uuid.UUID, session: SessionDep, host: HostQuery, background
         raise HTTPException(status.HTTP_409_CONFLICT, f"Bookings can be cancelled up to {hours} hours before the start")
     if order.kind == "tour":
         live.cancel_live(session.get(Tour, order.parent_id), order)
+    try:
+        ticket_payments.cancelled(business, order)
+    except stripe_pay.PaymentError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"We couldn't refund your payment just now ({e}). Please try again.") from None
     order.status = "cancelled"
     session.commit()
     out = orders_out(session, [order])[0]

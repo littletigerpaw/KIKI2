@@ -74,6 +74,7 @@ class Business(Base):
     courier_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # book when the kitchen starts
     # Travel agencies: IATA/IATAN/CLIA, Seller of Travel registrations, FareHarbor/Viator affiliate ids
     travel_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    stripe_account_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # where its customers' payments go
     created_at: Mapped[datetime] = _created()
 
 
@@ -629,6 +630,9 @@ class TicketOrder(Base):
     supplier_confirmation: Mapped[str | None] = mapped_column(String(100))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decline_reason: Mapped[str | None] = mapped_column(String(300))
+    payment_intent_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    payment_status: Mapped[str] = mapped_column(String(12), nullable=False, default="test")
+    platform_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = _created()
 
 

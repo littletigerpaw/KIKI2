@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     # "stripe" = real payments through Stripe Connect (connected in a later step).
     payments_mode: Literal["test", "stripe"] = "test"
 
+    # Stripe (Connect, direct charges): the platform's secret key, and KIKI's cut of each sale
+    # until plan billing sets it per plan.
+    stripe_secret_key: str = ""
+    platform_fee_percent: float = 2.0
+
     # Uploaded photos. Locally they're saved in this folder and served by the API at
     # <public_api_url>/uploads/...; in production they move to cloud storage.
     upload_dir: str = "uploads"

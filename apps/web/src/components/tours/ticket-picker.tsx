@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { LiveCalendar } from "@/components/tours/live-calendar";
 import { ErrorNote, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
@@ -11,7 +12,8 @@ import type { Customer, TicketOrder, TourDetail } from "@/lib/types";
 
 const REFRESH_SECONDS = 30;
 
-/** Pick a departure and how many of each ticket, enter details, pay (test mode). */
+/** Pick a departure and how many of each ticket, enter details, then pay by card
+ *  (on the business's own Stripe account; local test mode when it has none yet). */
 export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: TourDetail; host: string; base: string; timeZone: string }) {
   const router = useRouter();
   const customer = useCustomerEmail(host);
@@ -41,6 +43,7 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [payment, setPayment] = useState<PaymentStart>();
 
   useEffect(() => {
     if (!customer) return;
@@ -49,6 +52,17 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
       setEmail((e) => e || c.email);
     }, () => {});
   }, [customer, host]);
+
+  // Back from a payment method that left the page: finish the booking that was paid for.
+  useEffect(() => {
+    const back = resumedPayment();
+    if (!back) return;
+    const body = JSON.stringify({ ...JSON.parse(back.saved), payment_intent_id: back.intentId });
+    shopApi<{ order: TicketOrder; access_key: string }>(host, "/tickets", { method: "POST", customer, body }).then(
+      (placed) => router.push(`${base}/ticket/${placed.order.id}?key=${encodeURIComponent(placed.access_key)}`),
+      (err: Error) => setError(err.message),
+    );
+  }, [base, customer, host, router]);
 
   const departure = tour.departures.find((d) => d.id === departureId);
   // If seats dropped while choosing (the calendar refreshes), never ask for more than are left.
@@ -69,35 +83,77 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
     );
   }
 
+  function checkout(paymentIntentId: string | null = null) {
+    return JSON.stringify({
+      session_id: departure!.id,
+      tour_id: tour.live_status ? tour.id : null,
+      lines: Object.entries(chosen).map(([type, q]) => ({ type, quantity: q })),
+      name,
+      email,
+      phone: phone.trim() || null,
+      notes: notes.trim() || null,
+      payment_intent_id: paymentIntentId,
+    });
+  }
+
+  function refreshSeats() {
+    shopApi<TourDetail>(host, `/tours/${initial.id}`).then((fresh) => {
+      setTour(fresh);
+      setUpdatedAt(Date.now());
+    }, () => {});
+  }
+
+  // Books it; with a card, only after the card is approved. Errors are shown by the caller.
+  async function place(body: string) {
+    try {
+      const placed = await shopApi<{ order: TicketOrder; access_key: string }>(host, "/tickets", { method: "POST", customer, body });
+      router.push(`${base}/ticket/${placed.order.id}?key=${encodeURIComponent(placed.access_key)}`);
+    } catch (err) {
+      refreshSeats(); // show what's really left
+      throw err;
+    }
+  }
+
+  // Step 1: check seats and price, and start the payment if one is needed.
   async function book(e: FormEvent) {
     e.preventDefault();
     if (!departure) return;
     setBusy(true);
     setError(undefined);
     try {
-      const placed = await shopApi<{ order: TicketOrder; access_key: string }>(host, "/tickets", {
-        method: "POST",
-        customer,
-        body: JSON.stringify({
-          session_id: departure.id,
-          tour_id: tour.live_status ? tour.id : null,
-          lines: Object.entries(chosen).map(([type, q]) => ({ type, quantity: q })),
-          name,
-          email,
-          phone: phone.trim() || null,
-          notes: notes.trim() || null,
-        }),
-      });
-      router.push(`${base}/ticket/${placed.order.id}?key=${encodeURIComponent(placed.access_key)}`);
+      const start = await shopApi<PaymentStart>(host, "/tickets/pay", { method: "POST", customer, body: checkout() });
+      if (start.required) {
+        setPayment(start);
+        setBusy(false);
+      } else {
+        await place(checkout());
+      }
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
-      // Refresh seats right away so the calendar shows what's really left.
-      shopApi<TourDetail>(host, `/tours/${initial.id}`).then((fresh) => {
-        setTour(fresh);
-        setUpdatedAt(Date.now());
-      }, () => {});
+      refreshSeats();
     }
+  }
+
+  const action = tour.booking_mode === "request" ? "Request to book" : "Pay";
+  if (payment && departure) {
+    return (
+      <div className="space-y-4 rounded-2xl p-5 ring-1 ring-slate-200">
+        <div className="text-sm">
+          <p className="font-semibold text-slate-900">{tour.name}</p>
+          <p className="text-slate-500">
+            {new Date(departure.starts_at).toLocaleString(undefined, { timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ·{" "}
+            {Object.entries(chosen).filter(([, q]) => q > 0).map(([t, q]) => `${q} ${t}`).join(", ")}
+          </p>
+        </div>
+        <CardStep start={payment} label={action} onAuthorized={(id) => place(checkout(id))} onBack={() => setPayment(undefined)} resume={checkout()} />
+        {tour.booking_mode === "request" && (
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">
+            Your card is held, not charged. You&apos;re only charged if {tour.operator_name ?? "the operator"} confirms within {tour.confirm_hours} hours.
+          </p>
+        )}
+      </div>
+    );
   }
 
   const left = (type: string) => departure?.left_by_type[type] ?? 0;
@@ -158,7 +214,7 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
       )}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" disabled={busy || quantity === 0 || !departure || departure.left === 0} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {busy ? "Sending…" : quantity ? `${tour.booking_mode === "request" ? "Request to book" : "Book"} ${quantity} · ${money(total)}` : "Choose tickets"}
+        {busy ? "One moment…" : quantity ? `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total)}` : "Choose tickets"}
       </button>
       {tour.booking_mode === "request" && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">
@@ -166,7 +222,7 @@ export function TicketPicker({ tour: initial, host, base, timeZone }: { tour: To
         </p>
       )}
       <p className="text-center text-xs text-slate-400">
-        Free cancellation up to {tour.cancel_hours} hours before · Test mode: nothing is charged
+        Free cancellation up to {tour.cancel_hours} hours before
       </p>
     </form>
   );
