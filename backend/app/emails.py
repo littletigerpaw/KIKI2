@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +25,7 @@ from app.schemas import OrderOut
 if TYPE_CHECKING:
     from app.api.bookings import BookingOut
     from app.api.listings import InquiryOut
+    from app.api.tickets import OrderOut
     from app.api.menu import FoodOrderOut
 
 log = logging.getLogger(__name__)
@@ -383,5 +385,74 @@ def new_lead_alert(store: str, lead: "InquiryOut", to: list[str]) -> Email:
         html=_layout(store, what, f'<table style="font-size:14px;border-collapse:collapse">{cells}</table>', f"{get_settings().dashboard_url}/dashboard", "Open leads"),
         text=f"{what} from {lead.name} ({lead.email})",
         kind="new_lead",
+        business=store,
+    )
+
+
+# ---------- Tickets (tours, events) ----------
+
+def _ticket_when(order: "OrderOut", tz: str) -> str:
+    return order.starts_at.astimezone(ZoneInfo(tz)).strftime("%A, %B %-d at %-I:%M %p")
+
+
+def _ticket_lines(order: "OrderOut") -> str:
+    rows = "".join(
+        f'<tr><td style="padding:4px 0">{line["quantity"]} × {escape(line["type"])}</td>'
+        f'<td style="padding:4px 0;text-align:right">{_money(line["quantity"] * line["unit_price_cents"])}</td></tr>'
+        for line in order.lines
+    )
+    rows += (
+        '<tr><td style="padding:8px 0;border-top:1px solid #e5e7eb;font-weight:600">Total</td>'
+        f'<td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;font-weight:600">{_money(order.total_cents)}</td></tr>'
+    )
+    return f'<table style="width:100%;border-collapse:collapse;font-size:14px">{rows}</table>'
+
+
+def tickets_confirmed(store: str, url: str, order: "OrderOut", key: str, tz: str) -> Email:
+    link = f"{url}/ticket/{order.id}?key={key}"
+    codes = "".join(
+        f'<span style="display:inline-block;margin:4px 6px 4px 0;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-family:monospace;font-size:15px">{escape(t.code)} <span style="color:#64748b;font-size:12px">{escape(t.type_name)}</span></span>'
+        for t in order.tickets
+    )
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">{escape(order.parent_name)}<br><strong>{escape(_ticket_when(order, tz))}</strong></p>'
+        f"{_ticket_lines(order)}"
+        f'<p style="margin:16px 0 6px;font-weight:600;font-size:14px">Your ticket codes</p><div>{codes}</div>'
+        '<p style="margin:8px 0 0;color:#64748b;font-size:13px">Show these (or the page below) when you arrive.</p>'
+    )
+    return Email(
+        to=[order.email],
+        subject=f"You're booked: {order.parent_name}, {_ticket_when(order, tz)} – {store}",
+        html=_layout(store, "You're booked!", body, link, "See your tickets"),
+        text=f"You're booked for {order.parent_name}, {_ticket_when(order, tz)}. Codes: {', '.join(t.code for t in order.tickets)}. {link}",
+        kind="tickets_confirmed",
+        business=store,
+    )
+
+
+def new_tickets_alert(store: str, order: "OrderOut", to: list[str], tz: str) -> Email:
+    body = f'<p style="margin:0 0 12px;color:#475569">{escape(order.name)} ({escape(order.email)}) booked {escape(order.parent_name)}, {escape(_ticket_when(order, tz))}.</p>{_ticket_lines(order)}'
+    return Email(
+        to=to,
+        subject=f"New booking: {order.parent_name} · {order.quantity} {'ticket' if order.quantity == 1 else 'tickets'}",
+        html=_layout(store, "New booking", body, f"{get_settings().dashboard_url}/dashboard", "Open dashboard"),
+        text=f"{order.name} booked {order.quantity} for {order.parent_name}",
+        kind="new_tickets",
+        business=store,
+    )
+
+
+def tickets_cancelled(store: str, url: str, order: "OrderOut", reason: str, to: list[str] | None = None) -> Email:
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Booking #{order.number} for {escape(order.parent_name)} was cancelled ({escape(reason)}).'
+        + (" If you paid, you'll be refunded." if to is None and order.total_cents else "")
+        + f"</p>{_ticket_lines(order)}"
+    )
+    return Email(
+        to=to or [order.email],
+        subject=f"Booking cancelled: {order.parent_name} – {store}",
+        html=_layout(store, "Booking cancelled", body, url, f"Visit {store}"),
+        text=f"Booking #{order.number} for {order.parent_name} was cancelled ({reason}).",
+        kind="tickets_cancelled",
         business=store,
     )

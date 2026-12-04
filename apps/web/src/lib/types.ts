@@ -103,6 +103,7 @@ export interface PublicBusiness {
   takes_orders: boolean;
   takes_reservations: boolean;
   has_listings: boolean;
+  has_tours: boolean;
   timezone: string;
   meta_pixel_id: string | null;
   google_tag_id: string | null;
@@ -468,4 +469,79 @@ export interface Inquiry {
   agent_name: string | null;
   notes: string | null;
   created_at: string;
+}
+
+// ---------- Tours & tickets ----------
+
+export interface TicketType {
+  name: string;
+  price_cents: number;
+  capacity: number | null;
+}
+
+export interface TourFields {
+  name: string;
+  summary: string;
+  description: string;
+  itinerary: { title: string; details: string }[];
+  duration_minutes: number;
+  meeting_point: string | null;
+  includes: string[];
+  excludes: string[];
+  bring: string[];
+  languages: string[];
+  difficulty: "easy" | "moderate" | "challenging" | null;
+  min_age: number | null;
+  images: string[];
+  ticket_types: TicketType[];
+  max_per_order: number;
+  cancel_hours: number;
+}
+
+export interface Departure {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  capacity: number;
+  status: "scheduled" | "cancelled";
+  note: string | null;
+  sold: number;
+  left: number;
+  left_by_type: Record<string, number>;
+}
+
+export interface PublicTour extends TourFields {
+  id: string;
+  from_price_cents: number;
+  next_departure: string | null;
+}
+
+export interface TourDetail extends PublicTour {
+  departures: Departure[];
+}
+
+export interface Tour extends TourFields {
+  id: string;
+  active: boolean;
+  next_departure: string | null;
+}
+
+export interface TicketOrder {
+  id: string;
+  number: number;
+  kind: "tour" | "event";
+  parent_id: string;
+  parent_name: string;
+  session_id: string;
+  starts_at: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  notes: string | null;
+  lines: { type: string; quantity: number; unit_price_cents: number }[];
+  quantity: number;
+  total_cents: number;
+  status: "confirmed" | "cancelled";
+  created_at: string;
+  tickets: { id: string; type_name: string; code: string; checked_in_at: string | null }[];
 }

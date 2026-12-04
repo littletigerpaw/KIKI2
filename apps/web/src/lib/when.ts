@@ -17,3 +17,10 @@ export const calendarDay = (ymd: string, style: "short" | "long" = "short") =>
 
 export const duration = (minutes: number) =>
   minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+
+/** 120 → "2 hours", 4320 → "3 days", 90 → "1 h 30 min". */
+export function tripLength(minutes: number) {
+  if (minutes >= 1440 && minutes % 1440 === 0) return `${minutes / 1440} ${minutes === 1440 ? "day" : "days"}`;
+  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
+  return duration(minutes);
+}

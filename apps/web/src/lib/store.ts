@@ -60,3 +60,8 @@ export const loadListing = (host: string, id: string) =>
   getJson<import("./types").PublicProperty>(`/shop/listings/${encodeURIComponent(id)}?host=${encodeURIComponent(host)}`);
 
 export const loadCities = (host: string) => getJson<string[]>(`/shop/listings/cities?host=${encodeURIComponent(host)}`);
+
+export const loadTours = (host: string) => getJson<import("./types").PublicTour[]>(`/shop/tours?host=${encodeURIComponent(host)}`);
+
+export const loadTour = (host: string, id: string) =>
+  getJson<import("./types").TourDetail>(`/shop/tours/${encodeURIComponent(id)}?host=${encodeURIComponent(host)}`);

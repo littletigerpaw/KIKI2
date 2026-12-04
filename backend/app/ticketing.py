@@ -1,0 +1,156 @@
+"""The ticket engine behind tours (and events): dated sessions, ticket types, buying tickets
+without overselling, individual tickets with check-in codes, and cancelling.
+
+Each ticket type has a price and, optionally, its own limit (e.g. VIP: 50) inside the
+session's overall capacity. Buying takes a lock on the session, so the last seats can't be
+sold twice. Prices always come from the tour or event, never from the buyer's browser.
+"""
+
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from fastapi import HTTPException, status
+from pydantic import BaseModel, EmailStr, Field, field_validator
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
+
+from app import payments
+from app.models import Ticket, TicketOrder, TicketSession
+
+FIRST_NUMBER = 1001
+CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L: easy to read out at the door
+
+
+class TicketType(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    price_cents: int = Field(ge=0, le=100_000_000)
+    capacity: int | None = Field(default=None, ge=1, le=100_000, description="Optional limit for this type")
+
+
+def check_types(types: list[TicketType]) -> list[TicketType]:
+    if not types:
+        raise ValueError("Add at least one ticket type, e.g. Adult")
+    if len({t.name.lower() for t in types}) != len(types):
+        raise ValueError("Two ticket types have the same name")
+    return types
+
+
+@dataclass
+class Parent:
+    """What's being ticketed: a tour or an event."""
+
+    kind: str
+    id: uuid.UUID
+    name: str
+    ticket_types: list[TicketType]
+    max_per_order: int
+
+
+class Line(BaseModel):
+    type: str = Field(max_length=60)
+    quantity: int = Field(ge=0, le=500)
+
+
+class TicketCheckout(BaseModel):
+    session_id: uuid.UUID
+    lines: list[Line] = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    phone: str | None = Field(default=None, max_length=40, pattern=r"^[0-9+()\-. ]{5,40}$")
+    notes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("lines")
+    @classmethod
+    def _merge(cls, v: list[Line]) -> list[Line]:
+        merged: dict[str, int] = {}
+        for line in v:
+            merged[line.type] = merged.get(line.type, 0) + line.quantity
+        return [Line(type=t, quantity=q) for t, q in merged.items() if q > 0]
+
+
+def sold(session: Session, session_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, int]]:
+    """Tickets sold (in confirmed orders) per session and type; key "" = total."""
+    out: dict[uuid.UUID, dict[str, int]] = {sid: {"": 0} for sid in session_ids}
+    if not session_ids:
+        return out
+    rows = session.execute(
+        select(Ticket.session_id, Ticket.type_name, func.count())
+        .join(TicketOrder, TicketOrder.id == Ticket.order_id)
+        .where(Ticket.session_id.in_(session_ids), TicketOrder.status == "confirmed")
+        .group_by(Ticket.session_id, Ticket.type_name)
+    )
+    for sid, type_name, count in rows:
+        out[sid][type_name] = count
+        out[sid][""] += count
+    return out
+
+
+def seats_left(sess: TicketSession, types: list[TicketType], counts: dict[str, int]) -> tuple[int, dict[str, int]]:
+    total_left = max(sess.capacity - counts.get("", 0), 0)
+    per_type = {
+        t.name: min(total_left, max(t.capacity - counts.get(t.name, 0), 0)) if t.capacity else total_left for t in types
+    }
+    return total_left, per_type
+
+
+def _new_code(session: Session, business_id: uuid.UUID) -> str:
+    while True:
+        code = "".join(secrets.choice(CODE_LETTERS) for _ in range(8))
+        if session.scalar(select(Ticket.id).where(Ticket.business_id == business_id, Ticket.code == code)) is None:
+            return code
+
+
+def buy(
+    session: Session, business_id: uuid.UUID, parent: Parent, data: TicketCheckout, customer_id: uuid.UUID | None
+) -> TicketOrder:
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"session:{data.session_id}"})
+    sess = session.scalar(
+        select(TicketSession).where(
+            TicketSession.id == data.session_id, TicketSession.business_id == business_id, TicketSession.parent_id == parent.id
+        )
+    )
+    if sess is None or sess.status != "scheduled" or sess.starts_at <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This date isn't available anymore. Please pick another.")
+
+    prices = {t.name: t for t in parent.ticket_types}
+    if any(line.type not in prices for line in data.lines):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please choose your tickets again")
+    quantity = sum(line.quantity for line in data.lines)
+    if quantity == 0:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose at least one ticket")
+    if quantity > parent.max_per_order:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {parent.max_per_order} tickets per booking")
+
+    total_left, per_type = seats_left(sess, parent.ticket_types, sold(session, [sess.id])[sess.id])
+    if quantity > total_left:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Only {total_left} {'spot' if total_left == 1 else 'spots'} left on this date")
+    for line in data.lines:
+        if line.quantity > per_type[line.type]:
+            left = per_type[line.type]
+            raise HTTPException(status.HTTP_409_CONFLICT, f"Only {left} {line.type} {'ticket' if left == 1 else 'tickets'} left")
+
+    lines = [{"type": line.type, "quantity": line.quantity, "unit_price_cents": prices[line.type].price_cents} for line in data.lines]
+    total = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
+    payment_ref = payments.charge(business_id=business_id, amount_cents=total, email=str(data.email)) if total else None
+    number = (session.scalar(select(func.max(TicketOrder.number)).where(TicketOrder.business_id == business_id)) or FIRST_NUMBER - 1) + 1
+    order = TicketOrder(
+        business_id=business_id, number=number, access_key=secrets.token_urlsafe(18), kind=parent.kind, parent_id=parent.id,
+        parent_name=parent.name, session_id=sess.id, starts_at=sess.starts_at, customer_id=customer_id, name=data.name.strip(),
+        email=str(data.email).lower(), phone=data.phone, notes=data.notes, lines=lines, quantity=quantity, total_cents=total,
+        status="confirmed", payment_ref=payment_ref,
+    )
+    session.add(order)
+    session.flush()
+    for line in data.lines:
+        for _ in range(line.quantity):
+            session.add(Ticket(business_id=business_id, order_id=order.id, session_id=sess.id, type_name=line.type, code=_new_code(session, business_id)))
+            session.flush()
+    session.commit()
+    return order
+
+
+def can_customer_cancel(order: TicketOrder, cancel_hours: int, now: datetime | None = None) -> bool:
+    now = now or datetime.now(UTC)
+    return order.status == "confirmed" and order.starts_at - timedelta(hours=cancel_hours) > now

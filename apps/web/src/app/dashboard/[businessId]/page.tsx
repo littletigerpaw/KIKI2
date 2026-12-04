@@ -14,7 +14,8 @@ import { useApi } from "@/lib/use-api";
 
 const MODULE_HINTS: Record<string, string> = {
   products: "Sell products online with a cart and checkout.",
-  bookings: "Let customers book appointments and tours.",
+  bookings: "Let customers book appointments and classes.",
+  tours: "Sell tours and trips with dates, tickets and passenger lists.",
   menu: "Show your menu and take online orders.",
   reservations: "Take table reservations.",
   listings: "List properties for sale or rent.",

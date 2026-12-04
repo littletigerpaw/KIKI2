@@ -546,3 +546,88 @@ class SavedProperty(Base):
     customer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("customers.id", ondelete="CASCADE"), primary_key=True)
     property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("properties.id", ondelete="CASCADE"), primary_key=True)
     created_at: Mapped[datetime] = _created()
+
+
+class Tour(Base):
+    """A tour or trip: a city walk, a boat trip, a 5-day hiking adventure."""
+
+    __tablename__ = "tours"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    summary: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    description: Mapped[str] = mapped_column(String(8000), nullable=False, default="")
+    itinerary: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    meeting_point: Mapped[str | None] = mapped_column(String(300))
+    includes: Mapped[list[str]] = mapped_column(ARRAY(String(100)), nullable=False, default=list)
+    excludes: Mapped[list[str]] = mapped_column(ARRAY(String(100)), nullable=False, default=list)
+    bring: Mapped[list[str]] = mapped_column(ARRAY(String(100)), nullable=False, default=list)
+    languages: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False, default=list)
+    difficulty: Mapped[str | None] = mapped_column(String(12))
+    min_age: Mapped[int | None] = mapped_column(Integer)
+    images: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    ticket_types: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    max_per_order: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    cancel_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class TicketSession(Base):
+    """A dated session of something ticketed: a tour's departure (or an event's date)."""
+
+    __tablename__ = "sessions"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    parent_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="scheduled")
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = _created()
+
+
+class TicketOrder(Base):
+    __tablename__ = "ticket_orders"
+    __table_args__ = (UniqueConstraint("business_id", "number"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    access_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    parent_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    parent_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("customers.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="confirmed")
+    payment_ref: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = _created()
+
+
+class Ticket(Base):
+    """One person's ticket, with the code checked at the door or the meeting point."""
+
+    __tablename__ = "tickets"
+    __table_args__ = (UniqueConstraint("business_id", "code"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("ticket_orders.id", ondelete="CASCADE"), nullable=False)
+    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False)
+    type_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    code: Mapped[str] = mapped_column(String(12), nullable=False)
+    checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

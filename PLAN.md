@@ -77,6 +77,14 @@ modules that each business switches on.
      estimate; showing requests and questions as leads (assigned to the listing agent, private
      notes, statuses); saved homes and requests in customer accounts; emails.
      *Still to do:* MLS/IDX feeds (needs an MLS data agreement), a real map.
+5b. **Remaining industry modules**
+   - ✅ Tours & trips (new "tours" module, the default for travel businesses): tours with
+     itinerary, meeting point, inclusions, difficulty, ages, languages and photos; ticket
+     types with prices and optional limits; one-off or repeating departures; seats never
+     oversold; individual tickets with check-in codes; ticket pages, cancellation cutoff;
+     passenger lists, check-in, cancelling a departure. Built on a shared ticket engine.
+   - Events & tickets: next, on the same ticket engine.
+   - Memberships & subscriptions: after events (real renewals need Stripe Billing).
 6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
 7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).
 8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.
