@@ -382,6 +382,10 @@ class OrderOut(BaseModel):
     total_cents: int
     discount_code: str | None
     gift_cents: int = 0  # paid with a gift card (the rest by card)
+    source: str = "online"  # online | pos (sold in person)
+    pay_method: str | None = None  # in person: reader | phone | cash | gift
+    tip_cents: int = 0
+    sold_by: str | None = None
     created_at: datetime
     items: list[OrderItemOut]
     carrier: str | None = None

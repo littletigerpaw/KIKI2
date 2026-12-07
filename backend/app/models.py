@@ -64,6 +64,7 @@ class Business(Base):
     design_choice: Mapped[str] = mapped_column(String(10), nullable=False, default="studio")  # studio | quick | custom
     design_status: Mapped[str] = mapped_column(String(12), nullable=False, default="none")  # none | paid | in_progress | delivered
     google_review_url: Mapped[str | None] = mapped_column(String(500))  # happy reviewers are invited to post there too
+    terminal_location_id: Mapped[str | None] = mapped_column(String(64))  # Stripe Terminal (card readers)
     reminder_settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=lambda: {"email_hours": [24], "sms_hours": [2]})
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20))
@@ -255,6 +256,12 @@ class Order(Base):
     payment_ref: Mapped[str | None] = mapped_column(String(200))
     gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
     gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with a gift card
+    source: Mapped[str] = mapped_column(String(6), nullable=False, default="online")  # online | pos
+    pay_method: Mapped[str | None] = mapped_column(String(8))  # card | reader | phone | cash | gift
+    tip_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sold_by: Mapped[str | None] = mapped_column(String(320))
+    pay_key: Mapped[str | None] = mapped_column(String(40))
+    reader_id: Mapped[str | None] = mapped_column(String(64))
     utm_source: Mapped[str | None] = mapped_column(String(40))  # where the shopper came from
     utm_campaign: Mapped[str | None] = mapped_column(String(60))
     carrier: Mapped[str | None] = mapped_column(String(20))  # usps | ups | fedex | dhl | other

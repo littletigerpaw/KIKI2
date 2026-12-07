@@ -22,7 +22,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 @router.get("", response_model=list[OrderOut])
 def list_orders(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[OrderOut]:
     require_member(session, user, business_id)
-    orders = list(session.scalars(select(Order).where(Order.business_id == business_id).order_by(Order.number.desc())))
+    orders = list(session.scalars(select(Order).where(Order.business_id == business_id, Order.status != "pending").order_by(Order.number.desc())))
     return order_out(session, orders)
 
 

@@ -73,7 +73,7 @@ def stats(
         row.day: row
         for row in session.execute(
             select(local_day.label("day"), func.sum(Order.total_cents).label("cents"), func.count().label("orders"))
-            .where(Order.business_id == business_id, Order.status != "cancelled", Order.created_at >= since)
+            .where(Order.business_id == business_id, Order.status.not_in(["cancelled", "pending"]), Order.created_at >= since)
             .group_by("day")
         )
     }

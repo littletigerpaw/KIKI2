@@ -636,3 +636,12 @@ def reminder_email(store: str, to: str, name: str, what: str, at: str, where: st
     )
     return Email(to=[to], subject=f"Reminder: {what}, {at} – {store}", html=_layout(store, "See you soon!", body, waiver or link or "", "Sign your waiver" if waiver else "See details"),
                  text=f"Reminder: {what}, {at}." + (f" Where: {where}." if where else ""), kind="reminder", business=store)
+
+
+def pos_receipt(store: str, to: str, number: int, total_cents: int, tip_cents: int, lines: list[tuple[str, int, int]]) -> Email:
+    """A receipt for an in-person sale (when the customer asked for one)."""
+    rows = "".join(f'<tr><td style="padding:4px 0">{escape(n)}{f" × {q}" if q > 1 else ""}</td><td style="text-align:right">{_money(p * q)}</td></tr>' for n, q, p in lines)
+    body = (f'<table style="width:100%;font-size:14px;color:#334155">{rows}'
+            f'<tr><td style="padding-top:8px;border-top:1px solid #e2e8f0;font-weight:700">Total</td><td style="padding-top:8px;border-top:1px solid #e2e8f0;text-align:right;font-weight:700">{_money(total_cents)}</td></tr></table>')
+    return Email(to=[to], subject=f"Your receipt from {store} (order #{number})", html=_layout(store, "Thanks for visiting!", body, "", ""),
+                 text=f"Receipt #{number}: {_money(total_cents)}", kind="pos_receipt", business=store)

@@ -1,0 +1,109 @@
+"""Point of sale: cash with change, gift cards, pay on your phone (QR), card readers (Stripe faked),
+cancelling a waiting sale, and pairing readers."""
+
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import payments, stripe_pay
+from app.emails import read_outbox
+from tests.conftest import auth
+
+OWNER = auth("owner@counter.com")
+STAFF = auth("staff@counter.com")
+HOST = {"host": "counter.kiki.localhost"}
+
+
+@pytest.fixture
+def shop(client: TestClient) -> dict:
+    bid = client.post("/businesses", json={"name": "Corner Shop", "slug": "counter", "industry": "retail"}, headers=OWNER).json()["id"]
+    url = f"/businesses/{bid}"
+    client.post(f"{url}/members", json={"email": "staff@counter.com", "role": "staff"}, headers=OWNER)
+    mug = client.post(f"{url}/products", json={"name": "Mug", "price_cents": 1800, "stock": 5}, headers=OWNER).json()["id"]
+    return {"id": bid, "url": url, "mug": mug}
+
+
+def sale(client: TestClient, shop: dict, **body):
+    base = {"items": [{"product_id": shop["mug"], "quantity": 2}], "custom": [{"name": "Gift wrap", "price_cents": 300}]}
+    return client.post(f"{shop['url']}/pos/sales", json={**base, **body}, headers=STAFF)
+
+
+def stock(client: TestClient, shop: dict) -> int:
+    return next(p for p in client.get(f"{shop['url']}/products", headers=OWNER).json() if p["id"] == shop["mug"])["stock"]
+
+
+def test_cash_sale_with_tip_and_receipt(client: TestClient, shop: dict) -> None:
+    quote = client.post(f"{shop['url']}/pos/quote", json={"items": [{"product_id": shop["mug"], "quantity": 2}], "custom": [{"name": "Gift wrap", "price_cents": 300}], "tip_cents": 200}, headers=STAFF).json()
+    assert (quote["subtotal_cents"], quote["total_cents"], quote["due_cents"]) == (3900, 4100, 4100)
+    assert sale(client, shop, tip_cents=200, cash_given_cents=4000).status_code == 422  # not enough
+    done = sale(client, shop, tip_cents=200, cash_given_cents=5000, email="kim@mail.com").json()
+    assert (done["status"], done["method"], done["change_cents"]) == ("paid", "cash", 900)
+    order = done["order"]
+    assert (order["source"], order["status"], order["tip_cents"], order["sold_by"], order["total_cents"]) == ("pos", "delivered", 200, "staff@counter.com", 4100)
+    assert sorted(i["name"] for i in order["items"]) == ["Gift wrap", "Mug", "Tip"]
+    assert stock(client, shop) == 3
+    assert [e for e in read_outbox() if e["kind"] == "pos_receipt"][0]["to"] == ["kim@mail.com"]
+    assert client.post(f"{shop['url']}/pos/sales", json={}, headers=STAFF).status_code == 422  # empty sale
+
+
+def test_gift_card_pays_it_all(client: TestClient, shop: dict) -> None:
+    code = client.post(f"{shop['url']}/gift-cards", json={"amount_cents": 10000}, headers=OWNER).json()["code"]
+    done = sale(client, shop, gift_code=code).json()
+    assert (done["status"], done["method"], done["order"]["gift_cents"], done["due_cents"]) == ("paid", "gift", 3900, 0)
+
+
+def test_pay_on_your_phone_and_cancelling(client: TestClient, shop: dict) -> None:
+    waiting = sale(client, shop, method="phone").json()
+    assert waiting["status"] == "waiting" and "/pay/" in waiting["pay_url"]
+    assert stock(client, shop) == 3  # held while they pay
+    assert waiting["order"]["id"] not in [o["id"] for o in client.get(f"{shop['url']}/orders", headers=OWNER).json()]
+    order_id, key = re.search(r"/pay/([\w-]+)\?key=([\w-]+)", waiting["pay_url"]).groups()
+    keyed = {**HOST, "key": key}
+    page = client.get(f"/shop/pos-pay/{order_id}", params=keyed).json()
+    assert (page["due_cents"], page["status"], page["business_name"]) == (3900, "waiting", "Corner Shop")
+    assert client.get(f"/shop/pos-pay/{order_id}", params={**HOST, "key": "nope"}).status_code == 404
+    assert client.post(f"/shop/pos-pay/{order_id}/start", params=keyed).json()["required"] is False  # test mode
+    assert client.post(f"/shop/pos-pay/{order_id}", params=keyed, json={}).json()["status"] == "paid"
+    assert client.get(f"{shop['url']}/pos/sales/{order_id}", headers=STAFF).json()["status"] == "paid"
+
+    code = client.post(f"{shop['url']}/gift-cards", json={"amount_cents": 1000}, headers=OWNER).json()["code"]
+    second = sale(client, shop, method="phone", gift_code=code).json()
+    assert stock(client, shop) == 1
+    cancelled = client.post(f"{shop['url']}/pos/sales/{second['order']['id']}/cancel", headers=STAFF).json()
+    assert cancelled["status"] == "cancelled" and stock(client, shop) == 3
+    assert client.get("/shop/gift-cards/balance", params={**HOST, "code": code}).json()["balance_cents"] == 1000
+    assert client.post(f"{shop['url']}/pos/sales/{order_id}/cancel", headers=STAFF).status_code == 409  # already paid
+
+
+def test_card_reader(client: TestClient, shop: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert sale(client, shop, method="reader", reader_id="tmr_1").status_code == 409  # no Stripe yet
+    from tests.test_stripe_payments import FakeStripe
+
+    FakeStripe().install(monkeypatch)
+    state = {"reader": "waiting"}
+    sent: list[tuple] = []
+    monkeypatch.setattr(stripe_pay, "charge_on_reader", lambda acct, reader, amount, fee, desc, meta: sent.append((reader, amount, fee)) or "pi_reader")
+    monkeypatch.setattr(stripe_pay, "reader_payment", lambda acct, reader, pi: (state["reader"], "Card declined" if state["reader"] == "failed" else None))
+    monkeypatch.setattr(stripe_pay, "terminal_location", lambda acct, name, address: "tml_1")
+    monkeypatch.setattr(stripe_pay, "register_reader", lambda acct, code, label, loc: {"id": "tmr_1", "label": label, "status": "online", "device_type": "simulated_wisepos_e"})
+    payments._ready.clear()
+    client.post(f"{shop['url']}/payments/setup", headers=OWNER)
+
+    assert client.post(f"{shop['url']}/pos/readers", json={"registration_code": "simulated-wpe"}, headers=OWNER).status_code == 422  # address needed first
+    reader = client.post(f"{shop['url']}/pos/readers", json={"registration_code": "simulated-wpe", "line1": "1 Main St", "city": "Austin", "state": "TX", "postal_code": "78701"}, headers=OWNER)
+    assert reader.status_code == 201 and reader.json()["id"] == "tmr_1"
+    assert client.post(f"{shop['url']}/pos/readers", json={"registration_code": "x123"}, headers=STAFF).status_code == 403
+
+    assert sale(client, shop, method="reader").status_code == 422  # which reader?
+    waiting = sale(client, shop, method="reader", reader_id="tmr_1").json()
+    assert waiting["status"] == "waiting" and sent == [("tmr_1", 3900, 78)]
+    sid = waiting["order"]["id"]
+    state["reader"] = "failed"
+    declined = client.get(f"{shop['url']}/pos/sales/{sid}", headers=STAFF).json()
+    assert (declined["status"], declined["reason"]) == ("failed", "Card declined")
+    monkeypatch.setattr(stripe_pay, "stop_reader", lambda acct, reader, pi: None)
+    client.post(f"{shop['url']}/pos/sales/{sid}/retry", headers=STAFF)
+    state["reader"] = "succeeded"
+    paid = client.get(f"{shop['url']}/pos/sales/{sid}", headers=STAFF).json()
+    assert (paid["status"], paid["order"]["status"], paid["method"]) == ("paid", "delivered", "reader")

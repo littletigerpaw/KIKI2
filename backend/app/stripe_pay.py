@@ -228,3 +228,72 @@ def member_set_cancel(account_id: str, subscription_id: str, at_period_end: bool
 @_wrap
 def member_cancel_now(account_id: str, subscription_id: str) -> dict:
     return _client().v1.subscriptions.cancel(subscription_id, options={"stripe_account": account_id}).to_dict()
+
+
+# ---------- In person: Stripe Terminal card readers (on the business's account) ----------
+
+@_wrap
+def terminal_location(account_id: str, name: str, address: dict) -> str:
+    return _client().v1.terminal.locations.create({"display_name": name[:100], "address": address}, {"stripe_account": account_id}).id
+
+
+@_wrap
+def register_reader(account_id: str, code: str, label: str, location: str) -> dict:
+    """Pairs a reader using the code it shows on screen ("simulated-wpe" = Stripe's test reader)."""
+    r = _client().v1.terminal.readers.create({"registration_code": code, "label": label[:100], "location": location}, {"stripe_account": account_id})
+    return {"id": r.id, "label": r.label, "status": r.status, "device_type": r.device_type}
+
+
+@_wrap
+def list_readers(account_id: str) -> list[dict]:
+    found = _client().v1.terminal.readers.list({"limit": 100}, {"stripe_account": account_id}).data
+    return [{"id": r.id, "label": r.label, "status": r.status, "device_type": r.device_type} for r in found]
+
+
+@_wrap
+def delete_reader(account_id: str, reader_id: str) -> None:
+    _client().v1.terminal.readers.delete(reader_id, options={"stripe_account": account_id})
+
+
+@_wrap
+def charge_on_reader(account_id: str, reader_id: str, amount: int, fee: int, description: str, metadata: dict) -> str:
+    """Sends a card-present payment to the reader (the customer taps, inserts or swipes). Returns its id."""
+    pi = _client().v1.payment_intents.create(
+        {"amount": amount, "currency": "usd", "allowed_payment_method_types": ["card_present"], "capture_method": "automatic",
+         "application_fee_amount": fee, "description": description[:500], "metadata": {k: str(v)[:500] for k, v in metadata.items()}},
+        {"stripe_account": account_id},
+    )
+    _client().v1.terminal.readers.process_payment_intent(reader_id, {"payment_intent": pi.id}, {"stripe_account": account_id})
+    return pi.id
+
+
+@_wrap
+def reader_payment(account_id: str, reader_id: str, intent_id: str) -> tuple[str, str | None]:
+    """('succeeded' | 'waiting' | 'failed', reason) for a payment sent to a reader."""
+    pi = _client().v1.payment_intents.retrieve(intent_id, options={"stripe_account": account_id})
+    if pi.status == "succeeded":
+        return "succeeded", None
+    reader = _client().v1.terminal.readers.retrieve(reader_id, options={"stripe_account": account_id})
+    action = reader.action
+    if action and action.status == "failed":
+        return "failed", action.failure_message or "The card was declined"
+    return "waiting", None
+
+
+@_wrap
+def stop_reader(account_id: str, reader_id: str, intent_id: str | None) -> None:
+    try:
+        _client().v1.terminal.readers.cancel_action(reader_id, options={"stripe_account": account_id})
+    except stripe.StripeError:
+        pass
+    if intent_id:
+        try:
+            _client().v1.payment_intents.cancel(intent_id, options={"stripe_account": account_id})
+        except stripe.StripeError:
+            pass
+
+
+@_wrap
+def simulate_tap(account_id: str, reader_id: str) -> None:
+    """Test mode only: a card is tapped on Stripe's simulated reader."""
+    _client().v1.test_helpers.terminal.readers.present_payment_method(reader_id, options={"stripe_account": account_id})
