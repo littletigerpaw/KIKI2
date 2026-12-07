@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, giftcards, live, payments, stripe_pay, tax, ticket_payments, waivers
+from app import emails, giftcards, live, payments, stripe_pay, tax, ticket_payments, waitlist, waivers
 from app.api.tickets import OrderOut, expire, orders_out
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
@@ -246,7 +246,8 @@ def prepare_payment(data: TicketCheckout, session: SessionDep, host: HostQuery) 
     elif sess is not None:
         if sess.status != "scheduled" or sess.starts_at <= datetime.now(UTC):
             raise HTTPException(status.HTTP_409_CONFLICT, "This date isn't available anymore. Please pick another.")
-        left, _ = seats_left(sess, parent.ticket_types, sold(session, [sess.id])[sess.id])
+        hold = waitlist.hold_for(session, business.id, data.waitlist_token, "tickets", session_id=sess.id, quantity=quantity)
+        left, _ = seats_left(sess, parent.ticket_types, sold(session, [sess.id], except_hold=hold.id if hold else None)[sess.id])
         if quantity > left:
             raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another." if left == 0 else f"Only {left} spots left at that time")
     lines = [line.model_dump() for line in data.lines]
@@ -386,6 +387,8 @@ def cancel(order_id: uuid.UUID, session: SessionDep, host: HostQuery, background
     ticket_payments.gift_back(session, order, "cancelled")
     order.status = "cancelled"
     session.commit()
+    if order.kind != "tour" or not (t := session.get(Tour, order.parent_id)) or t.booking_mode != "live":
+        waitlist.opened(session, business, "tickets", None, order.starts_at, order.session_id, background)
     out = orders_out(session, [order])[0]
     background.add_task(emails.deliver, emails.tickets_cancelled(business.name, emails.store_url(session, business), out, "you cancelled it"))
     if team := emails.team_emails(session, business.id):

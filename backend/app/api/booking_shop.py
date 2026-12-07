@@ -10,7 +10,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, packs, waivers
+from app import emails, packs, waitlist, waivers
 from app.api.bookings import BookingOut, booking_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
@@ -52,6 +52,7 @@ class DayAvailability(BaseModel):
     date: date
     timezone: str
     slots: list[SlotOut]
+    full: list[datetime] = []  # full class times that have a waitlist to join
 
 
 class OpenDays(BaseModel):
@@ -162,10 +163,13 @@ def open_days(service_id: uuid.UUID, session: SessionDep, host: HostQuery) -> Op
     business = _store(session, host, module=None)
     service = _active_service(session, business, service_id)
     today = datetime.now(UTC).astimezone(zone(business)).date()
-    days = [
-        d for d in (today + timedelta(days=i) for i in range(business.max_days_ahead + 1))
-        if day_slots(session, business, service, d)
-    ]
+    waiting = waitlist.module_on(session, business.id)
+
+    def worth_showing(d: date) -> bool:
+        full: list[datetime] = []
+        return bool(day_slots(session, business, service, d, full=full if waiting else None)) or bool(full)
+
+    days = [d for d in (today + timedelta(days=i) for i in range(business.max_days_ahead + 1)) if worth_showing(d)]
     return OpenDays(timezone=business.timezone, days=days)
 
 
@@ -175,11 +179,14 @@ def availability(
 ) -> DayAvailability:
     business = _store(session, host, module=None)
     service = _active_service(session, business, service_id)
-    slots = day_slots(session, business, service, day)
+    full: list[datetime] = []
+    slots = day_slots(session, business, service, day, full=full)
+    now = datetime.now(UTC)
     return DayAvailability(
         date=day,
         timezone=business.timezone,
         slots=[SlotOut(start=s.start, staff_ids=s.staff, seats_left=s.seats_left) for s in slots],
+        full=[f for f in full if f - waitlist.CUTOFF > now] if waitlist.module_on(session, business.id) else [],
     )
 
 
@@ -255,6 +262,8 @@ def cancel_my_booking(booking_id: uuid.UUID, email: CustomerEmail, session: Sess
     booking.status = "cancelled"
     packs.give_back(session, booking.pack_id, booking.pack_credits, f"booking:{booking.id}", f"Cancelled: {booking.service_name}")
     session.commit()
+    if booking.service_id:
+        waitlist.opened(session, business, "class", booking.service_id, booking.starts_at, None, background)
     out = booking_out(session, [booking], business.timezone, full_names=False)[0]
     background.add_task(emails.deliver, emails.booking_email(business.name, emails.store_url(session, business), out, "cancelled"))
     if team := emails.team_emails(session, business.id):

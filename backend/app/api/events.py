@@ -97,7 +97,7 @@ def list_events(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) 
         counts = sold(session, [s.id for s in ahead])
         item = EventOut.model_validate(e)
         item.next_date = ahead[0].starts_at if ahead else None
-        item.dates_ahead, item.sold_ahead = len(ahead), sum(c[""] for c in counts.values())
+        item.dates_ahead, item.sold_ahead = len(ahead), sum(c[""] - c.get("held", 0) for c in counts.values())
         out.append(item)
     return out
 

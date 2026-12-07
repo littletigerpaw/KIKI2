@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import emails, packs
+from app import emails, packs, waitlist
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
@@ -295,6 +295,8 @@ def set_booking_status(
     if data.status == "cancelled" and was != "cancelled":
         packs.give_back(session, booking.pack_id, booking.pack_credits, f"booking:{booking.id}", f"Cancelled: {booking.service_name}")
     session.commit()
+    if data.status == "cancelled" and was != "cancelled" and booking.service_id:
+        waitlist.opened(session, business, "class", booking.service_id, booking.starts_at, None, background)
     out = booking_out(session, [booking], business.timezone)[0]
     if data.status == "cancelled" and was != "cancelled":
         background.add_task(emails.deliver, emails.booking_email(business.name, emails.store_url(session, business), out, "cancelled"))

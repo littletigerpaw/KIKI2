@@ -115,6 +115,7 @@ export interface PublicBusiness {
   has_memberships: boolean;
   has_gift_cards: boolean;
   has_packs: boolean;
+  has_waitlist: boolean;
   has_reviews: boolean;
   has_invoices: boolean;
   has_waivers: boolean;

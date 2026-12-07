@@ -139,6 +139,7 @@ class PublicBusiness(BaseModel):
     has_memberships: bool = False  # Memberships is switched on
     has_gift_cards: bool = False  # Gift cards is switched on
     has_packs: bool = False  # Class packs is switched on
+    has_waitlist: bool = False  # Waitlists is switched on
     has_reviews: bool = False  # Reviews is switched on
     has_invoices: bool = False  # Quotes & invoices is switched on
     has_waivers: bool = False  # Waivers & forms is switched on

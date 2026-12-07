@@ -7,6 +7,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { LiveCalendar } from "@/components/tours/live-calendar";
+import { JoinWaitlist } from "@/components/waitlist/join-waitlist";
+import { dayIn, timeIn } from "@/lib/when";
 import { ErrorNote, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
@@ -25,7 +27,7 @@ export function eventAsDetail(e: PublicEvent): TourDetail {
   };
 }
 
-export function TicketPicker({ tour: start, event, host, base, timeZone, giftCards = false, packs = false, taxPercent = 0 }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string; giftCards?: boolean; packs?: boolean; taxPercent?: number }) {
+export function TicketPicker({ tour: start, event, host, base, timeZone, giftCards = false, packs = false, waitlist: waitlistOn = false, taxPercent = 0 }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string; giftCards?: boolean; packs?: boolean; waitlist?: boolean; taxPercent?: number }) {
   const initial = start ?? eventAsDetail(event!);
   const load = () => (event ? shopApi<PublicEvent>(host, `/events/${initial.id}`).then(eventAsDetail) : shopApi<TourDetail>(host, `/tours/${initial.id}`));
   const router = useRouter();
@@ -95,7 +97,9 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
   const total = beforeTax + taxCents;
   const secondsAgo = Math.max(0, Math.round((now - updatedAt) / 1000));
 
-  if (!tour.departures.some((d) => d.left > 0)) {
+  // Waitlists are for our own dates (not live partner tours) that are still ahead.
+  const waitlist = waitlistOn && !tour.live_status && tour.booking_mode !== "live";
+  if (!tour.departures.some((d) => d.left > 0) && !(waitlist && tour.departures.length)) {
     return (
       <p className="rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">
         {tour.live_status === "down"
@@ -202,10 +206,15 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
           setDepartureId(id);
           setError(undefined);
         }}
+        waitlist={waitlist}
       />
-      {departure && departure.left === 0 && (
+      {waitlist && departure && departure.left === 0 ? (
+        <JoinWaitlist key={departure.id} host={host} target={{ sessionId: departure.id }} maxParty={tour.max_per_order}
+          what={`${tour.name}, ${dayIn(departure.starts_at, timeZone)} at ${timeIn(departure.starts_at, timeZone)},`} />
+      ) : departure && departure.left === 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">That time just sold out. Please choose another.</p>
       )}
+      {!(waitlist && departure?.left === 0) && (<>
       <div className="space-y-2">
         <p className="text-sm font-semibold text-slate-900">Tickets</p>
         {tour.ticket_types.map((t) => (
@@ -246,6 +255,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
           ? `Book with my class pack · ${quantity} ${quantity === 1 ? "credit" : "credits"}`
           : `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total - (gift ? Math.min(gift.balance_cents, total) : 0))}${taxCents ? " incl. tax" : ""}`}
       </button>
+      </>)}
       {tour.booking_mode === "request" && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">
           We confirm your spots with {tour.operator_name ?? "the operator"} within {tour.confirm_hours} hours. You&apos;re only charged if it&apos;s confirmed.

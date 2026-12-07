@@ -18,7 +18,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import giftcards, packs, payments, tax
+from app import giftcards, packs, payments, tax, waitlist
 from app.models import Business, Ticket, TicketOrder, TicketSession
 
 FIRST_NUMBER = 1001
@@ -66,6 +66,7 @@ class TicketCheckout(BaseModel):
     payment_intent_id: str | None = Field(default=None, max_length=64, description="The card payment, once authorized")
     gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
     pack_id: uuid.UUID | None = None  # the signed-in customer's class pack pays (one credit per ticket)
+    waitlist_token: str | None = Field(default=None, max_length=60)  # booking seats held for this person from the waitlist
     sms_ok: bool = False  # agreed to text reminders
     lines: list[Line] = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=120)
@@ -82,11 +83,15 @@ class TicketCheckout(BaseModel):
         return [Line(type=t, quantity=q) for t, q in merged.items() if q > 0]
 
 
-def sold(session: Session, session_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, int]]:
-    """Tickets sold (in confirmed orders) per session and type; key "" = total."""
+def sold(session: Session, session_ids: list[uuid.UUID], except_hold: uuid.UUID | None = None) -> dict[uuid.UUID, dict[str, int]]:
+    """Seats taken per session and type: tickets in confirmed or requested orders, plus seats held
+    for waitlist offers (under "held", and in the total). Key "" = total."""
     out: dict[uuid.UUID, dict[str, int]] = {sid: {"": 0} for sid in session_ids}
     if not session_ids:
         return out
+    for sid, held in waitlist.held_for_sessions(session, session_ids, except_hold).items():
+        out[sid]["held"] = held
+        out[sid][""] += held
     rows = session.execute(
         select(Ticket.session_id, Ticket.type_name, func.count())
         .join(TicketOrder, TicketOrder.id == Ticket.order_id)
@@ -150,7 +155,8 @@ def buy(
     if quantity > parent.max_per_order:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {parent.max_per_order} tickets per booking")
 
-    total_left, per_type = seats_left(sess, parent.ticket_types, sold(session, [sess.id])[sess.id])
+    hold = waitlist.hold_for(session, business_id, data.waitlist_token, "tickets", session_id=sess.id, quantity=quantity)
+    total_left, per_type = seats_left(sess, parent.ticket_types, sold(session, [sess.id], except_hold=hold.id if hold else None)[sess.id])
     if total_left == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another.")
     if quantity > total_left:
@@ -192,6 +198,8 @@ def buy(
     )
     session.add(order)
     session.flush()
+    if hold is not None:
+        waitlist.claimed(hold, f"tickets:{order.id}")
     if pack_entry is not None:
         pack_entry.ref = f"tickets:{order.id}"
     for line in data.lines:

@@ -157,7 +157,7 @@ def sessions_out(session: Session, found: list[TicketSession], types: list[Ticke
         left, by_type = seats_left(s, types, counts[s.id])
         out.append(
             SessionOut(id=s.id, starts_at=s.starts_at, ends_at=s.ends_at, capacity=s.capacity, status=s.status, note=s.note,
-                       sold=counts[s.id][""], left=left if s.status == "scheduled" else 0, left_by_type=by_type)
+                       sold=counts[s.id][""] - counts[s.id].get("held", 0), left=left if s.status == "scheduled" else 0, left_by_type=by_type)
         )
     return out
 

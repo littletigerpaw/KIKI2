@@ -701,3 +701,31 @@ def pack_sold_alert(store: str, pack_name: str, name: str, email: str, price_cen
         to=to, subject=f"Class pack sold: {pack_name}", html=_layout(store, "Class pack sold", body, f"{get_settings().dashboard_url}/dashboard", "Open dashboard"),
         text=f"{name} bought {pack_name} for {_money(price_cents)}", kind="pack_sold", business=store,
     )
+
+
+def _at(when: datetime, tz: str) -> str:
+    return when.astimezone(ZoneInfo(tz)).strftime("%a %b %-d, %-I:%M %p")
+
+
+def waitlist_joined(store: str, url: str, label: str, starts_at: datetime, party: int, place: int, to: str, name: str, tz: str) -> Email:
+    who = "you" if party == 1 else f"your group of {party}"
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, {who} {"is" if party > 1 else "are"} on the waitlist for '
+        f"<strong>{escape(label)}</strong>, {_at(starts_at, tz)}. You're <strong>#{place}</strong> in line.</p>"
+        '<p style="margin:0;color:#64748b;font-size:14px">If a spot opens, we\'ll email you and hold it for you for a few hours. '
+        "First come, first served, so keep an eye on your inbox.</p>"
+    )
+    return Email(to=[to], subject=f"You're on the waitlist: {label}", html=_layout(store, "You're on the waitlist", body, url, "See your spot or leave"),
+                 text=f"You're #{place} on the waitlist for {label}, {_at(starts_at, tz)}. {url}", kind="waitlist_joined", business=store)
+
+
+def waitlist_offer(store: str, url: str, label: str, starts_at: datetime, party: int, expires: datetime, to: str, name: str, tz: str) -> Email:
+    spots = "A spot" if party == 1 else f"{party} spots"
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, good news! {spots} opened up for <strong>{escape(label)}</strong>, '
+        f"{_at(starts_at, tz)}.</p>"
+        f'<p style="margin:0;color:#475569">We\'re holding {"it" if party == 1 else "them"} for you until <strong>{_at(expires, tz)}</strong>. '
+        "After that it goes to the next person in line.</p>"
+    )
+    return Email(to=[to], subject=f"A spot opened: {label}", html=_layout(store, "A spot opened up!", body, url, "Claim my spot"),
+                 text=f"A spot opened for {label}, {_at(starts_at, tz)}. Claim it by {_at(expires, tz)}: {url}", kind="waitlist_offer", business=store)

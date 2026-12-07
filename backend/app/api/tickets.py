@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, stripe_pay, ticket_payments, waivers
+from app import emails, stripe_pay, ticket_payments, waitlist, waivers
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, Ticket, TicketOrder, TicketSession, Tour, WaiverLink
@@ -90,6 +90,8 @@ def cancel_orders(session: Session, business: Business, orders: list[TicketOrder
         o.status = "cancelled"
         background.add_task(emails.deliver, emails.tickets_cancelled(business.name, url, orders_out(session, [o])[0], reason))
     session.commit()
+    for sid, starts_at in {(o.session_id, o.starts_at) for o in orders}:  # seats opened: offer them to the waitlist
+        waitlist.opened(session, business, "tickets", None, starts_at, sid, background)
 
 
 @router.get("/sessions/{session_id}/manifest", response_model=list[OrderOut])

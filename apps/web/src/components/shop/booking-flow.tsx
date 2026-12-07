@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/bookings/team-profiles";
 import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
+import { JoinWaitlist } from "@/components/waitlist/join-waitlist";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
@@ -40,6 +41,8 @@ export function BookingFlow({
   const [slots, setSlots] = useState<Slot[]>();
   const [staff, setStaff] = useState<string>(initialStaff ?? "anyone");
   const [slot, setSlot] = useState<Slot>();
+  const [full, setFull] = useState<string[]>([]);
+  const [waitFor, setWaitFor] = useState<string>();
   const [party, setParty] = useState(1);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -64,8 +67,12 @@ export function BookingFlow({
   useEffect(() => {
     if (!day) return;
     let cancelled = false;
-    shopApi<{ slots: Slot[] }>(host, `/services/${service.id}/availability?date=${day}`).then(
-      (r) => !cancelled && setSlots(r.slots),
+    shopApi<{ slots: Slot[]; full?: string[] }>(host, `/services/${service.id}/availability?date=${day}`).then(
+      (r) => {
+        if (cancelled) return;
+        setSlots(r.slots);
+        setFull(r.full ?? []);
+      },
       (e: Error) => !cancelled && setError(e.message),
     );
     return () => {
@@ -236,6 +243,7 @@ export function BookingFlow({
                       onClick={() => {
                         setDay(d);
                         setSlot(undefined);
+                        setWaitFor(undefined);
                         setSlots(undefined);
                       }}
                       className={`rounded-lg px-2 py-2 text-center text-sm ring-1 ${day === d ? "bg-[var(--store)] text-white ring-transparent" : "ring-slate-200 hover:ring-slate-400"}`}
@@ -258,16 +266,35 @@ export function BookingFlow({
             <h2 className="font-semibold text-slate-900">Time</h2>
             {!slots ? (
               <Loading />
-            ) : shown.length === 0 ? (
+            ) : shown.length === 0 && full.length === 0 ? (
               <p className="mt-2 text-sm text-slate-500">No free times this day{staff !== "anyone" && " with this person"}. Try another day.</p>
             ) : (
               <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {shown.map((s) => (
+                {[...shown.map((s) => ({ s, isFull: false })), ...full.map((start) => ({ s: { start, staff_ids: [], seats_left: 0 } as Slot, isFull: true }))]
+                  .sort((a, b) => a.s.start.localeCompare(b.s.start))
+                  .map(({ s, isFull }) => isFull ? (
+                  <button
+                    key={s.start}
+                    type="button"
+                    aria-pressed={waitFor === s.start}
+                    onClick={() => {
+                      setSlot(undefined);
+                      setWaitFor(s.start);
+                    }}
+                    className={`rounded-lg border border-dashed px-2 py-2.5 text-sm font-medium text-slate-500 ${waitFor === s.start ? "border-slate-600 bg-slate-100" : "border-slate-300 hover:border-slate-500"}`}
+                  >
+                    {timeIn(s.start, timeZone)}
+                    <span className="block text-xs font-normal">Full · waitlist</span>
+                  </button>
+                ) : (
                   <button
                     key={s.start}
                     type="button"
                     aria-pressed={slot?.start === s.start}
-                    onClick={() => setSlot(s)}
+                    onClick={() => {
+                      setWaitFor(undefined);
+                      setSlot(s);
+                    }}
                     className={`rounded-lg px-2 py-2.5 text-sm font-medium ring-1 ${slot?.start === s.start ? "bg-slate-900 text-white ring-slate-900" : "ring-slate-300 hover:ring-slate-500"}`}
                   >
                     {timeIn(s.start, timeZone)}
@@ -282,7 +309,10 @@ export function BookingFlow({
       </div>
 
       <aside className="h-fit rounded-xl bg-slate-50 p-6">
-        {!slot || !timeZone ? (
+        {waitFor && timeZone ? (
+          <JoinWaitlist key={waitFor} host={host} target={{ serviceId: service.id, start: waitFor }} maxParty={group ? service.capacity : 1}
+            what={`${service.name}, ${dayIn(waitFor, timeZone)} at ${timeIn(waitFor, timeZone)},`} />
+        ) : !slot || !timeZone ? (
           <p className="text-sm text-slate-500">Pick a day and time to continue.</p>
         ) : (
           <form onSubmit={confirm} className="space-y-4">

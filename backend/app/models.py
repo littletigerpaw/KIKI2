@@ -936,6 +936,31 @@ class PackEntry(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class WaitlistEntry(Base):
+    """Someone waiting for a full class or a sold-out event/tour date."""
+
+    __tablename__ = "waitlist_entries"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)  # class | tickets
+    service_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("services.id", ondelete="CASCADE"))
+    session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    party_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="waiting")
+    offered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    offer_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    booked_ref: Mapped[str | None] = mapped_column(String(80))
+    created_at: Mapped[datetime] = _created()
+
+
 class ReviewRequest(Base):
     """The emailed link to review a finished purchase (one per purchase)."""
 

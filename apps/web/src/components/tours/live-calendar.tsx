@@ -25,11 +25,13 @@ export function LiveCalendar({
   timeZone,
   selectedId,
   onSelect,
+  waitlist = false,
 }: {
   departures: Departure[];
   timeZone: string;
   selectedId?: string;
   onSelect: (id: string) => void;
+  waitlist?: boolean; // sold-out times can be chosen, to join their waitlist
 }) {
   const byDay = useMemo(() => {
     const map = new Map<string, Departure[]>();
@@ -59,7 +61,8 @@ export function LiveCalendar({
 
   function pick(date: string) {
     setDay(date);
-    const open = (byDay.get(date) ?? []).find((d) => d.left > 0);
+    const list = byDay.get(date) ?? [];
+    const open = list.find((d) => d.left > 0) ?? (waitlist ? list[0] : undefined);
     if (open) onSelect(open.id);
   }
 
@@ -132,7 +135,7 @@ export function LiveCalendar({
                 <button
                   key={d.id}
                   type="button"
-                  disabled={d.left === 0}
+                  disabled={d.left === 0 && !waitlist}
                   aria-pressed={isSel}
                   onClick={() => onSelect(d.id)}
                   className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ring-1 transition disabled:cursor-not-allowed ${
@@ -141,7 +144,7 @@ export function LiveCalendar({
                 >
                   <span className="font-semibold">{timeIn(d.starts_at, timeZone)}</span>
                   <span className={`text-xs ${isSel ? "text-white/80" : d.left === 0 ? "" : d.left <= FEW ? "font-semibold text-amber-600" : "text-green-700"}`}>
-                    {d.left === 0 ? "Sold out" : d.left <= FEW ? `Only ${d.left} left` : `${d.left} seats`}
+                    {d.left === 0 ? (waitlist ? "Full · waitlist" : "Sold out") : d.left <= FEW ? `Only ${d.left} left` : `${d.left} seats`}
                   </span>
                 </button>
               );

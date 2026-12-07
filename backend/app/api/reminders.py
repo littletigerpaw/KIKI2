@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import payments, reminders, reviews
+from app import payments, reminders, reviews, waitlist
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session, use_tenant
@@ -120,9 +120,9 @@ def _release_abandoned(session: Session) -> int:
 
 @router.post("/cron/run", include_in_schema=False)
 def cron_all(session: SessionDep, x_cron_secret: Annotated[str | None, Header()] = None) -> dict:
-    """Everything that's due: reminders, review requests, and releasing abandoned card holds.
+    """Everything that's due: reminders, review requests, releasing abandoned card holds and waitlist offers.
     Schedule this every 15 minutes."""
     _check(x_cron_secret)
     return {"reminders": _each(session, "reminders", reminders.sweep)[1], "review_requests": _each(session, "reviews", reviews.sweep)[1],
-            "released_payments": _release_abandoned(session)}
+            "released_payments": _release_abandoned(session), "waitlist_offers": _each(session, "waitlist", waitlist.sweep)[1]}
 

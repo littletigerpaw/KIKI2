@@ -17,6 +17,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app import waitlist
 from app.models import Booking, Business, Closure, Membership, OpeningHours, Service
 from app.staff import hidden_ids
 
@@ -50,7 +51,10 @@ def bookable_staff(session: Session, business_id: uuid.UUID, service: Service) -
     return [s for s in on_team if s not in hidden]
 
 
-def day_slots(session: Session, business: Business, service: Service, day: date, now: datetime | None = None) -> list[Slot]:
+def day_slots(session: Session, business: Business, service: Service, day: date, now: datetime | None = None,
+              except_hold: uuid.UUID | None = None, full: list[datetime] | None = None) -> list[Slot]:
+    """Free start times. Group classes leave out seats held for waitlist offers (except
+    `except_hold`, the offer being booked); their full times are added to `full` if given."""
     tz = zone(business)
     now = now or datetime.now(UTC)
     today = now.astimezone(tz).date()
@@ -94,11 +98,14 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
     )
 
     if is_group(service):
+        held = waitlist.held_for_classes(session, service.id, starts[0], starts[-1], except_hold)
         slots = []
         for start in starts:
-            taken = sum(b.party_size for b in booked if b.service_id == service.id and b.starts_at == start)
+            taken = sum(b.party_size for b in booked if b.service_id == service.id and b.starts_at == start) + held.get(start, 0)
             if taken < service.capacity:
                 slots.append(Slot(start=start, seats_left=service.capacity - taken))
+            elif full is not None:
+                full.append(start)
         return slots
 
     # Appointments: group bookings (tours, classes) don't take up a team member.
@@ -136,12 +143,13 @@ def book(
     phone: str | None,
     notes: str | None,
     customer_id: uuid.UUID | None,
+    except_hold: uuid.UUID | None = None,
 ) -> Booking:
     """Books the time if it's still free. Raises 409 if someone just took it."""
     # One booking at a time per business, so the check below can't race another booking.
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"bookings:{business.id}"})
     local_start = start.astimezone(zone(business))
-    slot = next((s for s in day_slots(session, business, service, local_start.date()) if s.start == local_start), None)
+    slot = next((s for s in day_slots(session, business, service, local_start.date(), except_hold=except_hold) if s.start == local_start), None)
     if slot is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
 

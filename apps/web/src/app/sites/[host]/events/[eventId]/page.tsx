@@ -82,7 +82,7 @@ async function Content({ params }: Props) {
                 {business.has_reviews && <ReviewsSection host={host} kind="event" id={e.id} storeName={business.name} />}
               </div>
               <aside className="lg:sticky lg:top-6 lg:h-fit">
-                <TicketPicker event={e} host={host} base={base} timeZone={business.timezone} giftCards={business.has_gift_cards} packs={business.has_packs} taxPercent={business.tax_on.includes("tickets") ? business.tax_rate : 0} />
+                <TicketPicker event={e} host={host} base={base} timeZone={business.timezone} giftCards={business.has_gift_cards} packs={business.has_packs} waitlist={business.has_waitlist} taxPercent={business.tax_on.includes("tickets") ? business.tax_rate : 0} />
               </aside>
             </div>
           </div>
