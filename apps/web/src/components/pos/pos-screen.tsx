@@ -29,6 +29,8 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   const [totals, setTotals] = useState<Totals>();
   const [sale, setSale] = useState<Sale>();
   const [cashOpen, setCashOpen] = useState(false);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [otherRef, setOtherRef] = useState("");
   const [given, setGiven] = useState("");
   const [chosenReader, setReaderId] = useState<string>();
   const [error, setError] = useState<string>();
@@ -81,12 +83,14 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
     setCustom({ name: "", price: "" });
   }
 
-  async function charge(method: "cash" | "reader" | "phone", extra: object = {}) {
+  async function charge(method: "cash" | "reader" | "phone" | "other", extra: object = {}) {
     setBusy(true);
     setError(undefined);
     try {
       setSale(await api<Sale>(`/businesses/${businessId}/pos/sales`, { method: "POST", body: JSON.stringify(body({ method, ...extra })) }));
       setCashOpen(false);
+      setOtherOpen(false);
+      setOtherRef("");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -190,6 +194,12 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
                 {toCents(given) !== null && (toCents(given) ?? 0) >= due && <p className="text-sm font-semibold text-green-700">Change: {money((toCents(given) ?? 0) - due)}</p>}
                 <div className="flex gap-2"><Button type="submit" disabled={busy}>Done</Button><Button type="button" variant="secondary" onClick={() => setCashOpen(false)}>Back</Button></div>
               </form>
+            ) : otherOpen ? (
+              <form onSubmit={(e) => { e.preventDefault(); charge("other", { other_ref: otherRef.trim() || null }); }} className="space-y-2 rounded-lg bg-slate-50 p-3">
+                <p className="text-sm font-medium">Charge {money(due)} on your other card machine (Square, Clover…), then confirm here.</p>
+                <input value={otherRef} onChange={(e) => setOtherRef(e.target.value)} maxLength={60} placeholder="Its receipt or approval number (optional)" aria-label="Receipt number" className={inputClass} />
+                <div className="flex gap-2"><Button type="submit" disabled={busy}>It&apos;s paid</Button><Button type="button" variant="secondary" onClick={() => setOtherOpen(false)}>Back</Button></div>
+              </form>
             ) : due === 0 && totals ? (
               <Button className="w-full" disabled={busy || !!totals.problems.length} onClick={() => charge("cash")}>Complete (paid by gift card)</Button>
             ) : (
@@ -203,7 +213,10 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
                   )}
                 </div>
                 <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => charge("phone")}>📱 Pay on their phone (QR)</Button>
-                <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => setCashOpen(true)}>💵 Cash</Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => setCashOpen(true)}>💵 Cash</Button>
+                  <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => setOtherOpen(true)}>🧾 Other machine</Button>
+                </div>
                 {readers.data?.length === 0 && manager && <button onClick={() => setSetup(true)} className="text-xs text-indigo-600">Pair a card reader</button>}
               </div>
             )}
@@ -227,7 +240,7 @@ function SaleScreen({ sale, onNext, onCancel, onRetry, onSimulate, error }: { sa
       {sale.status === "paid" && (
         <>
           <p className="mt-6 text-5xl">✅</p>
-          <p className="mt-2 text-lg font-semibold text-green-700">Paid{sale.method === "cash" ? " in cash" : sale.method === "gift" ? " by gift card" : ""}</p>
+          <p className="mt-2 text-lg font-semibold text-green-700">Paid{sale.method === "cash" ? " in cash" : sale.method === "gift" ? " by gift card" : sale.method === "other" ? " on your other card machine" : ""}</p>
           {sale.change_cents > 0 && <p className="mt-2 text-2xl font-bold">Change: {money(sale.change_cents)}</p>}
           <Button className="mt-6 w-full" onClick={onNext}>New sale</Button>
         </>

@@ -11,6 +11,7 @@ export function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) return NextResponse.next();
+  if (pathname.startsWith("/register/")) return NextResponse.next(); // KIKI Register (staff at the counter)
 
   const url = request.nextUrl.clone();
   url.pathname = `/sites/${host}${pathname === "/" ? "" : pathname}`;

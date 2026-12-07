@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
@@ -20,9 +20,13 @@ SessionDep = Annotated[Session, Depends(get_session)]
 
 
 @router.get("", response_model=list[OrderOut])
-def list_orders(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[OrderOut]:
+def list_orders(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, source: Literal["online", "pos"] | None = None) -> list[OrderOut]:
+    """Orders, newest first. `source`: online orders only, or in-person (pos) sales only."""
     require_member(session, user, business_id)
-    orders = list(session.scalars(select(Order).where(Order.business_id == business_id, Order.status != "pending").order_by(Order.number.desc())))
+    q = select(Order).where(Order.business_id == business_id, Order.status != "pending")
+    if source:
+        q = q.where(Order.source == source)
+    orders = list(session.scalars(q.order_by(Order.number.desc())))
     return order_out(session, orders)
 
 

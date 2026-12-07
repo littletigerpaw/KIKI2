@@ -107,3 +107,34 @@ def test_card_reader(client: TestClient, shop: dict, monkeypatch: pytest.MonkeyP
     state["reader"] = "succeeded"
     paid = client.get(f"{shop['url']}/pos/sales/{sid}", headers=STAFF).json()
     assert (paid["status"], paid["order"]["status"], paid["method"]) == ("paid", "delivered", "reader")
+
+
+def test_other_machine_day_summary_refunds_and_online_split(client: TestClient, shop: dict) -> None:
+    other = sale(client, shop, method="other", other_ref="SQ-48213").json()
+    assert (other["status"], other["method"]) == ("paid", "other")
+    cash = sale(client, shop, cash_given_cents=5000, tip_cents=400).json()
+    code = client.post(f"{shop['url']}/gift-cards", json={"amount_cents": 1000}, headers=OWNER).json()["code"]
+    sale(client, shop, method="phone")  # still waiting: not counted
+    split = client.post(f"{shop['url']}/pos/sales", json={"custom": [{"name": "Haircut", "price_cents": 4500}], "gift_code": code, "method": "other"}, headers=STAFF).json()
+    assert (split["order"]["gift_cents"], split["due_cents"]) == (1000, 3500)
+
+    day = client.get(f"{shop['url']}/pos/summary", headers=STAFF).json()
+    by = {m["method"]: (m["count"], m["total_cents"]) for m in day["by_method"]}
+    assert day["count"] == 3 and day["tips_cents"] == 400 and day["cash_in_drawer_cents"] == 4300
+    assert by == {"other": (2, 3900 + 3500), "cash": (1, 4300), "gift": (1, 1000)}
+
+    # A refund: stock and gift card back, out of today's totals, into refunds.
+    assert client.post(f"{shop['url']}/pos/sales/{cash['order']['id']}/refund", headers=STAFF).status_code == 403
+    before = stock(client, shop)
+    assert client.post(f"{shop['url']}/pos/sales/{cash['order']['id']}/refund", headers=OWNER).json()["status"] == "cancelled"
+    assert stock(client, shop) == before + 2
+    day = client.get(f"{shop['url']}/pos/summary", headers=OWNER).json()
+    assert (day["count"], day["refunded_cents"], day["cash_in_drawer_cents"]) == (2, 4300, 0)
+    assert client.post(f"{shop['url']}/pos/sales/{cash['order']['id']}/refund", headers=OWNER).status_code == 409
+
+    # Online and in-person are listed separately.
+    client.post("/shop/checkout", params=HOST, json={"items": [{"product_id": shop["mug"], "quantity": 1}], "email": "kim@mail.com", "name": "Kim",
+                                                      "shipping_address": {"line1": "1 Main", "city": "Austin", "postal_code": "78701", "country": "US"}})
+    online = client.get(f"{shop['url']}/orders", params={"source": "online"}, headers=OWNER).json()
+    in_person = client.get(f"{shop['url']}/orders", params={"source": "pos"}, headers=OWNER).json()
+    assert [o["source"] for o in online] == ["online"] and {o["source"] for o in in_person} == {"pos"} and len(in_person) == 3

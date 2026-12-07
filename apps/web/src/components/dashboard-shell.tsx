@@ -37,7 +37,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-6">
           {storeHost ? (
             <Link href={store ? `/dashboard/${store.id}` : "/staff"} className="flex items-center gap-2">
               <span className="font-semibold text-slate-900">{store?.name ?? "Employee dashboard"}</span>
@@ -78,7 +78,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className="mx-auto max-w-7xl px-6 py-10">
         {error ? (
           <ErrorNote>{error}</ErrorNote>
         ) : notOnTeam ? (

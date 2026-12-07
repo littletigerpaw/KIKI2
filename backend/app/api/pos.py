@@ -47,8 +47,9 @@ class SaleIn(BaseModel):
     code: str | None = Field(default=None, max_length=40)
     tip_cents: int = Field(default=0, ge=0, le=1_000_000)
     gift_code: str | None = Field(default=None, max_length=30)
-    method: Literal["cash", "reader", "phone"] = "cash"
+    method: Literal["cash", "reader", "phone", "other"] = "cash"  # other = paid on another card machine (Square, Clover...)
     reader_id: str | None = Field(default=None, max_length=64)
+    other_ref: str | None = Field(default=None, max_length=60, description="The other machine's receipt/approval number")
     cash_given_cents: int | None = Field(default=None, ge=0, le=100_000_000)
     email: EmailStr | None = None  # for a receipt
     name: str | None = Field(default=None, max_length=120)
@@ -170,10 +171,10 @@ def ring_up(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: Se
         business_id=business_id, number=number, email=str(data.email).lower() if data.email else "", name=(data.name or "").strip() or "In-store customer",
         shipping_address={}, status="pending" if method in ("reader", "phone") else "delivered", subtotal_cents=t.subtotal_cents,
         discount_cents=t.discount_cents, total_cents=t.total_cents, discount_code=q.discount_code if q else None,
-        payment_ref="cash" if method == "cash" else None, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
+        payment_ref="cash" if method == "cash" else (f"other:{(data.other_ref or '').strip()}"[:200] if method == "other" else None), gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
         source="pos", pay_method=method, tip_cents=data.tip_cents, sold_by=user.email,
         pay_key=secrets.token_urlsafe(18) if method == "phone" else None, reader_id=data.reader_id if method == "reader" else None,
-        shipped_at=None, delivered_at=datetime.now(UTC) if method in ("cash", "gift") else None,
+        shipped_at=None, delivered_at=datetime.now(UTC) if method in ("cash", "gift", "other") else None,
     )
     session.add(order)
     session.flush()
@@ -193,7 +194,7 @@ def ring_up(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: Se
             session.rollback()
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The reader couldn't start the payment: {e}") from None
     session.commit()
-    if method in ("cash", "gift"):
+    if method in ("cash", "gift", "other"):
         _finish(session, business, order, order.payment_ref, background)
     change = (data.cash_given_cents - due) if method == "cash" and data.cash_given_cents is not None else 0
     return _sale(session, business, order, change)
@@ -385,3 +386,74 @@ def phone_paid(order_id: uuid.UUID, data: PhonePaid, session: SessionDep, backgr
     payments.capture(session, card, due)
     _finish(session, business, order, ref, background)
     return phone_page(order_id, session, host, key)
+
+
+# ---------- In-person sales: the day's summary and refunds ----------
+
+class MethodTotal(BaseModel):
+    method: str  # cash | reader | phone | other | gift
+    count: int
+    total_cents: int
+
+
+class DaySummary(BaseModel):
+    day: str
+    sales: list[OrderOut]
+    count: int
+    gross_cents: int  # everything sold (refunds not included)
+    tips_cents: int
+    refunded_cents: int
+    by_method: list[MethodTotal]
+    cash_in_drawer_cents: int  # cash taken today minus cash refunded
+
+
+@router.get("/businesses/{business_id}/pos/summary", response_model=DaySummary)
+def day_summary(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, day: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None) -> DaySummary:
+    """One day of in-person sales (in the business's time zone): totals by how people paid, tips,
+    refunds, and the cash that should be in the drawer."""
+    from datetime import date, time, timedelta
+    from zoneinfo import ZoneInfo
+
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    zone = ZoneInfo(business.timezone)
+    d = date.fromisoformat(day) if day else datetime.now(zone).date()
+    start = datetime.combine(d, time(0), tzinfo=zone)
+    found = list(session.scalars(select(Order).where(Order.business_id == business_id, Order.source == "pos", Order.status != "pending",
+                                                     Order.created_at >= start, Order.created_at < start + timedelta(days=1)).order_by(Order.created_at.desc())))
+    kept = [o for o in found if o.status != "cancelled"]
+    methods: dict[str, MethodTotal] = {}
+    for o in kept:
+        m = methods.setdefault(o.pay_method or "other", MethodTotal(method=o.pay_method or "other", count=0, total_cents=0))
+        m.count += 1
+        m.total_cents += o.total_cents - o.gift_cents
+        if o.gift_cents and o.pay_method != "gift":
+            g = methods.setdefault("gift", MethodTotal(method="gift", count=0, total_cents=0))
+            g.count += 1
+            g.total_cents += o.gift_cents
+    refunded = [o for o in found if o.status == "cancelled"]
+    cash_in = sum(o.total_cents - o.gift_cents for o in kept if o.pay_method == "cash")
+    return DaySummary(day=d.isoformat(), sales=order_out(session, found), count=len(kept), gross_cents=sum(o.total_cents for o in kept),
+                      tips_cents=sum(o.tip_cents for o in kept), refunded_cents=sum(o.total_cents for o in refunded),
+                      by_method=sorted(methods.values(), key=lambda m: -m.total_cents), cash_in_drawer_cents=cash_in)
+
+
+@router.post("/businesses/{business_id}/pos/sales/{order_id}/refund", response_model=Sale)
+def refund_sale(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Sale:
+    """Refunds a whole in-person sale: card payments go back to the card automatically; for cash or
+    another machine, give the money back there. Stock and gift card amounts are put back. Owners and admins."""
+    require_member(session, user, business_id, minimum_role="admin")
+    business = _business(session, business_id)
+    order = _pending(session, business_id, order_id)
+    if order.status != "delivered":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only completed sales can be refunded")
+    if order.pay_method in ("reader", "phone"):
+        payments.refund(business, order.payment_ref)
+    for item in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id, OrderItem.product_id.is_not(None))):
+        holder = session.get(ProductVariant, item.variant_id) if item.variant_id else session.get(Product, item.product_id)
+        if holder is not None and holder.stock is not None:
+            holder.stock += item.quantity
+    giftcards.restore(session, order.gift_card_id, order.gift_cents, f"Order #{order.number} refunded")
+    order.status = "cancelled"
+    session.commit()
+    return _sale(session, business, order)

@@ -218,7 +218,7 @@ export type Carrier = "usps" | "ups" | "fedex" | "dhl" | "other";
 export interface Order {
   id: string;
   number: number;
-  status: "paid" | "fulfilled" | "delivered" | "cancelled"; // fulfilled = shipped
+  status: "pending" | "paid" | "fulfilled" | "delivered" | "cancelled"; // fulfilled = shipped
   carrier: Carrier | null;
   carrier_name: string | null;
   tracking_number: string | null;
@@ -242,6 +242,10 @@ export interface Order {
     unit_price_cents: number;
     quantity: number;
   }[];
+  source?: "online" | "pos";
+  pay_method?: "reader" | "phone" | "cash" | "gift" | "other" | null;
+  tip_cents?: number;
+  sold_by?: string | null;
 }
 
 export interface TimeEntry {

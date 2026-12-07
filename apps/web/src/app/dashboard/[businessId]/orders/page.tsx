@@ -9,6 +9,7 @@ import type { Carrier, Order } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 const STATUS: Record<Order["status"], [string, string]> = {
+  pending: ["Waiting for payment", "bg-slate-100 text-slate-500"],
   paid: ["To ship", "bg-amber-50 text-amber-700"],
   fulfilled: ["Shipped", "bg-blue-50 text-blue-700"],
   delivered: ["Delivered", "bg-green-50 text-green-700"],
@@ -29,7 +30,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyl
 export default function OrdersPage() {
   const { business } = useBusiness();
   const path = `/businesses/${business.id}/orders`;
-  const { data: orders, error, setData } = useApi<Order[]>(path);
+  const { data: orders, error, setData } = useApi<Order[]>(`${path}?source=online`); // in-person sales have their own page
   const [open, setOpen] = useState<string>();
   const [shipping, setShipping] = useState<string>(); // the order whose ship form is open
   const [busy, setBusy] = useState<string>();
@@ -61,6 +62,10 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-semibold text-slate-900">Online orders</h2>
+        <p className="text-sm text-slate-500">Orders customers placed on your website. Sales at the counter are under In-person sales.</p>
+      </div>
       <div className="grid gap-4 sm:grid-cols-3">
         {[
           ["Orders", String(orders.length)],

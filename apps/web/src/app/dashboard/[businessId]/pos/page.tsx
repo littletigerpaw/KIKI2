@@ -1,9 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useBusiness } from "@/components/business-context";
-import { PosScreen } from "@/components/pos/pos-screen";
+import { Loading } from "@/components/ui";
 
+// The counter moved to KIKI Register (full screen).
 export default function PosPage() {
   const { business } = useBusiness();
-  return <PosScreen businessId={business.id} manager={business.role !== "staff"} />;
+  const router = useRouter();
+  useEffect(() => router.replace(`/register/${business.id}`), [business.id, router]);
+  return <Loading />;
 }
