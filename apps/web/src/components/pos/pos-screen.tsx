@@ -9,6 +9,7 @@ import { money, toCents } from "@/lib/money";
 import type { Order, Product } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { ScanBar, type ScannedItem } from "./scan-bar";
+import { useCustomerScreen } from "./use-customer-screen";
 
 interface Line { key: string; product_id?: string; variant_id?: string | null; name: string; price_cents: number; quantity: number }
 interface Totals { subtotal_cents: number; discount_cents: number; tip_cents: number; total_cents: number; gift_cents: number; due_cents: number; problems: string[]; code_error: string | null }
@@ -37,15 +38,22 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [setup, setSetup] = useState(false);
+  const screen = useCustomerScreen(businessId);
+  const [askTip, setAskTip] = useState(true);
+  const [askSign, setAskSign] = useState(false);
+  const [screenOpen, setScreenOpen] = useState(false);
+  const [waitingTip, setWaitingTip] = useState<{ method: "cash" | "reader" | "phone" | "other"; extra: object }>();
+  const [signAsked, setSignAsked] = useState<string>();
+  const [tipCents, setTipCents] = useState<number | null>(null); // the customer's answer on their screen
 
   const body = useCallback((extra: object = {}) => {
     const subtotal = lines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
     return {
       items: lines.filter((l) => l.product_id).map((l) => ({ product_id: l.product_id, variant_id: l.variant_id ?? null, quantity: l.quantity })),
       custom: lines.filter((l) => !l.product_id).map((l) => ({ name: l.name, price_cents: l.price_cents, quantity: l.quantity })),
-      tip_cents: Math.round((subtotal * tipPct) / 100), gift_code: gift.trim() || null, email: email.trim() || null, ...extra,
+      tip_cents: tipCents ?? Math.round((subtotal * tipPct) / 100), gift_code: gift.trim() || null, email: email.trim() || null, ...extra,
     };
-  }, [lines, tipPct, gift, email]);
+  }, [lines, tipPct, tipCents, gift, email]);
 
   // Live totals (discounts, sales and gift cards are worked out on the server).
   const key = JSON.stringify(body());
@@ -104,6 +112,16 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
     setBusy(false);
   }
 
+  /** Pays, asking the customer for a tip on their screen first (when it's paired and that's on). */
+  function pay(method: "cash" | "reader" | "phone" | "other", extra: object = {}) {
+    if (screen.paired && askTip && totals && totals.due_cents > 0) {
+      setWaitingTip({ method, extra });
+      screen.show({ phase: "tip", tip_base_cents: totals.total_cents - totals.tip_cents, total_cents: totals.total_cents, due_cents: totals.due_cents, tip_options: [15, 20, 25] });
+      return;
+    }
+    charge(method, extra);
+  }
+
   async function saleAction(path: string) {
     if (!sale) return;
     try {
@@ -114,6 +132,9 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   }
 
   function next() {
+    setSignAsked(undefined);
+    setWaitingTip(undefined);
+    setTipCents(null);
     setSale(undefined);
     setLines([]);
     setTotals(undefined);
@@ -125,12 +146,45 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   }
 
   const readerId = chosenReader ?? readers.data?.[0]?.id; // the first reader unless another is picked
+
+  // The customer's tip arrived: take the payment with it.
+  const tipAnswer = screen.status?.tip_cents;
+  useEffect(() => {
+    if (!waitingTip || tipAnswer == null) return;
+    const { method, extra } = waitingTip;
+    setWaitingTip(undefined); // eslint-disable-line react-hooks/set-state-in-effect -- reacting to the customer's answer
+    setTipCents(tipAnswer);
+    if (method === "cash") setCashOpen(true); // the cash form opens with the new total
+    else charge(method, { ...extra, tip_cents: tipAnswer });
+    // `charge` reads the current cart; only the answer matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tipAnswer, waitingTip]);
+
+  // Keep the customer screen showing where the sale is.
+  const signed = screen.status?.signed;
+  useEffect(() => {
+    if (!screen.paired || waitingTip) return;
+    if (!sale) {
+      screen.show(lines.length && totals
+        ? { phase: "cart", lines: lines.map((l) => ({ name: l.name, quantity: l.quantity, line_total_cents: l.price_cents * l.quantity })), total_cents: totals.total_cents, due_cents: totals.due_cents }
+        : { phase: "idle" });
+      return;
+    }
+    const base = { total_cents: sale.order.total_cents, due_cents: sale.due_cents, change_cents: sale.change_cents };
+    if (sale.status === "waiting") screen.show({ ...base, phase: sale.method === "phone" ? "phone" : "reader", pay_url: sale.pay_url });
+    else if (sale.status === "paid") {
+      if (askSign && !signed && signAsked !== sale.order.id) {
+        setSignAsked(sale.order.id); // eslint-disable-line react-hooks/set-state-in-effect -- ask once per sale
+        screen.show({ ...base, phase: "sign", order_id: sale.order.id });
+      } else if (!askSign || signed) screen.show({ ...base, phase: "done" });
+    } else if (sale.status === "cancelled") screen.show({ phase: "idle" });
+  }, [screen.paired, screen.show, sale, lines, totals, waitingTip, askSign, signed, signAsked]); // eslint-disable-line react-hooks/exhaustive-deps -- `screen` is a fresh object each render
   const shown = useMemo(() => (products ?? []).filter((p) => {
     const q = search.trim().toLowerCase();
     return p.status === "active" && (!q || p.name.toLowerCase().includes(q) || [p.sku, p.barcode, ...p.variants.flatMap((v) => [v.sku, v.barcode])].some((c) => c?.toLowerCase() === q));
   }), [products, search]);
 
-  if (sale) return <SaleScreen sale={sale} onNext={next} onCancel={() => saleAction("cancel")} onRetry={() => saleAction("retry")} onSimulate={() => saleAction("simulate-tap")} error={error} />;
+  if (sale) return <SaleScreen sale={sale} signing={askSign && screen.paired && sale.status === "paid" ? (signed ? "signed" : "waiting") : undefined} onNext={next} onCancel={() => saleAction("cancel")} onRetry={() => saleAction("retry")} onSimulate={() => saleAction("simulate-tap")} error={error} />;
   if (setup) return <ReaderSetup businessId={businessId} onDone={() => { setSetup(false); readers.reload(); }} />;
   const due = totals?.due_cents ?? 0;
   return (
@@ -163,7 +217,34 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
       </div>
 
       <aside className="h-fit space-y-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 lg:sticky lg:top-6">
-        <p className="font-semibold text-slate-900">Current sale</p>
+        <div className="flex items-center justify-between">
+          <p className="font-semibold text-slate-900">Current sale</p>
+          <button onClick={() => setScreenOpen(!screenOpen)} className={`rounded-full px-2.5 py-1 text-xs font-medium ${screen.paired ? (screen.status?.online ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-800") : "bg-slate-100 text-slate-600"}`}>
+            🖥 {screen.paired ? (screen.status?.online ? "Customer screen on" : "Customer screen offline") : "Customer screen"}
+          </button>
+        </div>
+        {screenOpen && (
+          <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+            {!screen.status ? (
+              <><p>Show the sale to the customer on a second tablet or phone: they choose a tip and sign there.</p><Button onClick={() => screen.start()}>Pair a customer screen</Button></>
+            ) : !screen.paired ? (
+              <><p>On the customer&apos;s device, open your store&apos;s <span className="font-mono">/display</span> page and enter:</p><p className="font-mono text-3xl font-bold tracking-widest">{screen.status.code ?? "expired"}</p>
+                <button onClick={() => screen.start()} className="text-xs text-indigo-600">New code</button></>
+            ) : (
+              <>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={askTip} onChange={(e) => setAskTip(e.target.checked)} /> Ask the customer for a tip</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={askSign} onChange={(e) => setAskSign(e.target.checked)} /> Ask for a signature after paying</label>
+                <button onClick={() => screen.forget()} className="text-xs text-slate-500 hover:text-red-600">Unpair</button>
+              </>
+            )}
+          </div>
+        )}
+        {waitingTip && (
+          <div className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">
+            <p className="font-medium">The customer is choosing a tip on their screen…</p>
+            <button onClick={() => { const w = waitingTip; setWaitingTip(undefined); charge(w.method, w.extra); }} className="mt-1 text-xs underline">Skip the tip</button>
+          </div>
+        )}
         {lines.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">Tap a product or add an amount.</p> : (
           <ul className="divide-y divide-slate-100 text-sm">
             {lines.map((l) => (
@@ -181,7 +262,7 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
           <>
             <div>
               <p className="text-xs font-medium text-slate-500">Tip</p>
-              <div className="mt-1 flex gap-1">{TIPS.map((t) => <button key={t} onClick={() => setTipPct(t)} className={`flex-1 rounded-md py-1.5 text-sm ring-1 ${tipPct === t ? "bg-slate-900 text-white ring-slate-900" : "ring-slate-300"}`}>{t ? `${t}%` : "None"}</button>)}</div>
+              <div className="mt-1 flex gap-1">{TIPS.map((t) => <button key={t} onClick={() => { setTipPct(t); setTipCents(null); }} className={`flex-1 rounded-md py-1.5 text-sm ring-1 ${tipPct === t ? "bg-slate-900 text-white ring-slate-900" : "ring-slate-300"}`}>{t ? `${t}%` : "None"}</button>)}</div>
             </div>
             <input value={gift} onChange={(e) => setGift(e.target.value.toUpperCase())} placeholder="Gift card code (optional)" aria-label="Gift card code" className={`font-mono text-sm ${inputClass}`} />
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email a receipt (optional)" aria-label="Receipt email" className={`text-sm ${inputClass}`} />
@@ -206,7 +287,7 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
                 <div className="flex gap-2"><Button type="submit" disabled={busy}>Done</Button><Button type="button" variant="secondary" onClick={() => setCashOpen(false)}>Back</Button></div>
               </form>
             ) : otherOpen ? (
-              <form onSubmit={(e) => { e.preventDefault(); charge("other", { other_ref: otherRef.trim() || null }); }} className="space-y-2 rounded-lg bg-slate-50 p-3">
+              <form onSubmit={(e) => { e.preventDefault(); pay("other", { other_ref: otherRef.trim() || null }); }} className="space-y-2 rounded-lg bg-slate-50 p-3">
                 <p className="text-sm font-medium">Charge {money(due)} on your other card machine (Square, Clover…), then confirm here.</p>
                 <input value={otherRef} onChange={(e) => setOtherRef(e.target.value)} maxLength={60} placeholder="Its receipt or approval number (optional)" aria-label="Receipt number" className={inputClass} />
                 <div className="flex gap-2"><Button type="submit" disabled={busy}>It&apos;s paid</Button><Button type="button" variant="secondary" onClick={() => setOtherOpen(false)}>Back</Button></div>
@@ -216,16 +297,16 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
             ) : (
               <div className="grid gap-2">
                 <div className="flex gap-2">
-                  <Button className="flex-1" disabled={busy || !totals || !readerId || !!totals.problems.length} onClick={() => charge("reader", { reader_id: readerId })}>💳 Card reader</Button>
+                  <Button className="flex-1" disabled={busy || !totals || !readerId || !!totals.problems.length} onClick={() => pay("reader", { reader_id: readerId })}>💳 Card reader</Button>
                   {readers.data && readers.data.length > 1 && (
                     <select value={readerId} onChange={(e) => setReaderId(e.target.value)} aria-label="Reader" className="rounded-lg px-2 text-sm ring-1 ring-slate-300">
                       {readers.data.map((r) => <option key={r.id} value={r.id}>{r.label ?? r.id}</option>)}
                     </select>
                   )}
                 </div>
-                <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => charge("phone")}>📱 Pay on their phone (QR)</Button>
+                <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => pay("phone")}>📱 Pay on their phone (QR)</Button>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => setCashOpen(true)}>💵 Cash</Button>
+                  <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => (screen.paired && askTip && tipCents === null ? pay("cash") : setCashOpen(true))}>💵 Cash</Button>
                   <Button variant="secondary" disabled={busy || !totals || !!totals.problems.length} onClick={() => setOtherOpen(true)}>🧾 Other machine</Button>
                 </div>
                 {readers.data?.length === 0 && manager && <button onClick={() => setSetup(true)} className="text-xs text-indigo-600">Pair a card reader</button>}
@@ -239,7 +320,7 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   );
 }
 
-function SaleScreen({ sale, onNext, onCancel, onRetry, onSimulate, error }: { sale: Sale; onNext: () => void; onCancel: () => void; onRetry: () => void; onSimulate: () => void; error?: string }) {
+function SaleScreen({ sale, signing, onNext, onCancel, onRetry, onSimulate, error }: { sale: Sale; signing?: "waiting" | "signed"; onNext: () => void; onCancel: () => void; onRetry: () => void; onSimulate: () => void; error?: string }) {
   const [qr, setQr] = useState<string>();
   useEffect(() => {
     if (sale.pay_url) QRCode.toDataURL(sale.pay_url, { width: 280, margin: 1 }).then(setQr, () => {});
@@ -253,6 +334,8 @@ function SaleScreen({ sale, onNext, onCancel, onRetry, onSimulate, error }: { sa
           <p className="mt-6 text-5xl">✅</p>
           <p className="mt-2 text-lg font-semibold text-green-700">Paid{sale.method === "cash" ? " in cash" : sale.method === "gift" ? " by gift card" : sale.method === "other" ? " on your other card machine" : ""}</p>
           {sale.change_cents > 0 && <p className="mt-2 text-2xl font-bold">Change: {money(sale.change_cents)}</p>}
+          {signing === "waiting" && <p className="mt-3 text-sm text-indigo-700">The customer is signing on their screen…</p>}
+          {signing === "signed" && <p className="mt-3 text-sm text-green-700">✍️ Signed</p>}
           <Button className="mt-6 w-full" onClick={onNext}>New sale</Button>
         </>
       )}

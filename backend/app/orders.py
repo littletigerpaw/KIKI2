@@ -20,7 +20,7 @@ def order_out(session: Session, orders: list[Order]) -> list[OrderOut]:
     if orders:
         for item in session.scalars(select(OrderItem).where(OrderItem.order_id.in_(items)).order_by(OrderItem.name)):
             items[item.order_id].append(item)
-    computed = {"items", "carrier_name", "tracking_url"}
+    computed = {"items", "carrier_name", "tracking_url", "signed"}
     return [
         OrderOut.model_validate(
             {
@@ -28,6 +28,7 @@ def order_out(session: Session, orders: list[Order]) -> list[OrderOut]:
                 "items": [OrderItemOut.model_validate(i) for i in items[o.id]],
                 "carrier_name": carrier_name(o.carrier),
                 "tracking_url": tracking_url(o.carrier, o.tracking_number, o.tracking_link),
+                "signed": bool(o.signature_png),
             }
         )
         for o in orders

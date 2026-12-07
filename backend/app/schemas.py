@@ -390,6 +390,7 @@ class OrderOut(BaseModel):
     pay_method: str | None = None  # in person: reader | phone | cash | gift
     tip_cents: int = 0
     sold_by: str | None = None
+    signed: bool = False  # the customer signed on the customer screen
     created_at: datetime
     items: list[OrderItemOut]
     carrier: str | None = None

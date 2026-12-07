@@ -266,6 +266,7 @@ class Order(Base):
     sold_by: Mapped[str | None] = mapped_column(String(320))
     pay_key: Mapped[str | None] = mapped_column(String(40))
     reader_id: Mapped[str | None] = mapped_column(String(64))
+    signature_png: Mapped[str | None] = mapped_column(Text)  # signed on the customer screen
     utm_source: Mapped[str | None] = mapped_column(String(40))  # where the shopper came from
     utm_campaign: Mapped[str | None] = mapped_column(String(60))
     carrier: Mapped[str | None] = mapped_column(String(20))  # usps | ups | fedex | dhl | other
@@ -1095,3 +1096,20 @@ class ReminderLog(Base):
     sent_to: Mapped[str] = mapped_column(String(320), nullable=False)
     label: Mapped[str] = mapped_column(String(200), nullable=False)
     sent_at: Mapped[datetime] = _created()
+
+
+class PosDisplay(Base):
+    """A customer-facing screen paired to KIKI Register: shows the sale, takes the tip and signature."""
+
+    __tablename__ = "pos_displays"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    code: Mapped[str | None] = mapped_column(String(6))
+    code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    token: Mapped[str | None] = mapped_column(String(48), unique=True)
+    state: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    tip_cents: Mapped[int | None] = mapped_column(Integer)
+    signed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
