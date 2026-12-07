@@ -12,7 +12,10 @@ import type { BusinessDetail, Workspace } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
 export function BusinessShell({ children }: { children: ReactNode }) {
-  const { businessId } = useParams<{ businessId: string }>();
+  const { businessId } = useParams<{ businessId?: string }>();
+  // While leaving a business (signing out, "All businesses"), the address briefly has no id
+  // but this layout is still on screen: wait instead of loading "/businesses/undefined".
+  if (!businessId) return <Loading />;
   // A fresh start (and a fresh load) whenever you switch business.
   return (
     <Loader key={businessId} businessId={businessId}>
