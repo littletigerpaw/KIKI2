@@ -109,7 +109,7 @@ def start_payment(data: CheckoutIn, session: SessionDep, host: HostQuery) -> pay
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, priced.code_error)
     count = sum(line.quantity for line in priced.lines)
     due = priced.total_cents - giftcards.preview(session, business.id, data.gift_code, priced.total_cents)
-    return payments.start(business, due, str(data.email), f"{business.name} order · {count} {'item' if count == 1 else 'items'}", SHOP, shop_match(data))
+    return payments.start(session, business, due, str(data.email), f"{business.name} order · {count} {'item' if count == 1 else 'items'}", SHOP, shop_match(data))
 
 
 @router.post("/checkout", status_code=status.HTTP_201_CREATED, response_model=OrderOut)

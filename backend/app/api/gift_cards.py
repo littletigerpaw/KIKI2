@@ -230,7 +230,7 @@ def shop_info(session: SessionDep, host: HostQuery) -> ShopInfo:
 def start_payment(data: BuyIn, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
     """Step 1 of buying a gift card: starts the card payment on the business's Stripe account."""
     business = _store(session, host)
-    return payments.start(business, data.amount_cents, str(data.purchaser_email), f"{business.name} gift card", KIND, _match(data))
+    return payments.start(session, business, data.amount_cents, str(data.purchaser_email), f"{business.name} gift card", KIND, _match(data))
 
 
 @router.post("/shop/gift-cards", status_code=status.HTTP_201_CREATED, response_model=Bought)
@@ -253,7 +253,7 @@ def buy(data: BuyIn, session: SessionDep, host: HostQuery, background: Backgroun
         message=(data.message or "").strip() or None,
     )
     card.payment_ref = ref
-    payments.capture(session, card_payment, data.amount_cents)
+    card.card_label = payments.capture(session, card_payment, data.amount_cents)
     session.commit()
     _send(session, business, card, background)
     if card.recipient_email:

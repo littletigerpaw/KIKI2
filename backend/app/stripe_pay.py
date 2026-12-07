@@ -140,14 +140,15 @@ def create_intent(account_id: str, amount: int, fee: int, email: str, descriptio
 
 
 @_wrap
-def charge_saved(account_id: str, customer: str, payment_method: str, amount: int, fee: int, description: str, metadata: dict) -> Intent:
-    """Charges a card saved earlier, without the customer present (e.g. damage to a rental)."""
+def charge_saved(account_id: str, customer: str, payment_method: str, amount: int, fee: int, description: str, metadata: dict, key: str | None = None) -> Intent:
+    """Charges a card saved earlier, without the customer present (e.g. damage to a rental).
+    `key` makes a retry harmless (idempotent)."""
     pi = _client().v1.payment_intents.create(
         params={
             "amount": amount, "currency": "usd", "customer": customer, "payment_method": payment_method, "off_session": True, "confirm": True,
             "application_fee_amount": fee, "description": description[:500], "metadata": {k: str(v)[:500] for k, v in metadata.items()},
         },
-        options={"stripe_account": account_id},
+        options={"stripe_account": account_id, **({"idempotency_key": f"saved-{key}"} if key else {})},
     )
     return _intent(pi)
 
@@ -158,8 +159,36 @@ def get_intent(account_id: str, intent_id: str) -> Intent:
 
 
 @_wrap
-def capture(account_id: str, intent_id: str) -> None:
-    _client().v1.payment_intents.capture(intent_id, options={"stripe_account": account_id})
+def capture(account_id: str, intent_id: str) -> str | None:
+    """Charges an authorization. Safe to repeat (idempotent). Returns which card paid."""
+    pi = _client().v1.payment_intents.capture(intent_id, {"expand": ["latest_charge"]},
+                                              options={"stripe_account": account_id, "idempotency_key": f"capture-{intent_id}"})
+    return _label(pi.latest_charge)
+
+
+def _label(charge) -> str | None:  # type: ignore[no-untyped-def]
+    """'Visa •••• 4242', 'Apple Pay (Visa •••• 4242)', 'Cash App Pay'... from a charge."""
+    try:
+        d = charge.payment_method_details
+        kind = d.type
+        card = getattr(d, kind, None) if kind in ("card", "card_present", "interac_present") else None
+        if card is not None:
+            text = f"{str(card.brand or 'Card').replace('_', ' ').title().replace('Amex', 'American Express')} •••• {card.last4}"
+            wallet = getattr(card, "wallet", None)
+            if wallet is not None and getattr(wallet, "type", None):
+                text = f"{wallet.type.replace('_', ' ').title()} ({text})"
+            return text[:40]
+        return {"cashapp": "Cash App Pay", "klarna": "Klarna", "link": "Link", "amazon_pay": "Amazon Pay", "us_bank_account": "Bank account",
+                "affirm": "Affirm", "afterpay_clearpay": "Afterpay"}.get(kind, kind.replace("_", " ").title())[:40]
+    except Exception:  # noqa: BLE001 - a label is nice to have, never worth failing a payment over
+        return None
+
+
+@_wrap
+def card_label(account_id: str, intent_id: str) -> str | None:
+    """Which card paid a payment that's already been charged (e.g. on a card reader)."""
+    pi = _client().v1.payment_intents.retrieve(intent_id, {"expand": ["latest_charge"]}, options={"stripe_account": account_id})
+    return _label(pi.latest_charge)
 
 
 @_wrap
@@ -169,9 +198,13 @@ def release(account_id: str, intent_id: str) -> None:
 
 
 @_wrap
-def refund(account_id: str, intent_id: str) -> None:
-    """Refunds the customer in full; KIKI's fee is returned too."""
-    _client().v1.refunds.create(params={"payment_intent": intent_id, "refund_application_fee": True}, options={"stripe_account": account_id})
+def refund(account_id: str, intent_id: str, amount: int | None = None, key: str | None = None) -> None:
+    """Refunds the customer (in full, or `amount` cents); KIKI's share of the fee goes back too.
+    `key` makes a retry of the same refund harmless (idempotent)."""
+    params: dict = {"payment_intent": intent_id, "refund_application_fee": True}
+    if amount is not None:
+        params["amount"] = amount
+    _client().v1.refunds.create(params=params, options={"stripe_account": account_id, "idempotency_key": f"refund-{intent_id}-{key or 'full'}"})
 
 
 def platform_fee(amount: int, percent: float | None = None) -> int:
@@ -256,12 +289,13 @@ def delete_reader(account_id: str, reader_id: str) -> None:
 
 
 @_wrap
-def charge_on_reader(account_id: str, reader_id: str, amount: int, fee: int, description: str, metadata: dict) -> str:
-    """Sends a card-present payment to the reader (the customer taps, inserts or swipes). Returns its id."""
+def charge_on_reader(account_id: str, reader_id: str, amount: int, fee: int, description: str, metadata: dict, key: str | None = None) -> str:
+    """Sends a card-present payment to the reader (the customer taps, inserts or swipes). Returns its id.
+    `key` makes a retry harmless (one payment per order attempt)."""
     pi = _client().v1.payment_intents.create(
         {"amount": amount, "currency": "usd", "allowed_payment_method_types": ["card_present"], "capture_method": "automatic",
          "application_fee_amount": fee, "description": description[:500], "metadata": {k: str(v)[:500] for k, v in metadata.items()}},
-        {"stripe_account": account_id},
+        {"stripe_account": account_id, **({"idempotency_key": f"reader-{key}"} if key else {})},
     )
     _client().v1.terminal.readers.process_payment_intent(reader_id, {"payment_intent": pi.id}, {"stripe_account": account_id})
     return pi.id

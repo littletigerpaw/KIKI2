@@ -217,7 +217,8 @@ def charge_damage(business_id: uuid.UUID, rental_id: uuid.UUID, data: DamageIn, 
         try:
             stripe_pay.charge_saved(business.stripe_account_id, r.card_customer, r.card_method, data.amount_cents,
                                     stripe_pay.platform_fee(data.amount_cents, billing.fee_percent(business)),
-                                    f"{business.name} · Damage, rental #{r.number}: {data.note}", {"kiki_rental": str(r.id)})
+                                    f"{business.name} · Damage, rental #{r.number}: {data.note}", {"kiki_rental": str(r.id)},
+                                    key=f"{r.id}-{r.damage_cents}-{data.amount_cents}")
         except stripe_pay.PaymentError as e:
             raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, f"The card couldn't be charged: {e}") from None
     elif not (r.payment_ref or "").startswith("test_"):
@@ -344,7 +345,7 @@ def start_payment(data: RentalIn, session: SessionDep, host: HostQuery) -> payme
     it = _public(session, business, data.item_id)
     _, _, total = _priced(session, business, it, data)
     due = total - giftcards.preview(session, business.id, data.gift_code, total)
-    return payments.start(business, due, str(data.email), f"{business.name} · {it.name} rental", KIND, _match(data), save_card=it.deposit_cents > 0)
+    return payments.start(session, business, due, str(data.email), f"{business.name} · {it.name} rental", KIND, _match(data), save_card=it.deposit_cents > 0)
 
 
 @router.post("/shop/rentals", status_code=status.HTTP_201_CREATED, response_model=Placed)
@@ -374,7 +375,7 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
         )
         session.add(r)
         session.flush()
-        payments.capture(session, card, due)
+        r.card_label = payments.capture(session, card, due)
         session.commit()
     except HTTPException as problem:
         if problem.detail != payments.ALREADY_USED:

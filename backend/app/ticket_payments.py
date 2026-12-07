@@ -8,6 +8,8 @@ from datetime import UTC, datetime, timedelta
 
 from typing import TYPE_CHECKING
 
+from sqlalchemy.orm import object_session
+
 from app import billing, giftcards, payments, stripe_pay
 from app.models import Business, TicketOrder
 
@@ -33,12 +35,14 @@ def settle(business: Business, order: TicketOrder, card: payments.Card | None) -
         return
     order.payment_intent_id = card.intent_id
     order.platform_fee_cents = stripe_pay.platform_fee(order.total_cents - order.gift_cents, billing.fee_percent(business))
+    if (db := object_session(order)) is not None:
+        payments.used(db, card.intent_id)  # a request's hold is kept on purpose until the team decides
     if order.status == "requested":
         order.payment_status = "authorized"
         if order.confirm_by:
             order.confirm_by = min(order.confirm_by, datetime.now(UTC) + HOLD_LIMIT)
     elif order.status == "confirmed":
-        stripe_pay.capture(card.account_id, card.intent_id)
+        order.card_label = stripe_pay.capture(card.account_id, card.intent_id)
         order.payment_status = "captured"
     else:  # declined straight away (e.g. sold out at a live operator)
         payments.release(business, card.intent_id)
@@ -50,7 +54,7 @@ def decided(business: Business, order: TicketOrder) -> None:
     if order.payment_status != "authorized" or not order.payment_intent_id:
         return
     if order.status == "confirmed":
-        stripe_pay.capture(business.stripe_account_id or "", order.payment_intent_id)
+        order.card_label = stripe_pay.capture(business.stripe_account_id or "", order.payment_intent_id)
         order.payment_status = "captured"
     else:
         payments.release(business, order.payment_intent_id)

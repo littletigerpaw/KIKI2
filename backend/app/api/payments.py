@@ -11,7 +11,7 @@ from app import payments, stripe_pay
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
-from app.models import Business, User
+from app.models import Business, StripeAccount, User
 
 router = APIRouter(prefix="/businesses", tags=["payments"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -69,6 +69,7 @@ def start_setup(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) 
     try:
         if not business.stripe_account_id:
             business.stripe_account_id = stripe_pay.create_account(user.email, business.name)
+            session.add(StripeAccount(account_id=business.stripe_account_id, business_id=business.id))
             session.commit()
         back = f"{get_settings().dashboard_url}/dashboard/{business.id}/settings"
         url = stripe_pay.onboarding_link(business.stripe_account_id, f"{back}?stripe=refresh", f"{back}?stripe=done")

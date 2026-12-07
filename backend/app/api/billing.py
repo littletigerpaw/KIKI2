@@ -1,20 +1,20 @@
 """A business's KIKI plan: choosing it, paying for it, managing it (Stripe Billing)."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 import stripe
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, memberships, stripe_pay
+from app import billing, emails, memberships, stripe_pay
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import Business, Member, User
+from app.models import Business, Member, StripeAccount, User
 
 router = APIRouter(tags=["billing"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -149,17 +149,28 @@ def open_portal(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) 
 
 
 @router.post("/stripe/webhook", status_code=status.HTTP_204_NO_CONTENT, include_in_schema=False)
-async def webhook(request: Request, session: SessionDep) -> None:
-    """Stripe tells KIKI when a subscription changes (renewed, failed payment, cancelled...)."""
-    secret = get_settings().stripe_webhook_secret
-    if not secret:
+async def webhook(request: Request, session: SessionDep, background: BackgroundTasks) -> None:
+    """Stripe's notifications. From KIKI's own account: KIKI plan subscriptions. From businesses'
+    accounts (Connect): their members' subscriptions, and customers disputing a charge."""
+    settings = get_settings()
+    secrets_ = [x for x in (settings.stripe_webhook_secret, settings.stripe_connect_webhook_secret) if x]
+    if not secrets_:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
-    try:
-        event = stripe.Webhook.construct_event(await request.body(), request.headers.get("stripe-signature", ""), secret)
-    except (ValueError, stripe.SignatureVerificationError):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Bad signature") from None
+    body, signature = await request.body(), request.headers.get("stripe-signature", "")
+    event = None
+    for secret in secrets_:
+        try:
+            event = stripe.Webhook.construct_event(body, signature, secret)
+            break
+        except (ValueError, stripe.SignatureVerificationError):
+            continue
+    if event is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Bad signature")
     obj = event["data"]["object"]
     meta = obj.get("metadata") or {}
+    if event.get("account"):
+        _connected(session, event, obj, meta, background)
+        return
     business_id = meta.get("kiki_business")
     if not business_id:
         return
@@ -167,16 +178,28 @@ async def webhook(request: Request, session: SessionDep) -> None:
     business = session.get(Business, uuid.UUID(business_id))
     if business is None:
         return
-    if event.get("account"):  # from a business's own account: its members' subscriptions
-        member_id = meta.get("kiki_member")
-        if member_id and event["account"] == business.stripe_account_id and event["type"].startswith("customer.subscription."):
-            member = session.scalar(select(Member).where(Member.id == uuid.UUID(member_id), Member.business_id == business.id))
-            if member is not None:
-                memberships.apply(member, obj)
-                session.commit()
-        return
     if event["type"].startswith("customer.subscription."):
         billing.apply(business, obj)
     elif event["type"] == "checkout.session.completed":
         billing.finish_checkout(business, obj["id"])
     session.commit()
+
+
+def _connected(session: Session, event, obj: dict, meta: dict, background: BackgroundTasks) -> None:  # type: ignore[no-untyped-def]
+    """An event from a business's own Stripe account."""
+    business_id = session.scalar(select(StripeAccount.business_id).where(StripeAccount.account_id == event["account"]))
+    if business_id is None:
+        return
+    use_tenant(session, business_id=business_id)
+    business = session.get(Business, business_id)
+    if business is None or business.stripe_account_id != event["account"]:
+        return
+    if event["type"].startswith("customer.subscription.") and (member_id := meta.get("kiki_member")):
+        member = session.scalar(select(Member).where(Member.id == uuid.UUID(member_id), Member.business_id == business.id))
+        if member is not None:
+            memberships.apply(member, obj)
+            session.commit()
+    elif event["type"] == "charge.dispute.created" and (team := emails.team_emails(session, business.id)):
+        due = (obj.get("evidence_details") or {}).get("due_by")
+        background.add_task(emails.deliver, emails.dispute_alert(business.name, team, obj.get("amount", 0), str(obj.get("reason") or "general"),
+                                                                 datetime.fromtimestamp(due, UTC) if due else None))

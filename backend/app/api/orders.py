@@ -5,13 +5,14 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, giftcards, payments
+from app import emails, giftcards, payments, refunds
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Business, Order, OrderItem, Product, ProductVariant
+from app.models import Business, Order, OrderItem, Product, ProductVariant, OrderRefund
 from app.orders import order_out
 from app.schemas import OrderOut, OrderStatusUpdate
 
@@ -53,16 +54,9 @@ def set_status(
 
     if data.status == "cancelled" and order.status != "cancelled":
         business = session.get(Business, business_id)
-        if business is not None:
-            payments.refund(business, order.payment_ref)  # refunds the customer's card first
-        giftcards.restore(session, order.gift_card_id, order.gift_cents, f"Order #{order.number} cancelled")
-        for item in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id)):
-            if item.variant_id:
-                holder: Product | ProductVariant | None = session.get(ProductVariant, item.variant_id)
-            else:
-                holder = session.get(Product, item.product_id) if item.product_id else None
-            if holder is not None and holder.stock is not None:
-                holder.stock += item.quantity
+        if business is not None and order.refunded_cents < order.total_cents:
+            # Refunds what's left (card first, then gift card) and puts everything back in stock.
+            refunds.refund_order(session, business, order, None, None, "Order cancelled", user.email, restock_all=True, close=False)
     changed = order.status != data.status
     tracking_before = (order.carrier, order.tracking_number, order.tracking_link)
     now = datetime.now(UTC)
@@ -89,3 +83,50 @@ def set_status(
         if message := emails.order_status_email(business.name, emails.store_url(session, business), result):
             background.add_task(emails.deliver, message)
     return result
+
+
+class RefundLine(BaseModel):
+    item_id: uuid.UUID
+    quantity: int = Field(ge=1, le=999)
+
+
+class RefundIn(BaseModel):
+    amount_cents: int | None = Field(default=None, gt=0, le=100_000_000, description="Empty = everything not refunded yet")
+    restock: list[RefundLine] = Field(default=[], max_length=200, description="Items coming back into stock")
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class RefundOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    amount_cents: int
+    to_card_cents: int
+    to_gift_cents: int
+    by_hand_cents: int
+    reason: str | None
+    items: list[dict]
+    by_email: str | None
+    created_at: datetime
+
+
+@router.post("/{order_id}/refund", response_model=OrderOut)
+def refund(business_id: uuid.UUID, order_id: uuid.UUID, data: RefundIn, user: CurrentUser, session: SessionDep, background: BackgroundTasks) -> OrderOut:
+    """Refunds part or all of an order (online or in person). Owners and admins."""
+    require_member(session, user, business_id, minimum_role="admin")
+    business = session.get(Business, business_id)
+    order = session.scalar(select(Order).where(Order.id == order_id, Order.business_id == business_id).with_for_update())
+    if business is None or order is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+    if order.status == "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This sale hasn't been paid yet")
+    record = refunds.refund_order(session, business, order, data.amount_cents, [(r.item_id, r.quantity) for r in data.restock], data.reason, user.email)
+    session.commit()
+    if order.email:
+        background.add_task(emails.deliver, emails.refund_email(business.name, order.email, order.number, record.amount_cents, record.to_card_cents,
+                                                                record.to_gift_cents, record.by_hand_cents, order.card_label))
+    return order_out(session, [order])[0]
+
+
+@router.get("/{order_id}/refunds", response_model=list[RefundOut])
+def refund_history(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[OrderRefund]:
+    require_member(session, user, business_id)
+    return list(session.scalars(select(OrderRefund).where(OrderRefund.order_id == order_id, OrderRefund.business_id == business_id).order_by(OrderRefund.created_at)))

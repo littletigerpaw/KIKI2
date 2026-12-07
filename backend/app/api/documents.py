@@ -413,7 +413,7 @@ def start_payment(doc_id: uuid.UUID, session: SessionDep, host: HostQuery, key: 
     if amount <= 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "Nothing is due right now")
     what = f"Deposit on {docs.label(doc)}" if doc.kind == "quote" else f"Invoice {docs.label(doc)}"
-    return payments.start(business, amount, doc.customer_email, f"{business.name} · {what}", PAY_KIND, _match(doc, amount))
+    return payments.start(session, business, amount, doc.customer_email, f"{business.name} · {what}", PAY_KIND, _match(doc, amount))
 
 
 @router.post("/shop/documents/{doc_id}/pay", response_model=CustomerView)
@@ -430,13 +430,13 @@ def pay(doc_id: uuid.UUID, data: PayIn, session: SessionDep, host: HostQuery, ke
         payments.release(business, data.payment_intent_id)
         raise
     ref = card.intent_id if card else payments.charge(business_id=business.id, amount_cents=amount, email=doc.customer_email)
-    docs.record_payment(session, doc, amount, "card", ref)
+    payment = docs.record_payment(session, doc, amount, "card", ref)
     try:
         session.flush()
     except IntegrityError:
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED) from None
-    payments.capture(session, card, amount)
+    payment.card_label = payments.capture(session, card, amount)
     session.commit()
     what = "deposit" if doc.kind == "quote" else "payment"
     _team_alert(session, business, doc, "paid", f"{doc.customer_name} paid a {amount / 100:.2f} {what} by card.", background)

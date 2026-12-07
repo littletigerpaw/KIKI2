@@ -267,6 +267,8 @@ class Order(Base):
     pay_key: Mapped[str | None] = mapped_column(String(40))
     reader_id: Mapped[str | None] = mapped_column(String(64))
     signature_png: Mapped[str | None] = mapped_column(Text)  # signed on the customer screen
+    card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
+    refunded_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     utm_source: Mapped[str | None] = mapped_column(String(40))  # where the shopper came from
     utm_campaign: Mapped[str | None] = mapped_column(String(60))
     carrier: Mapped[str | None] = mapped_column(String(20))  # usps | ups | fedex | dhl | other
@@ -500,6 +502,7 @@ class FoodOrder(Base):
     courier_name: Mapped[str | None] = mapped_column(String(60))
     courier_eta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     courier_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
@@ -700,6 +703,7 @@ class TicketOrder(Base):
     payment_status: Mapped[str] = mapped_column(String(12), nullable=False, default="test")
     platform_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
+    card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
     created_at: Mapped[datetime] = _created()
 
 
@@ -838,6 +842,7 @@ class GiftCard(Base):
     message: Mapped[str | None] = mapped_column(String(500))
     payment_ref: Mapped[str | None] = mapped_column(String(64), unique=True)
     note: Mapped[str | None] = mapped_column(String(300))
+    card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
     created_at: Mapped[datetime] = _created()
 
 
@@ -949,6 +954,7 @@ class DocumentPayment(Base):
     method: Mapped[str] = mapped_column(String(8), nullable=False)
     ref: Mapped[str | None] = mapped_column(String(120))
     by_email: Mapped[str | None] = mapped_column(String(320))
+    card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
     created_at: Mapped[datetime] = _created()
 
 
@@ -1078,6 +1084,7 @@ class Rental(Base):
     picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
+    card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
     created_at: Mapped[datetime] = _created()
 
 
@@ -1113,3 +1120,46 @@ class PosDisplay(Base):
     signed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
+
+
+class PaymentAttempt(Base):
+    """A card payment that was started. Resolved when used; released if abandoned (see payments.cleanup)."""
+
+    __tablename__ = "payment_attempts"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    intent_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    outcome: Mapped[str | None] = mapped_column(String(10))
+    created_at: Mapped[datetime] = _created()
+
+
+class OrderRefund(Base):
+    """A (possibly partial) refund of an order: how much went back to the card, the gift card, or by hand."""
+
+    __tablename__ = "order_refunds"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
+    amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    to_card_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    to_gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    by_hand_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reason: Mapped[str | None] = mapped_column(String(300))
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    by_email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+
+
+class StripeAccount(Base):
+    """Which business a connected Stripe account belongs to (no row-level security: ids only),
+    so Stripe's notifications and the scheduled cleanup can find the business."""
+
+    __tablename__ = "stripe_accounts"
+
+    account_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False, unique=True)

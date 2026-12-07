@@ -239,6 +239,7 @@ export interface Order {
   discount_code: string | null;
   created_at: string;
   items: {
+    id: string;
     product_id: string | null;
     variant_id: string | null;
     name: string;
@@ -246,6 +247,9 @@ export interface Order {
     unit_price_cents: number;
     quantity: number;
   }[];
+  card_label?: string | null; // which card paid, e.g. "Visa •••• 4242"
+  refunded_cents?: number;
+  signed?: boolean;
   source?: "online" | "pos";
   pay_method?: "reader" | "phone" | "cash" | "gift" | "other" | null;
   tip_cents?: number;

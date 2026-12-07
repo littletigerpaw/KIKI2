@@ -10,7 +10,11 @@ KIKI's cut is an application fee). Every card checkout has the same two steps:
    before the order is saved. If anything fails, `release` drops the hold: the customer is
    never charged for an order that didn't happen.
 
-Cancelling a paid order refunds it (`refund`).
+Cancelling a paid order refunds it (`refund`), in full or in part.
+
+Every started card payment is recorded (PaymentAttempt). If one is never used (the customer's phone
+died after approving, or they gave up), `cleanup` releases it after 30 minutes so the customer's bank
+drops the hold; it runs on the next checkout and from the scheduled job.
 
 Businesses that haven't set up Stripe run in test mode locally (`charge` approves without a card);
 on the live site they can't take online payments until they do.
@@ -21,6 +25,7 @@ import json
 import time
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel
@@ -29,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from app import billing, stripe_pay
 from app.config import get_settings
-from app.models import Business, Domain
+from app.models import Business, Domain, PaymentAttempt
 
 
 def charge(*, business_id: uuid.UUID, amount_cents: int, email: str) -> str:
@@ -80,9 +85,10 @@ class PaymentStart(BaseModel):
     amount_cents: int = 0
 
 
-def start(business: Business, amount: int, email: str, description: str, kind: str, match: str, save_card: bool = False) -> PaymentStart:
+def start(session: Session, business: Business, amount: int, email: str, description: str, kind: str, match: str, save_card: bool = False) -> PaymentStart:
     if amount == 0 or card_mode(business) == "test":
         return PaymentStart(required=False, amount_cents=amount)
+    cleanup(session, business, limit=5)  # tidy a few old abandoned ones while we're here
     assert business.stripe_account_id
     try:
         intent = stripe_pay.create_intent(
@@ -91,6 +97,8 @@ def start(business: Business, amount: int, email: str, description: str, kind: s
         )
     except stripe_pay.PaymentError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
+    session.add(PaymentAttempt(business_id=business.id, intent_id=intent.id, kind=kind[:12], amount_cents=amount))
+    session.commit()
     return PaymentStart(required=True, client_secret=intent.client_secret, payment_intent_id=intent.id,
                         stripe_account=business.stripe_account_id, amount_cents=amount)
 
@@ -141,15 +149,17 @@ def release(business: Business, intent_id: str | None) -> None:
         pass
 
 
-def capture(session: Session, card: Card | None, amount: int) -> None:
+def capture(session: Session, card: Card | None, amount: int) -> str | None:
     """Charges the card, right before the order is saved. If it fails, nothing is saved
-    (stock goes back) and the customer sees why."""
+    (stock goes back) and the customer sees why. Returns which card paid ("Visa •••• 4242")."""
     if card is None:
-        return
+        return None
     try:
         if amount != card.amount:
             raise HTTPException(status.HTTP_409_CONFLICT, "Prices changed while you were paying. Please review your order (you weren't charged).")
-        stripe_pay.capture(card.account_id, card.intent_id)
+        label = stripe_pay.capture(card.account_id, card.intent_id)
+        used(session, card.intent_id)
+        return label
     except stripe_pay.PaymentError as e:
         session.rollback()
         _drop(card)
@@ -167,12 +177,13 @@ def _drop(card: Card) -> None:
         pass
 
 
-def refund(business: Business, payment_ref: str | None) -> None:
-    """Refunds a card payment in full (test-mode references need nothing)."""
+def refund(business: Business, payment_ref: str | None, amount: int | None = None, key: str | None = None) -> None:
+    """Refunds a card payment, in full or `amount` cents (test-mode, cash and other-machine
+    references need nothing). `key` makes a retry of the same refund harmless."""
     if not payment_ref or not payment_ref.startswith("pi_") or not business.stripe_account_id:
         return
     try:
-        stripe_pay.refund(business.stripe_account_id, payment_ref)
+        stripe_pay.refund(business.stripe_account_id, payment_ref, amount, key)
     except stripe_pay.PaymentError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The refund didn't go through ({e}). Nothing was changed; please try again.") from None
 
@@ -196,3 +207,42 @@ def register_wallets(session: Session, business: Business) -> None:
             pass  # tried again next time
     if changed:
         session.commit()
+
+
+# ---------- Abandoned payments ----------
+
+ABANDONED_AFTER = timedelta(minutes=30)
+
+
+def used(session: Session, intent_id: str) -> None:
+    """Marks a started payment as used by an order (so cleanup leaves it alone)."""
+    attempt = session.scalar(select(PaymentAttempt).where(PaymentAttempt.intent_id == intent_id))
+    if attempt is not None and attempt.resolved_at is None:
+        attempt.resolved_at, attempt.outcome = datetime.now(UTC), "used"
+
+
+def cleanup(session: Session, business: Business, limit: int = 100) -> int:
+    """Releases card payments started over 30 minutes ago and never used: the customer's bank
+    drops the hold and they aren't charged. Returns how many were released."""
+    if not business.stripe_account_id or not stripe_pay.enabled():
+        return 0
+    stale = list(session.scalars(select(PaymentAttempt).where(PaymentAttempt.business_id == business.id, PaymentAttempt.resolved_at.is_(None),
+                                                              PaymentAttempt.created_at < datetime.now(UTC) - ABANDONED_AFTER).limit(limit)))
+    released = 0
+    for attempt in stale:
+        try:
+            intent = stripe_pay.get_intent(business.stripe_account_id, attempt.intent_id)
+        except stripe_pay.PaymentError:
+            continue  # try again next time
+        if intent.status == "succeeded":
+            attempt.outcome = "used"
+        elif intent.status == "canceled":
+            attempt.outcome = "released"
+        else:  # still held (requires_capture) or never finished: let it go
+            release(business, attempt.intent_id)
+            attempt.outcome = "released"
+            released += 1
+        attempt.resolved_at = datetime.now(UTC)
+    if stale:
+        session.commit()
+    return released

@@ -83,7 +83,7 @@ def test_card_reader(client: TestClient, shop: dict, monkeypatch: pytest.MonkeyP
     FakeStripe().install(monkeypatch)
     state = {"reader": "waiting"}
     sent: list[tuple] = []
-    monkeypatch.setattr(stripe_pay, "charge_on_reader", lambda acct, reader, amount, fee, desc, meta: sent.append((reader, amount, fee)) or "pi_reader")
+    monkeypatch.setattr(stripe_pay, "charge_on_reader", lambda acct, reader, amount, fee, desc, meta, key=None: sent.append((reader, amount, fee)) or "pi_reader")
     monkeypatch.setattr(stripe_pay, "reader_payment", lambda acct, reader, pi: (state["reader"], "Card declined" if state["reader"] == "failed" else None))
     monkeypatch.setattr(stripe_pay, "terminal_location", lambda acct, name, address: "tml_1")
     monkeypatch.setattr(stripe_pay, "register_reader", lambda acct, code, label, loc: {"id": "tmr_1", "label": label, "status": "online", "device_type": "simulated_wisepos_e"})

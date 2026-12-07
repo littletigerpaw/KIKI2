@@ -117,7 +117,7 @@ def test_card_kept_on_file_and_damage_charged_with_stripe(client: TestClient, sh
     fake = FakeStripe()
     fake.install(monkeypatch)
     charged: list[tuple] = []
-    monkeypatch.setattr(stripe_pay, "charge_saved", lambda acct, cus, pm, amount, fee, desc, meta: charged.append((cus, pm, amount)))
+    monkeypatch.setattr(stripe_pay, "charge_saved", lambda acct, cus, pm, amount, fee, desc, meta, key=None: charged.append((cus, pm, amount)))
     payments._ready.clear()
     client.post(f"{shop['url']}/payments/setup", headers=OWNER)
     body = {"item_id": shop["kayak"]["id"], "start": at(14), "length": 2, "quantity": 1, "name": "Kim Lee", "email": "kim@mail.com"}

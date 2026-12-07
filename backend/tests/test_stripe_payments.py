@@ -34,7 +34,7 @@ class FakeStripe:
         mp.setattr(stripe_pay, "get_intent", lambda acct, i: self._intent(i))
         mp.setattr(stripe_pay, "capture", self.capture)
         mp.setattr(stripe_pay, "release", lambda acct, i: self.intents[i].update(status="canceled"))
-        mp.setattr(stripe_pay, "refund", lambda acct, i: self.intents[i].update(status="refunded"))
+        mp.setattr(stripe_pay, "refund", self.refund)
         payments._ready.clear()
 
     def create(self, acct: str, amount: int, fee: int, email: str, description: str, metadata: dict, save_card: bool = False) -> stripe_pay.Intent:
@@ -42,13 +42,20 @@ class FakeStripe:
         self.intents[i] = {"status": "requires_payment_method", "amount": amount, "fee": fee, "metadata": metadata, "acct": acct, "save_card": save_card}
         return self._intent(i, secret=f"{i}_secret")
 
+    def refund(self, acct: str, i: str, amount: int | None = None, key: str | None = None) -> None:
+        d = self.intents[i]
+        d.setdefault("refunds", []).append((amount, key))
+        d["refunded"] = d.get("refunded", 0) + (d["amount"] if amount is None else amount)
+        d["status"] = "refunded" if d["refunded"] >= d["amount"] else "partially_refunded"
+
     def pay(self, i: str) -> None:  # what the customer's browser does with Stripe.js
         self.intents[i]["status"] = "requires_capture"
 
-    def capture(self, acct: str, i: str) -> None:
+    def capture(self, acct: str, i: str) -> str:
         if self.fail_capture:
             raise stripe_pay.PaymentError("Your card was declined.")
         self.intents[i]["status"] = "succeeded"
+        return "Visa •••• 4242"
 
     def _intent(self, i: str, secret: str = "") -> stripe_pay.Intent:
         d = self.intents[i]
@@ -278,3 +285,68 @@ def test_paying_an_invoice_by_card(client: TestClient, fake: FakeStripe, store: 
     paid = client.post(f"/shop/documents/{doc_id}/pay", params=keyed, json={"payment_intent_id": start["payment_intent_id"]}).json()
     assert paid["status"] == "paid" and fake.intents[start["payment_intent_id"]]["status"] == "succeeded"
     assert client.post(f"/shop/documents/{doc_id}/pay", params=keyed, json={"payment_intent_id": start["payment_intent_id"]}).status_code == 409
+
+
+# ---------- Payment safety ----------
+
+def test_partial_refunds_card_first_then_gift_card(client: TestClient, fake: FakeStripe, store: str) -> None:
+    from app.emails import read_outbox
+
+    mug = shop.product(client, store, "Mug", 2000, stock=5)
+    client.post(f"/businesses/{store}/payments/setup", headers=shop.OWNER)
+    code = client.post(f"/businesses/{store}/gift-cards", json={"amount_cents": 1000}, headers=shop.OWNER).json()["code"]
+    body = {"items": [{"product_id": mug, "quantity": 2}], "email": "kim@mail.com", "name": "Kim", "shipping_address": shop.ADDRESS, "gift_code": code}
+    pi, paid = _pay(client, fake, "/shop/checkout", body, shop.HOST)
+    order = client.post("/shop/checkout", params=shop.HOST, json=paid).json()
+    assert (order["card_label"], order["gift_cents"]) == ("Visa •••• 4242", 1000)  # $40: $10 gift card + $30 card
+    url = f"/businesses/{store}/orders/{order['id']}"
+    item = order["items"][0]
+
+    assert client.post(f"{url}/refund", json={"amount_cents": 500}, headers=shop.STAFF).status_code == 403
+    assert client.post(f"{url}/refund", json={"amount_cents": 99999}, headers=shop.OWNER).status_code == 422
+    first = client.post(f"{url}/refund", json={"amount_cents": 2000, "restock": [{"item_id": item["id"], "quantity": 1}], "reason": "One arrived chipped"}, headers=shop.OWNER)
+    stock = lambda: next(p for p in client.get(f"/businesses/{store}/products", headers=shop.OWNER).json() if p["id"] == mug)["stock"]  # noqa: E731
+    assert stock() == 4  # 5 - 2 sold + 1 back
+    assert first.status_code == 200 and first.json()["refunded_cents"] == 2000 and first.json()["status"] == "paid"
+    assert fake.intents[pi]["refunds"] == [(2000, f"{order['id']}-1")]  # to the card, with a retry-safe key
+    assert "back to your Visa •••• 4242" in [e for e in read_outbox() if e["kind"] == "refund"][0]["html"]
+    # Cancelling refunds what's left: $10 more to the card, then $10 to the gift card.
+    client.patch(url, json={"status": "cancelled"}, headers=shop.OWNER)
+    assert fake.intents[pi]["refunded"] == 3000 and stock() == 5  # the other mug back too, not the first twice
+    assert client.get("/shop/gift-cards/balance", params={**shop.HOST, "code": code}).json()["balance_cents"] == 1000
+    history = client.get(f"{url}/refunds", headers=shop.OWNER).json()
+    assert [(h["to_card_cents"], h["to_gift_cents"]) for h in history] == [(2000, 0), (1000, 1000)]
+    assert client.post(f"{url}/refund", json={}, headers=shop.OWNER).status_code == 409  # nothing left
+
+
+def test_abandoned_payments_are_released(client: TestClient, fake: FakeStripe, store: str) -> None:
+    from sqlalchemy import text
+
+    from tests.conftest import owner_engine
+
+    hat = shop.product(client, store, "Hat", 2000, stock=3)
+    client.post(f"/businesses/{store}/payments/setup", headers=shop.OWNER)
+    body = {"items": [{"product_id": hat, "quantity": 1}], "email": "kim@mail.com", "name": "Kim", "shipping_address": shop.ADDRESS}
+    gone, _ = _pay(client, fake, "/shop/checkout", body, shop.HOST)  # approved, then the phone died: no order
+    kept, paid = _pay(client, fake, "/shop/checkout", body, shop.HOST)
+    client.post("/shop/checkout", params=shop.HOST, json=paid)
+    with owner_engine.begin() as conn:
+        conn.execute(text("UPDATE payment_attempts SET created_at = now() - interval '1 hour'"))
+    client.post("/shop/checkout/pay", params=shop.HOST, json=body)  # the next checkout tidies up
+    assert (fake.intents[gone]["status"], fake.intents[kept]["status"]) == ("canceled", "succeeded")
+
+
+def test_disputes_alert_the_team(client: TestClient, fake: FakeStripe, store: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import stripe
+
+    from app.config import get_settings
+    from app.emails import read_outbox
+
+    client.post(f"/businesses/{store}/payments/setup", headers=shop.OWNER)
+    monkeypatch.setattr(get_settings(), "stripe_connect_webhook_secret", "whsec_test")
+    event = {"type": "charge.dispute.created", "account": "acct_test1",
+             "data": {"object": {"amount": 4500, "reason": "fraudulent", "evidence_details": {"due_by": 1893456000}, "metadata": {}}}}
+    monkeypatch.setattr(stripe.Webhook, "construct_event", staticmethod(lambda body, sig, secret: event))
+    assert client.post("/stripe/webhook", content=b"{}", headers={"stripe-signature": "t=1,v1=x"}).status_code == 204
+    alert = [e for e in read_outbox() if e["kind"] == "dispute"][0]
+    assert "$45.00" in alert["subject"] and alert["to"] == ["maya@boutique.com"] and "fraudulent" in alert["html"]

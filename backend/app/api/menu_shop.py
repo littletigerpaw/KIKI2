@@ -92,7 +92,7 @@ def start_payment(data: FoodCheckout, session: SessionDep, host: HostQuery) -> p
     if priced.problems:
         raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
     due = priced.total_cents - giftcards.preview(session, business.id, data.gift_code, priced.total_cents)
-    return payments.start(business, due, str(data.email), f"{business.name} {data.kind} order", FOOD, food_match(data))
+    return payments.start(session, business, due, str(data.email), f"{business.name} {data.kind} order", FOOD, food_match(data))
 
 
 @router.post("/food-orders", status_code=status.HTTP_201_CREATED, response_model=PlacedOrder)

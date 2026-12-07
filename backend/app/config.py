@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     # Verifies Stripe's webhook calls (from `stripe listen` locally, or the dashboard in production).
     stripe_webhook_secret: str = ""
+    # A second webhook endpoint for events from businesses' own accounts (Connect), if set up separately.
+    stripe_connect_webhook_secret: str = ""
     # KIKI's cut of online sales for businesses without a plan yet (each plan sets its own).
     platform_fee_percent: float = 2.0
     trial_days: int = 14

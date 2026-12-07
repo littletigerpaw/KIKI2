@@ -114,6 +114,6 @@ def place_order(
         )
         for line in priced.lines
     )
-    payments.capture(session, card, due)  # charged only now, with the stock and gift card secured
+    order.card_label = payments.capture(session, card, due)  # charged only now, with the stock and gift card secured
     session.commit()
     return order

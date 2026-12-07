@@ -364,6 +364,7 @@ class CheckoutIn(CartIn):
 class OrderItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: UUID
     product_id: UUID | None
     variant_id: UUID | None
     name: str
@@ -391,6 +392,8 @@ class OrderOut(BaseModel):
     tip_cents: int = 0
     sold_by: str | None = None
     signed: bool = False  # the customer signed on the customer screen
+    card_label: str | None = None  # which card paid, e.g. "Visa •••• 4242"
+    refunded_cents: int = 0
     created_at: datetime
     items: list[OrderItemOut]
     carrier: str | None = None

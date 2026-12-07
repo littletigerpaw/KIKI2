@@ -645,3 +645,30 @@ def pos_receipt(store: str, to: str, number: int, total_cents: int, tip_cents: i
             f'<tr><td style="padding-top:8px;border-top:1px solid #e2e8f0;font-weight:700">Total</td><td style="padding-top:8px;border-top:1px solid #e2e8f0;text-align:right;font-weight:700">{_money(total_cents)}</td></tr></table>')
     return Email(to=[to], subject=f"Your receipt from {store} (order #{number})", html=_layout(store, "Thanks for visiting!", body, "", ""),
                  text=f"Receipt #{number}: {_money(total_cents)}", kind="pos_receipt", business=store)
+
+
+def refund_email(store: str, to: str, number: int, amount_cents: int, to_card: int, to_gift: int, by_hand: int, card: str | None) -> Email:
+    """Tells the customer about a refund and where the money went."""
+    where = []
+    if to_card:
+        where.append(f"{_money(to_card)} back to your {escape(card) if card else 'card'} (it can take 5–10 business days to show up)")
+    if to_gift:
+        where.append(f"{_money(to_gift)} back on your gift card")
+    if by_hand:
+        where.append(f"{_money(by_hand)} given back in person")
+    body = f'<p style="margin:0 0 12px;color:#475569">We\'ve refunded <strong>{_money(amount_cents)}</strong> for order #{number}:</p>' + "".join(
+        f'<p style="margin:0 0 6px;color:#475569">• {w}</p>' for w in where)
+    return Email(to=[to], subject=f"Refund of {_money(amount_cents)} for order #{number} – {store}", html=_layout(store, "Your refund", body, "", ""),
+                 text=f"We've refunded {_money(amount_cents)} for order #{number}.", kind="refund", business=store)
+
+
+def dispute_alert(store: str, to: list[str], amount_cents: int, reason: str, due: "datetime | None") -> Email:
+    """A customer disputed a charge with their bank: the business must respond in Stripe in time."""
+    deadline = f" by <strong>{due:%B %-d, %Y}</strong>" if due else " soon"
+    body = (f'<p style="margin:0 0 12px;color:#475569">A customer disputed a <strong>{_money(amount_cents)}</strong> charge with their bank '
+            f'(reason: {escape(reason.replace("_", " "))}). The money is held until it\'s resolved.</p>'
+            f'<p style="margin:0;color:#475569">Respond with evidence (receipt, proof of delivery or attendance, messages){deadline} in your Stripe dashboard, '
+            'or the bank will side with the customer.</p>')
+    return Email(to=to, subject=f"⚠️ Action needed: a {_money(amount_cents)} payment was disputed – {store}",
+                 html=_layout(store, "A payment was disputed", body, "https://dashboard.stripe.com/disputes", "Respond in Stripe"),
+                 text=f"A {_money(amount_cents)} charge was disputed ({reason}). Respond in Stripe{f' by {due:%B %-d}' if due else ''}.", kind="dispute", business=store)

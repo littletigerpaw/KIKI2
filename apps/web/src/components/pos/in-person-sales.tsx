@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import type { Order } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { RefundForm } from "@/components/refund-form";
 
 interface Summary {
   day: string; sales: Order[]; count: number; gross_cents: number; tips_cents: number; refunded_cents: number;
@@ -26,6 +27,7 @@ export function InPersonSales({ businessId, timeZone, manager }: { businessId: s
   const { data, error, reload } = useApi<Summary>(`/businesses/${businessId}/pos/summary?day=${day}`);
   const [open, setOpen] = useState<string>();
   const [actionError, setActionError] = useState<string>();
+  const [refunding, setRefunding] = useState<string>();
 
   async function refund(o: Order) {
     const how = o.pay_method === "cash" ? "Give the customer their cash back." : o.pay_method === "other" ? "Refund it on the other card machine too." : "The card is refunded automatically.";
@@ -92,9 +94,12 @@ export function InPersonSales({ businessId, timeZone, manager }: { businessId: s
                       <div className="mt-2 ml-16 space-y-1 rounded-lg bg-slate-50 p-3">
                         {o.items.map((i, n) => <p key={n} className="flex justify-between"><span>{i.name}{i.quantity > 1 ? ` × ${i.quantity}` : ""}</span><span>{money(i.unit_price_cents * i.quantity)}</span></p>)}
                         {(o.gift_cents ?? 0) > 0 && <p className="flex justify-between text-green-700"><span>Gift card</span><span>−{money(o.gift_cents ?? 0)}</span></p>}
-                        <p className="text-xs text-slate-500">{METHOD[o.pay_method ?? ""]?.[1]} · rung up by {o.sold_by ?? "—"}{o.email ? ` · receipt to ${o.email}` : ""}</p>
-                        {o.status === "cancelled" ? <p className="text-xs font-medium text-slate-500">Refunded</p>
-                          : manager && <button onClick={() => refund(o)} className="text-xs font-medium text-red-600">Refund this sale</button>}
+                        <p className="text-xs text-slate-500">{o.card_label ?? METHOD[o.pay_method ?? ""]?.[1]} · rung up by {o.sold_by ?? "—"}{o.email ? ` · receipt to ${o.email}` : ""}{o.signed ? " · signed ✍️" : ""}</p>
+                        {(o.refunded_cents ?? 0) > 0 && <p className="text-xs font-medium text-slate-500">Refunded {money(o.refunded_cents ?? 0)}</p>}
+                        {manager && o.status !== "cancelled" && (refunding === o.id
+                          ? <RefundForm businessId={businessId} order={o} onCancel={() => setRefunding(undefined)} onDone={() => { setRefunding(undefined); reload(); }} />
+                          : <span className="flex gap-4"><button onClick={() => setRefunding(o.id)} className="text-xs font-medium text-slate-600">Refund part…</button>
+                              <button onClick={() => refund(o)} className="text-xs font-medium text-red-600">Refund whole sale</button></span>)}
                       </div>
                     )}
                   </li>

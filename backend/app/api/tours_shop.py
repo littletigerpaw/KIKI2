@@ -252,7 +252,7 @@ def prepare_payment(data: TicketCheckout, session: SessionDep, host: HostQuery) 
     lines = [line.model_dump() for line in data.lines]
     total -= giftcards.preview(session, business.id, data.gift_code, total)
     return payments.start(
-        business, total, str(data.email), f"{parent.name} · {quantity} {'ticket' if quantity == 1 else 'tickets'}",
+        session, business, total, str(data.email), f"{parent.name} · {quantity} {'ticket' if quantity == 1 else 'tickets'}",
         ticket_payments.KIND, ticket_payments.match(str(data.session_id), lines),
     )
 

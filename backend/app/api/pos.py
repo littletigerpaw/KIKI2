@@ -20,7 +20,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import billing, emails, giftcards, payments, stripe_pay
+from app import billing, emails, giftcards, payments, refunds, stripe_pay
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
@@ -189,7 +189,7 @@ def ring_up(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: Se
         assert business.stripe_account_id and data.reader_id
         try:
             order.payment_ref = stripe_pay.charge_on_reader(business.stripe_account_id, data.reader_id, due, stripe_pay.platform_fee(due, billing.fee_percent(business)),
-                                                            f"{business.name} · in person, order #{number}", {"kiki_order": str(order.id)})
+                                                            f"{business.name} · in person, order #{number}", {"kiki_order": str(order.id), "kiki_business": str(business.id)}, key=str(order.id))
         except stripe_pay.PaymentError as e:
             session.rollback()
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"The reader couldn't start the payment: {e}") from None
@@ -219,10 +219,24 @@ def sale_status(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, 
         except stripe_pay.PaymentError:
             state, reason = "waiting", None  # Stripe didn't answer: still waiting, check again next second
         if state == "succeeded":
+            try:
+                order.card_label = stripe_pay.card_label(business.stripe_account_id, order.payment_ref)
+            except stripe_pay.PaymentError:
+                pass
             _finish(session, business, order, order.payment_ref, background)
         elif state == "failed":
             session.commit()
             return _sale(session, business, order, reason=reason)
+    elif order.status == "pending" and order.pay_method == "phone" and (order.payment_ref or "").startswith("pi_") and business.stripe_account_id:
+        # The customer paid on their phone but closed the page before it reported back: finish here.
+        try:
+            intent = stripe_pay.get_intent(business.stripe_account_id, order.payment_ref)
+        except stripe_pay.PaymentError:
+            intent = None
+        due = order.total_cents - order.gift_cents
+        if intent is not None and intent.status == "requires_capture" and intent.amount == due and intent.metadata.get("match") == _match(order):
+            order.card_label = payments.capture(session, payments.Card(business.stripe_account_id, intent.id, due), due)
+            _finish(session, business, order, intent.id, background)
     session.commit()
     return _sale(session, business, order)
 
@@ -239,7 +253,7 @@ def retry_reader(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser,
     stripe_pay.stop_reader(business.stripe_account_id, order.reader_id, order.payment_ref)
     try:
         order.payment_ref = stripe_pay.charge_on_reader(business.stripe_account_id, order.reader_id, due, stripe_pay.platform_fee(due, billing.fee_percent(business)),
-                                                        f"{business.name} · in person, order #{order.number}", {"kiki_order": str(order.id)})
+                                                        f"{business.name} · in person, order #{order.number}", {"kiki_order": str(order.id)}, key=f"{order.id}-{uuid.uuid4().hex[:8]}")
     except stripe_pay.PaymentError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
     session.commit()
@@ -363,7 +377,7 @@ def phone_start(order_id: uuid.UUID, session: SessionDep, host: Annotated[str, Q
     business, order = _phone_order(session, host, order_id, key)
     if order.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, "This sale is already paid or cancelled")
-    start = payments.start(business, order.total_cents - order.gift_cents, order.email or "", f"{business.name} · in person, order #{order.number}", PHONE_KIND, _match(order))
+    start = payments.start(session, business, order.total_cents - order.gift_cents, order.email or "", f"{business.name} · in person, order #{order.number}", PHONE_KIND, _match(order))
     if start.payment_intent_id:
         order.payment_ref = start.payment_intent_id
         session.commit()
@@ -383,7 +397,7 @@ def phone_paid(order_id: uuid.UUID, data: PhonePaid, session: SessionDep, backgr
     due = order.total_cents - order.gift_cents
     card = payments.verify(business, data.payment_intent_id, due, PHONE_KIND, _match(order))
     ref = card.intent_id if card else payments.charge(business_id=business.id, amount_cents=due, email=order.email or "")
-    payments.capture(session, card, due)
+    order.card_label = payments.capture(session, card, due)
     _finish(session, business, order, ref, background)
     return phone_page(order_id, session, host, key)
 
@@ -447,14 +461,7 @@ def refund_sale(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, 
     order = _pending(session, business_id, order_id)
     if order.status != "delivered":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only completed sales can be refunded")
-    if order.pay_method in ("reader", "phone"):
-        payments.refund(business, order.payment_ref)
-    for item in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id, OrderItem.product_id.is_not(None))):
-        holder = session.get(ProductVariant, item.variant_id) if item.variant_id else session.get(Product, item.product_id)
-        if holder is not None and holder.stock is not None:
-            holder.stock += item.quantity
-    giftcards.restore(session, order.gift_card_id, order.gift_cents, f"Order #{order.number} refunded")
-    order.status = "cancelled"
+    refunds.refund_order(session, business, order, None, None, "Refunded at the counter", user.email, restock_all=True)
     session.commit()
     return _sale(session, business, order)
 

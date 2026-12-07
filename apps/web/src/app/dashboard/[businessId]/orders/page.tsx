@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import type { Carrier, Order } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { RefundForm } from "@/components/refund-form";
 
 const STATUS: Record<Order["status"], [string, string]> = {
   pending: ["Waiting for payment", "bg-slate-100 text-slate-500"],
@@ -36,6 +37,7 @@ export default function OrdersPage() {
   const [busy, setBusy] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [filter, setFilter] = useState<"all" | Order["status"]>("all");
+  const [refunding, setRefunding] = useState<string>();
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!orders) return <Loading />;
@@ -229,7 +231,17 @@ export default function OrdersPage() {
                               Cancel order
                             </button>
                           )}
+                          {business.role !== "staff" && o.status !== "cancelled" && (o.refunded_cents ?? 0) < o.total_cents && (
+                            <button onClick={() => setRefunding(refunding === o.id ? undefined : o.id)} className="font-medium text-slate-500 hover:text-slate-800">Refund…</button>
+                          )}
                         </div>
+                      )}
+                      {(o.card_label || (o.refunded_cents ?? 0) > 0) && (
+                        <p className="mt-2 text-xs text-slate-500">{o.card_label ? `Paid with ${o.card_label}` : ""}{(o.refunded_cents ?? 0) > 0 ? ` · Refunded ${money(o.refunded_cents ?? 0)}` : ""}</p>
+                      )}
+                      {refunding === o.id && (
+                        <div className="mt-3"><RefundForm businessId={business.id} order={o} onCancel={() => setRefunding(undefined)}
+                          onDone={(updated) => { setRefunding(undefined); setData(orders!.map((x) => (x.id === updated.id ? updated : x))); }} /></div>
                       )}
                     </div>
                   </div>

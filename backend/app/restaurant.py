@@ -271,7 +271,7 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
         )
         for line in priced.lines
     )
-    payments.capture(session, card, due)
+    order.card_label = payments.capture(session, card, due)
     session.commit()
     return order
 

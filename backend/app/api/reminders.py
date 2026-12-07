@@ -11,11 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import reminders, reviews
+from app import payments, reminders, reviews
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import Business, BusinessModule, ReminderLog
+from app.models import Business, BusinessModule, ReminderLog, StripeAccount
 
 router = APIRouter(tags=["reminders"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -105,9 +105,24 @@ def cron_reminders(session: SessionDep, x_cron_secret: Annotated[str | None, Hea
     return {"businesses": businesses, "sent": sent_count}
 
 
+def _release_abandoned(session: Session) -> int:
+    """Releases abandoned card holds at every business that takes card payments."""
+    ids = list(session.scalars(select(StripeAccount.business_id)))
+    released = 0
+    for business_id in ids:
+        session.rollback()
+        use_tenant(session, business_id=business_id)
+        business = session.get(Business, business_id)
+        if business is not None:
+            released += payments.cleanup(session, business)
+    return released
+
+
 @router.post("/cron/run", include_in_schema=False)
 def cron_all(session: SessionDep, x_cron_secret: Annotated[str | None, Header()] = None) -> dict:
-    """Everything that's due: reminders and review requests. Schedule this every 15 minutes."""
+    """Everything that's due: reminders, review requests, and releasing abandoned card holds.
+    Schedule this every 15 minutes."""
     _check(x_cron_secret)
-    return {"reminders": _each(session, "reminders", reminders.sweep)[1], "review_requests": _each(session, "reviews", reviews.sweep)[1]}
+    return {"reminders": _each(session, "reminders", reminders.sweep)[1], "review_requests": _each(session, "reviews", reviews.sweep)[1],
+            "released_payments": _release_abandoned(session)}
 
