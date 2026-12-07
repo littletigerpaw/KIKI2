@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, emails, giftcards, payments, rentals, stripe_pay, waivers
+from app import billing, emails, giftcards, payments, rentals, stripe_pay, tax, waivers
 from app.auth import CurrentUser, MaybeCustomerEmail, require_member
 from app.db import get_session
 from app.hosts import business_for_host, require_module
@@ -65,6 +65,7 @@ class RentalOut(BaseModel):
     phone: str | None
     notes: str | None
     total_cents: int
+    tax_cents: int = 0
     gift_cents: int
     deposit_cents: int
     damage_cents: int
@@ -323,6 +324,7 @@ def start_times(item_id: uuid.UUID, session: SessionDep, host: HostQuery, day: d
 
 
 def _priced(session: Session, business: Business, it: RentalItem, data: RentalIn) -> tuple[datetime, datetime, int]:
+    """(start, end, total including sales tax). The tax part is `_tax` of the price."""
     starts, ends = rentals.window(it, business.timezone, data.length, data.start_date, data.start)
     rentals.check(it, data.length, starts)
     if data.quantity > it.units:
@@ -330,7 +332,12 @@ def _priced(session: Session, business: Business, it: RentalItem, data: RentalIn
     free = rentals.left(session, it, starts, ends)
     if data.quantity > free:
         raise HTTPException(status.HTTP_409_CONFLICT, "None left for those dates. Please pick others." if free == 0 else f"Only {free} left for those dates")
-    return starts, ends, rentals.price(it, data.length, data.quantity)
+    base = rentals.price(it, data.length, data.quantity)
+    return starts, ends, base + _tax(business, base)
+
+
+def _tax(business: Business, base: int) -> int:
+    return tax.of(base, tax.rate(business, "rentals"))
 
 
 def _match(data: RentalIn) -> str:
@@ -368,7 +375,7 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
             business_id=business.id, number=number, access_key=secrets.token_urlsafe(18), item_id=it.id, item_name=it.name, rate_unit=it.rate_unit,
             quantity=data.quantity, length=data.length, starts_at=starts, ends_at=ends, blocked_until=ends + timedelta(minutes=it.buffer_minutes),
             customer_id=customer.id if customer else None, name=data.name.strip(), email=str(data.email).lower(), phone=data.phone, notes=data.notes,
-            total_cents=total, deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
+            total_cents=total, tax_cents=_tax(business, rentals.price(it, data.length, data.quantity)), deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
             payment_ref=card.intent_id if card else (payments.charge(business_id=business.id, amount_cents=due, email=str(data.email)) if due else None),
             card_customer=card.customer if card else None, card_method=card.payment_method if card else None,
             sms_ok=data.sms_ok and bool(data.phone),

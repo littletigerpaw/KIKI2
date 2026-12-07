@@ -117,6 +117,9 @@ export interface PublicBusiness {
   has_invoices: boolean;
   has_waivers: boolean;
   has_rentals: boolean;
+  tax_rate: number;
+  tax_label: string;
+  tax_on: string[];
   credentials: string[];
   timezone: string;
   meta_pixel_id: string | null;
@@ -150,6 +153,7 @@ export interface Product {
   barcode?: string | null;
   sell_online?: boolean;
   sell_in_store?: boolean;
+  taxable?: boolean;
   status: "active" | "draft";
   options: ProductOption[];
   variants: Variant[];
@@ -210,6 +214,8 @@ export interface Quote {
   subtotal_cents: number;
   discount_cents: number;
   discount_code: string | null;
+  tax_cents?: number;
+  tax_label?: string;
   code_error: string | null;
   total_cents: number;
   problems: string[];
@@ -409,6 +415,8 @@ export interface BagQuote {
   subtotal_cents: number;
   delivery_fee_cents: number;
   tip_cents: number;
+  tax_cents?: number;
+  tax_label?: string;
   total_cents: number;
   problems: string[];
 }
@@ -660,6 +668,7 @@ export interface PaymentSetup {
   balance_available_cents: number;
   balance_pending_cents: number;
   fee_percent: number;
+  payouts?: { amount_cents: number; arrival_date: string; status: string }[];
 }
 
 // ---------- KIKI plans (billing) ----------

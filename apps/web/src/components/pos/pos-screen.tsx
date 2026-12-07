@@ -12,7 +12,7 @@ import { ScanBar, type ScannedItem } from "./scan-bar";
 import { useCustomerScreen } from "./use-customer-screen";
 
 interface Line { key: string; product_id?: string; variant_id?: string | null; name: string; price_cents: number; quantity: number }
-interface Totals { subtotal_cents: number; discount_cents: number; tip_cents: number; total_cents: number; gift_cents: number; due_cents: number; problems: string[]; code_error: string | null }
+interface Totals { subtotal_cents: number; discount_cents: number; tax_cents?: number; tax_label?: string; tip_cents: number; total_cents: number; gift_cents: number; due_cents: number; problems: string[]; code_error: string | null }
 interface Sale { order: Order; status: "paid" | "waiting" | "failed" | "cancelled"; method: string | null; due_cents: number; change_cents: number; pay_url: string | null; reason: string | null }
 interface Reader { id: string; label: string | null; status: string | null; device_type: string | null }
 
@@ -269,6 +269,7 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
             {totals && (
               <dl className="space-y-1 border-t border-slate-100 pt-3 text-sm">
                 {totals.discount_cents > 0 && <div className="flex justify-between text-green-700"><dt>Discounts</dt><dd>−{money(totals.discount_cents)}</dd></div>}
+                {(totals.tax_cents ?? 0) > 0 && <div className="flex justify-between"><dt>{totals.tax_label ?? "Sales tax"}</dt><dd>{money(totals.tax_cents ?? 0)}</dd></div>}
                 {totals.tip_cents > 0 && <div className="flex justify-between"><dt>Tip</dt><dd>{money(totals.tip_cents)}</dd></div>}
                 {totals.gift_cents > 0 && <div className="flex justify-between text-green-700"><dt>Gift card</dt><dd>−{money(totals.gift_cents)}</dd></div>}
                 <div className="flex justify-between text-xl font-bold"><dt>To pay</dt><dd>{money(due)}</dd></div>

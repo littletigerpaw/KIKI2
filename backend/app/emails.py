@@ -105,6 +105,9 @@ def _items_table(order: OrderOut) -> tuple[str, str]:
             f'<td style="padding:6px 0;text-align:right;color:#15803d">−{_money(order.discount_cents)}</td></tr>'
         )
         lines.append(f"Discount ({order.discount_code})  -{_money(order.discount_cents)}")
+    if order.tax_cents:
+        rows.append(f'<tr><td style="padding:6px 0">Sales tax</td><td style="padding:6px 0;text-align:right">{_money(order.tax_cents)}</td></tr>')
+        lines.append(f"Sales tax  {_money(order.tax_cents)}")
     rows.append(
         '<tr><td style="padding:10px 0;border-top:1px solid #e5e7eb;font-weight:600">Total</td>'
         f'<td style="padding:10px 0;border-top:1px solid #e5e7eb;text-align:right;font-weight:600">{_money(order.total_cents)}</td></tr>'
@@ -638,9 +641,11 @@ def reminder_email(store: str, to: str, name: str, what: str, at: str, where: st
                  text=f"Reminder: {what}, {at}." + (f" Where: {where}." if where else ""), kind="reminder", business=store)
 
 
-def pos_receipt(store: str, to: str, number: int, total_cents: int, tip_cents: int, lines: list[tuple[str, int, int]]) -> Email:
+def pos_receipt(store: str, to: str, number: int, total_cents: int, tip_cents: int, lines: list[tuple[str, int, int]], tax_cents: int = 0, tax_label: str = "Sales tax") -> Email:
     """A receipt for an in-person sale (when the customer asked for one)."""
     rows = "".join(f'<tr><td style="padding:4px 0">{escape(n)}{f" × {q}" if q > 1 else ""}</td><td style="text-align:right">{_money(p * q)}</td></tr>' for n, q, p in lines)
+    if tax_cents:
+        rows += f'<tr><td style="padding:4px 0">{escape(tax_label)}</td><td style="text-align:right">{_money(tax_cents)}</td></tr>'
     body = (f'<table style="width:100%;font-size:14px;color:#334155">{rows}'
             f'<tr><td style="padding-top:8px;border-top:1px solid #e2e8f0;font-weight:700">Total</td><td style="padding-top:8px;border-top:1px solid #e2e8f0;text-align:right;font-weight:700">{_money(total_cents)}</td></tr></table>')
     return Email(to=[to], subject=f"Your receipt from {store} (order #{number})", html=_layout(store, "Thanks for visiting!", body, "", ""),

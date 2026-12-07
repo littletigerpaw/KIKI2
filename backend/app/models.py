@@ -65,6 +65,9 @@ class Business(Base):
     design_status: Mapped[str] = mapped_column(String(12), nullable=False, default="none")  # none | paid | in_progress | delivered
     google_review_url: Mapped[str | None] = mapped_column(String(500))  # happy reviewers are invited to post there too
     terminal_location_id: Mapped[str | None] = mapped_column(String(64))  # Stripe Terminal (card readers)
+    tax_rate: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False, default=0)  # percent, e.g. 8.25
+    tax_label: Mapped[str] = mapped_column(String(40), nullable=False, default="Sales tax")
+    tax_on: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=lambda: ["products", "food"])
     reminder_settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=lambda: {"email_hours": [24], "sms_hours": [2]})
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20))
@@ -194,6 +197,7 @@ class Product(Base):
     barcode: Mapped[str | None] = mapped_column(String(64))  # UPC/EAN printed on it, for scanning
     sell_online: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # on the website
     sell_in_store: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # at the Register
+    taxable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # e.g. some groceries are not
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")  # active | draft
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(
@@ -279,6 +283,7 @@ class Order(Base):
     tracking_link: Mapped[str | None] = mapped_column(String(2000))  # only for "other" carriers
     shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tax_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # sales tax charged (included in the total)
     created_at: Mapped[datetime] = _created()
 
 
@@ -506,6 +511,7 @@ class FoodOrder(Base):
     courier_eta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     courier_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
+    tax_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # sales tax charged (included in the total)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
@@ -707,6 +713,7 @@ class TicketOrder(Base):
     platform_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
+    tax_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # sales tax charged (included in the total)
     created_at: Mapped[datetime] = _created()
 
 
@@ -1088,6 +1095,7 @@ class Rental(Base):
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
+    tax_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # sales tax charged (included in the total)
     created_at: Mapped[datetime] = _created()
 
 

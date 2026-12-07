@@ -51,6 +51,7 @@ export function ProductForm({ product }: { product?: Product }) {
   const [draft, setDraft] = useState(product?.status === "draft");
   const [sellOnline, setSellOnline] = useState(product?.sell_online ?? true);
   const [sellInStore, setSellInStore] = useState(product?.sell_in_store ?? true);
+  const [taxable, setTaxable] = useState(product?.taxable ?? true);
   const [sku, setSku] = useState(product?.sku ?? "");
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
   const [options, setOptions] = useState<OptionDraft[]>(
@@ -103,6 +104,7 @@ export function ProductForm({ product }: { product?: Product }) {
       status: draft ? "draft" : "active",
       sell_online: sellOnline,
       sell_in_store: sellInStore,
+      taxable,
       options: cleanOptions,
       variants: variantBodies,
     };
@@ -296,7 +298,8 @@ export function ProductForm({ product }: { product?: Product }) {
             <div className="space-y-3 text-sm text-slate-700">
               <label className="flex items-center gap-3"><input type="checkbox" checked={sellOnline} onChange={(e) => setSellOnline(e.target.checked)} className="size-4 rounded" /> 🌐 Online (on your website)</label>
               <label className="flex items-center gap-3"><input type="checkbox" checked={sellInStore} onChange={(e) => setSellInStore(e.target.checked)} className="size-4 rounded" /> 🏪 In store (at the Register)</label>
-              <label className="flex items-center gap-3 border-t border-slate-100 pt-3"><input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} className="size-4 rounded" /> Hide everywhere for now (draft)</label>
+              <label className="flex items-center gap-3 border-t border-slate-100 pt-3"><input type="checkbox" checked={taxable} onChange={(e) => setTaxable(e.target.checked)} className="size-4 rounded" /> Charge sales tax on it</label>
+              <label className="flex items-center gap-3"><input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} className="size-4 rounded" /> Hide everywhere for now (draft)</label>
             </div>
           </Card>
         </div>

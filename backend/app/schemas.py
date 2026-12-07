@@ -140,6 +140,9 @@ class PublicBusiness(BaseModel):
     has_invoices: bool = False  # Quotes & invoices is switched on
     has_waivers: bool = False  # Waivers & forms is switched on
     has_rentals: bool = False  # Rentals is switched on
+    tax_rate: float = 0  # sales tax percent (0 = none)
+    tax_label: str = "Sales tax"
+    tax_on: list[str] = []  # products | food | rentals | tickets
     credentials: list[str] = []  # e.g. "IATA 12345678", "Seller of Travel (CA) #2123456-50"
     timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
@@ -213,6 +216,7 @@ class ProductIn(BaseModel):
     status: Literal["active", "draft"] = "active"
     sell_online: bool = True  # shown on the website
     sell_in_store: bool = True  # sold at the Register (one shared stock either way)
+    taxable: bool = True  # sales tax applies (when the business charges it)
     options: list[OptionIn] = Field(default=[], max_length=MAX_OPTIONS)
     variants: list[VariantIn] = Field(default=[], max_length=MAX_VARIANTS)
 
@@ -333,6 +337,8 @@ class Quote(BaseModel):
     discount_cents: int
     discount_code: str | None
     code_error: str | None
+    tax_cents: int = 0  # sales tax, included in the total
+    tax_label: str = "Sales tax"
     total_cents: int
     problems: list[str] = Field(description="Items that can't be bought as asked (sold out, removed...)")
 
@@ -392,6 +398,7 @@ class OrderOut(BaseModel):
     total_cents: int
     discount_code: str | None
     gift_cents: int = 0  # paid with a gift card (the rest by card)
+    tax_cents: int = 0  # sales tax, included in the total
     source: str = "online"  # online | pos (sold in person)
     pay_method: str | None = None  # in person: reader | phone | cash | gift
     tip_cents: int = 0

@@ -44,7 +44,7 @@ async function Content({ params }: Props) {
                 {business.has_reviews && <ReviewsSection host={host} kind="rental" id={item.id} storeName={business.name} />}
               </div>
               <aside className="lg:sticky lg:top-6 lg:h-fit">
-                <RentBox item={item} host={host} base={base} timeZone={business.timezone} giftCards={business.has_gift_cards} />
+                <RentBox item={item} host={host} base={base} timeZone={business.timezone} giftCards={business.has_gift_cards} taxPercent={business.tax_on.includes("rentals") ? business.tax_rate : 0} />
               </aside>
             </div>
           </div>

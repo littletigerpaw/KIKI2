@@ -91,6 +91,7 @@ def place_order(
         status="paid",
         subtotal_cents=priced.subtotal_cents,
         discount_cents=priced.discount_cents,
+        tax_cents=priced.tax_cents,
         total_cents=priced.total_cents,
         discount_code=priced.discount_code,
         payment_ref=payment_ref,

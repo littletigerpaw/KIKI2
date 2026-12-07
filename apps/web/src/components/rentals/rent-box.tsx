@@ -15,7 +15,7 @@ import { clock, per, plural } from "./rate";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** Choose when, how long and how many; see what's free; pay. */
-export function RentBox({ item, host, base, timeZone, giftCards }: { item: RentalItem; host: string; base: string; timeZone: string; giftCards: boolean }) {
+export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 }: { item: RentalItem; host: string; base: string; timeZone: string; giftCards: boolean; taxPercent?: number }) {
   const router = useRouter();
   const customer = useCustomerEmail(host);
   const hourly = item.rate_unit === "hour";
@@ -63,7 +63,9 @@ export function RentBox({ item, host, base, timeZone, giftCards }: { item: Renta
 
   const freeOn = hourly ? slots?.find((s) => s.start === start)?.left : days?.find((d) => d.date === day)?.left;
   const ready = hourly ? !!start : !!day;
-  const total = item.price_cents * length * quantity;
+  const before = item.price_cents * length * quantity;
+  const taxCents = Math.round((before * taxPercent) / 100);
+  const total = before + taxCents;
   const due = total - (gift ? Math.min(gift.balance_cents, total) : 0);
 
   function details(paymentIntentId: string | null = null) {
@@ -173,7 +175,7 @@ export function RentBox({ item, host, base, timeZone, giftCards }: { item: Renta
       )}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" disabled={!ready || busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {busy ? "One moment…" : ready ? `Continue · ${money(due)}` : `Choose a ${hourly ? "time" : "date"}`}
+        {busy ? "One moment…" : ready ? `Continue · ${money(due)}${taxCents ? " incl. tax" : ""}` : `Choose a ${hourly ? "time" : "date"}`}
       </button>
       <p className="text-center text-xs text-slate-400">
         {money(item.price_cents)} per {per(item.rate_unit)}{quantity > 1 ? ` × ${quantity}` : ""} · free cancellation up to {item.cancel_hours} hours before

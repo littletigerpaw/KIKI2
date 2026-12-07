@@ -24,7 +24,7 @@ export function eventAsDetail(e: PublicEvent): TourDetail {
   };
 }
 
-export function TicketPicker({ tour: start, event, host, base, timeZone, giftCards = false }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string; giftCards?: boolean }) {
+export function TicketPicker({ tour: start, event, host, base, timeZone, giftCards = false, taxPercent = 0 }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string; giftCards?: boolean; taxPercent?: number }) {
   const initial = start ?? eventAsDetail(event!);
   const load = () => (event ? shopApi<PublicEvent>(host, `/events/${initial.id}`).then(eventAsDetail) : shopApi<TourDetail>(host, `/tours/${initial.id}`));
   const router = useRouter();
@@ -86,7 +86,9 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
     tour.ticket_types.map((t) => [t.name, Math.min(counts[t.name] ?? 0, departure ? (departure.left_by_type[t.name] ?? departure.left) : 0)]),
   );
   const quantity = Object.values(chosen).reduce((a, b) => a + b, 0);
-  const total = tour.ticket_types.reduce((sum, t) => sum + (chosen[t.name] ?? 0) * t.price_cents, 0);
+  const beforeTax = tour.ticket_types.reduce((sum, t) => sum + (chosen[t.name] ?? 0) * t.price_cents, 0);
+  const taxCents = Math.round((beforeTax * taxPercent) / 100);
+  const total = beforeTax + taxCents;
   const secondsAgo = Math.max(0, Math.round((now - updatedAt) / 1000));
 
   if (!tour.departures.some((d) => d.left > 0)) {
@@ -234,7 +236,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
       {giftCards && quantity > 0 && total > 0 && <GiftCodeField host={host} total={total} gift={gift} onChange={setGift} />}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" disabled={busy || quantity === 0 || !departure || departure.left === 0} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {busy ? "One moment…" : quantity ? `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total - (gift ? Math.min(gift.balance_cents, total) : 0))}` : "Choose tickets"}
+        {busy ? "One moment…" : quantity ? `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total - (gift ? Math.min(gift.balance_cents, total) : 0))}${taxCents ? " incl. tax" : ""}` : "Choose tickets"}
       </button>
       {tour.booking_mode === "request" && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">

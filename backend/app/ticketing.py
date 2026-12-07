@@ -7,6 +7,7 @@ sold twice. Prices always come from the tour or event, never from the buyer's br
 """
 
 import secrets
+from decimal import Decimal
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -16,8 +17,8 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import giftcards, payments
-from app.models import Ticket, TicketOrder, TicketSession
+from app import giftcards, payments, tax
+from app.models import Business, Ticket, TicketOrder, TicketSession
 
 FIRST_NUMBER = 1001
 CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L: easy to read out at the door
@@ -111,8 +112,8 @@ def _new_code(session: Session, business_id: uuid.UUID) -> str:
             return code
 
 
-def price_of(parent: Parent, data: TicketCheckout) -> tuple[int, int]:
-    """(total in cents, number of tickets), from the parent's own prices."""
+def price_of(parent: Parent, data: TicketCheckout, tax_percent: Decimal = Decimal(0)) -> tuple[int, int]:
+    """(total in cents including sales tax, number of tickets), from the parent's own prices."""
     prices = {t.name: t for t in parent.ticket_types}
     if any(line.type not in prices for line in data.lines):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please choose your tickets again")
@@ -121,7 +122,8 @@ def price_of(parent: Parent, data: TicketCheckout) -> tuple[int, int]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose at least one ticket")
     if quantity > parent.max_per_order:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {parent.max_per_order} tickets per booking")
-    return sum(line.quantity * prices[line.type].price_cents for line in data.lines), quantity
+    base = sum(line.quantity * prices[line.type].price_cents for line in data.lines)
+    return base + tax.of(base, tax_percent), quantity
 
 
 def buy(
@@ -157,7 +159,9 @@ def buy(
             raise HTTPException(status.HTTP_409_CONFLICT, f"Only {left} {line.type} {'ticket' if left == 1 else 'tickets'} left")
 
     lines = [{"type": line.type, "quantity": line.quantity, "unit_price_cents": prices[line.type].price_cents} for line in data.lines]
-    total = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
+    base = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
+    tax_cents = tax.of(base, tax.rate(session.get(Business, business_id), "tickets"))
+    total = base + tax_cents
     gift_card, gift, gift_entry = giftcards.redeem(session, business_id, data.gift_code, total)
     due = total - gift
     # With a card payment the money moves when the booking is settled; otherwise (local) test mode.
@@ -176,7 +180,7 @@ def buy(
         parent_name=parent.name, session_id=sess.id, starts_at=sess.starts_at, customer_id=customer_id, name=data.name.strip(),
         email=str(data.email).lower(), phone=data.phone, notes=data.notes, lines=lines, quantity=quantity, total_cents=total,
         status="requested" if requested else "confirmed", payment_ref=payment_ref, confirm_by=confirm_by,
-        gift_card_id=gift_card.id if gift_card else None, gift_cents=gift, sms_ok=data.sms_ok and bool(data.phone),
+        gift_card_id=gift_card.id if gift_card else None, gift_cents=gift, tax_cents=tax_cents, sms_ok=data.sms_ok and bool(data.phone),
     )
     session.add(order)
     session.flush()

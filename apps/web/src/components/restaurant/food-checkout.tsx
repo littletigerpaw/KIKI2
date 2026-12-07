@@ -230,6 +230,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
             </div>
             <dl className="space-y-1 border-t border-slate-200 pt-3 text-sm">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(quote.subtotal_cents)}</dd></div>
+              {(quote.tax_cents ?? 0) > 0 && <div className="flex justify-between"><dt>{quote.tax_label ?? "Sales tax"}</dt><dd>{money(quote.tax_cents ?? 0)}</dd></div>}
               {quote.delivery_fee_cents > 0 && <div className="flex justify-between"><dt>Delivery</dt><dd>{money(quote.delivery_fee_cents)}</dd></div>}
               {quote.tip_cents > 0 && <div className="flex justify-between"><dt>Tip</dt><dd>{money(quote.tip_cents)}</dd></div>}
               <div className="flex justify-between pt-1 text-base font-semibold"><dt>Total</dt><dd>{money(quote.total_cents)}</dd></div>

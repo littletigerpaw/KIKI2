@@ -12,7 +12,8 @@ from datetime import UTC, datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Product, ProductVariant, Sale
+from app import tax
+from app.models import Business, Product, ProductVariant, Sale
 from app.schemas import CartLine, OptionIn, PublicProduct, PublicVariant, Quote, QuoteLine
 
 
@@ -164,6 +165,7 @@ def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code:
 
     subtotal = sum(line.line_total_cents for line in lines)
     discount, applied, code_error = 0, None, None
+    off: dict[int, int] = {}  # discount on each line (by position)
     if code and code.strip():
         entered = code.strip().upper()
         coded = next((s for s in sales if s.code == entered), None)
@@ -174,8 +176,15 @@ def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code:
             if not covered:
                 code_error = "This code doesn't apply to the items in your cart"
             else:
-                discount = sum(line.line_total_cents - percent_off(line.line_total_cents, coded.percent_off) for line in covered)
+                for n, line in enumerate(lines):
+                    if line in covered:
+                        off[n] = line.line_total_cents - percent_off(line.line_total_cents, coded.percent_off)
+                discount = sum(off.values())
                 applied = entered
+
+    business = session.get(Business, business_id)
+    taxable = sum(line.line_total_cents - off.get(n, 0) for n, line in enumerate(lines) if products[line.product_id].taxable)
+    tax_cents = tax.of(taxable, tax.rate(business, "products"))
 
     return Quote(
         lines=lines,
@@ -183,6 +192,8 @@ def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code:
         discount_cents=discount,
         discount_code=applied,
         code_error=code_error,
-        total_cents=subtotal - discount,
+        tax_cents=tax_cents,
+        tax_label=business.tax_label if business else "Sales tax",
+        total_cents=subtotal - discount + tax_cents,
         problems=problems,
     )

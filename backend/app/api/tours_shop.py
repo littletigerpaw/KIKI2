@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, giftcards, live, payments, stripe_pay, ticket_payments, waivers
+from app import emails, giftcards, live, payments, stripe_pay, tax, ticket_payments, waivers
 from app.api.tickets import OrderOut, expire, orders_out
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
@@ -240,7 +240,7 @@ def prepare_payment(data: TicketCheckout, session: SessionDep, host: HostQuery) 
     business's own Stripe account. Nothing is charged until the booking is secured."""
     business, _ = business_for_host(session, host)
     parent, live_tour, sess = _resolve(session, business, data)
-    total, quantity = price_of(parent, data)
+    total, quantity = price_of(parent, data, tax.rate(business, "tickets"))
     if live_tour is not None:
         live.check_live(business, live_tour, data)
     elif sess is not None:
@@ -264,7 +264,7 @@ def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, backgro
     business, _ = business_for_host(session, host)
     customer = session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email)) if email else None
     parent, live_tour, _sess = _resolve(session, business, data)
-    total, _ = price_of(parent, data)
+    total, _ = price_of(parent, data, tax.rate(business, "tickets"))
     total -= giftcards.preview(session, business.id, data.gift_code, total)
     card = payments.verify(business, data.payment_intent_id, total, ticket_payments.KIND,
                            ticket_payments.match(str(data.session_id), [line.model_dump() for line in data.lines]))

@@ -20,7 +20,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import billing, emails, giftcards, payments, refunds, stripe_pay
+from app import billing, emails, giftcards, payments, refunds, stripe_pay, tax
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
@@ -59,6 +59,8 @@ class Totals(BaseModel):
     lines: list[dict]
     subtotal_cents: int
     discount_cents: int
+    tax_cents: int = 0
+    tax_label: str = "Sales tax"
     tip_cents: int
     total_cents: int
     gift_cents: int
@@ -116,12 +118,16 @@ def _totals(session: Session, business_id: uuid.UUID, data: SaleIn) -> Totals:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add something to the sale")
     q = quote(session, business_id, data.items, data.code, channel="in_store") if data.items else None
     custom_total = sum(c.price_cents * c.quantity for c in data.custom)
+    business = session.get(Business, business_id)
+    custom_tax = tax.of(custom_total, tax.rate(business, "products"))  # custom amounts are taxed like products
+    tax_cents = (q.tax_cents if q else 0) + custom_tax
     lines = ([line.model_dump(mode="json") for line in q.lines] if q else []) + [
         {"name": c.name, "quantity": c.quantity, "unit_price_cents": c.price_cents, "line_total_cents": c.price_cents * c.quantity, "custom": True} for c in data.custom
     ]
-    total = (q.total_cents if q else 0) + custom_total + data.tip_cents
+    total = (q.total_cents if q else 0) + custom_total + custom_tax + data.tip_cents  # tips aren't taxed
     gift = giftcards.preview(session, business_id, data.gift_code, total) if data.gift_code else 0
     return Totals(lines=lines, subtotal_cents=(q.subtotal_cents if q else 0) + custom_total, discount_cents=q.discount_cents if q else 0, tip_cents=data.tip_cents,
+                  tax_cents=tax_cents, tax_label=business.tax_label if business else "Sales tax",
                   total_cents=total, gift_cents=gift, due_cents=total - gift, problems=q.problems if q else [], code_error=q.code_error if q and data.code else None)
 
 
@@ -137,7 +143,8 @@ def _finish(session: Session, business: Business, order: Order, ref: str | None,
     session.commit()
     if order.email:
         background.add_task(emails.deliver, emails.pos_receipt(business.name, order.email, order.number, order.total_cents, order.tip_cents,
-                                                               [(i.name, i.quantity, i.unit_price_cents) for i in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id))]))
+                                                               [(i.name, i.quantity, i.unit_price_cents) for i in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id))],
+                                                               order.tax_cents, business.tax_label))
 
 
 @router.post("/businesses/{business_id}/pos/quote", response_model=Totals)
@@ -180,7 +187,7 @@ def ring_up(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: Se
     order = Order(
         business_id=business_id, number=number, email=str(data.email).lower() if data.email else "", name=(data.name or "").strip() or "In-store customer",
         shipping_address={}, status="pending" if method in ("reader", "phone") else "delivered", subtotal_cents=t.subtotal_cents,
-        discount_cents=t.discount_cents, total_cents=t.total_cents, discount_code=q.discount_code if q else None,
+        discount_cents=t.discount_cents, tax_cents=t.tax_cents, total_cents=t.total_cents, discount_code=q.discount_code if q else None,
         payment_ref="cash" if method == "cash" else (f"other:{(data.other_ref or '').strip()}"[:200] if method == "other" else None), gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
         source="pos", pay_method=method, tip_cents=data.tip_cents, sold_by=user.email,
         pay_key=secrets.token_urlsafe(18) if method == "phone" else None, reader_id=data.reader_id if method == "reader" else None,

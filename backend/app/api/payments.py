@@ -1,6 +1,7 @@
 """A business's payment setup: its own Stripe account, where customers' money goes directly."""
 
 import uuid
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -17,6 +18,12 @@ router = APIRouter(prefix="/businesses", tags=["payments"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
+class Payout(BaseModel):
+    amount_cents: int
+    arrival_date: date
+    status: str  # paid | pending | in_transit | canceled | failed
+
+
 class PaymentSetup(BaseModel):
     available: bool  # false = Stripe isn't configured on this KIKI server
     connected: bool  # a Stripe account was created for this business
@@ -25,6 +32,7 @@ class PaymentSetup(BaseModel):
     balance_available_cents: int = 0
     balance_pending_cents: int = 0
     fee_percent: float = 0
+    payouts: list[Payout] = []  # newest first
 
 
 class SetupLink(BaseModel):
@@ -51,12 +59,14 @@ def payment_setup(business_id: uuid.UUID, user: CurrentUser, session: SessionDep
     try:
         st = stripe_pay.account_status(business.stripe_account_id)
         available, pending = stripe_pay.balance(business.stripe_account_id) if st.ready else (0, 0)
+        recent = [Payout(amount_cents=p["amount_cents"], arrival_date=datetime.fromtimestamp(p["arrival_date"], UTC).date(), status=p["status"])
+                  for p in stripe_pay.payouts(business.stripe_account_id)] if st.ready else []
         if st.ready:
             payments.register_wallets(session, business)
     except stripe_pay.PaymentError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None
     return PaymentSetup(available=True, connected=True, ready=st.ready, needs_info=st.needs_info,
-                        balance_available_cents=available, balance_pending_cents=pending, fee_percent=fee)
+                        balance_available_cents=available, balance_pending_cents=pending, fee_percent=fee, payouts=recent)
 
 
 @router.post("/{business_id}/payments/setup", response_model=SetupLink)

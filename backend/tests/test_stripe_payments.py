@@ -30,6 +30,7 @@ class FakeStripe:
         mp.setattr(stripe_pay, "onboarding_link", lambda acct, refresh, ret: f"https://connect.stripe.com/setup/{acct}?return={ret}")
         mp.setattr(stripe_pay, "account_status", lambda acct: stripe_pay.AccountStatus(self.ready, 0 if self.ready else 2))
         mp.setattr(stripe_pay, "balance", lambda acct: (1200, 300))
+        mp.setattr(stripe_pay, "payouts", lambda acct: [{"id": "po_1", "amount_cents": 125000, "arrival_date": 1893456000, "status": "in_transit"}])
         mp.setattr(stripe_pay, "create_intent", self.create)
         mp.setattr(stripe_pay, "get_intent", lambda acct, i: self._intent(i))
         mp.setattr(stripe_pay, "capture", self.capture)
@@ -105,6 +106,7 @@ def test_setting_up_payments(client: TestClient, fake: FakeStripe) -> None:
     fake.ready = True
     st = client.get(f"{biz['url']}/payments", headers=OWNER).json()
     assert (st["ready"], st["balance_available_cents"], st["fee_percent"]) == (True, 1200, 2.0)
+    assert st["payouts"] == [{"amount_cents": 125000, "arrival_date": "2030-01-01", "status": "in_transit"}]
 
 
 def test_paying_for_an_instant_tour(client: TestClient, fake: FakeStripe) -> None:

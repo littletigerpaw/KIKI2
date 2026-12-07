@@ -331,3 +331,10 @@ def stop_reader(account_id: str, reader_id: str, intent_id: str | None) -> None:
 def simulate_tap(account_id: str, reader_id: str) -> None:
     """Test mode only: a card is tapped on Stripe's simulated reader."""
     _client().v1.test_helpers.terminal.readers.present_payment_method(reader_id, options={"stripe_account": account_id})
+
+
+@_wrap
+def payouts(account_id: str, limit: int = 10) -> list[dict]:
+    """Recent and upcoming payouts to the business's bank: amount, when it arrives, and its status."""
+    found = _client().v1.payouts.list({"limit": limit}, {"stripe_account": account_id}).data
+    return [{"id": p.id, "amount_cents": p.amount, "arrival_date": p.arrival_date, "status": p.status} for p in found if p.currency == "usd"]

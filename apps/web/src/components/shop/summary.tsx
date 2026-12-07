@@ -14,6 +14,12 @@ export function Summary({ quote }: { quote: Quote }) {
           <dd>−{money(quote.discount_cents)}</dd>
         </div>
       )}
+      {(quote.tax_cents ?? 0) > 0 && (
+        <div className="flex justify-between">
+          <dt className="text-slate-600">{quote.tax_label ?? "Sales tax"}</dt>
+          <dd className="font-medium">{money(quote.tax_cents ?? 0)}</dd>
+        </div>
+      )}
       <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-semibold">
         <dt>Total</dt>
         <dd>{money(quote.total_cents)}</dd>

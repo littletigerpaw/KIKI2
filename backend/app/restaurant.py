@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import giftcards, payments
+from app import giftcards, payments, tax
 from app.models import Business, FoodOrder, FoodOrderItem, MenuItem, OpeningHours
 from app.scheduling import zone
 from app.schemas import Address
@@ -82,6 +82,8 @@ class BagQuote(BaseModel):
     subtotal_cents: int
     delivery_fee_cents: int
     tip_cents: int
+    tax_cents: int = 0  # on the food (not the delivery fee or tip)
+    tax_label: str = "Sales tax"
     total_cents: int
     problems: list[str]
 
@@ -140,9 +142,10 @@ def price_bag(session: Session, business: Business, bag: BagIn) -> BagQuote:
         problems.append("Pickup isn't available right now")
     if bag.kind == "delivery" and lines and subtotal < business.delivery_min_cents:
         problems.append(f"Delivery orders need at least ${business.delivery_min_cents / 100:,.2f} of food")
+    tax_cents = tax.of(subtotal, tax.rate(business, "food"))
     return BagQuote(
-        lines=lines, subtotal_cents=subtotal, delivery_fee_cents=fee, tip_cents=bag.tip_cents,
-        total_cents=subtotal + fee + bag.tip_cents, problems=problems,
+        lines=lines, subtotal_cents=subtotal, delivery_fee_cents=fee, tip_cents=bag.tip_cents, tax_cents=tax_cents, tax_label=business.tax_label,
+        total_cents=subtotal + tax_cents + fee + bag.tip_cents, problems=problems,
     )
 
 
@@ -257,6 +260,7 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
         subtotal_cents=priced.subtotal_cents,
         delivery_fee_cents=priced.delivery_fee_cents,
         tip_cents=priced.tip_cents,
+        tax_cents=priced.tax_cents,
         total_cents=priced.total_cents,
         payment_ref=payment_ref,
         gift_card_id=gift_card.id if gift_card else None,

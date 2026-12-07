@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
 import { DomainsCard } from "@/components/domains-card";
+import { TaxCard } from "@/components/tax-card";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
@@ -37,6 +38,7 @@ export default function SettingsPage() {
     <fieldset disabled={readOnly} className="space-y-6">
       {readOnly && <p className="text-sm text-slate-500">Only owners and admins can change store settings.</p>}
       {business.role !== "staff" && <PaymentsCard businessId={business.id} isOwner={business.role === "owner"} />}
+      {business.role !== "staff" && <TaxCard businessId={business.id} canEdit />}
       {business.role !== "staff" && <DomainsCard businessId={business.id} />}
       <NameCard business={business} onSaved={setBusiness} />
       <LookCard businessId={business.id} />
@@ -79,6 +81,22 @@ function PaymentsCard({ businessId, isOwner }: { businessId: string; isOwner: bo
             <div><dt className="text-xs text-slate-500">Ready to pay out</dt><dd className="text-2xl font-semibold text-slate-900">{money(data.balance_available_cents)}</dd></div>
             <div><dt className="text-xs text-slate-500">On the way</dt><dd className="text-2xl font-semibold text-slate-900">{money(data.balance_pending_cents)}</dd></div>
           </dl>
+          {data.payouts && data.payouts.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-slate-500">Payouts to your bank</p>
+              <ul className="mt-1 divide-y divide-slate-100 text-sm">
+                {data.payouts.map((p, i) => (
+                  <li key={i} className="flex justify-between py-1.5">
+                    <span>{new Date(`${p.arrival_date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
+                    <span className="font-medium">{money(p.amount_cents)}</span>
+                    <span className={`text-xs ${p.status === "paid" ? "text-green-700" : p.status === "failed" ? "text-red-600" : "text-slate-500"}`}>
+                      {{ paid: "Arrived", pending: "Scheduled", in_transit: "On the way", canceled: "Cancelled", failed: "Failed" }[p.status] ?? p.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="text-xs text-slate-500">
             Stripe pays out to your bank automatically. KIKI&apos;s fee is {data.fee_percent}% per online sale, plus Stripe&apos;s card fees. Manage payouts, refunds and disputes in your Stripe dashboard.
           </p>

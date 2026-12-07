@@ -94,6 +94,7 @@ class FoodOrderOut(BaseModel):
     tip_cents: int
     total_cents: int
     gift_cents: int = 0  # paid with a gift card
+    tax_cents: int = 0
     created_at: datetime
     updated_at: datetime
     items: list[dict]  # name, choices, notes, unit_price_cents, quantity
