@@ -69,6 +69,7 @@ function Header() {
     ...(books ? [{ href: `${root}/bookings`, label: on("bookings") ? "Bookings" : "Reservations" }] : []),
     ...(on("listings") ? [{ href: `${root}/listings`, label: "Listings" }] : []),
     ...(business.role !== "staff" ? [{ href: `${root}/marketing`, label: "Marketing" }] : []),
+    { href: `${root}/pos`, label: "Point of sale" },
     { href: `${root}/timeclock`, label: "Time clock" },
     ...(business.role !== "staff" ? [{ href: `${root}/settings`, label: "Store settings" }, { href: `${root}/billing`, label: "Plan & billing" }] : []),
   ];
