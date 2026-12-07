@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { useNav } from "@/components/business-shell";
 import { useBusiness } from "@/components/business-context";
 import { CustomersCard } from "@/components/customers-card";
 import { useMe } from "@/components/me-context";
@@ -11,6 +13,7 @@ import { api } from "@/lib/api";
 import { siteUrl } from "@/lib/industries";
 import type { ModuleState, Site } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { useWorkspace } from "@/lib/workspace";
 
 const MODULE_HINTS: Record<string, string> = {
   products: "Sell products online with a cart and checkout.",
@@ -21,7 +24,38 @@ const MODULE_HINTS: Record<string, string> = {
   listings: "List properties for sale or rent.",
   memberships: "Sell memberships and subscriptions.",
   events: "Sell tickets to your events.",
+  gift_cards: "Sell gift cards and take them at every checkout.",
+  reviews: "Ask customers for reviews and show ratings on your site.",
+  invoices: "Send quotes and invoices; customers accept and pay online.",
+  waivers: "Waivers and intake forms customers sign before they arrive.",
+  rentals: "Rent out gear, vehicles or places by the hour, day or night.",
+  reminders: "Email and text reminders before visits, to cut no-shows.",
 };
+
+/** Every tool in the current workspace, so nothing is ever hidden behind the menu. */
+function ToolsGrid() {
+  const { business } = useBusiness();
+  const { current } = useWorkspace(business);
+  const groups = useNav(current ?? "online").filter((g) => g.title && g.title !== "Business");
+  return (
+    <Card title={current === "in_store" ? "🏪 In store" : "🌐 Online store"} description="Everything in this workspace. Switch between In store and Online at the top of the menu.">
+      <div className="space-y-4">
+        {groups.map((g) => (
+          <div key={g.title}>
+            <p className="mb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">{g.title}</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {g.items.map((i) => (
+                <Link key={i.href} href={i.href} className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-white hover:text-indigo-700 hover:ring-indigo-300">
+                  {i.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
 
 const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -37,6 +71,7 @@ export default function BusinessPage() {
 
   return (
     <div className="space-y-6">
+      <ToolsGrid />
       {sells && <StatsPanel businessId={business.id} />}
 
       <WebsiteCard businessId={business.id} address={primary?.hostname} canPublish={canManage} />

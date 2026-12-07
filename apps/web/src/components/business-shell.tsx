@@ -40,7 +40,7 @@ interface NavItem { href: string; label: string; external?: boolean }
 interface NavGroup { title: string | null; items: NavItem[] }
 
 /** The dashboard's menu for the chosen workspace. Only the tools a business uses appear. */
-function useNav(workspace: Workspace): NavGroup[] {
+export function useNav(workspace: Workspace): NavGroup[] {
   const { business } = useBusiness();
   const on = (module: string) => business.modules.some((m) => m.module === module && m.enabled);
   const manager = business.role !== "staff";
@@ -143,8 +143,8 @@ function Body({ children }: { children: ReactNode }) {
   const upsell = !business.in_store && business.role !== "staff" ? "Included with Pro and Premium →" : null;
   if (!current) return <WorkspacePicker choices={choices} onChoose={choose} upsell={upsell} />;
   return (
-    <div className="mt-8 lg:grid lg:grid-cols-[210px_1fr] lg:gap-10">
-      <aside className="lg:sticky lg:top-6 lg:h-fit"><SideNav workspace={current} choices={choices} onChoose={choose} /></aside>
+    <div className="mt-8 md:grid md:grid-cols-[190px_1fr] md:gap-8 lg:grid-cols-[210px_1fr] lg:gap-10">
+      <aside className="md:sticky md:top-6 md:h-fit"><SideNav workspace={current} choices={choices} onChoose={choose} /></aside>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -177,22 +177,8 @@ function SideNav({ workspace, choices, onChoose }: { workspace: Workspace; choic
   const groups = useNav(workspace);
   const root = `/dashboard/${business.id}`;
   const active = (href: string) => (href === root ? pathname === root : pathname.startsWith(href));
-  const all = groups.flatMap((g) => g.items);
   return (
     <>
-      {/* Phones and small tablets: one menu. */}
-      <select
-        aria-label="Go to"
-        className="mb-6 w-full rounded-lg border-0 bg-white px-3 py-2.5 text-sm font-medium shadow-sm ring-1 ring-slate-200 lg:hidden"
-        value={all.find((i) => !i.external && active(i.href))?.href ?? root}
-        onChange={(e) => router.push(e.target.value)}
-      >
-        {groups.map((g) => (
-          <optgroup key={g.title ?? "top"} label={g.title ?? business.name}>
-            {g.items.map((i) => <option key={i.href} value={i.href}>{i.label}</option>)}
-          </optgroup>
-        ))}
-      </select>
       {choices.length > 1 && (
         <div className="mb-5 flex rounded-lg bg-slate-200/70 p-1 text-sm font-semibold">
           {choices.map((w) => (
@@ -203,8 +189,21 @@ function SideNav({ workspace, choices, onChoose }: { workspace: Workspace; choic
           ))}
         </div>
       )}
-      {/* Larger screens: a grouped sidebar. */}
-      <nav className="hidden space-y-5 lg:block" aria-label="Dashboard">
+      {/* Phones and narrow windows: one dropdown menu with every tool. */}
+      <select
+        aria-label="Go to"
+        className="mb-6 w-full rounded-lg border-0 bg-white px-3 py-2.5 text-sm font-medium shadow-sm ring-1 ring-slate-200 md:hidden"
+        value={groups.flatMap((g) => g.items).find((i) => !i.external && active(i.href))?.href ?? root}
+        onChange={(e) => router.push(e.target.value)}
+      >
+        {groups.map((g) => (
+          <optgroup key={g.title ?? "top"} label={g.title ?? business.name}>
+            {g.items.map((i) => <option key={i.href} value={i.href}>{i.label}</option>)}
+          </optgroup>
+        ))}
+      </select>
+      {/* Tablets and up: a grouped sidebar. */}
+      <nav className="hidden space-y-5 md:block" aria-label="Dashboard">
         {groups.map((g) => (
           <div key={g.title ?? "top"}>
             {g.title && <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase">{g.title}</p>}
