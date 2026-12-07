@@ -677,3 +677,27 @@ def dispute_alert(store: str, to: list[str], amount_cents: int, reason: str, due
     return Email(to=to, subject=f"⚠️ Action needed: a {_money(amount_cents)} payment was disputed – {store}",
                  html=_layout(store, "A payment was disputed", body, "https://dashboard.stripe.com/disputes", "Respond in Stripe"),
                  text=f"A {_money(amount_cents)} charge was disputed ({reason}). Respond in Stripe{f' by {due:%B %-d}' if due else ''}.", kind="dispute", business=store)
+
+
+def pack_email(store: str, url: str, pack_name: str, credits: int, expires_at: datetime | None, to: str, to_name: str, tz: str) -> Email:
+    """A class pack was added to the customer's account."""
+    until = f" Use them by <strong>{expires_at.astimezone(ZoneInfo(tz)).strftime('%B %-d, %Y')}</strong>." if expires_at else " They don't expire."
+    body = (
+        f'<p style="margin:0 0 12px;color:#475569">Hi {escape(to_name)}, your <strong>{escape(pack_name)}</strong> is ready: '
+        f"<strong>{credits} {'credit' if credits == 1 else 'credits'}</strong> on your account.{until}</p>"
+        '<p style="margin:0;color:#64748b;font-size:14px">When you book, sign in and choose <em>Use my class pack</em>. '
+        "One credit per person. If you cancel in time, the credit comes back.</p>"
+    )
+    return Email(
+        to=[to], subject=f"Your {pack_name} at {store}",
+        html=_layout(store, "Your class pack is ready", body, f"{url}/account", "See my credits"),
+        text=f"Your {pack_name} at {store}: {credits} credits. Book at {url}", kind="pack", business=store,
+    )
+
+
+def pack_sold_alert(store: str, pack_name: str, name: str, email: str, price_cents: int, to: list[str]) -> Email:
+    body = f'<p style="margin:0;color:#475569">{escape(name)} ({escape(email)}) bought <strong>{escape(pack_name)}</strong> for {_money(price_cents)}.</p>'
+    return Email(
+        to=to, subject=f"Class pack sold: {pack_name}", html=_layout(store, "Class pack sold", body, f"{get_settings().dashboard_url}/dashboard", "Open dashboard"),
+        text=f"{name} bought {pack_name} for {_money(price_cents)}", kind="pack_sold", business=store,
+    )

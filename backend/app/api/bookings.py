@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import emails, packs
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
@@ -107,6 +107,7 @@ class BookingOut(BaseModel):
     ends_at: datetime
     price_cents: int
     status: str
+    pack_credits: int = 0  # paid with class pack credits
     created_at: datetime
     waiver_url: str | None = None  # forms to sign before the appointment (right after booking)
 
@@ -291,6 +292,8 @@ def set_booking_status(
         # Its time may have been booked by someone else since; book again instead.
         raise HTTPException(status.HTTP_409_CONFLICT, "A cancelled booking can't be restored. Please book a new time.")
     booking.status = data.status
+    if data.status == "cancelled" and was != "cancelled":
+        packs.give_back(session, booking.pack_id, booking.pack_credits, f"booking:{booking.id}", f"Cancelled: {booking.service_name}")
     session.commit()
     out = booking_out(session, [booking], business.timezone)[0]
     if data.status == "cancelled" and was != "cancelled":

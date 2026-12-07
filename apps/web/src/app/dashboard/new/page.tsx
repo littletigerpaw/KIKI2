@@ -18,6 +18,7 @@ export default function NewBusinessPage() {
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [industry, setIndustry] = useState("");
+  const [style, setStyle] = useState("yoga");
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -30,7 +31,7 @@ export default function NewBusinessPage() {
     try {
       const business = await api<BusinessDetail>("/businesses", {
         method: "POST",
-        body: JSON.stringify({ name, slug: address, industry }),
+        body: JSON.stringify({ name, slug: address, industry, style: industry === "fitness" ? style : null }),
       });
       reload();
       router.push(`/dashboard/${business.id}`);
@@ -106,6 +107,20 @@ export default function NewBusinessPage() {
             </label>
           ))}
         </div>
+        {industry === "fitness" && catalog.fitness_styles && (
+          <div className="mt-5">
+            <p className="text-sm font-medium text-slate-700">What do you teach?</p>
+            <p className="text-xs text-slate-500">We&apos;ll start you with sample classes, class packs, a monthly membership and a waiver for it. Edit or delete any of it.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {Object.entries(catalog.fitness_styles).map(([key, label]) => (
+                <button key={key} type="button" onClick={() => setStyle(key)}
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${style === key ? "bg-indigo-600 text-white ring-indigo-600" : "text-slate-700 ring-slate-300 hover:bg-slate-50"}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
 
       <ErrorNote>{error}</ErrorNote>

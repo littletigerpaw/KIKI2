@@ -11,13 +11,14 @@ from decimal import Decimal
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import giftcards, payments, tax
+from app import giftcards, packs, payments, tax
 from app.models import Business, Ticket, TicketOrder, TicketSession
 
 FIRST_NUMBER = 1001
@@ -64,6 +65,7 @@ class TicketCheckout(BaseModel):
     tour_id: uuid.UUID | None = Field(default=None, description="For live tours: the departure is checked with the operator")
     payment_intent_id: str | None = Field(default=None, max_length=64, description="The card payment, once authorized")
     gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
+    pack_id: uuid.UUID | None = None  # the signed-in customer's class pack pays (one credit per ticket)
     sms_ok: bool = False  # agreed to text reminders
     lines: list[Line] = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=120)
@@ -162,7 +164,12 @@ def buy(
     base = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
     tax_cents = tax.of(base, tax.rate(session.get(Business, business_id), "tickets"))
     total = base + tax_cents
-    gift_card, gift, gift_entry = giftcards.redeem(session, business_id, data.gift_code, total)
+    pack_entry = None
+    if data.pack_id is not None:  # covered by class pack credits: nothing to pay
+        when = sess.starts_at.astimezone(ZoneInfo(session.get(Business, business_id).timezone)).strftime('%a %b %-d, %-I:%M %p')
+        _, pack_entry = packs.use(session, business_id, customer_id, data.pack_id, parent.kind, parent.id, quantity, f"{parent.name}, {when}")
+        total = tax_cents = 0
+    gift_card, gift, gift_entry = giftcards.redeem(session, business_id, None if pack_entry else data.gift_code, total)
     due = total - gift
     # With a card payment the money moves when the booking is settled; otherwise (local) test mode.
     payment_ref = None if card_paid or not due else payments.charge(business_id=business_id, amount_cents=due, email=str(data.email))
@@ -181,9 +188,12 @@ def buy(
         email=str(data.email).lower(), phone=data.phone, notes=data.notes, lines=lines, quantity=quantity, total_cents=total,
         status="requested" if requested else "confirmed", payment_ref=payment_ref, confirm_by=confirm_by,
         gift_card_id=gift_card.id if gift_card else None, gift_cents=gift, tax_cents=tax_cents, sms_ok=data.sms_ok and bool(data.phone),
+        pack_id=data.pack_id if pack_entry else None, pack_credits=quantity if pack_entry else 0,
     )
     session.add(order)
     session.flush()
+    if pack_entry is not None:
+        pack_entry.ref = f"tickets:{order.id}"
     for line in data.lines:
         for _ in range(line.quantity):
             session.add(Ticket(business_id=business_id, order_id=order.id, session_id=sess.id, type_name=line.type, code=_new_code(session, business_id)))

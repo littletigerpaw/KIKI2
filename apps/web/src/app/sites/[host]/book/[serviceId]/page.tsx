@@ -28,7 +28,7 @@ async function Content({ params, searchParams }: Props) {
           );
         }
         const chosen = typeof staff === "string" && service.staff.some((s) => s.id === staff) ? staff : undefined;
-        return <BookingFlow service={service} host={host} base={base} storeName={business.name} initialStaff={chosen} />;
+        return <BookingFlow service={service} host={host} base={base} storeName={business.name} initialStaff={chosen} packs={business.has_packs} />;
       }}
     </StoreShell>
   );

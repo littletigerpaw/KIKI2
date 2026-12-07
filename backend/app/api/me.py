@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser
 from app.catalog import INDUSTRIES, MODULES
+from app.starters import STYLES
 from app.db import get_session
 from app.models import Business, Domain, Membership
 from app.schemas import MeOut, MeUpdate, MyBusiness
@@ -55,4 +56,4 @@ def update_me(data: MeUpdate, user: CurrentUser, session: Annotated[Session, Dep
 @router.get("/catalog", tags=["platform"])
 def catalog() -> dict[str, dict[str, str]]:
     """The industries and modules KIKI offers (for sign-up forms and settings screens)."""
-    return {"industries": INDUSTRIES, "modules": MODULES}
+    return {"industries": INDUSTRIES, "modules": MODULES, "fitness_styles": STYLES}

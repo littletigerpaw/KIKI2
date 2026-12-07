@@ -39,6 +39,11 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
               Memberships
             </Link>
           )}
+          {business.has_packs && (
+            <Link href={`${base}/packs`} className="text-sm text-slate-600 hover:text-slate-900">
+              Class packs
+            </Link>
+          )}
           {business.has_gift_cards && (
             <Link href={`${base}/gift-cards`} className="text-sm text-slate-600 hover:text-slate-900">
               Gift cards

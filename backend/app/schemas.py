@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
+from app.starters import FitnessStyle
 from app.catalog import Industry, Module, Role
 
 TeamRole = Literal["admin", "staff"]
@@ -17,6 +18,7 @@ class BusinessCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     slug: str = Field(min_length=2, max_length=40, pattern=SLUG_PATTERN, description="Becomes <slug>.kiki address")
     industry: Industry
+    style: FitnessStyle | None = Field(default=None, description="Fitness only: which kind of studio, for its starter classes")
 
 
 class BusinessOut(BaseModel):
@@ -136,6 +138,7 @@ class PublicBusiness(BaseModel):
     has_events: bool = False  # Events & tickets is switched on
     has_memberships: bool = False  # Memberships is switched on
     has_gift_cards: bool = False  # Gift cards is switched on
+    has_packs: bool = False  # Class packs is switched on
     has_reviews: bool = False  # Reviews is switched on
     has_invoices: bool = False  # Quotes & invoices is switched on
     has_waivers: bool = False  # Waivers & forms is switched on

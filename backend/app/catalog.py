@@ -2,13 +2,14 @@
 
 from typing import Literal
 
-Industry = Literal["retail", "beauty", "restaurant", "real_estate", "travel", "services", "other"]
-Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "events", "gift_cards", "reviews", "invoices", "waivers", "rentals", "reminders"]
+Industry = Literal["retail", "beauty", "fitness", "restaurant", "real_estate", "travel", "services", "other"]
+Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "packs", "events", "gift_cards", "reviews", "invoices", "waivers", "rentals", "reminders"]
 Role = Literal["owner", "admin", "staff"]
 
 INDUSTRIES: dict[str, str] = {
     "retail": "Clothing & retail",
     "beauty": "Beauty & makeup",
+    "fitness": "Fitness, gyms & studios",
     "restaurant": "Restaurant & food",
     "real_estate": "Real estate",
     "travel": "Tours & travel",
@@ -24,6 +25,7 @@ MODULES: dict[str, str] = {
     "reservations": "Table reservations",
     "listings": "Property listings",
     "memberships": "Memberships & subscriptions",
+    "packs": "Class packs & credits",
     "events": "Events & tickets",
     "gift_cards": "Gift cards",
     "reviews": "Reviews",
@@ -37,10 +39,11 @@ MODULES: dict[str, str] = {
 DEFAULT_MODULES: dict[str, list[str]] = {
     "retail": ["products", "gift_cards", "reviews"],
     "beauty": ["products", "bookings", "gift_cards", "reviews", "waivers", "reminders"],
+    "fitness": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders"],
     "restaurant": ["menu", "reservations", "gift_cards", "reviews", "reminders"],
     "real_estate": ["listings"],
     "travel": ["tours", "gift_cards", "reviews", "waivers", "reminders"],
-    "services": ["bookings", "gift_cards", "reviews", "invoices", "waivers", "reminders"],
+    "services": ["bookings", "packs", "gift_cards", "reviews", "invoices", "waivers", "reminders"],
     "other": [],
 }
 

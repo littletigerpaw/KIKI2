@@ -4,6 +4,7 @@ import { SmsOptIn } from "@/components/reminders/sms-opt-in";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/bookings/team-profiles";
+import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
@@ -19,15 +20,19 @@ export function BookingFlow({
   base,
   storeName,
   initialStaff,
+  packs: packsOn = false,
 }: {
   service: PublicService;
   host: string;
   base: string;
   storeName: string;
   initialStaff?: string;
+  packs?: boolean;
 }) {
   const customer = useCustomerEmail(host);
   const group = service.capacity > 1;
+  const usablePacks = useUsablePacks(host, "service", service.id, packsOn);
+  const [packId, setPackId] = useState<string | null>(null);
   const [days, setDays] = useState<string[]>();
   const [timeZone, setTimeZone] = useState<string>();
   const [page, setPage] = useState(0);
@@ -105,6 +110,7 @@ export function BookingFlow({
             phone: phone.trim() || null,
             sms_ok: smsOk,
             notes: notes.trim() || null,
+            pack_id: packId,
           }),
         }),
       );
@@ -138,7 +144,9 @@ export function BookingFlow({
         )}
         <p className="mt-4 text-sm text-slate-500">
           A confirmation is on its way to {booked.email}.
-          {booked.price_cents > 0 && ` ${money(booked.price_cents)}, paid at your visit.`}
+          {booked.pack_credits > 0
+            ? ` Paid with your class pack (${booked.pack_credits} ${booked.pack_credits === 1 ? "credit" : "credits"}).`
+            : booked.price_cents > 0 && ` ${money(booked.price_cents)}, paid at your visit.`}
         </p>
         <div className="mt-8 flex justify-center gap-6 text-sm font-semibold">
           <Link href={`${base}/book`} className="text-[var(--store)]">
@@ -315,9 +323,12 @@ export function BookingFlow({
               Anything we should know? (optional)
               <textarea rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={`mt-1 ${inputClass}`} />
             </label>
+            <PackChoice packs={usablePacks} value={packId} onChange={setPackId} needed={group ? party : 1} />
             <div className="flex justify-between border-t border-slate-200 pt-3 text-sm font-semibold">
-              <span>Total{service.price_cents > 0 && " (pay at your visit)"}</span>
-              <span>{service.price_cents ? money(service.price_cents * (group ? party : 1)) : "Free"}</span>
+              <span>Total{service.price_cents > 0 && !packId && " (pay at your visit)"}</span>
+              <span>
+                {packId ? `${group ? party : 1} class pack ${(group ? party : 1) === 1 ? "credit" : "credits"}` : service.price_cents ? money(service.price_cents * (group ? party : 1)) : "Free"}
+              </span>
             </div>
             <ErrorNote>{error}</ErrorNote>
             <button type="submit" disabled={busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">

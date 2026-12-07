@@ -250,7 +250,7 @@ def prepare_payment(data: TicketCheckout, session: SessionDep, host: HostQuery) 
         if quantity > left:
             raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another." if left == 0 else f"Only {left} spots left at that time")
     lines = [line.model_dump() for line in data.lines]
-    total -= giftcards.preview(session, business.id, data.gift_code, total)
+    total = 0 if data.pack_id else total - giftcards.preview(session, business.id, data.gift_code, total)
     return payments.start(
         session, business, total, str(data.email), f"{parent.name} · {quantity} {'ticket' if quantity == 1 else 'tickets'}",
         ticket_payments.KIND, ticket_payments.match(str(data.session_id), lines),
@@ -264,8 +264,14 @@ def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, backgro
     business, _ = business_for_host(session, host)
     customer = session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email)) if email else None
     parent, live_tour, _sess = _resolve(session, business, data)
+    if data.pack_id is not None:
+        if live_tour is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Class packs can't be used for this tour")
+        if customer is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in to use your class pack")
+        require_module(session, business, "packs")
     total, _ = price_of(parent, data, tax.rate(business, "tickets"))
-    total -= giftcards.preview(session, business.id, data.gift_code, total)
+    total = 0 if data.pack_id else total - giftcards.preview(session, business.id, data.gift_code, total)
     card = payments.verify(business, data.payment_intent_id, total, ticket_payments.KIND,
                            ticket_payments.match(str(data.session_id), [line.model_dump() for line in data.lines]))
     if card and session.scalar(select(TicketOrder.id).where(TicketOrder.payment_intent_id == card.intent_id)) is not None:

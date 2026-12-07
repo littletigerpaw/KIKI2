@@ -12,6 +12,7 @@ import type { StoreContext } from "@/components/store-shell";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { setCustomerEmail, useCustomerEmail } from "@/lib/session";
+import { MyPacks } from "@/components/packs/store-packs";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Order, PublicBusiness } from "@/lib/types";
 
@@ -49,6 +50,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
       </dl>
       {(business.has_tours || business.has_events) && <MyTickets host={host} base={base} email={email} timeZone={business.timezone} />}
       {business.has_memberships && <MyMemberships host={host} base={base} email={email} />}
+      {business.has_packs && <MyPacks host={host} base={base} email={email} />}
       {business.has_listings && <MyHomes host={host} base={base} email={email} />}
       {business.takes_orders && <MyFoodOrders host={host} base={base} email={email} />}
       {(business.takes_bookings || business.takes_reservations) && (

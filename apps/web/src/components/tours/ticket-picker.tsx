@@ -1,6 +1,7 @@
 "use client";
 
 import { SmsOptIn } from "@/components/reminders/sms-opt-in";
+import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
@@ -24,7 +25,7 @@ export function eventAsDetail(e: PublicEvent): TourDetail {
   };
 }
 
-export function TicketPicker({ tour: start, event, host, base, timeZone, giftCards = false, taxPercent = 0 }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string; giftCards?: boolean; taxPercent?: number }) {
+export function TicketPicker({ tour: start, event, host, base, timeZone, giftCards = false, packs = false, taxPercent = 0 }: { tour?: TourDetail; event?: PublicEvent; host: string; base: string; timeZone: string; giftCards?: boolean; packs?: boolean; taxPercent?: number }) {
   const initial = start ?? eventAsDetail(event!);
   const load = () => (event ? shopApi<PublicEvent>(host, `/events/${initial.id}`).then(eventAsDetail) : shopApi<TourDetail>(host, `/tours/${initial.id}`));
   const router = useRouter();
@@ -60,6 +61,9 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState<PaymentStart>();
   const [gift, setGift] = useState<AppliedGift>();
+  // Class packs pay for a whole booking (one credit per ticket); not for live partner tours.
+  const usablePacks = useUsablePacks(host, event ? "event" : "tour", initial.id, packs && !initial.live_status);
+  const [packId, setPackId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!customer) return;
@@ -112,7 +116,8 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
       sms_ok: smsOk,
       notes: notes.trim() || null,
       payment_intent_id: paymentIntentId,
-      gift_code: gift?.code ?? null,
+      gift_code: packId ? null : gift?.code ?? null,
+      pack_id: packId,
     });
   }
 
@@ -233,10 +238,13 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
           <input maxLength={1000} placeholder="Allergies, accessibility, questions (optional)" aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
         </div>
       )}
-      {giftCards && quantity > 0 && total > 0 && <GiftCodeField host={host} total={total} gift={gift} onChange={setGift} />}
+      {quantity > 0 && <PackChoice packs={usablePacks} value={packId} onChange={setPackId} needed={quantity} />}
+      {giftCards && quantity > 0 && total > 0 && !packId && <GiftCodeField host={host} total={total} gift={gift} onChange={setGift} />}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" disabled={busy || quantity === 0 || !departure || departure.left === 0} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {busy ? "One moment…" : quantity ? `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total - (gift ? Math.min(gift.balance_cents, total) : 0))}${taxCents ? " incl. tax" : ""}` : "Choose tickets"}
+        {busy ? "One moment…" : !quantity ? "Choose tickets" : packId
+          ? `Book with my class pack · ${quantity} ${quantity === 1 ? "credit" : "credits"}`
+          : `Continue · ${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${money(total - (gift ? Math.min(gift.balance_cents, total) : 0))}${taxCents ? " incl. tax" : ""}`}
       </button>
       {tour.booking_mode === "request" && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">

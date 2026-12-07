@@ -69,6 +69,7 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         has_events="events" in modules,
         has_memberships="memberships" in modules,
         has_gift_cards="gift_cards" in modules,
+        has_packs="packs" in modules,
         has_reviews="reviews" in modules,
         has_invoices="invoices" in modules,
         has_waivers="waivers" in modules,

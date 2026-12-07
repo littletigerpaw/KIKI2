@@ -1,6 +1,7 @@
 export const INDUSTRY_ICONS: Record<string, string> = {
   retail: "👗",
   beauty: "💄",
+  fitness: "🏋️",
   restaurant: "🍽️",
   real_estate: "🏡",
   travel: "🧭",

@@ -422,6 +422,8 @@ class Booking(Base):
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
+    pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
+    pack_credits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with class pack credits
     created_at: Mapped[datetime] = _created()
 
 
@@ -704,6 +706,8 @@ class TicketOrder(Base):
     payment_ref: Mapped[str | None] = mapped_column(String(200))
     gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
     gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with a gift card
+    pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
+    pack_credits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with class pack credits
     confirm_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     supplier_confirmation: Mapped[str | None] = mapped_column(String(100))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -868,6 +872,66 @@ class GiftCardEntry(Base):
     kind: Mapped[str] = mapped_column(String(10), nullable=False)  # issue | redeem | refund | adjust
     ref: Mapped[str | None] = mapped_column(String(80))
     balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
+    by_email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+
+
+class PackPlan(Base):
+    """A class pack a business sells: "10 classes for $150, use within 6 months"."""
+
+    __tablename__ = "pack_plans"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
+    credits: Mapped[int] = mapped_column(Integer, nullable=False)
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_days: Mapped[int | None] = mapped_column(Integer)
+    applies_to: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = _created()
+
+
+class Pack(Base):
+    """One customer's class pack and the credits left on it."""
+
+    __tablename__ = "packs"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("pack_plans.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    holder_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    holder_email: Mapped[str] = mapped_column(String(320), nullable=False)
+    credits_total: Mapped[int] = mapped_column(Integer, nullable=False)
+    credits_left: Mapped[int] = mapped_column(Integer, nullable=False)
+    applies_to: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(8), nullable=False)  # sold | issued
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="active")  # active | disabled
+    payment_ref: Mapped[str | None] = mapped_column(String(64), unique=True)
+    card_label: Mapped[str | None] = mapped_column(String(40))
+    platform_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = _created()
+
+
+class PackEntry(Base):
+    """One change to a pack's credits (the pack's history)."""
+
+    __tablename__ = "pack_entries"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    pack_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("packs.id", ondelete="CASCADE"), nullable=False)
+    credits: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)  # issue | use | return | adjust
+    ref: Mapped[str | None] = mapped_column(String(80))
+    label: Mapped[str | None] = mapped_column(String(200))
+    credits_after: Mapped[int] = mapped_column(Integer, nullable=False)
     by_email: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
 

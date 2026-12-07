@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import billing
 from app.auth import CurrentUser, require_member
+from app import starters
 from app.catalog import DEFAULT_MODULES, MODULES, RESERVED_SLUGS
 from app.config import get_settings
 from app.db import get_session, use_tenant
@@ -81,6 +82,7 @@ def create_business(data: BusinessCreate, user: CurrentUser, session: SessionDep
             Site(business_id=business_id, name=f"{business.name} website", design=starter_design(business.name)),
         ]
     )
+    starters.seed(session, business_id, business.name, data.industry, data.style)
     session.commit()
     return _detail(session, business, "owner")
 

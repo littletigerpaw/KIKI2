@@ -48,6 +48,7 @@ class OrderOut(BaseModel):
     waivers_needed: int | None = None  # on passenger/guest lists, when forms are required
     waivers_signed: int | None = None
     gift_cents: int = 0  # paid with a gift card
+    pack_credits: int = 0  # paid with class pack credits
     tax_cents: int = 0
     confirm_by: datetime | None = None
     supplier_confirmation: str | None = None

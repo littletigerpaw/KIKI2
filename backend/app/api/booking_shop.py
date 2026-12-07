@@ -10,7 +10,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, waivers
+from app import emails, packs, waivers
 from app.api.bookings import BookingOut, booking_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
@@ -69,6 +69,7 @@ class BookingIn(BaseModel):
     phone: str | None = Field(default=None, max_length=40, pattern=r"^[0-9+()\-. ]{5,40}$")
     notes: str | None = Field(default=None, max_length=1000)
     sms_ok: bool = False  # agreed to text reminders
+    pack_id: uuid.UUID | None = None  # pay with the signed-in customer's class pack (one credit per person)
 
 
 def _store(session: Session, host: str, module: str | None = "bookings") -> Business:
@@ -192,14 +193,24 @@ def create_booking(
     business = _store(session, host, module=None)
     service = _active_service(session, business, data.service_id)
     customer = _customer(session, business, email)
+    when = data.start.astimezone(ZoneInfo(business.timezone)).strftime('%a %b %-d, %-I:%M %p')
+    entry = None
+    if data.pack_id is not None:
+        if customer is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in to use your class pack")
+        require_module(session, business, "packs")
+        # Spent in the same transaction as the booking: if the time is taken, nothing is spent.
+        _, entry = packs.use(session, business.id, customer.id, data.pack_id, "service", service.id, data.party_size, f"{service.name}, {when}")
     booking = book(
         session, business, service, data.start,
         staff_id=data.staff_id, party_size=data.party_size, name=data.name, email=str(data.email),
         phone=data.phone, notes=data.notes, customer_id=customer.id if customer else None,
     )
+    if entry is not None:
+        booking.pack_id, booking.pack_credits, entry.ref = data.pack_id, data.party_size, f"booking:{booking.id}"
     if data.sms_ok and data.phone:
         booking.sms_ok = True
-        session.commit()
+    session.commit()
     link = waivers.offer(session, business, background, source_kind="booking", source_id=booking.id, subject_kind="service", subject_id=booking.service_id,
                          label=f"{booking.service_name}, {booking.starts_at.astimezone(ZoneInfo(business.timezone)).strftime('%a %b %-d, %-I:%M %p')}",
                          starts_at=booking.starts_at, needed=booking.party_size, name=booking.name, email=booking.email)
@@ -242,6 +253,7 @@ def cancel_my_booking(booking_id: uuid.UUID, email: CustomerEmail, session: Sess
     if booking.status != "confirmed" or booking.starts_at <= datetime.now(UTC):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only upcoming bookings can be cancelled")
     booking.status = "cancelled"
+    packs.give_back(session, booking.pack_id, booking.pack_credits, f"booking:{booking.id}", f"Cancelled: {booking.service_name}")
     session.commit()
     out = booking_out(session, [booking], business.timezone, full_names=False)[0]
     background.add_task(emails.deliver, emails.booking_email(business.name, emails.store_url(session, business), out, "cancelled"))

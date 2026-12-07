@@ -87,3 +87,6 @@ export const loadPartnerTours = (host: string) =>
 /** Where a partner tour's Book button goes: KIKI counts the click, then sends them on. */
 export const partnerBookUrl = (host: string, id: string) =>
   `${API_URL}/shop/partner-tours/${encodeURIComponent(id)}/go?host=${encodeURIComponent(host)}`;
+
+export const loadPackPlans = (host: string) =>
+  getJson<import("@/components/packs/store-packs").PublicPackPlan[]>(`/shop/packs?host=${encodeURIComponent(host)}`);

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import object_session
 
-from app import billing, giftcards, payments, stripe_pay
+from app import billing, giftcards, packs, payments, stripe_pay
 from app.models import Business, TicketOrder
 
 if TYPE_CHECKING:
@@ -25,8 +25,10 @@ def match(session_id: str, lines: list[dict]) -> str:
 
 
 def gift_back(session: "Session", order: TicketOrder, why: str) -> None:
-    """A booking that didn't happen or was cancelled: its gift card part goes back on the card."""
+    """A booking that didn't happen or was cancelled: its gift card part goes back on the card,
+    and class pack credits back on the pack."""
     giftcards.restore(session, order.gift_card_id, order.gift_cents, f"Booking #{order.number} {why}")
+    packs.give_back(session, order.pack_id, order.pack_credits, f"tickets:{order.id}", f"{order.parent_name}: {why}")
 
 
 def settle(business: Business, order: TicketOrder, card: payments.Card | None) -> None:

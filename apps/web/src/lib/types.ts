@@ -47,6 +47,7 @@ export interface BusinessDetail extends Omit<MyBusiness, "address"> {
 export interface Catalog {
   industries: Record<string, string>;
   modules: Record<string, string>;
+  fitness_styles?: Record<string, string>;
 }
 
 export interface Site {
@@ -113,6 +114,7 @@ export interface PublicBusiness {
   has_events: boolean;
   has_memberships: boolean;
   has_gift_cards: boolean;
+  has_packs: boolean;
   has_reviews: boolean;
   has_invoices: boolean;
   has_waivers: boolean;
@@ -350,6 +352,7 @@ export interface Booking {
   starts_at: string;
   ends_at: string;
   price_cents: number;
+  pack_credits: number; // paid with class pack credits
   status: "confirmed" | "completed" | "no_show" | "cancelled";
   created_at: string;
   waiver_url?: string | null;
