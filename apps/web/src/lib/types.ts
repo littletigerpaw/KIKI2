@@ -129,6 +129,8 @@ export interface Variant {
   values: string[];
   price_cents: number | null;
   stock: number | null;
+  sku?: string | null;
+  barcode?: string | null;
 }
 
 export interface Product {
@@ -139,6 +141,8 @@ export interface Product {
   images: string[];
   category: string | null;
   stock: number | null;
+  sku?: string | null;
+  barcode?: string | null;
   status: "active" | "draft";
   options: ProductOption[];
   variants: Variant[];

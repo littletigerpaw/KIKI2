@@ -23,6 +23,8 @@ interface VariantDraft {
   on: boolean;
   price: string; // empty = product price
   stock: string; // empty = unlimited
+  sku: string;
+  barcode: string;
 }
 
 const splitValues = (text: string) => [...new Set(text.split(",").map((v) => v.trim()).filter(Boolean))];
@@ -47,6 +49,8 @@ export function ProductForm({ product }: { product?: Product }) {
   const [trackStock, setTrackStock] = useState(product ? product.stock !== null : false);
   const [stock, setStock] = useState(String(product?.stock ?? 10));
   const [draft, setDraft] = useState(product?.status === "draft");
+  const [sku, setSku] = useState(product?.sku ?? "");
+  const [barcode, setBarcode] = useState(product?.barcode ?? "");
   const [options, setOptions] = useState<OptionDraft[]>(
     product?.options.map((o) => ({ name: o.name, values: o.values.join(", ") })) ?? [],
   );
@@ -54,7 +58,7 @@ export function ProductForm({ product }: { product?: Product }) {
     Object.fromEntries(
       (product?.variants ?? []).map((v) => [
         keyOf(v.values),
-        { on: true, price: v.price_cents === null ? "" : toDollars(v.price_cents), stock: v.stock === null ? "" : String(v.stock) },
+        { on: true, price: v.price_cents === null ? "" : toDollars(v.price_cents), stock: v.stock === null ? "" : String(v.stock), sku: v.sku ?? "", barcode: v.barcode ?? "" },
       ]),
     ),
   );
@@ -65,7 +69,7 @@ export function ProductForm({ product }: { product?: Product }) {
   const combos = combinations(cleanOptions);
   // Combinations the owner hasn't touched yet are on, with the product's price and unlimited stock.
   const variantFor = (values: string[]): VariantDraft =>
-    variants[keyOf(values)] ?? { on: !product?.variants.length, price: "", stock: "" };
+    variants[keyOf(values)] ?? { on: !product?.variants.length, price: "", stock: "", sku: "", barcode: "" };
   const setVariant = (values: string[], change: Partial<VariantDraft>) =>
     setVariants((all) => ({ ...all, [keyOf(values)]: { ...variantFor(values), ...change } }));
 
@@ -80,7 +84,7 @@ export function ProductForm({ product }: { product?: Product }) {
       const v = variantFor(values);
       const vCents = v.price.trim() ? toCents(v.price) : null;
       if (v.price.trim() && vCents === null) return setError(`Check the price for ${keyOf(values)}`);
-      variantBodies.push({ values, price_cents: vCents, stock: v.stock.trim() === "" ? null : Number(v.stock) });
+      variantBodies.push({ values, price_cents: vCents, stock: v.stock.trim() === "" ? null : Number(v.stock), sku: v.sku.trim() || null, barcode: v.barcode.trim() || null });
     }
 
     setBusy(true);
@@ -91,6 +95,8 @@ export function ProductForm({ product }: { product?: Product }) {
       price_cents: cents,
       images,
       category: category.trim() || null,
+      sku: sku.trim() || null,
+      barcode: cleanOptions.length ? null : barcode.trim() || null,
       stock: !cleanOptions.length && trackStock ? Number(stock) : null,
       status: draft ? "draft" : "active",
       options: cleanOptions,
@@ -150,7 +156,19 @@ export function ProductForm({ product }: { product?: Product }) {
                   <input maxLength={80} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Dresses" className={`mt-1 ${inputClass}`} />
                 </label>
               </div>
-              <p className="text-xs text-slate-500">To put it on sale, create a sale in the Sales tab; the store shows the sale price automatically.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={label}>
+                  SKU (optional)
+                  <input maxLength={64} value={sku} onChange={(e) => setSku(e.target.value)} placeholder="MUG-BLUE" className={`mt-1 ${inputClass}`} />
+                </label>
+                {cleanOptions.length === 0 && (
+                  <label className={label}>
+                    Barcode (optional)
+                    <input maxLength={64} value={barcode} onChange={(e) => setBarcode(e.target.value.replace(/\s/g, ""))} placeholder="Scan or type the UPC/EAN" className={`mt-1 font-mono ${inputClass}`} />
+                  </label>
+                )}
+              </div>
+              <p className="text-xs text-slate-500">To put it on sale, create one under Discounts &amp; sales; the store shows the sale price automatically. Barcodes and SKUs let you scan it at the Register.</p>
             </div>
           </Card>
 
@@ -200,6 +218,7 @@ export function ProductForm({ product }: { product?: Product }) {
                       <th className="px-3 py-2">Combination</th>
                       <th className="px-3 py-2">Price</th>
                       <th className="px-3 py-2">Stock</th>
+                      <th className="px-3 py-2">Barcode / SKU</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -233,6 +252,12 @@ export function ProductForm({ product }: { product?: Product }) {
                               placeholder="Unlimited"
                               className="w-24 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300 disabled:bg-slate-50"
                             />
+                          </td>
+                          <td className="space-y-1 px-3 py-2">
+                            <input aria-label={`Barcode for ${keyOf(values)}`} disabled={!v.on} maxLength={64} value={v.barcode} onChange={(e) => setVariant(values, { barcode: e.target.value.replace(/\s/g, "") })}
+                              placeholder="Barcode" className="w-36 rounded-md border-0 px-2 py-1 font-mono text-xs ring-1 ring-slate-300 disabled:bg-slate-50" />
+                            <input aria-label={`SKU for ${keyOf(values)}`} disabled={!v.on} maxLength={64} value={v.sku} onChange={(e) => setVariant(values, { sku: e.target.value })}
+                              placeholder="SKU" className="block w-36 rounded-md border-0 px-2 py-1 text-xs ring-1 ring-slate-300 disabled:bg-slate-50" />
                           </td>
                         </tr>
                       );

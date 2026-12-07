@@ -138,3 +138,18 @@ def test_other_machine_day_summary_refunds_and_online_split(client: TestClient, 
     online = client.get(f"{shop['url']}/orders", params={"source": "online"}, headers=OWNER).json()
     in_person = client.get(f"{shop['url']}/orders", params={"source": "pos"}, headers=OWNER).json()
     assert [o["source"] for o in online] == ["online"] and {o["source"] for o in in_person} == {"pos"} and len(in_person) == 3
+
+
+def test_barcodes_and_skus(client: TestClient, shop: dict) -> None:
+    url = f"{shop['url']}/products"
+    tee = client.post(url, json={"name": "Tee", "price_cents": 2500, "options": [{"name": "Size", "values": ["S", "M"]}],
+                                 "variants": [{"values": ["S"], "stock": 3, "barcode": "0123456789012", "sku": "TEE-S"}, {"values": ["M"], "stock": 2, "sku": "TEE-M"}]}, headers=OWNER).json()
+    candle = client.post(url, json={"name": "Candle", "price_cents": 1200, "barcode": "9780201379624", "sku": "CND-1"}, headers=OWNER).json()
+    assert candle["barcode"] == "9780201379624" and tee["variants"][0]["sku"] == "TEE-S"
+    dup = client.post(url, json={"name": "Copy", "price_cents": 100, "barcode": "9780201379624"}, headers=OWNER)
+    assert dup.status_code == 409
+    find = lambda code: client.get(f"{shop['url']}/pos/lookup", params={"code": code}, headers=STAFF)  # noqa: E731
+    assert (find("0123456789012").json()["name"], find("0123456789012").json()["variant_id"]) == ("Tee (S)", tee["variants"][0]["id"])
+    assert find("tee-m").json()["name"] == "Tee (M)"  # SKUs typed in any case
+    assert find(" 9780201379624 ").json()["product_id"] == candle["id"]
+    assert find("000").status_code == 404

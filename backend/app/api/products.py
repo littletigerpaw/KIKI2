@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_member
@@ -16,7 +17,7 @@ from app.schemas import ProductIn, ProductOut, VariantOut
 
 router = APIRouter(prefix="/businesses/{business_id}/products", tags=["products"])
 SessionDep = Annotated[Session, Depends(get_session)]
-PRODUCT_FIELDS = ("name", "description", "price_cents", "images", "category", "stock", "status")
+PRODUCT_FIELDS = ("name", "description", "price_cents", "images", "category", "stock", "status", "sku", "barcode")
 
 
 def _get(session: Session, business_id: uuid.UUID, product_id: uuid.UUID) -> Product:
@@ -38,8 +39,17 @@ def _out(product: Product, variants: list[ProductVariant]) -> ProductOut:
 def _save(session: Session, business_id: uuid.UUID, product: Product, data: ProductIn) -> ProductOut:
     """Writes the product and its variants. A variant that keeps the same choices (e.g. M / Blue)
     keeps its id, so shoppers' carts and past orders still point at it."""
+    try:
+        return _write(session, business_id, product, data)
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "That SKU or barcode is already used by another product") from None
+
+
+def _write(session: Session, business_id: uuid.UUID, product: Product, data: ProductIn) -> ProductOut:
     for field in PRODUCT_FIELDS:
         setattr(product, field, getattr(data, field))
+    product.sku, product.barcode = (data.sku or "").strip() or None, (data.barcode or "").strip() or None
     product.options = [o.model_dump() for o in data.options]
     session.flush()
 
@@ -51,6 +61,7 @@ def _save(session: Session, business_id: uuid.UUID, product: Product, data: Prod
     for position, (values, incoming) in enumerate(wanted.items()):
         variant = existing.get(values) or ProductVariant(business_id=business_id, product_id=product.id, values=list(values))
         variant.price_cents, variant.stock, variant.position = incoming.price_cents, incoming.stock, position
+        variant.sku, variant.barcode = (incoming.sku or "").strip() or None, (incoming.barcode or "").strip() or None
         session.add(variant)
     session.commit()
     session.refresh(product)

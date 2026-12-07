@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { money, toCents } from "@/lib/money";
 import type { Order, Product } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { ScanBar, type ScannedItem } from "./scan-bar";
 
 interface Line { key: string; product_id?: string; variant_id?: string | null; name: string; price_cents: number; quantity: number }
 interface Totals { subtotal_cents: number; discount_cents: number; tip_cents: number; total_cents: number; gift_cents: number; due_cents: number; problems: string[]; code_error: string | null }
@@ -75,6 +76,12 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
     setLines((cur) => cur.some((l) => l.key === k) ? cur.map((l) => (l.key === k ? { ...l, quantity: l.quantity + 1 } : l)) : [...cur, { key: k, product_id: p.id, variant_id: variantId ?? null, name, price_cents: price, quantity: 1 }]);
   }
 
+  const addScanned = useCallback((item: ScannedItem) => {
+    const k = `${item.product_id}:${item.variant_id ?? ""}`;
+    setLines((cur) => cur.some((l) => l.key === k) ? cur.map((l) => (l.key === k ? { ...l, quantity: l.quantity + 1 } : l))
+      : [...cur, { key: k, product_id: item.product_id, variant_id: item.variant_id, name: item.name, price_cents: item.price_cents, quantity: 1 }]);
+  }, []);
+
   function addCustom(e: FormEvent) {
     e.preventDefault();
     const cents = toCents(custom.price);
@@ -118,7 +125,10 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   }
 
   const readerId = chosenReader ?? readers.data?.[0]?.id; // the first reader unless another is picked
-  const shown = useMemo(() => (products ?? []).filter((p) => p.status === "active" && p.name.toLowerCase().includes(search.toLowerCase())), [products, search]);
+  const shown = useMemo(() => (products ?? []).filter((p) => {
+    const q = search.trim().toLowerCase();
+    return p.status === "active" && (!q || p.name.toLowerCase().includes(q) || [p.sku, p.barcode, ...p.variants.flatMap((v) => [v.sku, v.barcode])].some((c) => c?.toLowerCase() === q));
+  }), [products, search]);
 
   if (sale) return <SaleScreen sale={sale} onNext={next} onCancel={() => saleAction("cancel")} onRetry={() => saleAction("retry")} onSimulate={() => saleAction("simulate-tap")} error={error} />;
   if (setup) return <ReaderSetup businessId={businessId} onDone={() => { setSetup(false); readers.reload(); }} />;
@@ -126,6 +136,7 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <div className="space-y-4">
+        <ScanBar businessId={businessId} onItem={addScanned} />
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products" aria-label="Search products" className={inputClass} />
         {!products ? <Loading /> : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">

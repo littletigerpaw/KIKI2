@@ -11,6 +11,8 @@
   "dependencies": {
     "@stripe/react-stripe-js": "^8.0.0",
     "@stripe/stripe-js": "^10.5.0",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.3.0",

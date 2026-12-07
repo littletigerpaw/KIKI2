@@ -189,6 +189,8 @@ class Product(Base):
     options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     category: Mapped[str | None] = mapped_column(String(80))
     stock: Mapped[int | None] = mapped_column(Integer)  # None = unlimited
+    sku: Mapped[str | None] = mapped_column(String(64))  # the business's own code
+    barcode: Mapped[str | None] = mapped_column(String(64))  # UPC/EAN printed on it, for scanning
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")  # active | draft
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(
@@ -210,6 +212,8 @@ class ProductVariant(Base):
     values: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     price_cents: Mapped[int | None] = mapped_column(Integer)  # None = the product's price
     stock: Mapped[int | None] = mapped_column(Integer)  # None = unlimited
+    sku: Mapped[str | None] = mapped_column(String(64))
+    barcode: Mapped[str | None] = mapped_column(String(64))
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     @property

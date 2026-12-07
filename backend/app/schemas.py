@@ -188,6 +188,8 @@ class VariantIn(BaseModel):
     values: list[str] = Field(description="One choice per option, in the same order")
     price_cents: int | None = Field(default=None, ge=0, le=MAX_PRICE_CENTS, description="Empty = the product's price")
     stock: int | None = Field(default=None, ge=0, description="Empty = unlimited")
+    sku: str | None = Field(default=None, max_length=64)
+    barcode: str | None = Field(default=None, max_length=64, pattern=r"^[0-9A-Za-z\-.]*$")
 
 
 class VariantOut(VariantIn):
@@ -203,6 +205,8 @@ class ProductIn(BaseModel):
     images: list[Annotated[str, Field(max_length=2000, pattern=URL_PATTERN)]] = Field(default=[], max_length=MAX_PHOTOS)
     category: str | None = Field(default=None, max_length=80)
     stock: int | None = Field(default=None, ge=0, description="Leave empty for unlimited. Ignored with options.")
+    sku: str | None = Field(default=None, max_length=64)
+    barcode: str | None = Field(default=None, max_length=64, pattern=r"^[0-9A-Za-z\-.]*$", description="UPC/EAN printed on it (ignored with options: each option has its own)")
     status: Literal["active", "draft"] = "active"
     options: list[OptionIn] = Field(default=[], max_length=MAX_OPTIONS)
     variants: list[VariantIn] = Field(default=[], max_length=MAX_VARIANTS)

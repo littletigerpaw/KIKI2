@@ -457,3 +457,30 @@ def refund_sale(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, 
     order.status = "cancelled"
     session.commit()
     return _sale(session, business, order)
+
+
+# ---------- Scanning ----------
+
+class Scanned(BaseModel):
+    product_id: uuid.UUID
+    variant_id: uuid.UUID | None
+    name: str
+    price_cents: int
+    stock: int | None
+
+
+@router.get("/businesses/{business_id}/pos/lookup", response_model=Scanned)
+def lookup(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, code: Annotated[str, Query(min_length=1, max_length=64)]) -> Scanned:
+    """What a scanned barcode (or typed SKU) is: a product option's code first, then a product's."""
+    require_member(session, user, business_id)
+    code = code.strip()
+    for match in (lambda col: col == code, lambda col: func.lower(col) == code.lower()):
+        v = session.scalar(select(ProductVariant).where(ProductVariant.business_id == business_id, match(ProductVariant.barcode) | match(ProductVariant.sku)))
+        if v is not None:
+            p = session.get(Product, v.product_id)
+            if p is not None and p.status == "active":
+                return Scanned(product_id=p.id, variant_id=v.id, name=f"{p.name} ({' / '.join(v.values)})", price_cents=v.price_cents if v.price_cents is not None else p.price_cents, stock=v.stock)
+        p = session.scalar(select(Product).where(Product.business_id == business_id, Product.status == "active", match(Product.barcode) | match(Product.sku)))
+        if p is not None:
+            return Scanned(product_id=p.id, variant_id=None, name=p.name, price_cents=p.price_cents, stock=p.stock)
+    raise HTTPException(status.HTTP_404_NOT_FOUND, f"No product with the code {code}")
