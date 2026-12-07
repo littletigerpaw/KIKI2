@@ -69,6 +69,8 @@ class DomainOut(BaseModel):
 
 class BusinessDetail(BusinessOut):
     role: Role
+    workspace: str = "both"  # where this person works: both | in_store | online
+    in_store: bool = False  # the plan includes the In store workspace (Pro and Premium)
     modules: list[ModuleState]
     domains: list[DomainOut]
 
@@ -99,6 +101,7 @@ class MemberOut(BaseModel):
     email: str
     display_name: str | None
     role: Role
+    workspace: str = "both"  # both | in_store | online
     joined_at: datetime
     pay_rate_cents: int | None = None  # hourly; only shown to owners and admins
 
@@ -208,6 +211,8 @@ class ProductIn(BaseModel):
     sku: str | None = Field(default=None, max_length=64)
     barcode: str | None = Field(default=None, max_length=64, pattern=r"^[0-9A-Za-z\-.]*$", description="UPC/EAN printed on it (ignored with options: each option has its own)")
     status: Literal["active", "draft"] = "active"
+    sell_online: bool = True  # shown on the website
+    sell_in_store: bool = True  # sold at the Register (one shared stock either way)
     options: list[OptionIn] = Field(default=[], max_length=MAX_OPTIONS)
     variants: list[VariantIn] = Field(default=[], max_length=MAX_VARIANTS)
 

@@ -1,28 +1,38 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useBusiness } from "@/components/business-context";
 import { ProductImage } from "@/components/shop/price";
 import { ErrorNote, Loading } from "@/components/ui";
 import { money } from "@/lib/money";
 import type { Product } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { useWorkspace } from "@/lib/workspace";
 
 export default function ProductsPage() {
   const { business } = useBusiness();
   const { data: products, error } = useApi<Product[]>(`/businesses/${business.id}/products`);
   const canEdit = business.role !== "staff";
   const root = `/dashboard/${business.id}/products`;
+  const { current } = useWorkspace(business);
+  const [where, setWhere] = useState<"all" | "online" | "in_store">(current ?? "all");
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!products) return <Loading />;
+  const shown = products.filter((p) => where === "all" || (where === "online" ? p.sell_online !== false : p.sell_in_store !== false));
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">
-          {products.length} {products.length === 1 ? "product" : "products"}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+            {([["all", "All"], ["online", "🌐 Online"], ["in_store", "🏪 In store"]] as const).map(([v, label]) => (
+              <button key={v} onClick={() => setWhere(v)} className={`rounded-md px-3 py-1 ${where === v ? "bg-white shadow-sm" : "text-slate-500"}`}>{label}</button>
+            ))}
+          </div>
+          <p className="text-sm text-slate-500">{shown.length} {shown.length === 1 ? "product" : "products"}</p>
+        </div>
         {canEdit && (
           <Link href={`${root}/new`} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
             Add product
@@ -47,7 +57,7 @@ export default function ProductsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {products.map((p) => (
+              {shown.map((p) => (
                 <tr key={p.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
                     <Link href={`${root}/${p.id}`} className="flex items-center gap-3">
@@ -72,6 +82,7 @@ export default function ProductsPage() {
                     >
                       {p.status === "active" ? "On sale" : "Draft"}
                     </span>
+                    <span className="ml-2 text-xs" title="Where it's sold">{p.sell_online !== false ? "🌐" : ""}{p.sell_in_store !== false ? "🏪" : ""}</span>
                   </td>
                 </tr>
               ))}

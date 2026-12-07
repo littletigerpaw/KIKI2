@@ -49,6 +49,8 @@ export function ProductForm({ product }: { product?: Product }) {
   const [trackStock, setTrackStock] = useState(product ? product.stock !== null : false);
   const [stock, setStock] = useState(String(product?.stock ?? 10));
   const [draft, setDraft] = useState(product?.status === "draft");
+  const [sellOnline, setSellOnline] = useState(product?.sell_online ?? true);
+  const [sellInStore, setSellInStore] = useState(product?.sell_in_store ?? true);
   const [sku, setSku] = useState(product?.sku ?? "");
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
   const [options, setOptions] = useState<OptionDraft[]>(
@@ -99,6 +101,8 @@ export function ProductForm({ product }: { product?: Product }) {
       barcode: cleanOptions.length ? null : barcode.trim() || null,
       stock: !cleanOptions.length && trackStock ? Number(stock) : null,
       status: draft ? "draft" : "active",
+      sell_online: sellOnline,
+      sell_in_store: sellInStore,
       options: cleanOptions,
       variants: variantBodies,
     };
@@ -288,11 +292,12 @@ export function ProductForm({ product }: { product?: Product }) {
 
         <div className="space-y-6">
           <PhotosCard businessId={business.id} name={name} images={images} onChange={setImages} />
-          <Card title="Visibility">
-            <label className="flex items-center gap-3 text-sm text-slate-700">
-              <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} className="size-4 rounded" />
-              Hide from store (draft)
-            </label>
+          <Card title="Where it's sold" description="One product, one stock count: sell it online, in store, or both.">
+            <div className="space-y-3 text-sm text-slate-700">
+              <label className="flex items-center gap-3"><input type="checkbox" checked={sellOnline} onChange={(e) => setSellOnline(e.target.checked)} className="size-4 rounded" /> 🌐 Online (on your website)</label>
+              <label className="flex items-center gap-3"><input type="checkbox" checked={sellInStore} onChange={(e) => setSellInStore(e.target.checked)} className="size-4 rounded" /> 🏪 In store (at the Register)</label>
+              <label className="flex items-center gap-3 border-t border-slate-100 pt-3"><input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} className="size-4 rounded" /> Hide everywhere for now (draft)</label>
+            </div>
           </Card>
         </div>
       </fieldset>

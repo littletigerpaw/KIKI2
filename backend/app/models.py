@@ -105,6 +105,7 @@ class Membership(Base):
     )
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     pay_rate_cents: Mapped[int | None] = mapped_column(Integer)  # hourly; only managers see it
+    workspace: Mapped[str] = mapped_column(String(8), nullable=False, default="both")  # both | in_store | online
     created_at: Mapped[datetime] = _created()
 
 
@@ -191,6 +192,8 @@ class Product(Base):
     stock: Mapped[int | None] = mapped_column(Integer)  # None = unlimited
     sku: Mapped[str | None] = mapped_column(String(64))  # the business's own code
     barcode: Mapped[str | None] = mapped_column(String(64))  # UPC/EAN printed on it, for scanning
+    sell_online: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # on the website
+    sell_in_store: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # at the Register
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")  # active | draft
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(

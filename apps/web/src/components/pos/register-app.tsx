@@ -39,6 +39,9 @@ function Loaded({ businessId, email }: { businessId: string; email: string }) {
 
 function Frame({ email }: { email: string }) {
   const { business } = useBusiness();
+  const blocked = !business.in_store
+    ? business.role === "staff" ? "Selling in store isn't set up for this business." : "KIKI Register (selling in store) is included with the Pro and Premium plans."
+    : business.workspace === "online" ? "You're set up to work on the online store only. Ask a manager if you need the Register." : null;
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30_000);
@@ -54,7 +57,17 @@ function Frame({ email }: { email: string }) {
         <Link href={`/dashboard/${business.id}`} className="rounded-md bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">Dashboard</Link>
       </header>
       <main className="flex-1 p-4 sm:p-6">
-        <PosScreen businessId={business.id} manager={business.role !== "staff"} />
+        {blocked ? (
+          <div className="mx-auto mt-16 max-w-md rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
+            <p className="text-4xl">🏪</p>
+            <p className="mt-3 font-semibold text-slate-900">{blocked}</p>
+            {!business.in_store && business.role !== "staff" && (
+              <Link href={`/dashboard/${business.id}/billing`} className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">See plans</Link>
+            )}
+          </div>
+        ) : (
+          <PosScreen businessId={business.id} manager={business.role !== "staff"} />
+        )}
       </main>
     </div>
   );

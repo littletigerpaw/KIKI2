@@ -181,7 +181,7 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   }, [screen.paired, screen.show, sale, lines, totals, waitingTip, askSign, signed, signAsked]); // eslint-disable-line react-hooks/exhaustive-deps -- `screen` is a fresh object each render
   const shown = useMemo(() => (products ?? []).filter((p) => {
     const q = search.trim().toLowerCase();
-    return p.status === "active" && (!q || p.name.toLowerCase().includes(q) || [p.sku, p.barcode, ...p.variants.flatMap((v) => [v.sku, v.barcode])].some((c) => c?.toLowerCase() === q));
+    return p.status === "active" && p.sell_in_store !== false && (!q || p.name.toLowerCase().includes(q) || [p.sku, p.barcode, ...p.variants.flatMap((v) => [v.sku, v.barcode])].some((c) => c?.toLowerCase() === q));
   }), [products, search]);
 
   if (sale) return <SaleScreen sale={sale} signing={askSign && screen.paired && sale.status === "paid" ? (signed ? "signed" : "waiting") : undefined} onNext={next} onCancel={() => saleAction("cancel")} onRetry={() => saleAction("retry")} onSimulate={() => saleAction("simulate-tap")} error={error} />;
@@ -373,7 +373,7 @@ function SaleScreen({ sale, signing, onNext, onCancel, onRetry, onSimulate, erro
   );
 }
 
-function ReaderSetup({ businessId, onDone }: { businessId: string; onDone: () => void }) {
+export function ReaderSetup({ businessId, onDone }: { businessId: string; onDone?: () => void }) {
   const { data: readers, reload } = useApi<Reader[]>(`/businesses/${businessId}/pos/readers`);
   const [v, setV] = useState({ registration_code: "", label: "Front counter", line1: "", city: "", state: "", postal_code: "" });
   const [error, setError] = useState<string>();
@@ -396,7 +396,7 @@ function ReaderSetup({ businessId, onDone }: { businessId: string; onDone: () =>
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <button onClick={onDone} className="text-sm text-slate-500 hover:text-slate-800">← Back to the counter</button>
+      {onDone && <button onClick={onDone} className="text-sm text-slate-500 hover:text-slate-800">← Back to the counter</button>}
       <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
         <h2 className="text-lg font-semibold text-slate-900">Card readers</h2>
         <p className="mt-1 text-sm text-slate-500">Works with Stripe smart readers (e.g. BBPOS WisePOS E or Stripe Reader S700), bought from your Stripe dashboard. Turn the reader on, connect it to Wi-Fi, and enter the code it shows.</p>

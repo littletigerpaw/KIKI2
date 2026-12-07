@@ -153,3 +153,39 @@ def test_barcodes_and_skus(client: TestClient, shop: dict) -> None:
     assert find("tee-m").json()["name"] == "Tee (M)"  # SKUs typed in any case
     assert find(" 9780201379624 ").json()["product_id"] == candle["id"]
     assert find("000").status_code == 404
+
+
+def test_in_store_and_online_are_separate(client: TestClient, shop: dict) -> None:
+    from sqlalchemy import text
+
+    from tests.conftest import owner_engine
+
+    url = f"{shop['url']}/products"
+    web = client.post(url, json={"name": "E-gift box", "price_cents": 3000, "sell_in_store": False}, headers=OWNER).json()
+    counter = client.post(url, json={"name": "Coffee", "price_cents": 400, "sell_online": False, "barcode": "111222333"}, headers=OWNER).json()
+    # The website shows only online products; the Register sells only in-store ones.
+    shown = [p["name"] for p in client.get("/shop/products", params=HOST).json()]
+    assert "E-gift box" in shown and "Coffee" not in shown
+    assert client.get(f"/shop/products/{counter['id']}", params=HOST).status_code == 404
+    assert client.post(f"{shop['url']}/pos/quote", json={"items": [{"product_id": web["id"], "quantity": 1}]}, headers=STAFF).json()["problems"] == ["That item isn't sold in store"]
+    assert client.get(f"{shop['url']}/pos/lookup", params={"code": "111222333"}, headers=STAFF).json()["name"] == "Coffee"
+
+    # Staff set to the online store can't use the Register.
+    staff_id = next(m["user_id"] for m in client.get(f"{shop['url']}/members", headers=OWNER).json() if m["email"] == "staff@counter.com")
+    assert client.put(f"{shop['url']}/members/{staff_id}/workspace", json={"workspace": "online"}, headers=STAFF).status_code == 403
+    assert client.put(f"{shop['url']}/members/{staff_id}/workspace", json={"workspace": "online"}, headers=OWNER).json()["workspace"] == "online"
+    assert client.get(f"/businesses/{shop['id']}", headers=STAFF).json()["workspace"] == "online"
+    assert sale(client, shop).status_code == 403
+    client.put(f"{shop['url']}/members/{staff_id}/workspace", json={"workspace": "in_store"}, headers=OWNER)
+    assert sale(client, shop).status_code == 201
+
+    # In store is on Pro and Premium plans.
+    with owner_engine.begin() as conn:
+        conn.execute(text("UPDATE businesses SET subscription_status = 'active', plan = 'growth' WHERE id = :b"), {"b": shop["id"]})
+    detail = client.get(f"/businesses/{shop['id']}", headers=OWNER).json()
+    assert (detail["in_store"], detail["timezone"]) == (False, "America/Chicago")
+    assert sale(client, shop).status_code == 402
+    with owner_engine.begin() as conn:
+        conn.execute(text("UPDATE businesses SET plan = 'pro' WHERE id = :b"), {"b": shop["id"]})
+    assert client.get(f"/businesses/{shop['id']}", headers=OWNER).json()["in_store"] is True
+    assert sale(client, shop).status_code == 201

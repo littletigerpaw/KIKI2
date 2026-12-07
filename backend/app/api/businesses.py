@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import billing
 from app.auth import CurrentUser, require_member
 from app.catalog import DEFAULT_MODULES, MODULES, RESERVED_SLUGS
 from app.config import get_settings
@@ -29,7 +30,7 @@ def _modules(session: Session, business_id: uuid.UUID) -> list[ModuleState]:
     return [ModuleState(module=key, label=label, enabled=key in enabled) for key, label in MODULES.items()]
 
 
-def _detail(session: Session, business: Business, role: str) -> BusinessDetail:
+def _detail(session: Session, business: Business, role: str, workspace: str = "both") -> BusinessDetail:
     domains = session.scalars(
         select(Domain).where(Domain.business_id == business.id).order_by(Domain.is_primary.desc(), Domain.hostname)
     )
@@ -41,8 +42,11 @@ def _detail(session: Session, business: Business, role: str) -> BusinessDetail:
             "industry": business.industry,
             "plan": business.plan,
             "status": business.status,
+            "timezone": business.timezone,
             "created_at": business.created_at,
             "role": role,
+            "workspace": workspace if role == "staff" else "both",
+            "in_store": billing.in_store_allowed(business),
             "modules": _modules(session, business.id),
             "domains": [DomainOut.model_validate(d) for d in domains],
         }
@@ -87,7 +91,7 @@ def get_business(business_id: uuid.UUID, user: CurrentUser, session: SessionDep)
     business = session.get(Business, business_id)
     if business is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
-    return _detail(session, business, membership.role)
+    return _detail(session, business, membership.role, membership.workspace)
 
 
 @router.patch("/{business_id}", response_model=BusinessDetail)

@@ -128,6 +128,18 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
               ) : (
                 <span className="text-sm text-slate-500 capitalize">{m.role}</span>
               )}
+              {m.role === "staff" && (myRole === "owner" || myRole === "admin") && (
+                <select aria-label={`Where ${m.email} works`} value={m.workspace ?? "both"} disabled={busy}
+                  onChange={async (e) => {
+                    const updated = await api<Member>(`${path}/${m.user_id}/workspace`, { method: "PUT", body: JSON.stringify({ workspace: e.target.value }) });
+                    setData(members!.map((x) => (x.user_id === m.user_id ? updated : x)));
+                  }}
+                  className="rounded-lg border-0 bg-slate-100 py-1 pl-2 pr-7 text-sm text-slate-700">
+                  <option value="both">In store & online</option>
+                  <option value="in_store">In store only</option>
+                  <option value="online">Online only</option>
+                </select>
+              )}
               {canRemove(m) && (
                 <button
                   onClick={() => remove(m)}

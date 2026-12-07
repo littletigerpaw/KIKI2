@@ -67,7 +67,7 @@ def list_products(session: SessionDep, host: HostQuery) -> list[PublicProduct]:
     products = list(
         session.scalars(
             select(Product)
-            .where(Product.business_id == business.id, Product.status == "active")
+            .where(Product.business_id == business.id, Product.status == "active", Product.sell_online)
             .order_by(Product.created_at.desc())
         )
     )
@@ -80,7 +80,7 @@ def get_product(product_id: uuid.UUID, session: SessionDep, host: HostQuery) -> 
     business, _ = business_for_host(session, host)
     require_module(session, business, "products")
     product = session.scalar(
-        select(Product).where(Product.id == product_id, Product.business_id == business.id, Product.status == "active")
+        select(Product).where(Product.id == product_id, Product.business_id == business.id, Product.status == "active", Product.sell_online)
     )
     if product is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not found")

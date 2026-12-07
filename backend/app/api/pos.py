@@ -93,6 +93,17 @@ class Reader(BaseModel):
     device_type: str | None
 
 
+def _in_store(session: Session, user, business_id: uuid.UUID, minimum_role: str = "staff") -> Business:  # type: ignore[no-untyped-def]
+    """The In store workspace: on Pro and Premium plans, for people who work in store."""
+    membership = require_member(session, user, business_id, minimum_role=minimum_role)
+    business = _business(session, business_id)
+    if not billing.in_store_allowed(business):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "Selling in store (KIKI Register) is included with the Pro and Premium plans")
+    if membership.role == "staff" and membership.workspace == "online":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You're set up to work on the online store only")
+    return business
+
+
 def _business(session: Session, business_id: uuid.UUID) -> Business:
     business = session.get(Business, business_id)
     if business is None:
@@ -103,7 +114,7 @@ def _business(session: Session, business_id: uuid.UUID) -> Business:
 def _totals(session: Session, business_id: uuid.UUID, data: SaleIn) -> Totals:
     if not data.items and not data.custom:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add something to the sale")
-    q = quote(session, business_id, data.items, data.code) if data.items else None
+    q = quote(session, business_id, data.items, data.code, channel="in_store") if data.items else None
     custom_total = sum(c.price_cents * c.quantity for c in data.custom)
     lines = ([line.model_dump(mode="json") for line in q.lines] if q else []) + [
         {"name": c.name, "quantity": c.quantity, "unit_price_cents": c.price_cents, "line_total_cents": c.price_cents * c.quantity, "custom": True} for c in data.custom
@@ -131,15 +142,14 @@ def _finish(session: Session, business: Business, order: Order, ref: str | None,
 
 @router.post("/businesses/{business_id}/pos/quote", response_model=Totals)
 def pos_quote(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: SessionDep) -> Totals:
-    require_member(session, user, business_id)
+    _in_store(session, user, business_id)
     return _totals(session, business_id, data)
 
 
 @router.post("/businesses/{business_id}/pos/sales", status_code=status.HTTP_201_CREATED, response_model=Sale)
 def ring_up(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: SessionDep, background: BackgroundTasks) -> Sale:
     """Rings up a sale. Cash (and fully-gift-card) sales finish now; card reader and phone payments wait."""
-    require_member(session, user, business_id)
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id)
     ids = [line.product_id for line in data.items]
     locked = {p.id: p for p in session.scalars(select(Product).where(Product.business_id == business_id, Product.id.in_(ids)).with_for_update())} if ids else {}
     variant_ids = [line.variant_id for line in data.items if line.variant_id]
@@ -149,7 +159,7 @@ def ring_up(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: Se
         raise HTTPException(status.HTTP_409_CONFLICT, t.problems[0])
     if t.code_error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, t.code_error)
-    q = quote(session, business_id, data.items, data.code) if data.items else None
+    q = quote(session, business_id, data.items, data.code, channel="in_store") if data.items else None
     for line in q.lines if q else []:
         holder = locked_v[line.variant_id] if line.variant_id else locked[line.product_id]
         if holder.stock is not None:
@@ -210,8 +220,7 @@ def _pending(session: Session, business_id: uuid.UUID, order_id: uuid.UUID) -> O
 @router.get("/businesses/{business_id}/pos/sales/{order_id}", response_model=Sale)
 def sale_status(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep, background: BackgroundTasks) -> Sale:
     """The counter screen checks this every second while a card or phone payment is waiting."""
-    require_member(session, user, business_id)
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id)
     order = _pending(session, business_id, order_id)
     if order.status == "pending" and order.pay_method == "reader" and order.payment_ref and business.stripe_account_id and order.reader_id:
         try:
@@ -244,8 +253,7 @@ def sale_status(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, 
 @router.post("/businesses/{business_id}/pos/sales/{order_id}/retry", response_model=Sale)
 def retry_reader(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Sale:
     """Sends the payment to the reader again (after a decline: the customer tries another card)."""
-    require_member(session, user, business_id)
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id)
     order = _pending(session, business_id, order_id)
     if order.status != "pending" or order.pay_method != "reader" or not (business.stripe_account_id and order.reader_id):
         raise HTTPException(status.HTTP_409_CONFLICT, "This sale isn't waiting for a card")
@@ -263,8 +271,7 @@ def retry_reader(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser,
 @router.post("/businesses/{business_id}/pos/sales/{order_id}/cancel", response_model=Sale)
 def cancel_sale(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Sale:
     """Cancels a sale still waiting for payment: stops the reader, puts stock and gift card back."""
-    require_member(session, user, business_id)
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id)
     order = _pending(session, business_id, order_id)
     if order.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only sales waiting for payment can be cancelled here (refund paid ones from Orders)")
@@ -285,8 +292,7 @@ def cancel_sale(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, 
 @router.post("/businesses/{business_id}/pos/sales/{order_id}/simulate-tap", response_model=Sale)
 def simulate_tap(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser, session: SessionDep, background: BackgroundTasks) -> Sale:
     """Test mode only: taps a test card on Stripe's simulated reader."""
-    require_member(session, user, business_id)
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id)
     if get_settings().app_env == "production" or not (get_settings().stripe_secret_key or "").startswith("sk_test_"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     order = _pending(session, business_id, order_id)
@@ -299,8 +305,7 @@ def simulate_tap(business_id: uuid.UUID, order_id: uuid.UUID, user: CurrentUser,
 
 @router.get("/businesses/{business_id}/pos/readers", response_model=list[Reader])
 def readers(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[Reader]:
-    require_member(session, user, business_id)
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id)
     if not (stripe_pay.enabled() and business.stripe_account_id):
         return []
     try:
@@ -312,8 +317,7 @@ def readers(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> l
 @router.post("/businesses/{business_id}/pos/readers", status_code=status.HTTP_201_CREATED, response_model=Reader)
 def add_reader(business_id: uuid.UUID, data: ReaderIn, user: CurrentUser, session: SessionDep) -> Reader:
     """Pairs a Stripe card reader (the code is on its screen). The first one also needs the store's address."""
-    require_member(session, user, business_id, minimum_role="admin")
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id, minimum_role="admin")
     if payments.card_mode(business) != "stripe":
         raise HTTPException(status.HTTP_409_CONFLICT, "Set up payments first (Store settings → Get paid)")
     assert business.stripe_account_id
@@ -331,8 +335,7 @@ def add_reader(business_id: uuid.UUID, data: ReaderIn, user: CurrentUser, sessio
 
 @router.delete("/businesses/{business_id}/pos/readers/{reader_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_reader(business_id: uuid.UUID, reader_id: str, user: CurrentUser, session: SessionDep) -> None:
-    require_member(session, user, business_id, minimum_role="admin")
-    business = _business(session, business_id)
+    business = _in_store(session, user, business_id, minimum_role="admin")
     if business.stripe_account_id:
         try:
             stripe_pay.delete_reader(business.stripe_account_id, reader_id)
@@ -479,15 +482,15 @@ class Scanned(BaseModel):
 @router.get("/businesses/{business_id}/pos/lookup", response_model=Scanned)
 def lookup(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, code: Annotated[str, Query(min_length=1, max_length=64)]) -> Scanned:
     """What a scanned barcode (or typed SKU) is: a product option's code first, then a product's."""
-    require_member(session, user, business_id)
+    _in_store(session, user, business_id)
     code = code.strip()
     for match in (lambda col: col == code, lambda col: func.lower(col) == code.lower()):
         v = session.scalar(select(ProductVariant).where(ProductVariant.business_id == business_id, match(ProductVariant.barcode) | match(ProductVariant.sku)))
         if v is not None:
             p = session.get(Product, v.product_id)
-            if p is not None and p.status == "active":
+            if p is not None and p.status == "active" and p.sell_in_store:
                 return Scanned(product_id=p.id, variant_id=v.id, name=f"{p.name} ({' / '.join(v.values)})", price_cents=v.price_cents if v.price_cents is not None else p.price_cents, stock=v.stock)
-        p = session.scalar(select(Product).where(Product.business_id == business_id, Product.status == "active", match(Product.barcode) | match(Product.sku)))
+        p = session.scalar(select(Product).where(Product.business_id == business_id, Product.status == "active", Product.sell_in_store, match(Product.barcode) | match(Product.sku)))
         if p is not None:
             return Scanned(product_id=p.id, variant_id=None, name=p.name, price_cents=p.price_cents, stock=p.stock)
     raise HTTPException(status.HTTP_404_NOT_FOUND, f"No product with the code {code}")

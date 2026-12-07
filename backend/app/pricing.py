@@ -103,8 +103,9 @@ def public_product(product: Product, variants: list[ProductVariant], sales: list
     )
 
 
-def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code: str | None) -> Quote:
-    """Prices a cart: automatic sales per item, then the discount code on the items it covers."""
+def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code: str | None, channel: str = "online") -> Quote:
+    """Prices a cart: automatic sales per item, then the discount code on the items it covers.
+    `channel`: "online" (the website) or "in_store" (the Register): items not sold there are refused."""
     sales = running_sales(session, business_id)
     wanted: dict[tuple[uuid.UUID, uuid.UUID | None], int] = {}
     for item in items:  # the same product (and variant) twice becomes one line
@@ -126,8 +127,8 @@ def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code:
     problems: list[str] = []
     for (product_id, variant_id), quantity in wanted.items():
         product = products.get(product_id)
-        if product is None:
-            problems.append("An item in your cart is no longer available")
+        if product is None or not (product.sell_online if channel == "online" else product.sell_in_store):
+            problems.append("An item in your cart is no longer available" if channel == "online" else "That item isn't sold in store")
             continue
         variant = variants.get(variant_id) if variant_id else None
         if product.options and (variant is None or variant.product_id != product.id):

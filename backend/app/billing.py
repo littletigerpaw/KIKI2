@@ -40,9 +40,9 @@ PLANS: dict[str, Plan] = {p.key: p for p in [
     Plan("growth", "Growth", 7900, 75800, 1.0, "For businesses ready to grow",
          ["Everything in Starter", "24/7 AI support assistant", "Marketing and ad tracking tools", "1% KIKI fee on online sales"]),
     Plan("pro", "Pro", 14900, 143000, 0.5, "More tools for busy teams",
-         ["Everything in Growth", "Advanced reports", "Priority support", "0.5% KIKI fee on online sales"]),
+         ["Everything in Growth", "Sell in store: KIKI Register, card readers, barcode scanning, customer screen", "Advanced reports", "Priority support", "0.5% KIKI fee on online sales"]),
     Plan("premium", "Premium", 29900, 287000, 0.0, "Done for you, no KIKI fees",
-         ["Everything in Pro", "Custom design by KIKI included", "Dedicated account manager", "No KIKI fee on online sales"]),
+         ["Everything in Pro (including selling in store)", "Custom design by KIKI included", "Dedicated account manager", "No KIKI fee on online sales"]),
 ]}
 
 
@@ -66,6 +66,17 @@ ACTIVE = ("trialing", "active", "past_due")  # the business has a plan
 def design_cost(plan: str, design: str) -> int:
     """Premium includes the custom design (and so the quick one too)."""
     return 0 if plan == "premium" else DESIGNS[design].price_cents
+
+
+IN_STORE_PLANS = ("pro", "premium")
+
+
+def in_store_allowed(business: Business) -> bool:
+    """The In store workspace (Register, card readers, scanning, customer screen) is on Pro and Premium.
+    Locally, a business that hasn't chosen a plan gets everything, for trying things out."""
+    if business.subscription_status in ACTIVE:
+        return business.plan in IN_STORE_PLANS
+    return get_settings().app_env != "production" and business.subscription_status == "none"
 
 
 def fee_percent(business: Business) -> float:

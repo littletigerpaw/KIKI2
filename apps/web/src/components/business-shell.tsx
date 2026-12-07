@@ -8,7 +8,8 @@ import { ClockBar } from "@/components/clock-bar";
 import { Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { INDUSTRY_ICONS } from "@/lib/industries";
-import type { BusinessDetail } from "@/lib/types";
+import type { BusinessDetail, Workspace } from "@/lib/types";
+import { useWorkspace } from "@/lib/workspace";
 
 export function BusinessShell({ children }: { children: ReactNode }) {
   const { businessId } = useParams<{ businessId: string }>();
@@ -29,10 +30,7 @@ function Loader({ businessId, children }: { businessId: string; children: ReactN
     <BusinessContext.Provider value={{ loaded, override, setBusiness }}>
       <Suspense fallback={<Loading />}>
         <Header />
-        <div className="mt-8 lg:grid lg:grid-cols-[210px_1fr] lg:gap-10">
-          <aside className="lg:sticky lg:top-6 lg:h-fit"><SideNav /></aside>
-          <div className="min-w-0">{children}</div>
-        </div>
+        <Body>{children}</Body>
       </Suspense>
     </BusinessContext.Provider>
   );
@@ -41,21 +39,46 @@ function Loader({ businessId, children }: { businessId: string; children: ReactN
 interface NavItem { href: string; label: string; external?: boolean }
 interface NavGroup { title: string | null; items: NavItem[] }
 
-/** The dashboard's menu, grouped by what you're doing. Only the tools a business uses appear. */
-function useNav(): NavGroup[] {
+/** The dashboard's menu for the chosen workspace. Only the tools a business uses appear. */
+function useNav(workspace: Workspace): NavGroup[] {
   const { business } = useBusiness();
   const on = (module: string) => business.modules.some((m) => m.module === module && m.enabled);
   const manager = business.role !== "staff";
   const root = `/dashboard/${business.id}`;
-  const groups: NavGroup[] = [
+  const shared: NavGroup[] = [
+    { title: "Team", items: [{ href: `${root}/timeclock`, label: "Time clock" }] },
+    { title: "Business", items: manager ? [{ href: `${root}/settings`, label: "Store settings" }, { href: `${root}/billing`, label: "Plan & billing" }] : [] },
+  ];
+  if (workspace === "in_store") {
+    return [
+      { title: null, items: [{ href: root, label: "Overview" }] },
+      {
+        title: "In store",
+        items: [
+          { href: `/register/${business.id}`, label: "Open Register ↗", external: true },
+          { href: `${root}/in-person`, label: "In-person sales" },
+          ...(on("products") ? [{ href: `${root}/products`, label: "Products" }] : []),
+          ...(on("gift_cards") ? [{ href: `${root}/gift-cards`, label: "Gift cards" }] : []),
+          ...(manager ? [{ href: `${root}/devices`, label: "Card readers & screens" }] : []),
+        ],
+      },
+      {
+        title: "Today at the counter",
+        items: [
+          ...(on("bookings") || on("reservations") ? [{ href: `${root}/bookings`, label: on("bookings") ? "Bookings" : "Reservations" }] : []),
+          ...(on("menu") ? [{ href: `${root}/kitchen`, label: "Kitchen" }] : []),
+          ...(on("rentals") ? [{ href: `${root}/rentals`, label: "Rentals" }] : []),
+        ],
+      },
+      ...shared,
+    ].filter((g) => g.items.length);
+  }
+  return [
     { title: null, items: [{ href: root, label: "Overview" }] },
     {
-      title: "Sell",
+      title: "Online store",
       items: [
-        ...(on("products") ? [{ href: `${root}/products`, label: "Products" }, { href: `${root}/orders`, label: "Online orders" }] : []),
-        { href: `${root}/in-person`, label: "In-person sales" },
-        { href: `/register/${business.id}`, label: "Open Register ↗", external: true },
-        ...(on("products") ? [{ href: `${root}/sales`, label: "Discounts & sales" }] : []),
+        ...(on("products") ? [{ href: `${root}/products`, label: "Products" }, { href: `${root}/orders`, label: "Online orders" }, { href: `${root}/sales`, label: "Discounts & sales" }] : []),
         ...(on("gift_cards") ? [{ href: `${root}/gift-cards`, label: "Gift cards" }] : []),
       ],
     },
@@ -81,10 +104,50 @@ function useNav(): NavGroup[] {
         ...(manager ? [{ href: `${root}/marketing`, label: "Marketing" }] : []),
       ],
     },
-    { title: "Team", items: [{ href: `${root}/timeclock`, label: "Time clock" }] },
-    { title: "Business", items: manager ? [{ href: `${root}/settings`, label: "Store settings" }, { href: `${root}/billing`, label: "Plan & billing" }] : [] },
-  ];
-  return groups.filter((g) => g.items.length);
+    ...shared,
+  ].filter((g) => g.items.length);
+}
+
+const WORKSPACES: Record<Workspace, { icon: string; title: string; text: string }> = {
+  in_store: { icon: "🏪", title: "In store", text: "KIKI Register, card readers, barcode scanning, in-person sales and the cash drawer." },
+  online: { icon: "🌐", title: "Online store", text: "Your website, online orders, bookings, and everything customers do online." },
+};
+
+/** After signing in: In store or Online store? (Owners and admins; staff go where they're assigned.) */
+function WorkspacePicker({ choices, onChoose, upsell }: { choices: Workspace[]; onChoose: (w: Workspace) => void; upsell: string | null }) {
+  return (
+    <div className="mx-auto mt-6 max-w-3xl">
+      <h2 className="text-center text-xl font-semibold text-slate-900">Where are you working?</h2>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {(["in_store", "online"] as Workspace[]).map((w) => {
+          const allowed = choices.includes(w);
+          return (
+            <button key={w} disabled={!allowed} onClick={() => onChoose(w)}
+              className="rounded-2xl bg-white p-6 text-left shadow-sm ring-1 ring-slate-200 transition hover:ring-indigo-400 disabled:opacity-60 disabled:hover:ring-slate-200">
+              <p className="text-4xl">{WORKSPACES[w].icon}</p>
+              <p className="mt-3 text-lg font-semibold text-slate-900">{WORKSPACES[w].title}</p>
+              <p className="mt-1 text-sm text-slate-500">{WORKSPACES[w].text}</p>
+              {!allowed && upsell && w === "in_store" && <p className="mt-3 text-sm font-medium text-indigo-600">{upsell}</p>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-center text-xs text-slate-400">You can switch any time from the menu.</p>
+    </div>
+  );
+}
+
+function Body({ children }: { children: ReactNode }) {
+  const { business } = useBusiness();
+  const { current, choices, choose } = useWorkspace(business);
+  const upsell = !business.in_store && business.role !== "staff" ? "Included with Pro and Premium →" : null;
+  if (!current) return <WorkspacePicker choices={choices} onChoose={choose} upsell={upsell} />;
+  return (
+    <div className="mt-8 lg:grid lg:grid-cols-[210px_1fr] lg:gap-10">
+      <aside className="lg:sticky lg:top-6 lg:h-fit"><SideNav workspace={current} choices={choices} onChoose={choose} /></aside>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
 }
 
 function Header() {
@@ -107,11 +170,11 @@ function Header() {
   );
 }
 
-function SideNav() {
+function SideNav({ workspace, choices, onChoose }: { workspace: Workspace; choices: Workspace[]; onChoose: (w: Workspace) => void }) {
   const { business } = useBusiness();
   const pathname = usePathname();
   const router = useRouter();
-  const groups = useNav();
+  const groups = useNav(workspace);
   const root = `/dashboard/${business.id}`;
   const active = (href: string) => (href === root ? pathname === root : pathname.startsWith(href));
   const all = groups.flatMap((g) => g.items);
@@ -130,6 +193,16 @@ function SideNav() {
           </optgroup>
         ))}
       </select>
+      {choices.length > 1 && (
+        <div className="mb-5 flex rounded-lg bg-slate-200/70 p-1 text-sm font-semibold">
+          {choices.map((w) => (
+            <button key={w} onClick={() => { onChoose(w); router.push(`/dashboard/${business.id}`); }}
+              className={`flex-1 rounded-md px-2 py-1.5 ${workspace === w ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
+              {WORKSPACES[w].icon} {w === "in_store" ? "In store" : "Online"}
+            </button>
+          ))}
+        </div>
+      )}
       {/* Larger screens: a grouped sidebar. */}
       <nav className="hidden space-y-5 lg:block" aria-label="Dashboard">
         {groups.map((g) => (
@@ -146,6 +219,11 @@ function SideNav() {
             </ul>
           </div>
         ))}
+        {!business.in_store && business.role !== "staff" && (
+          <Link href={`/dashboard/${business.id}/billing`} className="block rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-100">
+            🏪 <span className="font-semibold">Sell in store too</span>: KIKI Register, card readers and scanning come with Pro and Premium.
+          </Link>
+        )}
       </nav>
     </>
   );

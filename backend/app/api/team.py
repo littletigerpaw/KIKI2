@@ -8,9 +8,10 @@
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -29,6 +30,7 @@ def _out(membership: Membership, user: User, show_pay: bool = True) -> MemberOut
         email=user.email,
         display_name=user.display_name,
         role=membership.role,
+        workspace=membership.workspace,
         joined_at=membership.created_at,
         pay_rate_cents=membership.pay_rate_cents if show_pay else None,
     )
@@ -123,3 +125,20 @@ def remove_member(business_id: uuid.UUID, user_id: uuid.UUID, user: CurrentUser,
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can remove admins")
     session.delete(membership)
     session.commit()
+
+
+class WorkspaceIn(BaseModel):
+    workspace: Literal["both", "in_store", "online"]
+
+
+@router.put("/{user_id}/workspace", response_model=MemberOut)
+def set_workspace(business_id: uuid.UUID, user_id: uuid.UUID, data: WorkspaceIn, user: CurrentUser, session: SessionDep) -> MemberOut:
+    """Where a staff member works: In store (the Register), Online, or both. Owners and admins
+    always see both. Owners and admins can set this."""
+    require_member(session, user, business_id, minimum_role="admin")
+    membership = _target(session, business_id, user_id)
+    membership.workspace = data.workspace
+    session.commit()
+    person = session.get(User, user_id)
+    assert person is not None
+    return _out(membership, person)

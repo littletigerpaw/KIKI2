@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.pos import _in_store
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.hosts import business_for_host
@@ -96,7 +97,7 @@ def _display(session: Session, business_id: uuid.UUID, display_id: uuid.UUID) ->
 @router.post("/businesses/{business_id}/pos/displays", status_code=status.HTTP_201_CREATED, response_model=DisplayOut)
 def new_display(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> DisplayOut:
     """Starts pairing a customer screen: returns the code to type on it."""
-    require_member(session, user, business_id)
+    _in_store(session, user, business_id)
     while True:
         code = f"{secrets.randbelow(1_000_000):06d}"
         if not session.scalar(select(PosDisplay.id).where(PosDisplay.business_id == business_id, PosDisplay.code == code, PosDisplay.token.is_(None))):

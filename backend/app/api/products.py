@@ -17,7 +17,7 @@ from app.schemas import ProductIn, ProductOut, VariantOut
 
 router = APIRouter(prefix="/businesses/{business_id}/products", tags=["products"])
 SessionDep = Annotated[Session, Depends(get_session)]
-PRODUCT_FIELDS = ("name", "description", "price_cents", "images", "category", "stock", "status", "sku", "barcode")
+PRODUCT_FIELDS = ("name", "description", "price_cents", "images", "category", "stock", "status", "sku", "barcode", "sell_online", "sell_in_store")
 
 
 def _get(session: Session, business_id: uuid.UUID, product_id: uuid.UUID) -> Product:
