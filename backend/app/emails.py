@@ -729,3 +729,17 @@ def waitlist_offer(store: str, url: str, label: str, starts_at: datetime, party:
     )
     return Email(to=[to], subject=f"A spot opened: {label}", html=_layout(store, "A spot opened up!", body, url, "Claim my spot"),
                  text=f"A spot opened for {label}, {_at(starts_at, tz)}. Claim it by {_at(expires, tz)}: {url}", kind="waitlist_offer", business=store)
+
+
+def class_cancelled(store: str, url: str, b: "BookingOut", reason: str | None, credits: int) -> Email:
+    """The business cancelled a class session someone was booked on."""
+    why = f" ({escape(reason)})" if reason else ""
+    back = f" Your {credits} class pack {'credit is' if credits == 1 else 'credits are'} back on your account." if credits else ""
+    body = (f'<p style="margin:0 0 16px;color:#475569">We\'re sorry: this class won\'t be happening{why}.{back} '
+            "We'd love to see you at another one.</p>" + _booking_details(b))
+    return Email(
+        to=[b.email], subject=f"Class cancelled: {b.service_name}, {_when(b)} – {store}",
+        html=_layout(store, "Class cancelled", body, f"{url}/schedule", "See the schedule"),
+        text=f"{b.service_name}, {_when(b)} is cancelled{' (' + reason + ')' if reason else ''}.{back} {url}/schedule",
+        kind="class_cancelled", business=store,
+    )

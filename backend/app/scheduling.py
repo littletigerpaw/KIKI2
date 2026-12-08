@@ -10,7 +10,7 @@ Creating a booking takes a lock for that business, so two people can't book the 
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
@@ -18,7 +18,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import waitlist
-from app.models import Booking, Business, Closure, Membership, OpeningHours, Service
+from app.models import Booking, Business, ClassCancellation, Closure, Membership, OpeningHours, Service
 from app.staff import hidden_ids
 
 
@@ -27,6 +27,12 @@ class Slot:
     start: datetime  # in the business's time zone
     staff: list[uuid.UUID] = field(default_factory=list)  # free team members (appointments with staff)
     seats_left: int | None = None  # groups only
+
+
+def cancelled_starts(session: Session, service_id: uuid.UUID, start: datetime, end: datetime) -> set[datetime]:
+    """Sessions of a timetabled class that were cancelled, between start and end."""
+    return set(session.scalars(select(ClassCancellation.starts_at).where(
+        ClassCancellation.service_id == service_id, ClassCancellation.starts_at >= start, ClassCancellation.starts_at <= end)))
 
 
 def is_group(service: Service) -> bool:
@@ -75,6 +81,19 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
     step = timedelta(minutes=business.slot_minutes)
 
     starts: list[datetime] = []
+    teachers: dict[datetime, uuid.UUID] = {}
+    if is_group(service) and service.class_times:
+        # A class on a timetable runs only at its set times (opening hours don't apply).
+        cancelled = cancelled_starts(session, service.id, datetime.combine(day, time.min, tzinfo=tz), datetime.combine(day, time.max, tzinfo=tz))
+        for ct in sorted(service.class_times, key=lambda c: c["start"]):
+            if ct["weekday"] != day.weekday():
+                continue
+            t = datetime.combine(day, time.fromisoformat(ct["start"]), tzinfo=tz)
+            if t >= earliest and t not in cancelled:
+                starts.append(t)
+                if ct.get("instructor_id"):
+                    teachers[t] = uuid.UUID(ct["instructor_id"])
+        hours = []
     for period in hours:
         t = datetime.combine(day, period.opens, tzinfo=tz)
         closes = datetime.combine(day, period.closes, tzinfo=tz)
@@ -103,7 +122,7 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
         for start in starts:
             taken = sum(b.party_size for b in booked if b.service_id == service.id and b.starts_at == start) + held.get(start, 0)
             if taken < service.capacity:
-                slots.append(Slot(start=start, seats_left=service.capacity - taken))
+                slots.append(Slot(start=start, seats_left=service.capacity - taken, staff=[teachers[start]] if start in teachers else []))
             elif full is not None:
                 full.append(start)
         return slots
@@ -162,6 +181,7 @@ def book(
         if party_size > (slot.seats_left or 0):
             left = slot.seats_left or 0
             raise HTTPException(status.HTTP_409_CONFLICT, f"Only {left} {'spot' if left == 1 else 'spots'} left at that time")
+        chosen = slot.staff[0] if slot.staff else None  # the class's instructor
     else:
         if party_size != 1:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This service is for one person per booking")

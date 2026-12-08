@@ -2,7 +2,7 @@
 dashboard aren't empty. Everything here is ordinary data the owner edits or deletes.
 
 Fitness (gyms, yoga, boxing, pilates, dance, martial arts, cycling) starts with:
-- classes for its style (group services with room for a class) and a 1-on-1 session,
+- classes for its style on a weekly timetable, and a 1-on-1 session,
 - opening hours,
 - class packs: an intro offer, 5 classes and 10 classes,
 - an unlimited monthly membership,
@@ -28,6 +28,12 @@ STYLES: dict[str, str] = {
     "martial_arts": "Martial arts",
     "cycling": "Indoor cycling",
 }
+
+# Weekly times for the two group classes: (weekday 0 = Monday, "HH:MM").
+TIMETABLE = [
+    [(0, "07:00"), (0, "18:00"), (2, "07:00"), (2, "18:00"), (4, "07:00"), (5, "09:00")],
+    [(1, "12:00"), (1, "18:30"), (3, "12:00"), (3, "18:30"), (6, "10:00")],
+]
 
 # (name, description, minutes, spots) per style; the last one is the 1-on-1 session.
 CLASSES: dict[str, list[tuple[str, str, int, int]]] = {
@@ -89,10 +95,12 @@ def _round(cents: float) -> int:
 def seed_fitness(session: Session, business_id: uuid.UUID, business_name: str, style: str | None) -> None:
     style = style if style in STYLES else "gym"
     drop_in = DROP_IN[style]
-    for name, description, minutes, spots in CLASSES[style]:
+    for i, (name, description, minutes, spots) in enumerate(CLASSES[style]):
         private = spots == 1
+        times = [] if private else [{"weekday": d, "start": t, "instructor_id": None} for d, t in TIMETABLE[i]]
         session.add(Service(business_id=business_id, name=name, description=description, duration_minutes=minutes,
-                            buffer_minutes=15 if private else 0, price_cents=PRIVATE[style] if private else drop_in, capacity=spots))
+                            buffer_minutes=15 if private else 0, price_cents=PRIVATE[style] if private else drop_in, capacity=spots,
+                            class_times=times))
     for weekday in range(7):  # Mon to Fri 6am to 9pm, weekends 8am to 2pm
         opens, closes = (time(6), time(21)) if weekday < 5 else (time(8), time(14))
         session.add(OpeningHours(business_id=business_id, weekday=weekday, opens=opens, closes=closes))

@@ -26,6 +26,12 @@ SessionDep = Annotated[Session, Depends(get_session)]
 
 # ---------- Shapes ----------
 
+class ClassTime(BaseModel):
+    weekday: int = Field(ge=0, le=6, description="0 = Monday")
+    start: time
+    instructor_id: uuid.UUID | None = None
+
+
 class ServiceIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
@@ -35,11 +41,28 @@ class ServiceIn(BaseModel):
     capacity: int = Field(default=1, ge=1, le=500, description="1 = an appointment; more = a tour or class")
     staff_ids: list[uuid.UUID] | None = Field(default=None, description="Who can do it; empty = anyone (the business)")
     active: bool = True
+    class_times: list[ClassTime] = Field(default=[], max_length=100, description="Classes: fixed weekly times; empty = any free time")
 
     @field_validator("staff_ids")
     @classmethod
     def _empty_is_none(cls, v: list[uuid.UUID] | None) -> list[uuid.UUID] | None:
         return list(dict.fromkeys(v)) or None if v else None
+
+    @model_validator(mode="after")
+    def _class_times(self) -> "ServiceIn":
+        if self.class_times and self.capacity < 2:
+            raise ValueError("Weekly class times are for classes and groups (more than 1 spot)")
+        seen = {(c.weekday, c.start) for c in self.class_times}
+        if len(seen) != len(self.class_times):
+            raise ValueError("The same class time is listed twice")
+        return self
+
+    def stored(self) -> dict:
+        """As saved: class times sorted, with times as "HH:MM"."""
+        out = self.model_dump()
+        out["class_times"] = [{"weekday": c.weekday, "start": c.start.strftime("%H:%M"), "instructor_id": str(c.instructor_id) if c.instructor_id else None}
+                              for c in sorted(self.class_times, key=lambda c: (c.weekday, c.start))]
+        return out
 
 
 class ServiceOut(ServiceIn):
@@ -182,7 +205,8 @@ def list_services(business_id: uuid.UUID, user: CurrentUser, session: SessionDep
 def create_service(business_id: uuid.UUID, data: ServiceIn, user: CurrentUser, session: SessionDep) -> Service:
     require_member(session, user, business_id, minimum_role="admin")
     _check_staff(session, business_id, data.staff_ids)
-    service = Service(business_id=business_id, **data.model_dump())
+    _check_staff(session, business_id, [c.instructor_id for c in data.class_times if c.instructor_id] or None)
+    service = Service(business_id=business_id, **data.stored())
     session.add(service)
     session.commit()
     return service
@@ -193,8 +217,9 @@ def update_service(business_id: uuid.UUID, service_id: uuid.UUID, data: ServiceI
     """Changes apply to new bookings; existing bookings keep their time and price."""
     require_member(session, user, business_id, minimum_role="admin")
     _check_staff(session, business_id, data.staff_ids)
+    _check_staff(session, business_id, [c.instructor_id for c in data.class_times if c.instructor_id] or None)
     service = _service(session, business_id, service_id)
-    for key, value in data.model_dump().items():
+    for key, value in data.stored().items():
         setattr(service, key, value)
     session.commit()
     return service

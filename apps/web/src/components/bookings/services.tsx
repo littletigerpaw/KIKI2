@@ -7,7 +7,14 @@ import { money, toCents, toDollars } from "@/lib/money";
 import type { Member } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { duration } from "@/lib/when";
-import type { Service } from "./types";
+import type { ClassTime, Service } from "./types";
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const hhmm = (t: string) => t.slice(0, 5);
+function clock(t: string) {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
+}
 
 export function Services({ businessId, manager }: { businessId: string; manager: boolean }) {
   const path = `/businesses/${businessId}/services`;
@@ -59,6 +66,11 @@ export function Services({ businessId, manager }: { businessId: string; manager:
                   {s.buffer_minutes > 0 && ` + ${s.buffer_minutes} min cleanup`} · {s.price_cents ? money(s.price_cents) : "Free"}
                   {s.capacity > 1 ? ` · ${s.capacity} seats` : s.staff_ids ? ` · ${s.staff_ids.map((id) => names.get(id) ?? "former member").join(", ")}` : " · anyone"}
                 </p>
+                {s.class_times.length > 0 && (
+                  <p className="text-xs text-slate-500">
+                    Weekly: {s.class_times.map((c) => `${WEEKDAYS[c.weekday]} ${clock(c.start)}${c.instructor_id && names.get(c.instructor_id) ? ` (${names.get(c.instructor_id)})` : ""}`).join(" · ")}
+                  </p>
+                )}
               </div>
               {manager && (
                 <div className="flex gap-3 text-sm font-medium">
@@ -88,6 +100,8 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
   const [seats, setSeats] = useState(String(Math.max(service?.capacity ?? 10, 2)));
   const [staff, setStaff] = useState<string[]>(service?.staff_ids ?? []);
   const [active, setActive] = useState(service?.active ?? true);
+  const [timetable, setTimetable] = useState(service ? service.class_times.length > 0 : false);
+  const [times, setTimes] = useState<ClassTime[]>(service?.class_times.map((c) => ({ ...c, start: hhmm(c.start) })) ?? []);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -106,7 +120,12 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
       capacity: group ? Number(seats) : 1,
       staff_ids: group || staff.length === 0 ? null : staff,
       active,
+      class_times: group && timetable ? times : [],
     };
+    if (group && timetable && times.length === 0) {
+      setBusy(false);
+      return setError("Add at least one weekly time, or choose “Any time we're open”");
+    }
     try {
       await api(service ? `${path}/${service.id}` : path, { method: service ? "PUT" : "POST", body: JSON.stringify(body) });
       onDone();
@@ -160,6 +179,37 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
           </label>
         )}
       </div>
+      {group && (
+        <div className="space-y-2">
+          <p className={label}>When it runs</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" checked={timetable} onChange={() => setTimetable(true)} /> At set weekly times (a class timetable)
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" checked={!timetable} onChange={() => setTimetable(false)} /> Any time we&apos;re open
+          </label>
+          {timetable && (
+            <div className="ml-6 space-y-2">
+              {times.map((t, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+                  <select aria-label="Day" value={t.weekday} onChange={(e) => setTimes(times.map((x, j) => (j === i ? { ...x, weekday: Number(e.target.value) } : x)))} className="rounded-md border-0 py-1 pl-2 pr-7 ring-1 ring-slate-300">
+                    {WEEKDAYS.map((d, n) => <option key={d} value={n}>{d}</option>)}
+                  </select>
+                  <input type="time" aria-label="Start" required value={t.start} onChange={(e) => setTimes(times.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)))} className="rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                  <select aria-label="Instructor" value={t.instructor_id ?? ""} onChange={(e) => setTimes(times.map((x, j) => (j === i ? { ...x, instructor_id: e.target.value || null } : x)))} className="rounded-md border-0 py-1 pl-2 pr-7 ring-1 ring-slate-300">
+                    <option value="">No instructor shown</option>
+                    {team.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name ?? m.email}</option>)}
+                  </select>
+                  <button type="button" onClick={() => setTimes(times.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-600" aria-label="Remove time">✕</button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setTimes([...times, times.length ? { ...times[times.length - 1] } : { weekday: 0, start: "18:00", instructor_id: null }])} className="text-sm font-medium text-indigo-600">
+                + Add a time
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {!group && (
         <div>
           <p className={label}>Who does it</p>

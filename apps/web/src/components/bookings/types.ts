@@ -23,4 +23,12 @@ export interface Service {
   capacity: number;
   staff_ids: string[] | null;
   active: boolean;
+  class_times: ClassTime[];
+}
+
+/** A weekly time a class runs (weekday 0 = Monday, start "18:00"). */
+export interface ClassTime {
+  weekday: number;
+  start: string;
+  instructor_id: string | null;
 }

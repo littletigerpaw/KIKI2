@@ -35,6 +35,9 @@ def studio(client: TestClient) -> dict:
     for who in (KIM, LEO):
         client.post("/shop/account", params=HOST, json={"display_name": "Kim" if who is KIM else "Leo"}, headers=who)
     services = {s["name"]: s for s in client.get(f"{url}/services", headers=OWNER).json()}
+    # Bookable at any free time here (the timetable has its own tests).
+    flow = {**services["Vinyasa Flow"], "class_times": []}
+    services["Vinyasa Flow"] = client.put(f"{url}/services/{flow['id']}", json={k: v for k, v in flow.items() if k != "id"}, headers=OWNER).json()
     plans = {p["name"]: p for p in client.get(f"{url}/pack-plans", headers=OWNER).json()}
     return {"id": bid, "url": url, "flow": services["Vinyasa Flow"], "plans": plans}
 

@@ -375,6 +375,23 @@ class Service(Base):
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     kind: Mapped[str] = mapped_column(String(10), nullable=False, default="service")  # service | table
     max_party: Mapped[int | None] = mapped_column(Integer)  # tables: the biggest group that can book online
+    # Classes on a timetable: [{"weekday": 0-6, "start": "18:00", "instructor_id": uuid | None}]; empty = any free time
+    class_times: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    created_at: Mapped[datetime] = _created()
+
+
+class ClassCancellation(Base):
+    """One session of a timetabled class that isn't happening."""
+
+    __tablename__ = "class_cancellations"
+    __table_args__ = (UniqueConstraint("service_id", "starts_at"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    service_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("services.id", ondelete="CASCADE"), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(300))
+    by_email: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
 
 

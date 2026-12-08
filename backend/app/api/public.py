@@ -5,7 +5,7 @@ from typing import Annotated
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -14,7 +14,7 @@ from app.partners import footer_lines
 from app.db import get_session
 from app.emails import store_url
 from app.hosts import business_for_host, require_module
-from app.models import BusinessModule, MarketingVisit, Site
+from app.models import BusinessModule, MarketingVisit, Service, Site
 from app.schemas import Attribution, PublicBusiness, PublicSite
 
 router = APIRouter(prefix="/public", tags=["public"])
@@ -71,6 +71,8 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         has_gift_cards="gift_cards" in modules,
         has_packs="packs" in modules,
         has_waitlist="waitlist" in modules,
+        has_schedule="bookings" in modules and bool(session.scalar(
+            select(Service.id).where(Service.business_id == business.id, Service.active, Service.capacity > 1, Service.class_times != text("'[]'::jsonb")).limit(1))),
         has_reviews="reviews" in modules,
         has_invoices="invoices" in modules,
         has_waivers="waivers" in modules,

@@ -140,6 +140,7 @@ class PublicBusiness(BaseModel):
     has_gift_cards: bool = False  # Gift cards is switched on
     has_packs: bool = False  # Class packs is switched on
     has_waitlist: bool = False  # Waitlists is switched on
+    has_schedule: bool = False  # classes on a weekly timetable (the Schedule page)
     has_reviews: bool = False  # Reviews is switched on
     has_invoices: bool = False  # Quotes & invoices is switched on
     has_waivers: bool = False  # Waivers & forms is switched on

@@ -2,7 +2,7 @@
 
 import { SmsOptIn } from "@/components/reminders/sms-opt-in";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/bookings/team-profiles";
 import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
 import { JoinWaitlist } from "@/components/waitlist/join-waitlist";
@@ -22,6 +22,7 @@ export function BookingFlow({
   storeName,
   initialStaff,
   packs: packsOn = false,
+  initialStart,
 }: {
   service: PublicService;
   host: string;
@@ -29,6 +30,7 @@ export function BookingFlow({
   storeName: string;
   initialStaff?: string;
   packs?: boolean;
+  initialStart?: string; // from the Schedule page: open on this class time
 }) {
   const customer = useCustomerEmail(host);
   const group = service.capacity > 1;
@@ -43,6 +45,7 @@ export function BookingFlow({
   const [slot, setSlot] = useState<Slot>();
   const [full, setFull] = useState<string[]>([]);
   const [waitFor, setWaitFor] = useState<string>();
+  const picked = useRef(false);
   const [party, setParty] = useState(1);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -58,10 +61,16 @@ export function BookingFlow({
       (r) => {
         setTimeZone(r.timezone);
         setDays(r.days);
-        setDay(r.days[0]);
+        // From the Schedule page: open on that class's day.
+        const wanted = initialStart ? new Date(initialStart).toLocaleDateString("en-CA", { timeZone: r.timezone }) : undefined;
+        const index = wanted ? r.days.indexOf(wanted) : -1;
+        setDay(index >= 0 ? r.days[index] : r.days[0]);
+        if (index >= 0) setPage(Math.floor(index / DAYS_SHOWN));
       },
       (e: Error) => setError(e.message),
     );
+    // Only when the service changes; initialStart is read once on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, service.id]);
 
   useEffect(() => {
@@ -72,13 +81,22 @@ export function BookingFlow({
         if (cancelled) return;
         setSlots(r.slots);
         setFull(r.full ?? []);
+        // From the Schedule page: pick that class time (or its waitlist, if it just filled up).
+        if (initialStart && !picked.current) {
+          const when = new Date(initialStart).getTime();
+          const open = r.slots.find((s) => new Date(s.start).getTime() === when);
+          const fullAt = (r.full ?? []).find((f) => new Date(f).getTime() === when);
+          if (open || fullAt) picked.current = true;
+          if (open) setSlot(open);
+          else if (fullAt) setWaitFor(fullAt);
+        }
       },
       (e: Error) => !cancelled && setError(e.message),
     );
     return () => {
       cancelled = true;
     };
-  }, [host, service.id, day]);
+  }, [host, service.id, day, initialStart]);
 
   // Signed-in customers: fill in their details.
   useEffect(() => {

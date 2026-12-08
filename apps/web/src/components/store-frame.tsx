@@ -69,6 +69,11 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
               Reserve
             </Link>
           )}
+          {business.has_schedule && (
+            <Link href={`${base}/schedule`} className="text-sm text-slate-600 hover:text-slate-900">
+              Schedule
+            </Link>
+          )}
           {business.takes_bookings && (
             <>
               <Link href={`${base}/book`} className="text-sm text-slate-600 hover:text-slate-900">
