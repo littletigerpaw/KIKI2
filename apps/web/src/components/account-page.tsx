@@ -16,77 +16,181 @@ import { MyPacks } from "@/components/packs/store-packs";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Order, PublicBusiness } from "@/lib/types";
 
-// A shopper's account at this one store: sign in, create an account, see their details and orders.
+interface Upcoming { at: string; kind: string; title: string; detail: string; path: string; status: string }
+interface Summary { timezone: string; upcoming: Upcoming[]; pack_credits: number }
+type Tab = "upcoming" | "orders" | "passes" | "homes" | "details";
+
+const KIND_ICON: Record<string, string> = { booking: "📅", ticket: "🎟️", rental: "🔑", food: "🍽️" };
+
+function when(iso: string, timeZone: string) {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("en-CA", { timeZone });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone });
+  const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone });
+  const time = d.toLocaleTimeString(undefined, { timeZone, hour: "numeric", minute: "2-digit" });
+  const label = day === today ? "Today" : day === tomorrow ? "Tomorrow" : d.toLocaleDateString(undefined, { timeZone, weekday: "short", month: "short", day: "numeric" });
+  return { label, time };
+}
+
+/** The soonest thing coming up, big, and the next few after it. */
+function NextUp({ summary, base, packs }: { summary: Summary; base: string; packs: boolean }) {
+  const [next, ...later] = summary.upcoming;
+  return (
+    <div className="space-y-3">
+      {next ? (
+        <Link href={`${base}${next.path}`} className="flex items-center gap-5 rounded-2xl bg-[var(--store)] p-6 text-white shadow-sm transition hover:opacity-95">
+          <span className="text-4xl" aria-hidden>{KIND_ICON[next.kind] ?? "⭐"}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold tracking-wide uppercase opacity-80">Next up · {when(next.at, summary.timezone).label}</span>
+            <span className="mt-0.5 block truncate text-xl font-bold">{next.title}</span>
+            <span className="block text-sm opacity-90">{when(next.at, summary.timezone).time} · {next.detail}</span>
+          </span>
+          <span className="hidden shrink-0 rounded-lg bg-white/20 px-3 py-1.5 text-sm font-semibold sm:block">View →</span>
+        </Link>
+      ) : (
+        <div className="rounded-2xl bg-slate-50 px-6 py-8 text-center ring-1 ring-slate-200">
+          <p className="font-medium text-slate-800">Nothing coming up</p>
+          <p className="mt-1 text-sm text-slate-500">When you book or buy something, it shows here.</p>
+        </div>
+      )}
+      {(later.length > 0 || (packs && summary.pack_credits > 0)) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {later.slice(0, 3).map((u) => (
+            <Link key={`${u.kind}${u.path}${u.at}`} href={`${base}${u.path}`} className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-slate-200 hover:ring-[var(--store)]">
+              <span className="text-xl" aria-hidden>{KIND_ICON[u.kind] ?? "⭐"}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-slate-900">{u.title}</span>
+                <span className="block text-xs text-slate-500">{when(u.at, summary.timezone).label}, {when(u.at, summary.timezone).time}</span>
+              </span>
+            </Link>
+          ))}
+          {packs && summary.pack_credits > 0 && (
+            <Link href={`${base}/schedule`} className="flex items-center gap-3 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
+              <span className="text-xl" aria-hidden>🎫</span>
+              <span>
+                <span className="block text-sm font-semibold text-emerald-900">{summary.pack_credits} class {summary.pack_credits === 1 ? "credit" : "credits"} left</span>
+                <span className="block text-xs text-emerald-700">Book a class with them →</span>
+              </span>
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A shopper's account at this one store: sign in or create an account, then what's next for
+// them, their bookings and tickets, orders, memberships and passes, and their details.
 export function CustomerAccount({ business, host, base }: StoreContext) {
   const email = useCustomerEmail(host);
   const [customer, setCustomer] = useState<Customer>();
   const [orders, setOrders] = useState<Order[]>();
+  const [summary, setSummary] = useState<Summary>();
+  const [tab, setTab] = useState<Tab>("upcoming");
 
   useEffect(() => {
     if (!email) return;
     shopApi<Customer>(host, "/account", { customer: email }).then(setCustomer, () => setCustomerEmail(host, null));
+    shopApi<Summary>(host, "/upcoming", { customer: email }).then(setSummary, () => setSummary({ timezone: business.timezone, upcoming: [], pack_credits: 0 }));
     if (business.sells_online) shopApi<Order[]>(host, "/orders", { customer: email }).then(setOrders, () => setOrders([]));
-  }, [email, host, business.sells_online]);
+  }, [email, host, business.sells_online, business.timezone]);
 
   if (email === undefined) return <Loading />;
   if (!email) return <AccountForm business={business} host={host} onDone={setCustomer} />;
   if (!customer) return <Loading />;
 
+  const tabs: [Tab, string][] = [
+    ["upcoming", "Upcoming"],
+    ...(business.sells_online || business.takes_orders ? [["orders", "Orders"] as [Tab, string]] : []),
+    ...(business.has_memberships || business.has_packs ? [["passes", "Memberships & passes"] as [Tab, string]] : []),
+    ...(business.has_listings ? [["homes", "Saved homes"] as [Tab, string]] : []),
+    ["details", "Your details"],
+  ];
+  const signOut = () => {
+    setCustomer(undefined);
+    setOrders(undefined);
+    setSummary(undefined);
+    setCustomerEmail(host, null);
+  };
+
   return (
-    <div className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="text-3xl font-bold text-slate-900">Hi, {customer.display_name.split(" ")[0]}</h1>
-      <p className="mt-1 text-slate-500">Your account at {business.name}</p>
-      <dl className="mt-8 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
-        {[
-          ["Name", customer.display_name],
-          ["Email", customer.email],
-          ["Member since", new Date(customer.created_at).toLocaleDateString(undefined, { dateStyle: "long" })],
-        ].map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4 px-5 py-4 text-sm">
-            <dt className="text-slate-500">{label}</dt>
-            <dd className="font-medium text-slate-900">{value}</dd>
-          </div>
+    <div className="mx-auto max-w-3xl px-6 py-12">
+      <div className="flex items-center gap-4">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[var(--store)] text-xl font-bold text-white" aria-hidden>
+          {customer.display_name.trim().charAt(0).toUpperCase() || "?"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-bold text-slate-900">Hi, {customer.display_name.split(" ")[0]}</h1>
+          <p className="text-sm text-slate-500">Your account at {business.name}</p>
+        </div>
+        <button onClick={signOut} className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50">Sign out</button>
+      </div>
+
+      <div className="mt-8">{summary ? <NextUp summary={summary} base={base} packs={business.has_packs} /> : <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />}</div>
+
+      <div role="tablist" className="mt-10 flex gap-1 overflow-x-auto border-b border-slate-200">
+        {tabs.map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === key ? "border-[var(--store)] text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+            {label}
+          </button>
         ))}
-      </dl>
-      {(business.has_tours || business.has_events) && <MyTickets host={host} base={base} email={email} timeZone={business.timezone} />}
-      {business.has_memberships && <MyMemberships host={host} base={base} email={email} />}
-      {business.has_packs && <MyPacks host={host} base={base} email={email} />}
-      {business.has_listings && <MyHomes host={host} base={base} email={email} />}
-      {business.takes_orders && <MyFoodOrders host={host} base={base} email={email} />}
-      {(business.takes_bookings || business.takes_reservations) && (
-        <MyBookings host={host} base={base} email={email} timeZone={business.timezone} />
-      )}
-      {business.sells_online && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold text-slate-900">Your orders</h2>
-          {!orders ? (
-            <Loading />
-          ) : orders.length === 0 ? (
-            <p className="mt-3 rounded-xl bg-slate-50 px-5 py-6 text-center text-sm text-slate-500">
-              No orders yet.{" "}
-              <Link href={`${base}/products`} className="font-semibold text-[var(--store)]">
-                Start shopping
-              </Link>
-            </p>
-          ) : (
-            <div className="mt-3 space-y-4">
-              {orders.map((o) => (
-                <OrderTracker key={o.id} order={o} />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-      <button
-        onClick={() => {
-          setCustomer(undefined);
-          setOrders(undefined);
-          setCustomerEmail(host, null);
-        }}
-        className="mt-6 text-sm font-semibold text-slate-600 hover:text-slate-900"
-      >
-        Sign out
-      </button>
+      </div>
+
+      <div className="[&>section:first-child]:mt-6">
+        {tab === "upcoming" && (
+          <>
+            {(business.takes_bookings || business.takes_reservations) && (
+              <div id="bookings"><MyBookings host={host} base={base} email={email} timeZone={business.timezone} /></div>
+            )}
+            {(business.has_tours || business.has_events) && <MyTickets host={host} base={base} email={email} timeZone={business.timezone} />}
+            {!(business.takes_bookings || business.takes_reservations || business.has_tours || business.has_events) && (
+              <p className="mt-6 text-sm text-slate-500">Bookings and tickets you buy here show up in this tab.</p>
+            )}
+          </>
+        )}
+        {tab === "orders" && (
+          <>
+            {business.takes_orders && <MyFoodOrders host={host} base={base} email={email} />}
+            {business.sells_online && (
+              <section className="mt-6">
+                <h2 className="text-lg font-semibold text-slate-900">Online orders</h2>
+                {!orders ? (
+                  <Loading />
+                ) : orders.length === 0 ? (
+                  <p className="mt-3 rounded-xl bg-slate-50 px-5 py-6 text-center text-sm text-slate-500">
+                    No orders yet.{" "}
+                    <Link href={`${base}/products`} className="font-semibold text-[var(--store)]">Start shopping</Link>
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-4">{orders.map((o) => <OrderTracker key={o.id} order={o} />)}</div>
+                )}
+              </section>
+            )}
+          </>
+        )}
+        {tab === "passes" && (
+          <>
+            {business.has_memberships && <MyMemberships host={host} base={base} email={email} />}
+            {business.has_packs && <MyPacks host={host} base={base} email={email} />}
+          </>
+        )}
+        {tab === "homes" && <MyHomes host={host} base={base} email={email} />}
+        {tab === "details" && (
+          <dl className="mt-6 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+            {[
+              ["Name", customer.display_name],
+              ["Email", customer.email],
+              ["Member since", new Date(customer.created_at).toLocaleDateString(undefined, { dateStyle: "long" })],
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4 px-5 py-4 text-sm">
+                <dt className="text-slate-500">{label}</dt>
+                <dd className="font-medium text-slate-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
     </div>
   );
 }

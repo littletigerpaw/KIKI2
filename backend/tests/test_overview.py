@@ -53,3 +53,19 @@ def test_today_for_a_venue_and_a_restaurant(client: TestClient, venue: dict, ost
     assert order(client, osteria, [large_pizza(osteria)]).status_code == 201
     counts = {c["label"]: c for c in client.get(f"{osteria['url']}/today", headers=CHEF).json()["counts"]}
     assert counts["Food orders in progress"]["value"] == 1 and counts["Food orders in progress"]["attention"]
+
+
+def test_customer_sees_whats_next(client: TestClient, studio: dict, venue: dict) -> None:  # noqa: F811
+    from tests.test_classes import HOST as STUDIO
+    from tests.test_classes import KIM
+
+    plan = next(p for p in client.get(f"{studio['url']}/pack-plans", headers=OWNER).json() if p["name"] == "5-class pack")
+    pack = client.post("/shop/packs", params=STUDIO, json={"plan_id": plan["id"]}, headers=KIM).json()
+    book(client, studio, at(MONDAY, 18), headers=KIM, pack_id=pack["id"])
+    book(client, studio, at(MONDAY, 7), headers=KIM, pack_id=pack["id"])
+    mine = client.get("/shop/upcoming", params=STUDIO, headers=KIM).json()
+    assert [(u["kind"], u["title"]) for u in mine["upcoming"]] == [("booking", "Vinyasa Flow"), ("booking", "Vinyasa Flow")]
+    assert mine["upcoming"][0]["at"] < mine["upcoming"][1]["at"] and mine["pack_credits"] == 3
+    assert client.get("/shop/upcoming", params=STUDIO).status_code == 401
+    other = client.get("/shop/upcoming", params={"host": "venue.kiki.localhost"}, headers=KIM).json()
+    assert other["upcoming"] == [] and other["pack_credits"] == 0  # another store knows nothing of it
