@@ -14,11 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import booking_pay, emails, packs, waitlist
+from app import booking_pay, emails, packs, waitlist, waivers
 from app import hours as module_hours
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
+from app.models import Booking, Business, Closure, Membership, OpeningHours, ReminderLog, Service, User
+from app.scheduling import day_slots, move
 from app.staff import cards
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["bookings"])
@@ -382,3 +383,77 @@ def save_reservation_settings(business_id: uuid.UUID, data: ReservationSettings,
     session.add(table)
     session.commit()
     return data
+
+
+# ---------- Moving a booking to another time ----------
+
+class MoveIn(BaseModel):
+    start: datetime
+    staff_id: uuid.UUID | None = None  # appointments: who with (default: the same person if free)
+    notify: bool = True  # team moves: email the customer
+
+
+def reschedule(session: Session, business: Business, booking: Booking, data: MoveIn, background: BackgroundTasks, *, by_team: bool) -> BookingOut:
+    """Moves a booking (same service, payment, class pack credits and discount), re-arms its
+    reminders, updates its waiver link, offers the old time to the waitlist, and tells people."""
+    if data.start.tzinfo is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The time needs a time zone")
+    if booking.status != "confirmed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only upcoming bookings can be moved")
+    service = session.get(Service, booking.service_id) if booking.service_id else None
+    if service is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This service isn't offered anymore. Please book something new.")
+    zone = ZoneInfo(business.timezone)
+    old = booking.starts_at
+    if data.start.astimezone(zone) == old.astimezone(zone) and (data.staff_id is None or data.staff_id == booking.staff_user_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That's the time it's at already")
+    was = old.astimezone(zone).strftime("%A, %B %-d at %-I:%M %p")
+    move(session, business, booking, service, data.start, staff_id=data.staff_id, walk_in=by_team)
+    session.execute(delete(ReminderLog).where(ReminderLog.business_id == business.id, ReminderLog.source_kind == "booking", ReminderLog.source_id == booking.id))
+    link = waivers.link_for(session, business.id, "booking", booking.id)
+    if link is not None:
+        link.starts_at, link.label = booking.starts_at, f"{service.name}, {booking.starts_at.astimezone(zone).strftime('%a %b %-d, %-I:%M %p')}"[:200]
+    session.commit()
+    waitlist.opened(session, business, "class", service.id, old, None, background)
+    out = booking_out(session, [booking], business.timezone, full_names=by_team)[0]
+    url = emails.store_url(session, business)
+    if not by_team or data.notify:
+        background.add_task(emails.deliver, emails.booking_email(business.name, url, out, "moved", was))
+    if not by_team and (team := emails.team_emails(session, business.id)):
+        background.add_task(emails.deliver, emails.booking_moved_alert(business.name, out, was, team))
+    return out
+
+
+@router.post("/bookings/{booking_id}/move", response_model=BookingOut)
+def move_booking(business_id: uuid.UUID, booking_id: uuid.UUID, data: MoveIn, user: CurrentUser, session: SessionDep,
+                 background: BackgroundTasks) -> BookingOut:
+    """The team moves a booking to another free time (notice periods don't apply). Anyone on the team."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    booking = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business_id))
+    if booking is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    return reschedule(session, business, booking, data, background, by_team=True)
+
+
+class FreeTime(BaseModel):
+    start: datetime
+    staff_ids: list[uuid.UUID]
+
+
+@router.get("/bookings/{booking_id}/times", response_model=list[FreeTime])
+def free_times(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentUser, session: SessionDep,
+               day: Annotated[date, Query(alias="date")]) -> list[FreeTime]:
+    """Times this booking could move to on a day (its own place doesn't count; notice periods don't apply)."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    booking = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business_id))
+    service = session.get(Service, booking.service_id) if booking and booking.service_id else None
+    if booking is None or service is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    booking.status = "cancelled"  # looked at as if it weren't there; never saved
+    session.flush()
+    slots = [FreeTime(start=s.start, staff_ids=[i for i in s.staff if i]) for s in day_slots(session, business, service, day, walk_in=True)
+             if s.seats_left is None or s.seats_left >= booking.party_size]
+    session.rollback()
+    return slots

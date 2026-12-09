@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { MoveBooking } from "@/components/bookings/move-booking";
 import { ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
@@ -27,6 +28,11 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
   const [day, setDay] = useState(() => todayIn(timeZone));
   const { data: bookings, error, setData } = useApi<Booking[]>(`/businesses/${businessId}/bookings?start=${day}`);
   const [actionError, setActionError] = useState<string>();
+  const [moving, setMoving] = useState<string>();
+  const times = useCallback(
+    (d: string) => api<{ start: string }[]>(`/businesses/${businessId}/bookings/${moving}/times?date=${d}`).then((r) => r.map((t) => t.start)),
+    [businessId, moving],
+  );
   const today = todayIn(timeZone);
 
   async function setStatus(b: Booking, status: Booking["status"]) {
@@ -133,12 +139,25 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
                           Undo
                         </button>
                       )}
+                      {b.status === "confirmed" && b.service_id && (
+                        <button onClick={() => setMoving(moving === b.id ? undefined : b.id)} className="text-indigo-600 hover:text-indigo-800">Move</button>
+                      )}
                       <button onClick={() => setStatus(b, "cancelled")} className="text-slate-400 hover:text-red-600">
                         Cancel
                       </button>
                     </div>
                   )}
                 </div>
+                {moving === b.id && (
+                  <MoveBooking booking={b} timeZone={timeZone} times={times} team
+                    move={(start, notify) => api<Booking>(`/businesses/${businessId}/bookings/${b.id}/move`, { method: "POST", body: JSON.stringify({ start, notify }) })}
+                    onDone={(updated) => {
+                      const sameDay = new Date(updated.starts_at).toLocaleDateString("en-CA", { timeZone }) === day;
+                      setData(bookings!.flatMap((x) => (x.id === updated.id ? (sameDay ? [updated] : []) : [x])));
+                      setMoving(undefined);
+                    }}
+                    onCancel={() => setMoving(undefined)} />
+                )}
               </li>
             );
           })}

@@ -221,3 +221,36 @@ def book(
     session.add(booking)
     session.commit()
     return booking
+
+
+def move(session: Session, business: Business, booking: Booking, service: Service, start: datetime, *,
+         staff_id: uuid.UUID | None = None, walk_in: bool = False) -> None:
+    """Moves a booking to a new time if it's free (the booking's own place doesn't count against
+    it). Keeps everything else: payment, class pack credits, discount. Raises 409 (nothing changed)."""
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"bookings:{business.id}"})
+    status_was = booking.status
+    booking.status = "cancelled"  # just while checking, so it doesn't block itself
+    session.flush()
+    local = start.astimezone(zone(business))
+
+    def fail(message: str) -> HTTPException:
+        session.rollback()
+        return HTTPException(status.HTTP_409_CONFLICT, message)
+
+    slot = next((s for s in day_slots(session, business, service, local.date(), walk_in=walk_in) if s.start == local), None)
+    if slot is None:
+        raise fail("That time isn't available. Please pick another.")
+    if is_group(service):
+        if booking.party_size > (slot.seats_left or 0):
+            raise fail(f"Only {slot.seats_left or 0} spots left at that time")
+        chosen = slot.staff[0] if slot.staff else None
+    elif staff_id is not None:
+        if staff_id not in slot.staff:
+            raise fail("That team member isn't free then. Please pick another time.")
+        chosen = staff_id
+    else:
+        chosen = booking.staff_user_id if booking.staff_user_id in slot.staff else (slot.staff[0] if slot.staff else None)
+    length = timedelta(minutes=service.duration_minutes)
+    booking.starts_at, booking.ends_at = local, local + length
+    booking.blocked_until = local + length + timedelta(minutes=service.buffer_minutes)
+    booking.staff_user_id, booking.status = chosen, status_was

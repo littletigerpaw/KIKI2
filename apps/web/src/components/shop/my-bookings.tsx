@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { MoveBooking } from "@/components/bookings/move-booking";
 import { Loading } from "@/components/ui";
 import { money } from "@/lib/money";
 import { shopApi } from "@/lib/shop-api";
@@ -20,6 +21,12 @@ export function MyBookings({ host, base, email, timeZone }: { host: string; base
   const [bookings, setBookings] = useState<Booking[]>();
   const [error, setError] = useState<string>();
   const [now] = useState(() => Date.now());
+  const [moving, setMoving] = useState<string>();
+  const movingService = bookings?.find((b) => b.id === moving)?.service_id;
+  const times = useCallback(
+    (day: string) => shopApi<{ slots: { start: string }[] }>(host, `/services/${movingService}/availability?date=${day}`).then((r) => r.slots.map((s) => s.start)),
+    [host, movingService],
+  );
 
   useEffect(() => {
     shopApi<Booking[]>(host, "/bookings", { customer: email }).then(setBookings, () => setBookings([]));
@@ -74,10 +81,21 @@ export function MyBookings({ host, base, email, timeZone }: { host: string; base
                   </p>
                 </div>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${look}`}>{label}</span>
-                {isUpcoming && (
-                  <button onClick={() => cancel(b)} className="text-sm font-medium text-slate-500 hover:text-red-600">
-                    Cancel
-                  </button>
+                {isUpcoming && moving !== b.id && (
+                  <div className="flex gap-3">
+                    {b.service_id && b.service_name !== "Table reservation" && (
+                      <button onClick={() => setMoving(b.id)} className="text-sm font-medium text-[var(--store)] hover:underline">Change time</button>
+                    )}
+                    <button onClick={() => cancel(b)} className="text-sm font-medium text-slate-500 hover:text-red-600">
+                      Cancel
+                    </button>
+                  </div>
+                )}
+                {moving === b.id && (
+                  <MoveBooking booking={b} timeZone={timeZone} times={times}
+                    move={(start) => shopApi<Booking>(host, `/bookings/${b.id}/move`, { method: "POST", customer: email, body: JSON.stringify({ start }) })}
+                    onDone={(updated) => { setBookings((all) => all?.map((x) => (x.id === updated.id ? updated : x))); setMoving(undefined); }}
+                    onCancel={() => setMoving(undefined)} />
                 )}
               </li>
             );

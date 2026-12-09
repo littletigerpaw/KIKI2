@@ -304,17 +304,19 @@ def _booking_details(b: "BookingOut") -> str:
     return f'<table style="font-size:14px;border-collapse:collapse">{cells}</table>'
 
 
-def booking_email(store: str, url: str, b: "BookingOut", kind: str) -> Email:
-    """To the customer: their booking is confirmed, or was cancelled."""
+def booking_email(store: str, url: str, b: "BookingOut", kind: str, was: str | None = None) -> Email:
+    """To the customer: their booking is confirmed, moved to a new time (`was`: the old one), or was cancelled."""
     if kind == "confirmed":
         heading, line = "You're booked!", f"See you {_when(b)}."
+    elif kind == "moved":
+        heading, line = "Your booking has a new time", f"We'll see you {_when(b)} instead of {was}." if was else f"See you {_when(b)}."
     else:
         heading, line = "Your booking was cancelled", "If you'd like another time, you can book again anytime."
     body = f'<p style="margin:0 0 16px;color:#475569">{escape(line)}</p>{_booking_details(b)}'
     return Email(
         to=[b.email],
         subject=f"{heading} {b.service_name}, {_when(b)} – {store}",
-        html=_layout(store, heading, body, f"{url}/book", "Book again" if kind != "confirmed" else f"Visit {store}"),
+        html=_layout(store, heading, body, f"{url}/book" if kind == "cancelled" else f"{url}/account", "Book again" if kind == "cancelled" else "See your bookings"),
         text=f"{heading}\n{b.service_name}, {_when(b)}\n{url}",
         kind=f"booking_{kind}",
         business=store,
@@ -857,3 +859,10 @@ def subscribed(store: str, url: str, to: str, unsubscribe_url: str) -> Email:
     html = html.replace("</div></body></html>", f"{_unsubscribe_footer(store, unsubscribe_url)}</div></body></html>")
     return Email(to=[to], subject=f"You're on the list – {store}", html=html,
                  text=f"Thanks for signing up for emails from {store}.\n\nUnsubscribe: {unsubscribe_url}", kind="subscribed", business=store)
+
+
+def booking_moved_alert(store: str, b: "BookingOut", was: str, to: list[str]) -> Email:
+    """To the team: a customer moved their booking."""
+    body = f'<p style="margin:0 0 16px;color:#475569">{escape(b.name)} moved their booking from {escape(was)}.</p>{_booking_details(b)}'
+    return Email(to=to, subject=f"Moved: {b.service_name}, now {_when(b)} – {b.name}", html=_layout(store, "A booking moved", body, "", ""),
+                 text=f"{b.name} moved {b.service_name} from {was} to {_when(b)}.", kind="booking_moved_alert", business=store)

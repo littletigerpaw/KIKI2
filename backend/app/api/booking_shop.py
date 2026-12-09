@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import booking_pay, emails, packs, payments, pricing, waitlist, waivers
 from app import hours as module_hours
-from app.api.bookings import BookingOut, booking_out
+from app.api.bookings import BookingOut, MoveIn, booking_out, reschedule
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
@@ -336,3 +336,23 @@ def reservations(session: SessionDep, host: HostQuery) -> ReservationInfo:
     return ReservationInfo(
         service_id=table.id, max_party=table.max_party or table.capacity, duration_minutes=table.duration_minutes, timezone=business.timezone
     )
+
+
+@router.post("/bookings/{booking_id}/move", response_model=BookingOut)
+def move_my_booking(booking_id: uuid.UUID, data: MoveIn, email: CustomerEmail, session: SessionDep, host: HostQuery,
+                    background: BackgroundTasks) -> BookingOut:
+    """Customers move their own upcoming booking to another free time, as long as they could still
+    cancel it (Hours & rules). Payment, class pack credits and discount stay with it."""
+    business = _store(session, host, module=None)
+    customer = _customer(session, business, email)
+    booking = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business.id,
+                                                   Booking.customer_id == (customer.id if customer else None)))
+    if booking is None or customer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if booking.starts_at <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only upcoming bookings can be moved")
+    svc = session.get(Service, booking.service_id) if booking.service_id else None
+    cutoff = module_hours.rule(business, module_of(svc) if svc else "bookings", "cancel_hours")
+    if cutoff and booking.starts_at - timedelta(hours=cutoff) <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Bookings can be changed online up to {cutoff} {'hour' if cutoff == 1 else 'hours'} before. Please contact us.")
+    return reschedule(session, business, booking, data, background, by_team=False)
