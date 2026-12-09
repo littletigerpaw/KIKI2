@@ -1,6 +1,6 @@
 """The shapes of data the API accepts and returns (validated by Pydantic)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -121,6 +121,22 @@ class MemberRoleUpdate(BaseModel):
     role: TeamRole
 
 
+class OpenPeriod(BaseModel):
+    weekday: int  # 0 = Monday
+    opens: str  # "09:00"
+    closes: str
+
+
+class ClosedDay(BaseModel):
+    day: date
+    reason: str | None = None
+
+
+class OwnHours(BaseModel):
+    label: str  # e.g. "Online ordering"
+    hours: list[OpenPeriod]
+
+
 class PublicBusiness(BaseModel):
     """What a store's own pages (sign-in screens, account) need to show its name and colors."""
 
@@ -150,6 +166,9 @@ class PublicBusiness(BaseModel):
     tax_on: list[str] = []  # products | food | rentals | tickets
     credentials: list[str] = []  # e.g. "IATA 12345678", "Seller of Travel (CA) #2123456-50"
     timezone: str = "UTC"  # the business's own time zone (bookings happen in it)
+    hours: list[OpenPeriod] = []  # opening hours, shared by the whole business (empty = not set)
+    closures: list[ClosedDay] = []  # closed days in the next 60 days
+    own_hours: list[OwnHours] = []  # parts of the business with hours of their own (Hours & rules)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
     meta_pixel_id: str | None = None
     google_tag_id: str | None = None

@@ -127,3 +127,15 @@ def test_rentals_follow_open_days_and_notice(client: TestClient, shop: dict) -> 
     assert res.status_code == 409 and "720 hours ahead" in res.json()["detail"]
     client.put(f"{url}/hours/rentals", json={"own_hours": True, "hours": ALL_WEEK, "rules": {"min_notice_hours": 0}}, headers=RENT_OWNER)
     assert rent(client, kayak, start=at(9), length=2, quantity=1).status_code == 201
+
+
+def test_store_shows_its_hours(client: TestClient, osteria: dict) -> None:  # noqa: F811
+    url = osteria["url"]
+    lunch = [{"weekday": 0, "opens": "11:00", "closes": "14:00"}, {"weekday": 0, "opens": "17:00", "closes": "22:00"}]
+    holiday = (datetime.now(TZ).date() + timedelta(days=3)).isoformat()
+    client.put(f"{url}/hours", json={"timezone": "America/Chicago", "hours": lunch, "closures": [{"day": holiday, "reason": "Staff party"}]}, headers=CHEF)
+    client.put(f"{url}/hours/menu", json={"own_hours": True, "hours": lunch[1:]}, headers=CHEF)
+    store = client.get("/public/business", params=OSTERIA).json()
+    assert store["hours"] == [{"weekday": 0, "opens": "11:00", "closes": "14:00"}, {"weekday": 0, "opens": "17:00", "closes": "22:00"}]
+    assert store["closures"] == [{"day": holiday, "reason": "Staff party"}]
+    assert store["own_hours"] == [{"label": "Online ordering", "hours": [{"weekday": 0, "opens": "17:00", "closes": "22:00"}]}]

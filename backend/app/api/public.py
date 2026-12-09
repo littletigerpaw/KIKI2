@@ -2,7 +2,8 @@
 
 from typing import Annotated
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select, text
@@ -10,12 +11,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app import feeds
+from app import hours as module_hours
 from app.partners import footer_lines
 from app.db import get_session
 from app.emails import store_url
 from app.hosts import business_for_host, require_module
-from app.models import BusinessModule, MarketingVisit, Service, Site
-from app.schemas import Attribution, PublicBusiness, PublicSite
+from app.models import Business, BusinessModule, Closure, MarketingVisit, Service, Site
+from app.schemas import Attribution, ClosedDay, OpenPeriod, OwnHours, PublicBusiness, PublicSite
 
 router = APIRouter(prefix="/public", tags=["public"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -82,10 +84,28 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         tax_on=list(business.tax_on or []),
         credentials=footer_lines(business.travel_profile or {}),
         timezone=business.timezone,
+        **_hours(session, business, modules),
         meta_pixel_id=business.meta_pixel_id,
         google_tag_id=business.google_tag_id,
         tiktok_pixel_id=business.tiktok_pixel_id,
     )
+
+
+# What customers call the parts of a business that can keep their own hours.
+OWN_HOURS_LABELS = {"bookings": "Appointments", "reservations": "Table reservations", "menu": "Online ordering", "rentals": "Rentals"}
+
+
+def _hours(session: Session, business: Business, modules: set[str]) -> dict:
+    """Opening hours for the store's footer, closed days coming up, and any module's own hours."""
+    def periods(scope: str) -> list[OpenPeriod]:
+        return [OpenPeriod(weekday=h.weekday, opens=h.opens.strftime("%H:%M"), closes=h.closes.strftime("%H:%M"))
+                for h in module_hours.weekly(session, business.id, scope)]
+
+    today = datetime.now(ZoneInfo(business.timezone)).date()
+    closures = session.scalars(select(Closure).where(Closure.business_id == business.id, Closure.day >= today,
+                                                     Closure.day <= today + timedelta(days=60)).order_by(Closure.day).limit(10))
+    own = [OwnHours(label=label, hours=periods(m)) for m, label in OWN_HOURS_LABELS.items() if m in modules and module_hours.own_hours(business, m)]
+    return {"hours": periods(""), "closures": [ClosedDay(day=c.day, reason=c.reason) for c in closures], "own_hours": own}
 
 
 @router.post("/visit", status_code=status.HTTP_204_NO_CONTENT)

@@ -126,6 +126,9 @@ export interface PublicBusiness {
   tax_on: string[];
   credentials: string[];
   timezone: string;
+  hours: { weekday: number; opens: string; closes: string }[]; // shared opening hours ("09:00")
+  closures: { day: string; reason: string | null }[]; // closed days in the next 60 days
+  own_hours: { label: string; hours: { weekday: number; opens: string; closes: string }[] }[];
   meta_pixel_id: string | null;
   google_tag_id: string | null;
   tiktok_pixel_id: string | null;

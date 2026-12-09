@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useBusiness } from "@/components/business-context";
-import { HoursAndRules } from "@/components/hours/hours-rules";
+import { HoursAndRules, type HoursOut } from "@/components/hours/hours-rules";
 import { Schedule } from "@/components/bookings/schedule";
 import { Services } from "@/components/bookings/services";
 import { TeamClasses } from "@/components/classes/team-classes";
@@ -18,9 +18,12 @@ export default function BookingsPage() {
   const [view, setView] = useState<"schedule" | "classes" | "services" | "team" | "tables" | "hours">("schedule");
   const on = (module: string) => business.modules.some((m) => m.module === module && m.enabled);
   const { data: settings, reload } = useApi<BookingSettings>(`/businesses/${business.id}/booking-settings`);
+  const { data: allHours, setData: setAllHours } = useApi<HoursOut>(`/businesses/${business.id}/hours`);
 
   if (!settings) return <Loading />;
-  const noHours = settings.hours.length === 0;
+  // Bookings follow the business hours unless they have their own.
+  const own = allHours?.modules.find((m) => m.module === "bookings");
+  const noHours = own?.own_hours ? own.hours.length === 0 : settings.hours.length === 0;
 
   return (
     <div className="space-y-6">
@@ -56,7 +59,7 @@ export default function BookingsPage() {
       {view === "services" && <Services businessId={business.id} manager={manager} />}
       {view === "team" && <TeamProfiles businessId={business.id} manager={manager} />}
       {view === "tables" && <TablesCard businessId={business.id} manager={manager} />}
-      {view === "hours" && <HoursAndRules businessId={business.id} modules={["bookings", "reservations"]} manager={manager} onSaved={reload} />}
+      {view === "hours" && <HoursAndRules businessId={business.id} modules={["bookings", "reservations"]} manager={manager} onSaved={(h) => { reload(); setAllHours(h); }} />}
     </div>
   );
 }

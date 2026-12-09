@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { CartLink } from "@/components/shop/cart-link";
 import { MarketingTags } from "@/components/shop/marketing-tags";
+import { StoreHours } from "@/components/shop/store-hours";
 import type { PublicBusiness } from "@/lib/types";
 
 // The bar above and below every page of a store: its name, shop, cart, the customer's
@@ -94,6 +95,7 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
       </header>
       <div className="flex-1">{children}</div>
       <footer className="border-t border-slate-100 print:hidden">
+        <StoreHours business={business} />
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 text-xs text-slate-400">
           <span>
             © {business.name} · Made with <span className="font-semibold text-indigo-500">KIKI</span>
