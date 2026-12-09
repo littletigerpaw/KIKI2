@@ -7,8 +7,10 @@ outbox folder for the /dev/outbox page. A failed email never undoes an order.
 
 import json
 import logging
+import re
 import uuid
-from dataclasses import asdict, dataclass
+from contextvars import ContextVar
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
@@ -19,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import Business, Domain, Membership, User
+from app.models import Business, Domain, Membership, Site, User
 from app.schemas import OrderOut
 
 if TYPE_CHECKING:
@@ -74,9 +76,52 @@ def _money(cents: int) -> str:
     return f"${cents / 100:,.2f}"
 
 
+@dataclass
+class Brand:
+    """How a business's emails look: its logo, color and contact details (Store profile)."""
+
+    name: str
+    url: str
+    color: str = "#0f172a"
+    logo_url: str | None = None
+    contact: list[str] = field(default_factory=list)  # address, phone, email
+    socials: list[tuple[str, str]] = field(default_factory=list)  # (name, link)
+
+
+# The business whose email is being written. Set by `store_url`, which every customer email calls
+# first, so the shared layout can brand all of them without each one passing it along.
+_brand: ContextVar[Brand | None] = ContextVar("email_brand", default=None)
+HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+SOCIAL_NAMES = {"instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok", "x": "X", "youtube": "YouTube"}
+
+
+def brand_for(session: Session, business: Business, url: str) -> Brand:
+    site = session.scalar(select(Site).where(Site.business_id == business.id).order_by(Site.name).limit(1))
+    design = (site.published_design or site.design) if site else {}
+    color = (design.get("theme") or {}).get("primaryColor")
+    prof = business.profile or {}
+    a = prof.get("address") if prof.get("show_address", True) else None
+    contact = [x for x in [
+        ", ".join(p for p in [a.get("line1"), a.get("city"), " ".join(filter(None, [a.get("region"), a.get("postal_code")]))] if p) if a else None,
+        prof.get("phone"), prof.get("email"),
+    ] if x]
+    socials = [(SOCIAL_NAMES.get(k, k), v) for k, v in (prof.get("socials") or {}).items() if v and str(v).startswith("http")]
+    logo = prof.get("logo_url")
+    return Brand(name=business.name, url=url, color=color if isinstance(color, str) and HEX.match(color) else "#4f46e5",
+                 logo_url=logo if isinstance(logo, str) and logo.startswith("http") else None, contact=contact, socials=socials)
+
+
 def store_url(session: Session, business: Business) -> str:
     host = session.scalar(select(Domain.hostname).where(Domain.business_id == business.id, Domain.is_primary))
-    return get_settings().storefront_url.format(host=host or "")
+    url = get_settings().storefront_url.format(host=host or "")
+    _brand.set(brand_for(session, business, url))
+    return url
+
+
+def _text_on(color: str) -> str:
+    """White or near-black text, whichever reads better on this background."""
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return "#0f172a" if (0.299 * r + 0.587 * g + 0.114 * b) > 170 else "#ffffff"
 
 
 def team_emails(session: Session, business_id: uuid.UUID) -> list[str]:
@@ -134,15 +179,33 @@ def _tracking_html(order: OrderOut) -> str:
 
 
 def _layout(store: str, heading: str, body_html: str, link: str, link_label: str) -> str:
+    """The shared email: the store's logo and name, the message, a button in its brand color, and
+    its address, phone, email and social links at the bottom (when it has set them)."""
+    b = _brand.get()
+    if b is None or b.name != store:
+        b = Brand(name=store, url="", color="#0f172a")
+    name = escape(store)
+    top = (f'<img src="{escape(b.logo_url)}" alt="{name}" height="44" style="display:block;max-height:44px;max-width:200px;margin:0 0 24px">'
+           if b.logo_url else f'<p style="font-weight:700;font-size:18px;margin:0 0 24px">{name}</p>')
+    if b.url:
+        top = f'<a href="{escape(b.url)}" style="color:#0f172a;text-decoration:none">{top}</a>'
+    button = (f'<p style="margin:24px 0 0"><a href="{escape(link)}" style="display:inline-block;background:{b.color};color:{_text_on(b.color)};'
+              f'text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">{escape(link_label)}</a></p>') if link else ""
+    contact = "".join(f'<p style="margin:0 0 2px">{escape(c)}</p>' for c in b.contact)
+    socials = " · ".join(f'<a href="{escape(u)}" style="color:{b.color};text-decoration:none">{escape(n)}</a>' for n, u in b.socials)
+    social_line = f'<p style="margin:6px 0 0">{socials}</p>' if socials else ""
+    footer = (f'<div style="color:#64748b;font-size:12px;margin-top:20px;line-height:1.5"><p style="margin:0 0 2px;font-weight:600;color:#334155">{name}</p>'
+              f'{contact}{social_line}</div>') if contact or socials else ""
     return f"""<!doctype html><html><body style="margin:0;background:#f8fafc;font-family:system-ui,sans-serif;color:#0f172a">
 <div style="max-width:520px;margin:0 auto;padding:32px 20px">
-<p style="font-weight:700;font-size:18px;margin:0 0 24px">{escape(store)}</p>
-<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:28px">
+{top}
+<div style="background:#fff;border:1px solid #e2e8f0;border-top:4px solid {b.color};border-radius:12px;padding:28px">
 <h1 style="font-size:22px;margin:0 0 12px">{escape(heading)}</h1>
 {body_html}
-{f'<p style="margin:24px 0 0"><a href="{escape(link)}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px">{escape(link_label)}</a></p>' if link else ""}
+{button}
 </div>
-<p style="color:#94a3b8;font-size:12px;margin-top:20px">Sent by {escape(store)} · Powered by KIKI</p>
+{footer}
+<p style="color:#94a3b8;font-size:12px;margin-top:16px">Sent by {name} · Powered by KIKI</p>
 </div></body></html>"""
 
 
