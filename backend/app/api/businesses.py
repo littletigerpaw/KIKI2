@@ -79,7 +79,7 @@ def create_business(data: BusinessCreate, user: CurrentUser, session: SessionDep
             Membership(business_id=business_id, user_id=user.id, role="owner"),
             *[BusinessModule(business_id=business_id, module=m, enabled=True) for m in DEFAULT_MODULES[data.industry]],
             Domain(business_id=business_id, hostname=hostname, kind="subdomain", verified=True, is_primary=True),
-            Site(business_id=business_id, name=f"{business.name} website", design=starter_design(business.name)),
+            Site(business_id=business_id, name=f"{business.name} website", design=starter_design(business.name, data.industry)),
         ]
     )
     starters.seed(session, business_id, business.name, data.industry, data.style, business.timezone or "America/Chicago")

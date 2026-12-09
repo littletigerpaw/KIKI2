@@ -90,3 +90,15 @@ export const partnerBookUrl = (host: string, id: string) =>
 
 export const loadPackPlans = (host: string) =>
   getJson<import("@/components/packs/store-packs").PublicPackPlan[]>(`/shop/packs?host=${encodeURIComponent(host)}`);
+
+export interface StorePack { id: string; name: string; description: string; credits: number; price_cents: number; expires_days: number | null; covers: string[] }
+export const loadPacks = (host: string) => getJson<StorePack[]>(`/shop/packs?host=${encodeURIComponent(host)}`);
+
+export const loadSchedule = (host: string) =>
+  getJson<import("@/components/classes/class-schedule").Week>(`/shop/schedule?days=7&host=${encodeURIComponent(host)}`);
+
+export interface StoreReviews {
+  average: number; count: number; stars: Record<string, number>;
+  reviews: { id: string; subject_name: string; rating: number; body: string; display_name: string; created_at: string }[];
+}
+export const loadReviews = (host: string) => getJson<StoreReviews>(`/shop/reviews?host=${encodeURIComponent(host)}`);

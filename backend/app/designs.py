@@ -14,7 +14,29 @@ from fastapi import HTTPException, status
 from app.config import get_settings
 
 
-def starter_design(business_name: str) -> dict[str, Any]:
+# The line under the business's name on a new site, by industry (they change it in Studio).
+TAGLINES: dict[str, str] = {
+    "retail": "New arrivals every week. Shop online or visit us in store.",
+    "beauty": "Look and feel your best. Book your next appointment online.",
+    "fitness": "Classes for every level. Find a class and book your spot.",
+    "restaurant": "Fresh food made with care. Order online or reserve a table.",
+    "nightlife": "Great nights, every week. Get your tickets before they sell out.",
+    "wellness": "Slow down and feel better. Book your treatment online.",
+    "pets": "Happy, healthy pets. Book grooming and daycare online.",
+    "home_services": "Reliable work, fair prices. Book a visit or ask for a free estimate.",
+    "education": "Learn something new with patient, expert teachers.",
+    "auto": "Honest service for your car. Book online in a minute.",
+    "stays": "Your home away from home. Check availability and book direct.",
+    "creative": "Photos you'll treasure. Book your session online.",
+    "tattoo": "Custom work by experienced artists. Book a free consultation.",
+    "kids": "Play, learn and celebrate. Book a party or drop in to play.",
+    "real_estate": "Find your next home with a local expert.",
+    "travel": "Unforgettable trips with local guides. Book your adventure.",
+    "services": "Book online in a minute. We look forward to seeing you.",
+}
+
+
+def starter_design(business_name: str, industry: str = "other") -> dict[str, Any]:
     """A simple one-page site, so every new business has something to publish right away."""
     root, title, intro = (f"{kind}_{uuid.uuid4().hex[:8]}" for kind in ("container", "heading", "text"))
     return {
@@ -42,7 +64,7 @@ def starter_design(business_name: str) -> dict[str, Any]:
             intro: {
                 "id": intro,
                 "type": "text",
-                "props": {"text": "Welcome! Our new website is coming soon."},
+                "props": {"text": TAGLINES.get(industry, f"Welcome to {business_name}.")},
                 "style": {"fontSize": 18, "color": "#6b7280", "textAlign": "center"},
                 "children": [],
             },
