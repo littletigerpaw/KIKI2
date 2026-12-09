@@ -5,7 +5,7 @@ import { SignWaiver } from "@/components/waivers/sign-waiver";
 type Props = PageProps<"/sites/[host]/waiver/[token]">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Sign before you arrive");
+  return storeTitle((await params).host, "Sign before you arrive", { private: true });
 }
 
 async function Content({ params }: Props) {

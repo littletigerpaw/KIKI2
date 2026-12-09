@@ -5,7 +5,7 @@ import { TicketPage } from "@/components/tours/ticket-page";
 type Props = PageProps<"/sites/[host]/ticket/[orderId]">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Your tickets");
+  return storeTitle((await params).host, "Your tickets", { private: true });
 }
 
 async function Content({ params, searchParams }: Props) {

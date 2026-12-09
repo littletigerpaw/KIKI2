@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { Gallery } from "@/components/shop/gallery";
+import { JsonLd } from "@/components/json-ld";
 import { StoreShell } from "@/components/store-shell";
+import { eventLd, storeMetadata } from "@/lib/seo";
 import { TicketPicker } from "@/components/tours/ticket-picker";
 import { loadBusiness, loadEvent, toHost } from "@/lib/store";
 import { tripLength } from "@/lib/when";
@@ -17,7 +19,8 @@ const CATEGORY: Record<string, string> = {
 export async function generateMetadata({ params }: Props) {
   const { host, eventId } = await params;
   const [business, event] = await Promise.all([loadBusiness(toHost(host)), loadEvent(toHost(host), eventId)]);
-  return { title: { absolute: event && business ? `${event.name} · ${business.name}` : "Event not found" } };
+  if (!business || !event) return { title: { absolute: "Not found" }, robots: { index: false } };
+  return storeMetadata(business, { page: event.name, path: `/events/${eventId}`, description: event.summary || event.description, image: event.images[0], type: "article" });
 }
 
 async function Content({ params }: Props) {
@@ -43,6 +46,7 @@ async function Content({ params }: Props) {
         ].filter(([, v]) => v) as [string, string][];
         return (
           <div className="mx-auto max-w-6xl px-6 py-10">
+            <JsonLd data={eventLd(business, e, `/events/${eventId}`)} />
             <Link href={`${base}/events`} className="text-sm text-slate-500 hover:text-slate-800">← All events</Link>
             <div className="mt-4 grid gap-10 lg:grid-cols-[1fr_380px]">
               <div className="space-y-8">

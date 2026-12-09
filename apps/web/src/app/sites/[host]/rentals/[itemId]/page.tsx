@@ -4,7 +4,9 @@ import { clock, plural, rate } from "@/components/rentals/rate";
 import { RentBox } from "@/components/rentals/rent-box";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { Gallery } from "@/components/shop/gallery";
+import { JsonLd } from "@/components/json-ld";
 import { StoreShell } from "@/components/store-shell";
+import { rentalLd, storeMetadata } from "@/lib/seo";
 import { loadBusiness, loadRentalItem, toHost } from "@/lib/store";
 import { money } from "@/lib/money";
 
@@ -13,7 +15,8 @@ type Props = PageProps<"/sites/[host]/rentals/[itemId]">;
 export async function generateMetadata({ params }: Props) {
   const { host, itemId } = await params;
   const [business, item] = await Promise.all([loadBusiness(toHost(host)), loadRentalItem(toHost(host), itemId)]);
-  return { title: { absolute: item && business ? `${item.name} · ${business.name}` : "Not found" } };
+  if (!business || !item) return { title: { absolute: "Not found" }, robots: { index: false } };
+  return storeMetadata(business, { page: item.name, path: `/rentals/${itemId}`, description: item.description, image: item.images[0], type: "article" });
 }
 
 async function Content({ params }: Props) {
@@ -31,6 +34,7 @@ async function Content({ params }: Props) {
         ];
         return (
           <div className="mx-auto max-w-6xl px-6 py-10">
+            <JsonLd data={rentalLd(business, item, `/rentals/${itemId}`)} />
             <Link href={`${base}/rentals`} className="text-sm text-slate-500 hover:text-slate-800">← All rentals</Link>
             <div className="mt-4 grid gap-10 lg:grid-cols-[1fr_400px]">
               <div className="space-y-8">

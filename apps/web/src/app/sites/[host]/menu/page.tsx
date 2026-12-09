@@ -5,7 +5,7 @@ import { StoreShell, storeTitle } from "@/components/store-shell";
 type Props = PageProps<"/sites/[host]/menu">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Menu");
+  return storeTitle((await params).host, "Menu", { path: "/menu", description: "See the menu and order online for pickup or delivery." });
 }
 
 async function Content({ params }: Props) {

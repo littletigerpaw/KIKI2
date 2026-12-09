@@ -6,7 +6,7 @@ import { loadProducts } from "@/lib/store";
 type Props = PageProps<"/sites/[host]/products">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Shop");
+  return storeTitle((await params).host, "Shop", { path: "/products" });
 }
 
 async function Content({ params, searchParams }: Props) {

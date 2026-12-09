@@ -150,6 +150,7 @@ class PublicBusiness(BaseModel):
     id: UUID
     name: str
     industry: str
+    description: str = ""  # one line about the business, for search results and link previews
     hostname: str
     primary_color: str
     sells_online: bool  # Products & checkout is switched on

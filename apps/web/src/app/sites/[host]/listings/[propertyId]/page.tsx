@@ -6,7 +6,9 @@ import { InquiryForm } from "@/components/listings/inquiry-form";
 import { Mortgage } from "@/components/listings/mortgage";
 import { SaveButton } from "@/components/listings/save-button";
 import { Gallery } from "@/components/shop/gallery";
+import { JsonLd } from "@/components/json-ld";
 import { StoreShell } from "@/components/store-shell";
+import { propertyLd, storeMetadata } from "@/lib/seo";
 import { loadBusiness, loadListing, toHost } from "@/lib/store";
 import { dayIn, timeIn } from "@/lib/when";
 
@@ -15,7 +17,8 @@ type Props = PageProps<"/sites/[host]/listings/[propertyId]">;
 export async function generateMetadata({ params }: Props) {
   const { host, propertyId } = await params;
   const [business, p] = await Promise.all([loadBusiness(toHost(host)), loadListing(toHost(host), propertyId)]);
-  return { title: { absolute: p && business ? `${p.title} · ${business.name}` : "Listing not found" } };
+  if (!business || !p) return { title: { absolute: "Not found" }, robots: { index: false } };
+  return storeMetadata(business, { page: p.title, path: `/listings/${propertyId}`, description: p.description, image: p.images[0], type: "article" });
 }
 
 async function Content({ params }: Props) {
@@ -46,6 +49,7 @@ async function Content({ params }: Props) {
         const upcoming = p.open_houses.filter((o) => new Date(o.ends_at).getTime() > Date.parse(new Date().toISOString()));
         return (
           <div className="mx-auto max-w-6xl px-6 py-10">
+            <JsonLd data={propertyLd(business, p, `/listings/${propertyId}`)} />
             <Link href={`${base}/listings`} className="text-sm text-slate-500 hover:text-slate-800">← All listings</Link>
             <div className="mt-4 grid gap-10 lg:grid-cols-[1fr_360px]">
               <div className="space-y-8">

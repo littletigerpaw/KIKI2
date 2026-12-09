@@ -6,7 +6,7 @@ import { loadPackPlans } from "@/lib/store";
 type Props = PageProps<"/sites/[host]/packs">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Class packs");
+  return storeTitle((await params).host, "Class packs", { path: "/packs", description: "Class packs: save when you buy several visits." });
 }
 
 async function Content({ params }: Props) {

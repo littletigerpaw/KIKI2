@@ -8,7 +8,7 @@ type Props = PageProps<"/sites/[host]/listings">;
 const FILTERS = ["type", "min_price", "max_price", "beds", "baths", "kind", "city", "sort"] as const;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Listings");
+  return storeTitle((await params).host, "Listings", { path: "/listings", description: "Homes for sale and rent." });
 }
 
 async function Content({ params, searchParams }: Props) {

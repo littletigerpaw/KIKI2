@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app import feeds
+from app.designs import TAGLINES
 from app import hours as module_hours
 from app.partners import footer_lines
 from app.db import get_session
@@ -60,6 +61,7 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         id=business.id,
         name=business.name,
         industry=business.industry,
+        description=TAGLINES.get(business.industry, f"Welcome to {business.name}."),
         hostname=hostname,
         primary_color=color if isinstance(color, str) else DEFAULT_COLOR,
         sells_online=sells_online,

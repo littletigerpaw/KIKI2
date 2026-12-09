@@ -5,7 +5,7 @@ import { WaitlistPage } from "@/components/waitlist/waitlist-page";
 type Props = PageProps<"/sites/[host]/waitlist/[token]">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Waitlist");
+  return storeTitle((await params).host, "Waitlist", { private: true });
 }
 
 async function Content({ params }: Props) {

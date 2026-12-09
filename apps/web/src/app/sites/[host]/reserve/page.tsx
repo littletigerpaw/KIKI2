@@ -5,7 +5,7 @@ import { StoreShell, storeTitle } from "@/components/store-shell";
 type Props = PageProps<"/sites/[host]/reserve">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Reserve a table");
+  return storeTitle((await params).host, "Reserve a table", { path: "/reserve", description: "Reserve a table online." });
 }
 
 async function Content({ params }: Props) {

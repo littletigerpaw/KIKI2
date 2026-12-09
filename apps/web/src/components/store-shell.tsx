@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { StoreFrame, StoreNotFound } from "@/components/store-frame";
+import { storeMetadata, type PageSeo } from "@/lib/seo";
 import { loadBusiness, storeBase, toHost } from "@/lib/store";
 import type { PublicBusiness } from "@/lib/types";
 
@@ -30,8 +31,9 @@ export async function StoreShell({
   );
 }
 
-export async function storeTitle(hostParam: string, page?: string) {
+/** A store page's title, description, link preview and search settings (see lib/seo). */
+export async function storeTitle(hostParam: string, page?: string, seo: Omit<PageSeo, "page"> = {}) {
   const business = await loadBusiness(toHost(hostParam));
-  if (!business) return { title: { absolute: "Site not found" } };
-  return { title: { absolute: page ? `${page} · ${business.name}` : business.name } };
+  if (!business) return { title: { absolute: "Site not found" }, robots: { index: false } };
+  return storeMetadata(business, { ...seo, page });
 }

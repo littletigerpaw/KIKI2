@@ -105,6 +105,7 @@ export interface PublicBusiness {
   id: string;
   name: string;
   industry: string;
+  description: string; // one line about the business (search results, link previews)
   hostname: string;
   primary_color: string;
   sells_online: boolean;

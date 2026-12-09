@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import { SiteRenderer } from "@/components/site-renderer";
 import { ActionBar, StoreHome } from "@/components/shop/store-home";
+import { JsonLd } from "@/components/json-ld";
 import { StoreShell, storeTitle } from "@/components/store-shell";
+import { businessLd } from "@/lib/seo";
+import { loadReviews } from "@/lib/store";
 import { API_URL } from "@/lib/config";
 import type { PublicSite } from "@/lib/types";
 
@@ -17,7 +20,8 @@ async function loadSite(host: string): Promise<PublicSite | null> {
 }
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host);
+  const { host, path } = await params;
+  return storeTitle(host, undefined, { path: path?.length ? `/${path.join("/")}` : "" });
 }
 
 async function Storefront({ params }: Props) {
@@ -39,6 +43,7 @@ async function Storefront({ params }: Props) {
             )}
             {isHome && (
               <>
+                <JsonLd data={businessLd(business, business.has_reviews ? await loadReviews(host) : null)} />
                 <ActionBar business={business} base={base} />
                 <StoreHome business={business} host={host} base={base} />
               </>

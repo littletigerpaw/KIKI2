@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { Gallery } from "@/components/shop/gallery";
+import { JsonLd } from "@/components/json-ld";
 import { StoreShell } from "@/components/store-shell";
+import { tourLd, storeMetadata } from "@/lib/seo";
 import { TicketPicker } from "@/components/tours/ticket-picker";
 import { loadBusiness, loadTour, toHost } from "@/lib/store";
 import { tripLength } from "@/lib/when";
@@ -12,7 +14,8 @@ type Props = PageProps<"/sites/[host]/tours/[tourId]">;
 export async function generateMetadata({ params }: Props) {
   const { host, tourId } = await params;
   const [business, tour] = await Promise.all([loadBusiness(toHost(host)), loadTour(toHost(host), tourId)]);
-  return { title: { absolute: tour && business ? `${tour.name} · ${business.name}` : "Tour not found" } };
+  if (!business || !tour) return { title: { absolute: "Not found" }, robots: { index: false } };
+  return storeMetadata(business, { page: tour.name, path: `/tours/${tourId}`, description: tour.summary || tour.description, image: tour.images[0], type: "article" });
 }
 
 function List({ title, items, mark }: { title: string; items: string[]; mark: string }) {
@@ -49,6 +52,7 @@ async function Content({ params }: Props) {
         ].filter(([, v]) => v) as [string, string][];
         return (
           <div className="mx-auto max-w-6xl px-6 py-10">
+            <JsonLd data={tourLd(business, t, `/tours/${tourId}`)} />
             <Link href={`${base}/tours`} className="text-sm text-slate-500 hover:text-slate-800">← All tours</Link>
             <div className="mt-4 grid gap-10 lg:grid-cols-[1fr_380px]">
               <div className="space-y-8">

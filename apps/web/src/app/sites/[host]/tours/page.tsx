@@ -8,7 +8,7 @@ import { loadPartnerTours, loadTours } from "@/lib/store";
 type Props = PageProps<"/sites/[host]/tours">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Tours");
+  return storeTitle((await params).host, "Tours", { path: "/tours", description: "Tours and trips: see dates and book online." });
 }
 
 async function Content({ params }: Props) {

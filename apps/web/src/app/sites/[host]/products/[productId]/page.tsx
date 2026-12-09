@@ -3,7 +3,9 @@ import Link from "next/link";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { BuyBox } from "@/components/shop/add-to-cart";
 import { Gallery } from "@/components/shop/gallery";
+import { JsonLd } from "@/components/json-ld";
 import { StoreShell } from "@/components/store-shell";
+import { productLd, storeMetadata } from "@/lib/seo";
 import { loadBusiness, loadProduct, toHost } from "@/lib/store";
 
 type Props = PageProps<"/sites/[host]/products/[productId]">;
@@ -11,7 +13,8 @@ type Props = PageProps<"/sites/[host]/products/[productId]">;
 export async function generateMetadata({ params }: Props) {
   const { host, productId } = await params;
   const [business, product] = await Promise.all([loadBusiness(toHost(host)), loadProduct(toHost(host), productId)]);
-  return { title: { absolute: product && business ? `${product.name} · ${business.name}` : "Not found" } };
+  if (!business || !product) return { title: { absolute: "Not found" }, robots: { index: false } };
+  return storeMetadata(business, { page: product.name, path: `/products/${productId}`, description: product.description, image: product.images[0], type: "article" });
 }
 
 async function Content({ params, searchParams }: Props) {
@@ -33,6 +36,7 @@ async function Content({ params, searchParams }: Props) {
         }
         return (
           <div className="mx-auto grid max-w-6xl gap-10 px-6 py-12 md:grid-cols-2">
+            <JsonLd data={productLd(business, product, `/products/${productId}`)} />
             <Gallery images={product.images} name={product.name} />
             <div>
               <Link href={`${base}/products`} className="text-sm text-slate-500 hover:text-slate-800">

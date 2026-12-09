@@ -8,7 +8,7 @@ import { loadServices, loadTeam } from "@/lib/store";
 type Props = PageProps<"/sites/[host]/team">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Our team");
+  return storeTitle((await params).host, "Our team", { path: "/team", description: "Meet our team." });
 }
 
 async function Content({ params }: Props) {

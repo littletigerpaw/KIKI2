@@ -5,7 +5,7 @@ import { StoreShell, storeTitle } from "@/components/store-shell";
 type Props = PageProps<"/sites/[host]/order/[orderId]">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Your order");
+  return storeTitle((await params).host, "Your order", { private: true });
 }
 
 async function Content({ params, searchParams }: Props) {

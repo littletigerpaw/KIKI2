@@ -6,7 +6,7 @@ import { loadGiftCardInfo } from "@/lib/store";
 type Props = PageProps<"/sites/[host]/gift-cards">;
 
 export async function generateMetadata({ params }: Props) {
-  return storeTitle((await params).host, "Gift cards");
+  return storeTitle((await params).host, "Gift cards", { path: "/gift-cards", description: "Gift cards, sent by email in seconds." });
 }
 
 async function Content({ params, searchParams }: Props) {
