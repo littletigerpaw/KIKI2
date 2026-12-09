@@ -12,11 +12,11 @@ from app.models import Booking, Business, Service
 KIND = "booking"
 
 
-def due_online(service: Service, party_size: int, with_pack: bool = False) -> int:
-    """What the customer pays when booking."""
+def due_online(service: Service, party_size: int, with_pack: bool = False, total: int | None = None) -> int:
+    """What the customer pays when booking (`total`: the price after a discount code)."""
     if with_pack or service.pay_mode == "visit":
         return 0
-    full = service.price_cents * party_size
+    full = service.price_cents * party_size if total is None else total
     return full if service.pay_mode == "full" else min(service.deposit_cents * party_size, full)
 
 

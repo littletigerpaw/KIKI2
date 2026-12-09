@@ -140,6 +140,8 @@ class BookingOut(BaseModel):
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online
+    discount_code: str | None = None
+    discount_cents: int = 0
     refunded_cents: int = 0
     card_label: str | None = None
     created_at: datetime

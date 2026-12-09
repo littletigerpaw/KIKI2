@@ -50,6 +50,8 @@ class OrderOut(BaseModel):
     gift_cents: int = 0  # paid with a gift card
     pack_credits: int = 0  # paid with class pack credits
     tax_cents: int = 0
+    discount_code: str | None = None
+    discount_cents: int = 0
     confirm_by: datetime | None = None
     supplier_confirmation: str | None = None
     decline_reason: str | None = None

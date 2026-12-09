@@ -5,6 +5,7 @@ import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
+import { DiscountCode, codeOff, type AppliedCode } from "@/components/shop/discount-code";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { LiveCalendar } from "@/components/tours/live-calendar";
 import { JoinWaitlist } from "@/components/waitlist/join-waitlist";
@@ -63,6 +64,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState<PaymentStart>();
   const [gift, setGift] = useState<AppliedGift>();
+  const [discount, setDiscount] = useState<AppliedCode | null>(null);
   // Class packs pay for a whole booking (one credit per ticket); not for live partner tours.
   const usablePacks = useUsablePacks(host, event ? "event" : "tour", initial.id, packs && !initial.live_status);
   const [packId, setPackId] = useState<string | null>(null);
@@ -92,7 +94,10 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
     tour.ticket_types.map((t) => [t.name, Math.min(counts[t.name] ?? 0, departure ? (departure.left_by_type[t.name] ?? departure.left) : 0)]),
   );
   const quantity = Object.values(chosen).reduce((a, b) => a + b, 0);
-  const beforeTax = tour.ticket_types.reduce((sum, t) => sum + (chosen[t.name] ?? 0) * t.price_cents, 0);
+  const listPrice = tour.ticket_types.reduce((sum, t) => sum + (chosen[t.name] ?? 0) * t.price_cents, 0);
+  const codesOk = !tour.live_status && tour.booking_mode !== "live"; // live operator tours don't take codes
+  const off = packId || !codesOk ? 0 : codeOff(listPrice, discount);
+  const beforeTax = listPrice - off;
   const taxCents = Math.round((beforeTax * taxPercent) / 100);
   const total = beforeTax + taxCents;
   const secondsAgo = Math.max(0, Math.round((now - updatedAt) / 1000));
@@ -121,6 +126,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
       notes: notes.trim() || null,
       payment_intent_id: paymentIntentId,
       gift_code: packId ? null : gift?.code ?? null,
+      discount_code: packId || !codesOk ? null : discount?.code ?? null,
       pack_id: packId,
     });
   }
@@ -248,6 +254,8 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
         </div>
       )}
       {quantity > 0 && <PackChoice packs={usablePacks} value={packId} onChange={setPackId} needed={quantity} />}
+      {codesOk && quantity > 0 && listPrice > 0 && !packId && <DiscountCode host={host} kind="tickets" value={discount} onChange={setDiscount} />}
+      {off > 0 && <p className="text-sm text-emerald-700">{discount?.code}: -{money(off)}</p>}
       {giftCards && quantity > 0 && total > 0 && !packId && <GiftCodeField host={host} total={total} gift={gift} onChange={setGift} />}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" disabled={busy || quantity === 0 || !departure || departure.left === 0} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">

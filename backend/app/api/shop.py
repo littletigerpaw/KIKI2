@@ -5,15 +5,16 @@ only at that store.
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
-from app import emails, giftcards, payments
+from app import emails, giftcards, payments, pricing
 from app.api import newsletters
 from app.config import get_settings
 from app.db import get_session
@@ -157,3 +158,23 @@ def my_orders(email: CustomerEmail, session: SessionDep, host: HostQuery) -> lis
         )
     )
     return order_out(session, orders)
+
+
+class CodeCheck(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    kind: Literal["products", "bookings", "tickets", "rentals"]
+
+
+class CodeOut(BaseModel):
+    code: str
+    name: str
+    percent_off: int
+
+
+@router.post("/discount-codes/check", response_model=CodeOut)
+def check_code(data: CodeCheck, session: SessionDep, host: HostQuery) -> CodeOut:
+    """Is this discount code good for bookings / tickets / rentals here? (422 with the reason if not.)"""
+    business, _ = business_for_host(session, host)
+    sale = pricing.find_code(session, business.id, data.code, data.kind)
+    assert sale is not None and sale.code
+    return CodeOut(code=sale.code, name=sale.name, percent_off=sale.percent_off)

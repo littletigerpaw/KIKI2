@@ -205,6 +205,7 @@ export interface Sale {
   percent_off: number;
   code: string | null;
   product_ids: string[] | null;
+  applies_to: ("products" | "bookings" | "tickets" | "rentals")[]; // what the code works on
   starts_at: string | null;
   ends_at: string | null;
   active: boolean;

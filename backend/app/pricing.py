@@ -13,6 +13,8 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import tax
+from fastapi import HTTPException, status
+
 from app.models import Business, Product, ProductVariant, Sale
 from app.schemas import CartLine, OptionIn, PublicProduct, PublicVariant, Quote, QuoteLine
 
@@ -168,7 +170,7 @@ def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code:
     off: dict[int, int] = {}  # discount on each line (by position)
     if code and code.strip():
         entered = code.strip().upper()
-        coded = next((s for s in sales if s.code == entered), None)
+        coded = next((s for s in sales if s.code == entered and "products" in (s.applies_to or ["products"])), None)
         if coded is None:
             code_error = "This code isn't valid"
         else:
@@ -197,3 +199,28 @@ def quote(session: Session, business_id: uuid.UUID, items: list[CartLine], code:
         total_cents=subtotal - discount + tax_cents,
         problems=problems,
     )
+
+
+# ---------- Discount codes beyond the shop (bookings, tickets, rentals) ----------
+
+CODE_KINDS = ("products", "bookings", "tickets", "rentals")
+KIND_NAMES = {"products": "products", "bookings": "bookings", "tickets": "tickets", "rentals": "rentals"}
+
+
+def find_code(session: Session, business_id: uuid.UUID, code: str | None, kind: str) -> Sale | None:
+    """The running discount code for this kind of purchase. None when no code was entered;
+    a clear error when it isn't valid or doesn't work here."""
+    if not code or not code.strip():
+        return None
+    entered = code.strip().upper()
+    sale = next((s for s in running_sales(session, business_id) if s.code == entered), None)
+    if sale is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This discount code isn't valid")
+    if kind not in (sale.applies_to or ["products"]):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"This code doesn't work on {KIND_NAMES.get(kind, kind)}")
+    return sale
+
+
+def code_off(cents: int, sale: Sale | None) -> int:
+    """How much the code takes off this amount."""
+    return cents - percent_off(cents, sale.percent_off) if sale else 0

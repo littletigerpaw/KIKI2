@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/bookings/team-profiles";
 import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
+import { DiscountCode, codeOff, type AppliedCode } from "@/components/shop/discount-code";
 import { JoinWaitlist } from "@/components/waitlist/join-waitlist";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
@@ -57,6 +58,7 @@ export function BookingFlow({
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState<Booking>();
   const [payment, setPayment] = useState<PaymentStart>();
+  const [discount, setDiscount] = useState<AppliedCode | null>(null);
 
   useEffect(() => {
     // Back from a bank's approval page: finish the booking that was being paid for.
@@ -129,13 +131,15 @@ export function BookingFlow({
   );
 
   const people = group ? party : 1;
-  const fullPrice = service.price_cents * people;
+  const listPrice = service.price_cents * people;
+  const off = packId ? 0 : codeOff(listPrice, discount);
+  const fullPrice = listPrice - off;
   const payNow = packId || service.pay_mode === "visit" ? 0 : service.pay_mode === "full" ? fullPrice : Math.min(service.deposit_cents * people, fullPrice);
 
   function details(paymentIntentId: string | null = null) {
     return JSON.stringify({
       service_id: service.id, start: slot?.start, staff_id: staff === "anyone" ? null : staff, party_size: people, name, email,
-      phone: phone.trim() || null, sms_ok: smsOk, notes: notes.trim() || null, pack_id: packId, payment_intent_id: paymentIntentId,
+      phone: phone.trim() || null, sms_ok: smsOk, notes: notes.trim() || null, pack_id: packId, payment_intent_id: paymentIntentId, discount_code: packId ? null : discount?.code ?? null,
     });
   }
 
@@ -406,7 +410,9 @@ export function BookingFlow({
               <textarea rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={`mt-1 ${inputClass}`} />
             </label>
             <PackChoice packs={usablePacks} value={packId} onChange={setPackId} needed={group ? party : 1} />
+            {!packId && service.price_cents > 0 && <DiscountCode host={host} kind="bookings" value={discount} onChange={setDiscount} />}
             <div className="space-y-1 border-t border-slate-200 pt-3 text-sm">
+              {off > 0 && <div className="flex justify-between text-emerald-700"><span>Discount ({discount?.code})</span><span>-{money(off)}</span></div>}
               <div className="flex justify-between font-semibold">
                 <span>Total{service.price_cents > 0 && !packId && payNow === 0 && " (pay at your visit)"}</span>
                 <span>{packId ? `${people} class pack ${people === 1 ? "credit" : "credits"}` : service.price_cents ? money(fullPrice) : "Free"}</span>

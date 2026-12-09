@@ -243,6 +243,7 @@ class Sale(Base):
     percent_off: Mapped[int] = mapped_column(Integer, nullable=False)
     code: Mapped[str | None] = mapped_column(String(40))  # stored uppercase
     product_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))  # None = everything
+    applies_to: Mapped[list[str]] = mapped_column(ARRAY(String(10)), nullable=False, default=lambda: ["products"])  # products | bookings | tickets | rentals
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -498,6 +499,8 @@ class Booking(Base):
     refunded_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     payment_ref: Mapped[str | None] = mapped_column(String(200))
     card_label: Mapped[str | None] = mapped_column(String(40))
+    discount_code: Mapped[str | None] = mapped_column(String(40))  # a discount code used (app/pricing.py)
+    discount_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = _created()
 
 
@@ -780,6 +783,8 @@ class TicketOrder(Base):
     payment_ref: Mapped[str | None] = mapped_column(String(200))
     gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
     gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with a gift card
+    discount_code: Mapped[str | None] = mapped_column(String(40))  # a discount code used (app/pricing.py)
+    discount_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
     pack_credits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with class pack credits
     confirm_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1250,6 +1255,8 @@ class Rental(Base):
     payment_ref: Mapped[str | None] = mapped_column(String(200))
     gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
     gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discount_code: Mapped[str | None] = mapped_column(String(40))  # a discount code used (app/pricing.py)
+    discount_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     card_customer: Mapped[str | None] = mapped_column(String(64))
     card_method: Mapped[str | None] = mapped_column(String(64))
     damage_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

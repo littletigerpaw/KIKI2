@@ -328,6 +328,7 @@ class SaleIn(BaseModel):
     percent_off: int = Field(ge=1, le=100)
     code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{3,40}$", description="Empty = applies automatically")
     product_ids: list[UUID] | None = Field(default=None, description="Empty = every product")
+    applies_to: list[Literal["products", "bookings", "tickets", "rentals"]] = Field(default=["products"], min_length=1, max_length=4)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     active: bool = True
@@ -340,6 +341,9 @@ class SaleIn(BaseModel):
             self.product_ids = None
         if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
             raise ValueError("The sale must end after it starts")
+        self.applies_to = list(dict.fromkeys(self.applies_to))
+        if self.applies_to != ["products"] and not self.code:
+            raise ValueError("Sales on bookings, tickets or rentals need a code (automatic sales are for products)")
         return self
 
 

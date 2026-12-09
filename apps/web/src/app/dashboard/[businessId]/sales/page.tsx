@@ -108,7 +108,7 @@ export default function SalesPage() {
                     )}
                   </p>
                   <p className="mt-0.5 text-sm text-slate-500">
-                    {sale.code ? "Code at checkout" : "Automatic"} ·{" "}
+                    {sale.code ? `Code at checkout${(sale.applies_to ?? ["products"]).join(",") !== "products" ? ` for ${(sale.applies_to ?? []).map((k) => ({ products: "products", bookings: "bookings", tickets: "tickets", rentals: "rentals" })[k]).join(", ")}` : ""}` : "Automatic"} ·{" "}
                     {sale.product_ids
                       ? sale.product_ids.map((id) => names.get(id) ?? "Removed product").join(", ")
                       : "Every product"}
@@ -158,6 +158,16 @@ function SaleForm({
   const [code, setCode] = useState(sale?.code ?? "");
   const [everything, setEverything] = useState(!sale?.product_ids);
   const [chosen, setChosen] = useState<string[]>(sale?.product_ids ?? []);
+  const { business } = useBusiness();
+  const on = (m: string) => business.modules.some((x) => x.module === m && x.enabled);
+  const KINDS: [Sale["applies_to"][number], string, boolean][] = [
+    ["products", "Products", on("products")],
+    ["bookings", "Appointments & classes", on("bookings")],
+    ["tickets", "Event & tour tickets", on("events") || on("tours")],
+    ["rentals", "Rentals", on("rentals")],
+  ];
+  const [kinds, setKinds] = useState<Sale["applies_to"]>(sale?.applies_to ?? ["products"]);
+  const products_ = !useCode || kinds.includes("products");
   const [startsAt, setStartsAt] = useState(toInput(sale?.starts_at ?? null));
   const [endsAt, setEndsAt] = useState(toInput(sale?.ends_at ?? null));
   const [error, setError] = useState<string>();
@@ -165,14 +175,16 @@ function SaleForm({
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!everything && chosen.length === 0) return setError("Pick at least one product, or choose every product");
+    if (products_ && !everything && chosen.length === 0) return setError("Pick at least one product, or choose every product");
+    if (useCode && kinds.length === 0) return setError("Choose what the code works on");
     setBusy(true);
     setError(undefined);
     const body = {
       name,
       percent_off: Number(percent),
       code: useCode ? code.trim() : null,
-      product_ids: everything ? null : chosen,
+      product_ids: everything || !products_ ? null : chosen,
+      applies_to: useCode ? kinds : ["products"],
       starts_at: fromInput(startsAt),
       ends_at: fromInput(endsAt),
       active: sale?.active ?? true,
@@ -222,9 +234,21 @@ function SaleForm({
               className={`max-w-60 font-mono uppercase ${inputClass}`}
             />
           )}
+          {useCode && (
+            <div className="pt-1">
+              <p className="text-sm text-slate-700">Works on</p>
+              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                {KINDS.filter(([k, , enabled]) => enabled || kinds.includes(k)).map(([k, l]) => (
+                  <label key={k} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={kinds.includes(k)} onChange={(e) => setKinds(e.target.checked ? [...kinds, k] : kinds.filter((x) => x !== k))} /> {l}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="space-y-2">
+        {products_ && <div className="space-y-2">
           <p className={label}>Applies to</p>
           <label className="flex items-center gap-2 text-sm">
             <input type="radio" checked={everything} onChange={() => setEverything(true)} /> Every product
@@ -247,7 +271,7 @@ function SaleForm({
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={label}>

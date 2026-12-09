@@ -16,14 +16,14 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, giftcards, live, payments, stripe_pay, tax, ticket_payments, waitlist, waivers
+from app import emails, giftcards, live, payments, pricing, stripe_pay, tax, ticket_payments, waitlist, waivers
 from app import hours as module_hours
 from app.api.tickets import OrderOut, expire, orders_out
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Business, Customer, Event, PartnerClick, PartnerTour, TicketOrder, TicketSession, Tour
+from app.models import Business, Customer, Event, PartnerClick, PartnerTour, Sale, TicketOrder, TicketSession, Tour
 from app.partners import PROVIDER_NAMES, lightframe_url, tracked_link
 from app.ticketing import Parent, TicketCheckout, TicketType, buy, can_customer_cancel, price_of, seats_left, sold
 
@@ -78,6 +78,15 @@ def _public(tour: Tour, nxt: datetime | None) -> PublicTour:
         from_price_cents=min(t.price_cents for t in types),
         next_departure=nxt,
     )
+
+
+def _code(session: Session, business: Business, data: TicketCheckout, live_tour: object) -> Sale | None:
+    """The discount code for these tickets (none with a class pack; live operator tours don't take codes)."""
+    if data.pack_id or not data.discount_code:
+        return None
+    if live_tour is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Discount codes can't be used on this tour")
+    return pricing.find_code(session, business.id, data.discount_code, "tickets")
 
 
 def _upcoming(session: Session, tour_ids: list[uuid.UUID], business: Business, kind: str) -> list[TicketSession]:
@@ -242,7 +251,7 @@ def prepare_payment(data: TicketCheckout, session: SessionDep, host: HostQuery) 
     business's own Stripe account. Nothing is charged until the booking is secured."""
     business, _ = business_for_host(session, host)
     parent, live_tour, sess = _resolve(session, business, data)
-    total, quantity = price_of(parent, data, tax.rate(business, "tickets"))
+    total, quantity = price_of(parent, data, tax.rate(business, "tickets"), _code(session, business, data, live_tour))
     if live_tour is not None:
         live.check_live(business, live_tour, data)
     elif sess is not None:
@@ -273,7 +282,7 @@ def purchase(data: TicketCheckout, session: SessionDep, host: HostQuery, backgro
         if customer is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in to use your class pack")
         require_module(session, business, "packs")
-    total, _ = price_of(parent, data, tax.rate(business, "tickets"))
+    total, _ = price_of(parent, data, tax.rate(business, "tickets"), _code(session, business, data, live_tour))
     total = 0 if data.pack_id else total - giftcards.preview(session, business.id, data.gift_code, total)
     card = payments.verify(business, data.payment_intent_id, total, ticket_payments.KIND,
                            ticket_payments.match(str(data.session_id), [line.model_dump() for line in data.lines]))

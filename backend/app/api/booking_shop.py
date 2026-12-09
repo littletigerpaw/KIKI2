@@ -10,13 +10,13 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import booking_pay, emails, packs, payments, waitlist, waivers
+from app import booking_pay, emails, packs, payments, pricing, waitlist, waivers
 from app import hours as module_hours
 from app.api.bookings import BookingOut, booking_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Booking, Business, Customer, Membership, Service
+from app.models import Booking, Business, Customer, Membership, Sale, Service
 from app.models import StaffProfile
 from app.scheduling import book, bookable_staff, day_slots, module_of, zone
 from app.staff import cards
@@ -75,6 +75,7 @@ class BookingIn(BaseModel):
     sms_ok: bool = False  # agreed to text reminders
     pack_id: uuid.UUID | None = None  # pay with the signed-in customer's class pack (one credit per person)
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/bookings/pay, when the service is paid online
+    discount_code: str | None = Field(default=None, max_length=40)
 
 
 def _store(session: Session, host: str, module: str | None = "bookings") -> Business:
@@ -194,6 +195,15 @@ def availability(
     )
 
 
+def _priced(session: Session, business: Business, service: Service, data: BookingIn) -> tuple[int, Sale | None]:
+    """(price after any discount code, the code). Class pack bookings don't use codes."""
+    full = service.price_cents * data.party_size
+    if data.pack_id is not None or not data.discount_code:
+        return full, None
+    sale = pricing.find_code(session, business.id, data.discount_code, "bookings")
+    return full - pricing.code_off(full, sale), sale
+
+
 @router.post("/bookings/pay", response_model=payments.PaymentStart)
 def start_payment(data: BookingIn, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
     """Step 1 for services paid online (a deposit or in full): checks the time is free, then starts
@@ -202,7 +212,8 @@ def start_payment(data: BookingIn, session: SessionDep, host: HostQuery) -> paym
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The time needs a time zone")
     business = _store(session, host, module=None)
     service = _active_service(session, business, data.service_id)
-    due = booking_pay.due_online(service, data.party_size, with_pack=data.pack_id is not None)
+    total, _ = _priced(session, business, service, data)
+    due = booking_pay.due_online(service, data.party_size, with_pack=data.pack_id is not None, total=total)
     local = data.start.astimezone(ZoneInfo(business.timezone))
     if due and not any(s.start == local for s in day_slots(session, business, service, local.date())):
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
@@ -228,7 +239,8 @@ def create_booking(
         require_module(session, business, "packs")
         # Spent in the same transaction as the booking: if the time is taken, nothing is spent.
         _, entry = packs.use(session, business.id, customer.id, data.pack_id, "service", service.id, data.party_size, f"{service.name}, {when}")
-    due = booking_pay.due_online(service, data.party_size, with_pack=entry is not None)
+    total, sale = _priced(session, business, service, data)
+    due = booking_pay.due_online(service, data.party_size, with_pack=entry is not None, total=total)
     card = booking_pay.check(session, business, service, data.start.astimezone(ZoneInfo(business.timezone)), data.party_size, data.staff_id,
                              data.payment_intent_id, due)
     try:
@@ -243,6 +255,8 @@ def create_booking(
         raise
     if entry is not None:
         booking.pack_id, booking.pack_credits, entry.ref = data.pack_id, data.party_size, f"booking:{booking.id}"
+    elif sale is not None:
+        booking.discount_code, booking.discount_cents, booking.price_cents = sale.code, booking.price_cents - total, total
     if data.sms_ok and data.phone:
         booking.sms_ok = True
     booking_pay.settle(session, business, booking, card, due)

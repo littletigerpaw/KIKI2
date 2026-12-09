@@ -18,9 +18,9 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import giftcards, packs, payments, tax, waitlist
+from app import giftcards, packs, payments, pricing, tax, waitlist
 from app import hours as module_hours
-from app.models import Business, Ticket, TicketOrder, TicketSession
+from app.models import Business, Sale, Ticket, TicketOrder, TicketSession
 
 FIRST_NUMBER = 1001
 CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L: easy to read out at the door
@@ -66,6 +66,7 @@ class TicketCheckout(BaseModel):
     tour_id: uuid.UUID | None = Field(default=None, description="For live tours: the departure is checked with the operator")
     payment_intent_id: str | None = Field(default=None, max_length=64, description="The card payment, once authorized")
     gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
+    discount_code: str | None = Field(default=None, max_length=40)  # a discount code that works on tickets
     pack_id: uuid.UUID | None = None  # the signed-in customer's class pack pays (one credit per ticket)
     waitlist_token: str | None = Field(default=None, max_length=60)  # booking seats held for this person from the waitlist
     sms_ok: bool = False  # agreed to text reminders
@@ -120,8 +121,9 @@ def _new_code(session: Session, business_id: uuid.UUID) -> str:
             return code
 
 
-def price_of(parent: Parent, data: TicketCheckout, tax_percent: Decimal = Decimal(0)) -> tuple[int, int]:
-    """(total in cents including sales tax, number of tickets), from the parent's own prices."""
+def price_of(parent: Parent, data: TicketCheckout, tax_percent: Decimal = Decimal(0), sale: Sale | None = None) -> tuple[int, int]:
+    """(total in cents including sales tax, number of tickets), from the parent's own prices, after
+    any discount code (taken off before tax)."""
     prices = {t.name: t for t in parent.ticket_types}
     if any(line.type not in prices for line in data.lines):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please choose your tickets again")
@@ -131,6 +133,7 @@ def price_of(parent: Parent, data: TicketCheckout, tax_percent: Decimal = Decima
     if quantity > parent.max_per_order:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {parent.max_per_order} tickets per booking")
     base = sum(line.quantity * prices[line.type].price_cents for line in data.lines)
+    base -= pricing.code_off(base, sale)
     return base + tax.of(base, tax_percent), quantity
 
 
@@ -172,6 +175,9 @@ def buy(
 
     lines = [{"type": line.type, "quantity": line.quantity, "unit_price_cents": prices[line.type].price_cents} for line in data.lines]
     base = sum(line["quantity"] * line["unit_price_cents"] for line in lines)
+    sale = None if data.pack_id else pricing.find_code(session, business_id, data.discount_code, "tickets")
+    discount = pricing.code_off(base, sale)
+    base -= discount
     tax_cents = tax.of(base, tax.rate(session.get(Business, business_id), "tickets"))
     total = base + tax_cents
     pack_entry = None
@@ -198,6 +204,7 @@ def buy(
         email=str(data.email).lower(), phone=data.phone, notes=data.notes, lines=lines, quantity=quantity, total_cents=total,
         status="requested" if requested else "confirmed", payment_ref=payment_ref, confirm_by=confirm_by,
         gift_card_id=gift_card.id if gift_card else None, gift_cents=gift, tax_cents=tax_cents, sms_ok=data.sms_ok and bool(data.phone),
+        discount_code=sale.code if sale and discount else None, discount_cents=discount,
         pack_id=data.pack_id if pack_entry else None, pack_credits=quantity if pack_entry else 0,
     )
     session.add(order)

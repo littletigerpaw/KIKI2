@@ -284,6 +284,8 @@ def _booking_details(b: "BookingOut") -> str:
     if b.party_size > 1:
         rows.append(("People", str(b.party_size)))
     left = b.price_cents - b.paid_cents if not b.pack_credits else 0
+    if b.discount_cents:
+        rows.append((f"Discount ({b.discount_code})", f"-{_money(b.discount_cents)}"))
     if b.pack_credits:
         rows.append(("Paid", f"{b.pack_credits} class pack credit{'s' if b.pack_credits > 1 else ''}"))
     elif b.paid_cents and left <= 0:

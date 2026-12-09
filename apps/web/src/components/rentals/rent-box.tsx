@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { GiftCodeField, type AppliedGift } from "@/components/gift-cards/gift-code-field";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
+import { DiscountCode, codeOff, type AppliedCode } from "@/components/shop/discount-code";
 import { ErrorNote, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
@@ -28,6 +29,7 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
   const [slots, setSlots] = useState<{ start: string; left: number }[]>();
   const [v, setV] = useState({ name: "", email: "", phone: "", notes: "" });
   const [gift, setGift] = useState<AppliedGift>();
+  const [discount, setDiscount] = useState<AppliedCode | null>(null);
   const [smsOk, setSmsOk] = useState(false);
   const [payment, setPayment] = useState<PaymentStart>();
   const [error, setError] = useState<string>();
@@ -63,7 +65,9 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
 
   const freeOn = hourly ? slots?.find((s) => s.start === start)?.left : days?.find((d) => d.date === day)?.left;
   const ready = hourly ? !!start : !!day;
-  const before = item.price_cents * length * quantity;
+  const listPrice = item.price_cents * length * quantity;
+  const off = codeOff(listPrice, discount);
+  const before = listPrice - off;
   const taxCents = Math.round((before * taxPercent) / 100);
   const total = before + taxCents;
   const due = total - (gift ? Math.min(gift.balance_cents, total) : 0);
@@ -71,7 +75,7 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
   function details(paymentIntentId: string | null = null) {
     return JSON.stringify({
       item_id: item.id, start_date: hourly ? null : day, start: hourly ? start : null, length, quantity,
-      name: v.name, email: v.email, phone: v.phone || null, notes: v.notes || null, gift_code: gift?.code ?? null, payment_intent_id: paymentIntentId, sms_ok: smsOk,
+      name: v.name, email: v.email, phone: v.phone || null, notes: v.notes || null, gift_code: gift?.code ?? null, discount_code: discount?.code ?? null, payment_intent_id: paymentIntentId, sms_ok: smsOk,
     });
   }
 
@@ -170,6 +174,8 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
           <input required type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={v.email} onChange={set("email")} className={inputClass} />
           <input type="tel" pattern="[0-9+()\-. ]{5,40}" autoComplete="tel" placeholder="Phone (for pickup)" aria-label="Phone" value={v.phone} onChange={set("phone")} className={inputClass} />
           <SmsOptIn phone={v.phone} checked={smsOk} onChange={setSmsOk} />
+          {listPrice > 0 && <DiscountCode host={host} kind="rentals" value={discount} onChange={setDiscount} />}
+          {off > 0 && <p className="text-sm text-emerald-700">{discount?.code}: -{money(off)}</p>}
           {giftCards && total > 0 && <GiftCodeField host={host} total={total} gift={gift} onChange={setGift} />}
         </div>
       )}

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, emails, giftcards, payments, rentals, stripe_pay, tax, waivers
+from app import billing, emails, giftcards, payments, pricing, rentals, stripe_pay, tax, waivers
 from app import hours as module_hours
 from app.auth import CurrentUser, MaybeCustomerEmail, require_member
 from app.db import get_session
@@ -68,6 +68,8 @@ class RentalOut(BaseModel):
     total_cents: int
     tax_cents: int = 0
     gift_cents: int
+    discount_code: str | None = None
+    discount_cents: int = 0
     deposit_cents: int
     damage_cents: int
     damage_note: str | None
@@ -89,6 +91,7 @@ class RentalIn(BaseModel):
     phone: str | None = Field(default=None, pattern=r"^[0-9+()\-. ]{5,40}$")
     notes: str | None = Field(default=None, max_length=1000)
     gift_code: str | None = Field(default=None, max_length=30)
+    discount_code: str | None = Field(default=None, max_length=40)
     payment_intent_id: str | None = Field(default=None, max_length=64)
     sms_ok: bool = False  # agreed to text reminders
 
@@ -352,7 +355,14 @@ def _priced(session: Session, business: Business, it: RentalItem, data: RentalIn
     if data.quantity > free:
         raise HTTPException(status.HTTP_409_CONFLICT, "None left for those dates. Please pick others." if free == 0 else f"Only {free} left for those dates")
     base = rentals.price(it, data.length, data.quantity)
+    base -= _discount(session, business, it, data)[1]
     return starts, ends, base + _tax(business, base)
+
+
+def _discount(session: Session, business: Business, it: RentalItem, data: RentalIn) -> tuple[str | None, int]:
+    """(the discount code, what it takes off before tax)."""
+    sale = pricing.find_code(session, business.id, data.discount_code, "rentals")
+    return (sale.code, pricing.code_off(rentals.price(it, data.length, data.quantity), sale)) if sale else (None, 0)
 
 
 def _tax(business: Business, base: int) -> int:
@@ -388,13 +398,14 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
         gift_card, gift, entry = giftcards.redeem(session, business.id, data.gift_code, total)
         due = total - gift
         number = rentals.next_number(session, business.id)
+        code, off = _discount(session, business, it, data)
         if entry is not None:
             entry.ref = f"Rental #{number}"
         r = Rental(
             business_id=business.id, number=number, access_key=secrets.token_urlsafe(18), item_id=it.id, item_name=it.name, rate_unit=it.rate_unit,
             quantity=data.quantity, length=data.length, starts_at=starts, ends_at=ends, blocked_until=ends + timedelta(minutes=it.buffer_minutes),
             customer_id=customer.id if customer else None, name=data.name.strip(), email=str(data.email).lower(), phone=data.phone, notes=data.notes,
-            total_cents=total, tax_cents=_tax(business, rentals.price(it, data.length, data.quantity)), deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
+            total_cents=total, tax_cents=_tax(business, rentals.price(it, data.length, data.quantity) - off), discount_code=code, discount_cents=off, deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
             payment_ref=card.intent_id if card else (payments.charge(business_id=business.id, amount_cents=due, email=str(data.email)) if due else None),
             card_customer=card.customer if card else None, card_method=card.payment_method if card else None,
             sms_ok=data.sms_ok and bool(data.phone),
