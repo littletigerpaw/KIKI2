@@ -94,6 +94,7 @@ class Business(Base):
     travel_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     stripe_account_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # where its customers' payments go
     module_rules: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)  # app/hours.py
+    profile: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)  # app/profile.py: logo, contact, address, socials
     created_at: Mapped[datetime] = _created()
 
 

@@ -14,6 +14,7 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
     <div className="flex min-h-screen flex-col bg-white" style={{ "--store": business.primary_color } as CSSProperties}>
       <StoreNav
         name={business.name}
+        logo={business.contact.logo_url}
         home={base || "/"}
         links={storeLinks(business, base)}
         action={headerAction(business, base)}

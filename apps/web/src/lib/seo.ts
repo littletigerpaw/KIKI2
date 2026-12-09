@@ -34,7 +34,7 @@ export function storeMetadata(business: PublicBusiness, seo: PageSeo = {}): Meta
   const description = clip(seo.description || business.description || `${business.name}`);
   if (seo.private) return { title: { absolute: title }, robots: { index: false, follow: false } };
   const url = `${storeOrigin(business.hostname)}${seo.path ?? ""}`;
-  const image = absolute(seo.image);
+  const image = absolute(seo.image) ?? absolute(business.contact.logo_url);
   return {
     title: { absolute: title },
     description,
@@ -65,6 +65,16 @@ export function businessLd(b: PublicBusiness, rating?: { average: number; count:
     name: b.name,
     url,
     description: b.description || undefined,
+    image: absolute(b.contact.logo_url),
+    logo: absolute(b.contact.logo_url),
+    telephone: b.contact.phone ?? undefined,
+    email: b.contact.email ?? undefined,
+    address: b.contact.address
+      ? { "@type": "PostalAddress", streetAddress: [b.contact.address.line1, b.contact.address.line2].filter(Boolean).join(", "),
+          addressLocality: b.contact.address.city, addressRegion: b.contact.address.region ?? undefined,
+          postalCode: b.contact.address.postal_code, addressCountry: b.contact.address.country }
+      : undefined,
+    sameAs: Object.values(b.contact.socials).length ? Object.values(b.contact.socials) : undefined,
     openingHoursSpecification: b.hours.length
       ? b.hours.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: DAY[h.weekday], opens: h.opens, closes: h.closes }))
       : undefined,

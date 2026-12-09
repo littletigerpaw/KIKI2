@@ -144,6 +144,14 @@ class OwnHours(BaseModel):
     hours: list[OpenPeriod]
 
 
+class PublicContact(BaseModel):
+    logo_url: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    address: dict | None = None  # only when the business shows it
+    socials: dict[str, str] = {}  # network -> link
+
+
 class PublicBusiness(BaseModel):
     """What a store's own pages (sign-in screens, account) need to show its name and colors."""
 
@@ -177,6 +185,7 @@ class PublicBusiness(BaseModel):
     hours: list[OpenPeriod] = []  # opening hours, shared by the whole business (empty = not set)
     closures: list[ClosedDay] = []  # closed days in the next 60 days
     own_hours: list[OwnHours] = []  # parts of the business with hours of their own (Hours & rules)
+    contact: PublicContact = PublicContact()  # logo, phone, email, address, social links (Store profile)
     # Ad tracking IDs the store's pages load (only after the visitor agrees to cookies).
     meta_pixel_id: str | None = None
     google_tag_id: str | None = None

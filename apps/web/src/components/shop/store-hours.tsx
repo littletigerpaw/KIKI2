@@ -87,11 +87,48 @@ export function OpenBadge({ business }: { business: PublicBusiness }) {
 
 const fmtDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
-/** The footer's Hours section: grouped opening hours, closed days coming up, and any separate hours. */
-export function StoreHours({ business }: { business: PublicBusiness }) {
-  if (business.hours.length === 0 && business.own_hours.length === 0) return null;
+const SOCIAL_NAMES: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", x: "X", youtube: "YouTube" };
+
+/** The footer's Contact column: address (opens maps), phone, email and social links. */
+function Contact({ business }: { business: PublicBusiness }) {
+  const c = business.contact;
+  const a = c.address;
+  const socials = Object.entries(c.socials);
+  if (!a && !c.phone && !c.email && socials.length === 0) return null;
+  const oneLine = a ? [a.line1, a.line2, a.city, [a.region, a.postal_code].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-6 pt-8 pb-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+    <div>
+      <p className="font-semibold text-slate-900">Contact</p>
+      <ul className="mt-2 space-y-1.5 text-slate-600">
+        {a && (
+          <li>
+            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${business.name}, ${oneLine}`)}`} target="_blank" rel="noreferrer" className="hover:text-slate-900">
+              {a.line1}{a.line2 ? `, ${a.line2}` : ""}<br />{a.city}{a.region ? `, ${a.region}` : ""} {a.postal_code}
+            </a>
+          </li>
+        )}
+        {c.phone && <li><a href={`tel:${c.phone.replace(/[^0-9+]/g, "")}`} className="hover:text-slate-900">{c.phone}</a></li>}
+        {c.email && <li><a href={`mailto:${c.email}`} className="hover:text-slate-900">{c.email}</a></li>}
+      </ul>
+      {socials.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          {socials.map(([k, url]) => (
+            <li key={k}><a href={url} target="_blank" rel="noreferrer me" className="font-medium text-[var(--store)] hover:underline">{SOCIAL_NAMES[k] ?? k}</a></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The footer's info: contact details, grouped opening hours, closed days coming up, and any separate hours. */
+export function StoreHours({ business }: { business: PublicBusiness }) {
+  const c = business.contact;
+  const hasContact = !!(c.address || c.phone || c.email || Object.keys(c.socials).length);
+  if (business.hours.length === 0 && business.own_hours.length === 0 && !hasContact) return null;
+  return (
+    <div className="mx-auto grid max-w-6xl gap-8 px-6 pt-8 pb-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <Contact business={business} />
       {business.hours.length > 0 && (
         <div>
           <p className="font-semibold text-slate-900">Hours</p>

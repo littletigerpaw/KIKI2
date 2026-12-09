@@ -9,8 +9,8 @@ const INLINE = 4; // links shown in the bar on wide screens; the rest go under "
 
 /** The store's header: name, the most useful links, a More menu, the main call to action,
  * account and cart, and a full menu on phones. Menus close when the page changes. */
-export function StoreNav({ name, home, links, action, account, cart }: {
-  name: string; home: string; links: StoreLink[]; action: StoreLink | null; account: string; cart?: ReactNode;
+export function StoreNav({ name, logo, home, links, action, account, cart }: {
+  name: string; logo?: string | null; home: string; links: StoreLink[]; action: StoreLink | null; account: string; cart?: ReactNode;
 }) {
   const pathname = usePathname();
   const [openFor, setOpenFor] = useState<{ menu: "more" | "mobile"; at: string } | null>(null);
@@ -28,7 +28,11 @@ export function StoreNav({ name, home, links, action, account, cart }: {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/90 backdrop-blur print:hidden" onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:px-6">
-        <Link href={home} className="mr-3 truncate text-lg font-bold tracking-tight text-slate-900">{name}</Link>
+        <Link href={home} className="mr-3 flex min-w-0 items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo && <img src={logo} alt="" className="h-9 w-auto max-w-28 shrink-0 object-contain" />}
+          <span className="truncate">{name}</span>
+        </Link>
 
         <nav aria-label="Store" className="hidden items-center gap-0.5 md:flex">
           {inline.map((l) => <Link key={l.href} href={l.href} className={linkClass(l.href)} aria-current={active(l.href) ? "page" : undefined}>{l.label}</Link>)}

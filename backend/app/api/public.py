@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import feeds
+from app import feeds, profile
 from app.designs import TAGLINES
 from app import hours as module_hours
 from app.partners import footer_lines
@@ -18,7 +18,7 @@ from app.db import get_session
 from app.emails import store_url
 from app.hosts import business_for_host, require_module
 from app.models import Business, BusinessModule, Closure, MarketingVisit, Service, Site
-from app.schemas import Attribution, ClosedDay, OpenPeriod, OwnHours, PublicBusiness, PublicSite
+from app.schemas import Attribution, ClosedDay, OpenPeriod, OwnHours, PublicBusiness, PublicContact, PublicSite
 
 router = APIRouter(prefix="/public", tags=["public"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -57,11 +57,15 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         )
     )
     sells_online = "products" in modules
+    prof = profile.of(business)
     return PublicBusiness(
         id=business.id,
         name=business.name,
         industry=business.industry,
-        description=TAGLINES.get(business.industry, f"Welcome to {business.name}."),
+        description=prof.description or TAGLINES.get(business.industry, f"Welcome to {business.name}."),
+        contact=PublicContact(logo_url=prof.logo_url, phone=prof.phone, email=prof.email,
+                              address=prof.address.model_dump() if prof.address and prof.show_address else None,
+                              socials={k: v for k, v in prof.socials.model_dump().items() if v}),
         hostname=hostname,
         primary_color=color if isinstance(color, str) else DEFAULT_COLOR,
         sells_online=sells_online,

@@ -198,6 +198,9 @@ def setup(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> lis
         steps.append(Step(key=f"first_{module}", label=f"Add {what}", hint="We added samples to start from. Edit them to make them yours." if n else "", done=n > 0, page=page))
     steps.append(Step(key="payments", label="Connect payments", hint="Take cards, Apple Pay and Google Pay. Money goes straight to your bank.",
                       done=bool(business.stripe_account_id), page="settings"))
+    prof = business.profile or {}
+    steps.append(Step(key="profile", label="Add your logo and contact details", hint="Shown on your store and in Google and link previews.",
+                      done=bool(prof.get("logo_url") or prof.get("phone") or prof.get("address")), page="settings"))
     published = session.scalar(select(Site.id).where(Site.business_id == business_id, Site.published_at.is_not(None)).limit(1)) is not None
     steps.append(Step(key="website", label="Publish your website", hint="Your free address works the moment you publish.", done=published, page=""))
     team = session.scalar(select(func.count()).where(Membership.business_id == business_id)) or 0

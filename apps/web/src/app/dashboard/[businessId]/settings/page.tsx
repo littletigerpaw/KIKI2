@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
 import { DomainsCard } from "@/components/domains-card";
+import { ProfileCard } from "@/components/profile-card";
 import { TaxCard } from "@/components/tax-card";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -41,6 +42,7 @@ export default function SettingsPage() {
       {business.role !== "staff" && <TaxCard businessId={business.id} canEdit />}
       {business.role !== "staff" && <DomainsCard businessId={business.id} />}
       <NameCard business={business} onSaved={setBusiness} />
+      <ProfileCard businessId={business.id} canEdit={business.role !== "staff"} />
       <LookCard businessId={business.id} />
     </fieldset>
   );

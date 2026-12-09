@@ -132,6 +132,10 @@ export interface PublicBusiness {
   hours: { weekday: number; opens: string; closes: string }[]; // shared opening hours ("09:00")
   closures: { day: string; reason: string | null }[]; // closed days in the next 60 days
   own_hours: { label: string; hours: { weekday: number; opens: string; closes: string }[] }[];
+  contact: {
+    logo_url: string | null; phone: string | null; email: string | null; socials: Record<string, string>;
+    address: { line1: string; line2?: string | null; city: string; region?: string | null; postal_code: string; country: string } | null;
+  };
   meta_pixel_id: string | null;
   google_tag_id: string | null;
   tiktok_pixel_id: string | null;
