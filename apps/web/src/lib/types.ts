@@ -371,6 +371,12 @@ export interface Booking {
   paid_cents: number; // paid online (deposit or in full)
   refunded_cents: number;
   card_label: string | null;
+  discount_code?: string | null;
+  discount_cents?: number;
+  visit_paid_cents: number; // taken at the visit (check out)
+  tip_cents: number;
+  visit_method: "cash" | "card" | "other" | null;
+  checked_out_at: string | null;
   status: "confirmed" | "completed" | "no_show" | "cancelled";
   created_at: string;
   waiver_url?: string | null;

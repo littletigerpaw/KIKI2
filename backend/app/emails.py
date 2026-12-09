@@ -869,3 +869,20 @@ def booking_moved_alert(store: str, b: "BookingOut", was: str, to: list[str]) ->
     body = f'<p style="margin:0 0 16px;color:#475569">{escape(b.name)} moved their booking from {escape(was)}.</p>{_booking_details(b)}'
     return Email(to=to, subject=f"Moved: {b.service_name}, now {_when(b)} – {b.name}", html=_layout(store, "A booking moved", body, "", ""),
                  text=f"{b.name} moved {b.service_name} from {was} to {_when(b)}.", kind="booking_moved_alert", business=store)
+
+
+def visit_receipt(store: str, url: str, b: "BookingOut") -> Email:
+    """To the customer after checking out at the visit."""
+    how = {"cash": "Cash", "card": "Card", "other": "Paid"}.get(b.visit_method or "", "Paid")
+    rows = [("Service", f"{b.service_name}, {_when(b)}")]
+    if b.paid_cents - b.refunded_cents > 0:
+        rows.append(("Paid online", _money(b.paid_cents - b.refunded_cents)))
+    rows.append((f"{how} today", _money(b.visit_paid_cents)))
+    if b.tip_cents:
+        rows.append(("Tip", _money(b.tip_cents)))
+    total = b.paid_cents - b.refunded_cents + b.visit_paid_cents + b.tip_cents
+    rows.append(("Total", _money(total)))
+    cells = "".join(f'<tr><td style="padding:4px 12px 4px 0;color:#64748b">{escape(k)}</td><td style="padding:4px 0;font-weight:600">{escape(v)}</td></tr>' for k, v in rows)
+    body = f'<p style="margin:0 0 16px;color:#475569">Thanks for coming in, {escape(b.name.split(" ")[0])}!</p><table style="font-size:14px;border-collapse:collapse">{cells}</table>'
+    return Email(to=[b.email], subject=f"Your receipt – {store}", html=_layout(store, "Your receipt", body, f"{url}/book", "Book again"),
+                 text=f"Receipt from {store}: {b.service_name}, total {_money(total)}", kind="visit_receipt", business=store)

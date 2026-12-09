@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { CheckOut } from "@/components/bookings/check-out";
 import { MoveBooking } from "@/components/bookings/move-booking";
 import { NewBooking } from "@/components/bookings/new-booking";
 import { ErrorNote, Loading } from "@/components/ui";
@@ -31,6 +32,16 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
   const [actionError, setActionError] = useState<string>();
   const [moving, setMoving] = useState<string>();
   const [adding, setAdding] = useState(false);
+  const [checking, setChecking] = useState<string>();
+  const replace = (updated: Booking) => setData(bookings!.map((x) => (x.id === updated.id ? updated : x)));
+  async function undoCheckout(b: Booking) {
+    if (!confirm("Clear this checkout? Use this if it was entered by mistake.")) return;
+    try {
+      replace(await api<Booking>(`/businesses/${businessId}/bookings/${b.id}/checkout`, { method: "DELETE" }));
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
   const [notice, setNotice] = useState<string>();
   const times = useCallback(
     (d: string) => api<{ start: string }[]>(`/businesses/${businessId}/bookings/${moving}/times?date=${d}`).then((r) => r.map((t) => t.start)),
@@ -135,6 +146,13 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
                           : b.price_cents > 0 && ` · ${money(b.price_cents)} at visit`}
                     {b.refunded_cents > 0 && ` · ${money(b.refunded_cents)} refunded`}
                   </p>
+                  {b.checked_out_at && (
+                    <p className="text-emerald-700">
+                      ✓ Checked out: {money(b.visit_paid_cents)} {b.visit_method === "cash" ? "cash" : b.visit_method === "card" ? "card" : ""}
+                      {b.tip_cents > 0 && ` + ${money(b.tip_cents)} tip`}{" "}
+                      <button onClick={() => undoCheckout(b)} className="text-xs text-slate-400 hover:text-slate-700 hover:underline">Undo</button>
+                    </p>
+                  )}
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">
@@ -159,12 +177,19 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
                       {b.status === "confirmed" && b.service_id && (
                         <button onClick={() => setMoving(moving === b.id ? undefined : b.id)} className="text-indigo-600 hover:text-indigo-800">Move</button>
                       )}
+                      {(b.status === "confirmed" || b.status === "completed") && !b.checked_out_at && (
+                        <button onClick={() => setChecking(checking === b.id ? undefined : b.id)} className="font-semibold text-indigo-700 hover:text-indigo-900">Check out</button>
+                      )}
                       <button onClick={() => setStatus(b, "cancelled")} className="text-slate-400 hover:text-red-600">
                         Cancel
                       </button>
                     </div>
                   )}
                 </div>
+                {checking === b.id && (
+                  <CheckOut businessId={businessId} booking={b} onCancel={() => setChecking(undefined)}
+                    onDone={(updated) => { replace(updated); setChecking(undefined); }} />
+                )}
                 {moving === b.id && (
                   <MoveBooking booking={b} timeZone={timeZone} times={times} team
                     move={(start, notify) => api<Booking>(`/businesses/${businessId}/bookings/${b.id}/move`, { method: "POST", body: JSON.stringify({ start, notify }) })}

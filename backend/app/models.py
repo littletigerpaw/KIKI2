@@ -529,6 +529,12 @@ class Booking(Base):
     card_label: Mapped[str | None] = mapped_column(String(40))
     discount_code: Mapped[str | None] = mapped_column(String(40))  # a discount code used (app/pricing.py)
     discount_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    visit_paid_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # taken at the visit (check out)
+    tip_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    visit_method: Mapped[str | None] = mapped_column(String(8))  # cash | card (any card machine) | other
+    visit_ref: Mapped[str | None] = mapped_column(String(60))
+    checked_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_out_by: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
 
 

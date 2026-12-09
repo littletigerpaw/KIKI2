@@ -5,7 +5,7 @@ mark bookings done, no-show or cancelled.
 """
 
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -143,6 +143,10 @@ class BookingOut(BaseModel):
     paid_cents: int = 0  # paid online
     discount_code: str | None = None
     discount_cents: int = 0
+    visit_paid_cents: int = 0  # taken at the visit
+    tip_cents: int = 0
+    visit_method: str | None = None
+    checked_out_at: datetime | None = None
     refunded_cents: int = 0
     card_label: str | None = None
     created_at: datetime
@@ -549,3 +553,49 @@ def team_book(business_id: uuid.UUID, data: TeamBookingIn, user: CurrentUser, se
         background.add_task(emails.deliver, emails.booking_email(business.name, url, out[0], "confirmed",
                                                                   series=[o.starts_at for o in out] if len(out) > 1 else None))
     return TeamBooked(created=out, skipped=skipped)
+
+
+# ---------- Checking out at the visit ----------
+
+class CheckoutIn(BaseModel):
+    amount_cents: int = Field(ge=0, le=100_000_000, description="Taken now for the booking (usually what's left after any online payment)")
+    tip_cents: int = Field(default=0, ge=0, le=10_000_000)
+    method: Literal["cash", "card", "other"]  # card = any card machine
+    ref: str | None = Field(default=None, max_length=60)
+    receipt: bool = False  # email the customer a receipt
+
+
+@router.post("/bookings/{booking_id}/checkout", response_model=BookingOut)
+def check_out(business_id: uuid.UUID, booking_id: uuid.UUID, data: CheckoutIn, user: CurrentUser, session: SessionDep,
+              background: BackgroundTasks) -> BookingOut:
+    """Records what the customer paid at the visit (and any tip), and marks it done. Anyone on the team."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    b = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business_id).with_for_update())
+    if b is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if b.status == "cancelled":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This booking was cancelled")
+    if b.checked_out_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already checked out. Undo it first to change it.")
+    b.visit_paid_cents, b.tip_cents, b.visit_method, b.visit_ref = data.amount_cents, data.tip_cents, data.method, (data.ref or "").strip() or None
+    b.checked_out_at, b.checked_out_by, b.status = datetime.now(UTC), user.email, "completed"
+    session.commit()
+    out = booking_out(session, [b], business.timezone)[0]
+    if data.receipt and b.email:
+        background.add_task(emails.deliver, emails.visit_receipt(business.name, emails.store_url(session, business), out))
+    return out
+
+
+@router.delete("/bookings/{booking_id}/checkout", response_model=BookingOut)
+def undo_check_out(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> BookingOut:
+    """Clears a checkout entered by mistake (the booking stays done)."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    b = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business_id))
+    if b is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    b.visit_paid_cents = b.tip_cents = 0
+    b.visit_method = b.visit_ref = b.checked_out_at = b.checked_out_by = None
+    session.commit()
+    return booking_out(session, [b], business.timezone)[0]

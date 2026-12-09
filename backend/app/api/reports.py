@@ -99,11 +99,15 @@ def _sales(session: Session, business_id: uuid.UUID, since: datetime, until: dat
          .where(TicketOrder.business_id == business_id, TicketOrder.status == "confirmed", TicketOrder.created_at >= since, TicketOrder.created_at < until), "tickets"),
         (select(Rental.created_at, Rental.total_cents - Rental.gift_cents, Rental.email)
          .where(Rental.business_id == business_id, Rental.status != "cancelled", Rental.created_at >= since, Rental.created_at < until), "rentals"),
-        # Visits that happened (or will) count in full; no-shows and cancellations count what was kept online.
-        (select(Booking.starts_at, case((Booking.status.in_(["confirmed", "completed"]), Booking.price_cents),
-                                        else_=Booking.paid_cents - Booking.refunded_cents), Booking.email)
-         .where(Booking.business_id == business_id, Booking.pack_credits == 0, Booking.starts_at >= since, Booking.starts_at < until,
-                Booking.status.in_(["confirmed", "completed"]) | (Booking.paid_cents > Booking.refunded_cents)), "bookings"),
+        # Checked out at the visit: what was actually taken (online + at the visit + tip). Otherwise visits
+        # that happened (or will) count at their price, and no-shows / cancellations what was kept online.
+        (select(Booking.starts_at, case(
+            (Booking.checked_out_at.is_not(None), Booking.paid_cents - Booking.refunded_cents + Booking.visit_paid_cents + Booking.tip_cents),
+            (Booking.status.in_(["confirmed", "completed"]) & (Booking.pack_credits == 0), Booking.price_cents),
+            else_=Booking.paid_cents - Booking.refunded_cents), Booking.email)
+         .where(Booking.business_id == business_id, Booking.starts_at >= since, Booking.starts_at < until,
+                Booking.checked_out_at.is_not(None) | (Booking.status.in_(["confirmed", "completed"]) & (Booking.pack_credits == 0))
+                | (Booking.paid_cents > Booking.refunded_cents)), "bookings"),
         (select(Pack.created_at, Pack.price_cents, Pack.holder_email)
          .where(Pack.business_id == business_id, Pack.source == "sold", Pack.created_at >= since, Pack.created_at < until), "packs"),
         (select(GiftCard.created_at, GiftCard.initial_cents, func.coalesce(GiftCard.purchaser_email, ""))

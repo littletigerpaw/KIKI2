@@ -57,7 +57,8 @@ def _acts(session: Session, business_id: uuid.UUID, email: str | None = None) ->
     for b in session.scalars(select(Booking).where(Booking.business_id == business_id, Booking.email != "", *mine(Booking.email))):
         paid = b.status in ("confirmed", "completed") and not b.pack_credits
         kept = b.paid_cents - b.refunded_cents  # a no-show's deposit, say
-        out.append(Act("bookings", b.starts_at, b.service_name + (" (class pack)" if b.pack_credits else ""), b.price_cents if paid else max(kept, 0),
+        spent = kept + b.visit_paid_cents + b.tip_cents if b.checked_out_at else b.price_cents if paid else max(kept, 0)
+        out.append(Act("bookings", b.starts_at, b.service_name + (" (class pack)" if b.pack_credits else ""), spent,
                        b.status, b.email, b.name, b.phone, "bookings"))
     for p in session.scalars(select(Pack).where(Pack.business_id == business_id, *mine(Pack.holder_email))):
         out.append(Act("packs", p.created_at, p.name, p.price_cents if p.source == "sold" else 0, p.status, p.holder_email, p.holder_name, None, "packs"))
