@@ -163,7 +163,7 @@ function AddDepartures({ path, words: w, onDone }: { path: string; words: typeof
         <label className={label}>{w.Seats} per {w.one}<input type="number" min={1} required value={capacity} onChange={(e) => setCapacity(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
         <label className={label}>Team note (optional)<input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={w.note} className={`mt-1 ${inputClass}`} /></label>
       </div>
-      <p className="text-xs text-slate-500">Times are in your business time zone (Bookings → Hours &amp; rules). {w.Many} that already exist are skipped.</p>
+      <p className="text-xs text-slate-500">Times are in your business time zone (Hours &amp; rules tab). {w.Many} that already exist are skipped.</p>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex gap-3">
         <Button type="submit" disabled={busy}>{busy ? "Adding…" : `Add ${w.many}`}</Button>

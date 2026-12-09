@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import emails, giftcards, live, payments, stripe_pay, tax, ticket_payments, waitlist, waivers
+from app import hours as module_hours
 from app.api.tickets import OrderOut, expire, orders_out
 from app.api.tours import SessionOut, Stop, sessions_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
@@ -79,12 +80,13 @@ def _public(tour: Tour, nxt: datetime | None) -> PublicTour:
     )
 
 
-def _upcoming(session: Session, tour_ids: list[uuid.UUID]) -> list[TicketSession]:
+def _upcoming(session: Session, tour_ids: list[uuid.UUID], business: Business, kind: str) -> list[TicketSession]:
+    """Dates still on sale (online sales close a set time before each one starts: Hours & rules)."""
     now = datetime.now(UTC)
     return list(
         session.scalars(
             select(TicketSession)
-            .where(TicketSession.parent_id.in_(tour_ids), TicketSession.status == "scheduled", TicketSession.starts_at > now,
+            .where(TicketSession.parent_id.in_(tour_ids), TicketSession.status == "scheduled", TicketSession.starts_at > now + module_hours.sales_close(business, kind),
                    TicketSession.starts_at < now + timedelta(days=DAYS_SHOWN))
             .order_by(TicketSession.starts_at)
         )
@@ -95,7 +97,7 @@ def _upcoming(session: Session, tour_ids: list[uuid.UUID]) -> list[TicketSession
 def tours(session: SessionDep, host: HostQuery) -> list[PublicTour]:
     business = _store(session, host, "tours")
     found = list(session.scalars(select(Tour).where(Tour.business_id == business.id, Tour.active).order_by(Tour.created_at)))
-    upcoming = _upcoming(session, [t.id for t in found])
+    upcoming = _upcoming(session, [t.id for t in found], business, "tour")
     nxt = {}
     for s in upcoming:
         nxt.setdefault(s.parent_id, s.starts_at)
@@ -125,7 +127,7 @@ def tour(tour_id: uuid.UUID, session: SessionDep, host: HostQuery) -> TourDetail
         known = sessions_out(session, live.known_sessions(session, found), types) if found.fallback_to_request else []
         tour_out = _public(found, known[0].starts_at if known else None).model_dump()
         return TourDetail(**{**tour_out, "booking_mode": "request"}, departures=known, live_status="down")
-    upcoming = _upcoming(session, [found.id])
+    upcoming = _upcoming(session, [found.id], business, "tour")
     departures = sessions_out(session, upcoming, types)  # sold-out ones too: the calendar shows them greyed out
     return TourDetail(**_public(found, upcoming[0].starts_at if upcoming else None).model_dump(), departures=departures)
 
@@ -166,7 +168,7 @@ def events(session: SessionDep, host: HostQuery) -> list[PublicEvent]:
     business = _store(session, host, "events")
     found = list(session.scalars(select(Event).where(Event.business_id == business.id, Event.active)))
     nxt: dict[uuid.UUID, datetime] = {}
-    for s in _upcoming(session, [e.id for e in found]):
+    for s in _upcoming(session, [e.id for e in found], business, "event"):
         nxt.setdefault(s.parent_id, s.starts_at)
     return sorted((_public_event(e, nxt[e.id]) for e in found if e.id in nxt), key=lambda e: e.next_date or datetime.max.replace(tzinfo=UTC))
 
@@ -177,7 +179,7 @@ def event(event_id: uuid.UUID, session: SessionDep, host: HostQuery) -> PublicEv
     found = session.scalar(select(Event).where(Event.id == event_id, Event.business_id == business.id, Event.active))
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This event isn't available")
-    upcoming = _upcoming(session, [found.id])
+    upcoming = _upcoming(session, [found.id], business, "event")
     out = _public_event(found, upcoming[0].starts_at if upcoming else None)
     out.dates = sessions_out(session, upcoming, out.ticket_types)  # sold-out dates too, shown as sold out
     return out

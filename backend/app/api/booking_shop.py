@@ -11,13 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import emails, packs, waitlist, waivers
+from app import hours as module_hours
 from app.api.bookings import BookingOut, booking_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Booking, Business, Customer, Membership, Service
 from app.models import StaffProfile
-from app.scheduling import book, bookable_staff, day_slots, zone
+from app.scheduling import book, bookable_staff, day_slots, module_of, zone
 from app.staff import cards
 
 router = APIRouter(prefix="/shop", tags=["bookings (store)"])
@@ -169,7 +170,7 @@ def open_days(service_id: uuid.UUID, session: SessionDep, host: HostQuery) -> Op
         full: list[datetime] = []
         return bool(day_slots(session, business, service, d, full=full if waiting else None)) or bool(full)
 
-    days = [d for d in (today + timedelta(days=i) for i in range(business.max_days_ahead + 1)) if worth_showing(d)]
+    days = [d for d in (today + timedelta(days=i) for i in range(module_hours.rule(business, module_of(service), "max_days_ahead") + 1)) if worth_showing(d)]
     return OpenDays(timezone=business.timezone, days=days)
 
 
@@ -259,6 +260,10 @@ def cancel_my_booking(booking_id: uuid.UUID, email: CustomerEmail, session: Sess
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
     if booking.status != "confirmed" or booking.starts_at <= datetime.now(UTC):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only upcoming bookings can be cancelled")
+    svc = session.get(Service, booking.service_id) if booking.service_id else None
+    cutoff = module_hours.rule(business, module_of(svc) if svc else "bookings", "cancel_hours")
+    if cutoff and booking.starts_at - timedelta(hours=cutoff) <= datetime.now(UTC):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Bookings can be cancelled online up to {cutoff} {'hour' if cutoff == 1 else 'hours'} before. Please contact us.")
     booking.status = "cancelled"
     packs.give_back(session, booking.pack_id, booking.pack_credits, f"booking:{booking.id}", f"Cancelled: {booking.service_name}")
     session.commit()

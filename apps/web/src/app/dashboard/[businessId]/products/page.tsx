@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useBusiness } from "@/components/business-context";
+import { ModulePage } from "@/components/hours/hours-rules";
 import { ProductImage } from "@/components/shop/price";
 import { ErrorNote, Loading } from "@/components/ui";
 import { money } from "@/lib/money";
@@ -11,6 +12,14 @@ import { useApi } from "@/lib/use-api";
 import { useWorkspace } from "@/lib/workspace";
 
 export default function ProductsPage() {
+  return (
+    <ModulePage module="products" label="Products">
+      <Products />
+    </ModulePage>
+  );
+}
+
+function Products() {
   const { business } = useBusiness();
   const { data: products, error } = useApi<Product[]>(`/businesses/${business.id}/products`);
   const canEdit = business.role !== "staff";

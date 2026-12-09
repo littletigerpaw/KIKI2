@@ -241,7 +241,7 @@ def get_settings(business_id: uuid.UUID, user: CurrentUser, session: SessionDep)
     business = _business(session, business_id)
     today = datetime.now(ZoneInfo(business.timezone)).date()
     hours = session.scalars(
-        select(OpeningHours).where(OpeningHours.business_id == business_id).order_by(OpeningHours.weekday, OpeningHours.opens)
+        select(OpeningHours).where(OpeningHours.business_id == business_id, OpeningHours.scope == "").order_by(OpeningHours.weekday, OpeningHours.opens)
     )
     closures = session.scalars(
         select(Closure).where(Closure.business_id == business_id, Closure.day >= today).order_by(Closure.day)
@@ -263,7 +263,7 @@ def save_settings(business_id: uuid.UUID, data: BookingSettings, user: CurrentUs
     business = _business(session, business_id)
     business.timezone, business.slot_minutes = data.timezone, data.slot_minutes
     business.min_notice_minutes, business.max_days_ahead = data.min_notice_minutes, data.max_days_ahead
-    session.execute(delete(OpeningHours).where(OpeningHours.business_id == business_id))
+    session.execute(delete(OpeningHours).where(OpeningHours.business_id == business_id, OpeningHours.scope == ""))
     session.add_all(OpeningHours(business_id=business_id, **h.model_dump()) for h in data.hours)
     today = datetime.now(ZoneInfo(data.timezone)).date()
     session.execute(delete(Closure).where(Closure.business_id == business_id, Closure.day >= today))

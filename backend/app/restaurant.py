@@ -14,7 +14,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import giftcards, payments, tax
-from app.models import Business, FoodOrder, FoodOrderItem, MenuItem, OpeningHours
+from app import hours as module_hours
+from app.models import Business, FoodOrder, FoodOrderItem, MenuItem
 from app.scheduling import zone
 from app.schemas import Address
 
@@ -152,35 +153,32 @@ def price_bag(session: Session, business: Business, bag: BagIn) -> BagQuote:
 # ---------- When orders can be placed ----------
 
 def _periods(session: Session, business: Business, day: date) -> list[tuple[datetime, datetime]]:
-    tz = zone(business)
-    return [
-        (datetime.combine(day, h.opens, tzinfo=tz), datetime.combine(day, h.closes, tzinfo=tz))
-        for h in session.scalars(
-            select(OpeningHours).where(OpeningHours.business_id == business.id, OpeningHours.weekday == day.weekday()).order_by(OpeningHours.opens)
-        )
-    ]
+    """When online ordering is open that day: the business's hours, or the menu's own (Hours & rules)."""
+    return module_hours.open_periods(session, business, "menu", day, zone(business))
 
 
 def has_hours(session: Session, business: Business) -> bool:
-    return session.scalar(select(OpeningHours.id).where(OpeningHours.business_id == business.id).limit(1)) is not None
+    return module_hours.has_hours(session, business, "menu")
 
 
 def open_now(session: Session, business: Business, now: datetime | None = None) -> bool:
-    """Open right now? A restaurant without opening hours set is treated as always open."""
-    if not has_hours(session, business):
-        return True
+    """Taking orders for as soon as possible right now? Without opening hours set, always (except
+    closed days). Orders stop the "last orders" time before closing."""
     now = (now or datetime.now(UTC)).astimezone(zone(business))
-    return any(start <= now < end for start, end in _periods(session, business, now.date()))
+    if not has_hours(session, business):
+        return not module_hours.closed(session, business.id, now.date())
+    last = timedelta(minutes=module_hours.rule(business, "menu", "last_order_minutes"))
+    return any(start <= now < end - last for start, end in _periods(session, business, now.date()))
 
 
 def later_times(session: Session, business: Business, now: datetime | None = None) -> list[datetime]:
-    """Times an order can be scheduled for today and tomorrow, every 15 minutes."""
+    """Times an order can be scheduled for, every 15 minutes, today and up to "order ahead" days."""
     tz = zone(business)
     now = (now or datetime.now(UTC)).astimezone(tz)
     earliest = now + timedelta(minutes=business.prep_minutes + 15)
     times: list[datetime] = []
-    for day in (now.date(), now.date() + timedelta(days=1)):
-        for start, end in _periods(session, business, day):
+    for i in range(module_hours.rule(business, "menu", "schedule_days") + 1):
+        for start, end in _periods(session, business, now.date() + timedelta(days=i)):
             t = start + timedelta(minutes=business.prep_minutes)
             # line up on the quarter hour
             t = t + timedelta(minutes=(-t.minute) % 15, seconds=-t.second, microseconds=-t.microsecond)

@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import billing, emails, giftcards, payments, rentals, stripe_pay, tax, waivers
+from app import hours as module_hours
 from app.auth import CurrentUser, MaybeCustomerEmail, require_member
 from app.db import get_session
 from app.hosts import business_for_host, require_module
@@ -310,7 +311,8 @@ def calendar(item_id: uuid.UUID, session: SessionDep, host: HostQuery, month: An
     if it.rate_unit == "hour":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Hourly items use /times")
     first = date.fromisoformat(f"{month}-01")
-    return [DayOut(date=d.date, left=d.left) for d in rentals.month(session, it, business.timezone, first, max(length, it.min_length))]
+    return [DayOut(date=d.date, left=d.left if _open_day(session, business, d.date) else 0)
+            for d in rentals.month(session, it, business.timezone, first, max(length, it.min_length))]
 
 
 @router.get("/shop/rentals/{item_id}/times", response_model=list[SlotOut])
@@ -320,13 +322,30 @@ def start_times(item_id: uuid.UUID, session: SessionDep, host: HostQuery, day: d
     it = _public(session, business, item_id)
     if it.rate_unit != "hour":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Daily and nightly items use /calendar")
-    return [SlotOut(start=s.start, left=s.left) for s in rentals.times(session, it, business.timezone, day, hours)]
+    if not _open_day(session, business, day):
+        return []
+    soonest = datetime.now(UTC) + timedelta(hours=module_hours.rule(business, "rentals", "min_notice_hours"))
+    return [SlotOut(start=s.start, left=s.left) for s in rentals.times(session, it, business.timezone, day, hours) if s.start >= soonest]
+
+
+def _open_day(session: Session, business: Business, day: date) -> bool:
+    """Pickups and returns only on days the rentals are open, within how far ahead they can be booked."""
+    today = datetime.now(ZoneInfo(business.timezone)).date()
+    return day <= today + timedelta(days=module_hours.rule(business, "rentals", "max_days_ahead")) and module_hours.open_on(session, business, "rentals", day)
 
 
 def _priced(session: Session, business: Business, it: RentalItem, data: RentalIn) -> tuple[datetime, datetime, int]:
     """(start, end, total including sales tax). The tax part is `_tax` of the price."""
     starts, ends = rentals.window(it, business.timezone, data.length, data.start_date, data.start)
     rentals.check(it, data.length, starts)
+    notice = module_hours.rule(business, "rentals", "min_notice_hours")
+    if notice and starts < datetime.now(UTC) + timedelta(hours=notice):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Rentals need to be booked at least {notice} {'hour' if notice == 1 else 'hours'} ahead")
+    zone = ZoneInfo(business.timezone)
+    if not _open_day(session, business, starts.astimezone(zone).date()):
+        raise HTTPException(status.HTTP_409_CONFLICT, "We're closed for pickups that day. Please pick another.")
+    if not module_hours.open_on(session, business, "rentals", ends.astimezone(zone).date()):
+        raise HTTPException(status.HTTP_409_CONFLICT, "We're closed for returns that day. Please choose a different length.")
     if data.quantity > it.units:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"There are only {it.units} in total")
     free = rentals.left(session, it, starts, ends)

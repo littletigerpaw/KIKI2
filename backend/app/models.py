@@ -92,6 +92,7 @@ class Business(Base):
     # Travel agencies: IATA/IATAN/CLIA, Seller of Travel registrations, FareHarbor/Viator affiliate ids
     travel_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     stripe_account_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # where its customers' payments go
+    module_rules: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)  # app/hours.py
     created_at: Mapped[datetime] = _created()
 
 
@@ -405,6 +406,7 @@ class OpeningHours(Base):
     weekday: Mapped[int] = mapped_column(Integer, nullable=False)  # 0 = Monday
     opens: Mapped[time] = mapped_column(Time, nullable=False)
     closes: Mapped[time] = mapped_column(Time, nullable=False)
+    scope: Mapped[str] = mapped_column(String(16), nullable=False, default="")  # "" = shared; or a module with its own hours
 
 
 class Closure(Base):

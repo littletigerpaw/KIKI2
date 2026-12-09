@@ -17,9 +17,15 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app import hours as module_hours
 from app import waitlist
 from app.models import Booking, Business, ClassCancellation, Closure, Membership, OpeningHours, Service
 from app.staff import hidden_ids
+
+def module_of(service: Service) -> str:
+    """Which module's hours and rules a service follows."""
+    return "reservations" if service.kind == "table" else "bookings"
+
 
 # Bookings that take a place (checked-in and no-shows still had theirs).
 TAKEN = ("confirmed", "completed", "no_show")
@@ -68,19 +74,22 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
     tz = zone(business)
     now = now or datetime.now(UTC)
     today = now.astimezone(tz).date()
-    if day < today or day > today + timedelta(days=business.max_days_ahead):
+    module = module_of(service)
+    rules = module_hours.rules(business, module)
+    if day < today or day > today + timedelta(days=rules["max_days_ahead"]):
         return []
     if session.get(Closure, (business.id, day)):
         return []
     hours = list(
         session.scalars(
             select(OpeningHours)
-            .where(OpeningHours.business_id == business.id, OpeningHours.weekday == day.weekday())
+            .where(OpeningHours.business_id == business.id, OpeningHours.scope == module_hours.scope(business, module),
+                   OpeningHours.weekday == day.weekday())
             .order_by(OpeningHours.opens)
         )
     )
     length = timedelta(minutes=service.duration_minutes)
-    earliest = now - length + timedelta(seconds=1) if walk_in else now + timedelta(minutes=business.min_notice_minutes)
+    earliest = now - length + timedelta(seconds=1) if walk_in else now + timedelta(minutes=rules["min_notice_minutes"])
     blocked_for = length + timedelta(minutes=service.buffer_minutes)
     step = timedelta(minutes=business.slot_minutes)
 

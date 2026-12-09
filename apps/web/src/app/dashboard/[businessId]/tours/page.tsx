@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useBusiness } from "@/components/business-context";
+import { HoursAndRules } from "@/components/hours/hours-rules";
 import { AgencyProfile } from "@/components/tours/agency-profile";
 import { Commissions } from "@/components/tours/commissions";
 import { Connections } from "@/components/tours/connections";
@@ -16,6 +17,7 @@ const VIEWS = [
   ["connections", "Connections"],
   ["partners", "Affiliate links"],
   ["agency", "Agency profile"],
+  ["hours", "Hours & rules"],
 ] as const;
 
 export default function ToursPage() {
@@ -37,6 +39,7 @@ export default function ToursPage() {
       {view === "partners" && <PartnerTours businessId={business.id} manager={manager} />}
       {view === "commissions" && <Commissions businessId={business.id} manager={manager} />}
       {view === "agency" && <AgencyProfile businessId={business.id} manager={manager} />}
+      {view === "hours" && <HoursAndRules businessId={business.id} modules={["tours"]} manager={manager} />}
     </div>
   );
 }

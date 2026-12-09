@@ -19,6 +19,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app import giftcards, packs, payments, tax, waitlist
+from app import hours as module_hours
 from app.models import Business, Ticket, TicketOrder, TicketSession
 
 FIRST_NUMBER = 1001
@@ -145,6 +146,9 @@ def buy(
     )
     if sess is None or sess.status != "scheduled" or sess.starts_at <= datetime.now(UTC):
         raise HTTPException(status.HTTP_409_CONFLICT, "This date isn't available anymore. Please pick another.")
+    business = session.get(Business, business_id)
+    if business is not None and sess.starts_at <= datetime.now(UTC) + module_hours.sales_close(business, parent.kind):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Online sales for this date have closed. Please contact us.")
 
     prices = {t.name: t for t in parent.ticket_types}
     if any(line.type not in prices for line in data.lines):

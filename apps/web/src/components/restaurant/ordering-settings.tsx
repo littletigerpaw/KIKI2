@@ -77,7 +77,7 @@ function Form({ businessId, manager, initial, options }: { businessId: string; m
 
   const label = "block text-sm font-medium text-slate-700";
   return (
-    <Card title="Online ordering" description="Orders are taken during your opening hours (set them under Bookings → Hours & rules).">
+    <Card title="Online ordering" description="Orders are taken during your opening hours (see the Hours & rules tab: last orders, ordering ahead, or kitchen hours of its own).">
       <form onSubmit={save}>
         <fieldset disabled={!manager} className="space-y-4">
           <div className="flex flex-wrap gap-6">

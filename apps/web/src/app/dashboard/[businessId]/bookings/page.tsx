@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useBusiness } from "@/components/business-context";
-import { HoursEditor } from "@/components/bookings/hours-editor";
+import { HoursAndRules } from "@/components/hours/hours-rules";
 import { Schedule } from "@/components/bookings/schedule";
 import { Services } from "@/components/bookings/services";
 import { TeamClasses } from "@/components/classes/team-classes";
@@ -17,7 +17,7 @@ export default function BookingsPage() {
   const manager = business.role !== "staff";
   const [view, setView] = useState<"schedule" | "classes" | "services" | "team" | "tables" | "hours">("schedule");
   const on = (module: string) => business.modules.some((m) => m.module === module && m.enabled);
-  const { data: settings, setData } = useApi<BookingSettings>(`/businesses/${business.id}/booking-settings`);
+  const { data: settings, reload } = useApi<BookingSettings>(`/businesses/${business.id}/booking-settings`);
 
   if (!settings) return <Loading />;
   const noHours = settings.hours.length === 0;
@@ -56,7 +56,7 @@ export default function BookingsPage() {
       {view === "services" && <Services businessId={business.id} manager={manager} />}
       {view === "team" && <TeamProfiles businessId={business.id} manager={manager} />}
       {view === "tables" && <TablesCard businessId={business.id} manager={manager} />}
-      {view === "hours" && <HoursEditor businessId={business.id} settings={settings} manager={manager} onSaved={setData} />}
+      {view === "hours" && <HoursAndRules businessId={business.id} modules={["bookings", "reservations"]} manager={manager} onSaved={reload} />}
     </div>
   );
 }
