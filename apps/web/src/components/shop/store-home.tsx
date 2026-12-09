@@ -13,6 +13,7 @@ import {
   loadEvents, loadListings, loadMemberPlans, loadPacks, loadProducts, loadRentalItems, loadReviews, loadSchedule, loadServices, loadTours,
 } from "@/lib/store";
 import type { PublicBusiness } from "@/lib/types";
+import { actions } from "@/lib/store-links";
 import { timeIn } from "@/lib/when";
 
 type Section = "schedule" | "events" | "tours" | "services" | "rentals" | "products" | "listings" | "plans" | "reviews" | "gift";
@@ -32,39 +33,6 @@ const ORDER: Record<string, Section[]> = {
   retail: ["products"],
 };
 const ALL: Section[] = ["schedule", "events", "services", "tours", "rentals", "products", "listings", "plans", "reviews", "gift"];
-
-interface Action { label: string; href: string }
-
-/** The main thing to do here (by industry), then everything else the store offers. */
-function actions(b: PublicBusiness, base: string): Action[] {
-  const out: Action[] = [];
-  const add = (on: boolean, label: string, path: string) => on && !out.some((a) => a.href === `${base}${path}`) && out.push({ label, href: `${base}${path}` });
-  const lead: Record<string, () => void> = {
-    restaurant: () => { add(b.takes_orders, "Order online", "/menu"); add(b.takes_reservations, "Reserve a table", "/reserve"); },
-    nightlife: () => { add(b.has_events, "Get tickets", "/events"); add(b.takes_reservations, "Book a table", "/reserve"); },
-    fitness: () => add(b.has_schedule, "See the class schedule", "/schedule"),
-    education: () => add(b.has_schedule, "See class times", "/schedule"),
-    kids: () => add(b.has_schedule, "See what's on", "/schedule"),
-    stays: () => add(b.has_rentals, "Check availability", "/rentals"),
-    retail: () => add(b.sells_online, "Shop now", "/products"),
-    real_estate: () => add(b.has_listings, "Browse homes", "/listings"),
-    travel: () => add(b.has_tours, "Find a tour", "/tours"),
-  };
-  lead[b.industry]?.();
-  add(b.takes_bookings, "Book now", "/book");
-  add(b.takes_orders, "Order online", "/menu");
-  add(b.takes_reservations, "Reserve a table", "/reserve");
-  add(b.has_schedule, "Class schedule", "/schedule");
-  add(b.has_events, "Events", "/events");
-  add(b.has_tours, "Tours", "/tours");
-  add(b.has_rentals, "Rentals", "/rentals");
-  add(b.sells_online, "Shop", "/products");
-  add(b.has_listings, "Listings", "/listings");
-  add(b.has_memberships, "Memberships", "/memberships");
-  add(b.has_packs, "Class packs", "/packs");
-  add(b.has_gift_cards, "Gift cards", "/gift-cards");
-  return out;
-}
 
 export function ActionBar({ business, base }: { business: PublicBusiness; base: string }) {
   const list = actions(business, base);
