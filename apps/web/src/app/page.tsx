@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BUILT_FOR, INDUSTRY_ICONS } from "@/lib/industries";
 
 const features = [
   ["Your own website", "Design it without code in KIKI Studio and publish in one click."],
@@ -25,8 +26,8 @@ export default function Home() {
           Everything your business needs online, in one place
         </h1>
         <p className="mt-6 max-w-xl text-lg text-slate-600">
-          Stores, restaurants, real estate, tours and services: get a website, a domain, an app and the
-          tools for your industry.
+          Shops, salons, studios, venues, trades and more: get a website, a domain, an app and the
+          tools for your industry, set up with sample content to start from.
         </p>
         <div className="mt-10 flex gap-3">
           <Link
@@ -42,7 +43,17 @@ export default function Home() {
             Sign in
           </Link>
         </div>
-        <div className="mt-20 grid w-full gap-6 text-left sm:grid-cols-3">
+        <div className="mt-16 w-full">
+          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Built for</p>
+          <ul className="mx-auto mt-4 flex max-w-4xl flex-wrap justify-center gap-2">
+            {BUILT_FOR.map(([key, label]) => (
+              <li key={key} className="rounded-full bg-white px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-200">
+                {INDUSTRY_ICONS[key]} {label}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="mt-16 grid w-full gap-6 text-left sm:grid-cols-3">
           {features.map(([title, text]) => (
             <div key={title} className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
               <h2 className="font-semibold text-slate-900">{title}</h2>

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
-from app.starters import FitnessStyle
+from app.starters import INDUSTRY_STYLES
 from app.catalog import Industry, Module, Role
 
 TeamRole = Literal["admin", "staff"]
@@ -18,7 +18,14 @@ class BusinessCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     slug: str = Field(min_length=2, max_length=40, pattern=SLUG_PATTERN, description="Becomes <slug>.kiki address")
     industry: Industry
-    style: FitnessStyle | None = Field(default=None, description="Fitness only: which kind of studio, for its starter classes")
+    style: str | None = Field(default=None, max_length=20, description="For industries with styles (e.g. fitness: yoga): which starter template")
+
+    @model_validator(mode="after")
+    def _style(self) -> "BusinessCreate":
+        styles = INDUSTRY_STYLES.get(self.industry, {})
+        if self.style is not None and self.style not in styles:
+            raise ValueError("Pick one of the listed styles for this kind of business" if styles else "This kind of business has no styles")
+        return self
 
 
 class BusinessOut(BaseModel):

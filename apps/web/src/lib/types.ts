@@ -48,6 +48,8 @@ export interface Catalog {
   industries: Record<string, string>;
   modules: Record<string, string>;
   fitness_styles?: Record<string, string>;
+  styles?: Record<string, Record<string, string>>; // industry -> style -> label
+  starter_notes?: Record<string, string>; // what each industry's starter template includes
 }
 
 export interface Site {

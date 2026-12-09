@@ -18,7 +18,7 @@ export default function NewBusinessPage() {
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [industry, setIndustry] = useState("");
-  const [style, setStyle] = useState("yoga");
+  const [style, setStyle] = useState("");
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -31,7 +31,7 @@ export default function NewBusinessPage() {
     try {
       const business = await api<BusinessDetail>("/businesses", {
         method: "POST",
-        body: JSON.stringify({ name, slug: address, industry, style: industry === "fitness" ? style : null }),
+        body: JSON.stringify({ name, slug: address, industry, style: catalog?.styles?.[industry] ? style : null }),
       });
       reload();
       router.push(`/dashboard/${business.id}`);
@@ -99,7 +99,10 @@ export default function NewBusinessPage() {
                 value={key}
                 required
                 checked={industry === key}
-                onChange={() => setIndustry(key)}
+                onChange={() => {
+                  setIndustry(key);
+                  setStyle(Object.keys(catalog.styles?.[key] ?? {})[0] ?? "");
+                }}
                 className="sr-only"
               />
               <span className="text-xl">{INDUSTRY_ICONS[key] ?? "✨"}</span>
@@ -107,12 +110,11 @@ export default function NewBusinessPage() {
             </label>
           ))}
         </div>
-        {industry === "fitness" && catalog.fitness_styles && (
+        {catalog.styles?.[industry] && (
           <div className="mt-5">
-            <p className="text-sm font-medium text-slate-700">What do you teach?</p>
-            <p className="text-xs text-slate-500">We&apos;ll start you with sample classes, class packs, a monthly membership and a waiver for it. Edit or delete any of it.</p>
+            <p className="text-sm font-medium text-slate-700">{industry === "fitness" ? "What do you teach?" : "Which fits best?"}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {Object.entries(catalog.fitness_styles).map(([key, label]) => (
+              {Object.entries(catalog.styles[industry]).map(([key, label]) => (
                 <button key={key} type="button" onClick={() => setStyle(key)}
                   className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${style === key ? "bg-indigo-600 text-white ring-indigo-600" : "text-slate-700 ring-slate-300 hover:bg-slate-50"}`}>
                   {label}
@@ -120,6 +122,12 @@ export default function NewBusinessPage() {
               ))}
             </div>
           </div>
+        )}
+        {catalog.starter_notes?.[industry] && (
+          <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
+            <span className="font-semibold text-slate-800">We&apos;ll start you with: </span>
+            {catalog.starter_notes[industry]} Edit or delete any of it.
+          </p>
         )}
       </Card>
 

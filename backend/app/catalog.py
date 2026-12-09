@@ -2,7 +2,10 @@
 
 from typing import Literal
 
-Industry = Literal["retail", "beauty", "fitness", "restaurant", "real_estate", "travel", "services", "other"]
+Industry = Literal[
+    "retail", "beauty", "fitness", "restaurant", "nightlife", "wellness", "pets", "home_services", "education", "auto",
+    "stays", "creative", "tattoo", "kids", "real_estate", "travel", "services", "other",
+]
 Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "packs", "events", "gift_cards", "reviews", "invoices", "waivers", "rentals", "reminders", "waitlist"]
 Role = Literal["owner", "admin", "staff"]
 
@@ -11,6 +14,16 @@ INDUSTRIES: dict[str, str] = {
     "beauty": "Beauty & makeup",
     "fitness": "Fitness, gyms & studios",
     "restaurant": "Restaurant & food",
+    "nightlife": "Clubs, bars & venues",
+    "wellness": "Spa, massage & wellness",
+    "pets": "Pet grooming & care",
+    "home_services": "Home services & trades",
+    "education": "Lessons, tutoring & classes",
+    "auto": "Auto repair & detailing",
+    "stays": "Hotels, B&Bs & vacation rentals",
+    "creative": "Photography & creative",
+    "tattoo": "Tattoo & piercing",
+    "kids": "Kids activities & parties",
     "real_estate": "Real estate",
     "travel": "Tours & travel",
     "services": "Services & appointments",
@@ -42,6 +55,16 @@ DEFAULT_MODULES: dict[str, list[str]] = {
     "beauty": ["products", "bookings", "gift_cards", "reviews", "waivers", "reminders"],
     "fitness": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders", "waitlist"],
     "restaurant": ["menu", "reservations", "gift_cards", "reviews", "reminders"],
+    "nightlife": ["events", "reservations", "memberships", "gift_cards", "reviews", "waitlist", "reminders"],
+    "wellness": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders"],
+    "pets": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders", "waitlist"],
+    "home_services": ["bookings", "packs", "memberships", "invoices", "reviews", "reminders", "gift_cards"],
+    "education": ["bookings", "packs", "invoices", "waivers", "reminders", "waitlist", "gift_cards"],
+    "auto": ["bookings", "packs", "memberships", "invoices", "reviews", "reminders", "gift_cards"],
+    "stays": ["rentals", "gift_cards", "reviews", "waivers", "reminders"],
+    "creative": ["bookings", "invoices", "products", "reviews", "waivers", "gift_cards", "reminders"],
+    "tattoo": ["bookings", "products", "waivers", "gift_cards", "reviews", "reminders", "waitlist"],
+    "kids": ["bookings", "events", "packs", "memberships", "waivers", "waitlist", "reminders", "gift_cards"],
     "real_estate": ["listings"],
     "travel": ["tours", "gift_cards", "reviews", "waivers", "reminders", "waitlist"],
     "services": ["bookings", "packs", "gift_cards", "reviews", "invoices", "waivers", "reminders"],

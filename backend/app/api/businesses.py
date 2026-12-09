@@ -82,7 +82,7 @@ def create_business(data: BusinessCreate, user: CurrentUser, session: SessionDep
             Site(business_id=business_id, name=f"{business.name} website", design=starter_design(business.name)),
         ]
     )
-    starters.seed(session, business_id, business.name, data.industry, data.style)
+    starters.seed(session, business_id, business.name, data.industry, data.style, business.timezone or "America/Chicago")
     session.commit()
     return _detail(session, business, "owner")
 

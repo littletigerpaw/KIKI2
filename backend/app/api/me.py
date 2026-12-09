@@ -1,6 +1,6 @@
 """The signed-in user and the businesses they belong to."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser
 from app.catalog import INDUSTRIES, MODULES
-from app.starters import STYLES
+from app.starters import INDUSTRY_STYLES, STARTER_NOTES, STYLES
 from app.db import get_session
 from app.models import Business, Domain, Membership
 from app.schemas import MeOut, MeUpdate, MyBusiness
@@ -54,6 +54,7 @@ def update_me(data: MeUpdate, user: CurrentUser, session: Annotated[Session, Dep
 
 
 @router.get("/catalog", tags=["platform"])
-def catalog() -> dict[str, dict[str, str]]:
-    """The industries and modules KIKI offers (for sign-up forms and settings screens)."""
-    return {"industries": INDUSTRIES, "modules": MODULES, "fitness_styles": STYLES}
+def catalog() -> dict[str, Any]:
+    """The industries and modules KIKI offers (for sign-up forms and settings screens), each
+    industry's styles (e.g. a yoga studio or a comedy club) and what its starter template gives it."""
+    return {"industries": INDUSTRIES, "modules": MODULES, "fitness_styles": STYLES, "styles": INDUSTRY_STYLES, "starter_notes": STARTER_NOTES}
