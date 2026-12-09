@@ -50,7 +50,7 @@ export function useNav(workspace: Workspace): NavGroup[] {
   const root = `/dashboard/${business.id}`;
   const shared: NavGroup[] = [
     { title: "Team", items: [{ href: `${root}/timeclock`, label: "Time clock" }] },
-    { title: "Business", items: manager ? [{ href: `${root}/settings`, label: "Store settings" }, { href: `${root}/billing`, label: "Plan & billing" }] : [] },
+    { title: "Business", items: manager ? [{ href: `${root}/reports`, label: "Reports" }, { href: `${root}/settings`, label: "Store settings" }, { href: `${root}/billing`, label: "Plan & billing" }] : [] },
   ];
   if (workspace === "in_store") {
     return [

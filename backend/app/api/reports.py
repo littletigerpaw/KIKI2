@@ -1,0 +1,213 @@
+"""Reports (Pro and Premium): sales across every module for a date range, compared with the period
+before, by day and by source, top sellers, customers and members.
+
+"Sales" is money taken: online and in-store orders, food orders, tickets, rentals, class packs,
+gift cards sold, paid invoices, and appointments/classes (paid at the visit; ones paid with class
+pack credits count when the pack was sold). Parts paid with a gift card are left out, since the
+gift card itself was counted when it was sold. Cancelled, declined and unpaid ones don't count.
+"""
+
+import uuid
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+from typing import Annotated
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import billing
+from app.auth import CurrentUser, require_member
+from app.config import get_settings
+from app.db import get_session
+from app.models import (
+    Booking, Business, BusinessModule, Customer, Document, FoodOrder, FoodOrderItem, GiftCard, Member, Order, OrderItem, Pack, Rental, TicketOrder,
+)
+
+router = APIRouter(prefix="/businesses/{business_id}/reports", tags=["reports"])
+SessionDep = Annotated[Session, Depends(get_session)]
+REPORT_PLANS = ("pro", "premium")
+
+SOURCES = {
+    "online": "Online store", "pos": "In store", "food": "Food orders", "tickets": "Tickets", "rentals": "Rentals",
+    "bookings": "Appointments & classes", "packs": "Class packs", "gift_cards": "Gift cards sold", "invoices": "Invoices",
+}
+
+
+def allowed(business: Business) -> bool:
+    """Reports are on Pro and Premium. Locally, a business without a plan gets them, for trying out."""
+    if business.subscription_status in billing.ACTIVE:
+        return business.plan in REPORT_PLANS
+    return get_settings().app_env != "production" and business.subscription_status == "none"
+
+
+class Source(BaseModel):
+    key: str
+    label: str
+    cents: int
+    count: int
+
+
+class Day(BaseModel):
+    date: date
+    cents: int
+    count: int
+
+
+class TopItem(BaseModel):
+    name: str
+    source: str
+    quantity: int
+    cents: int
+
+
+class Report(BaseModel):
+    start: date
+    end: date
+    timezone: str
+    total_cents: int
+    count: int  # sales (orders, bookings, tickets...)
+    average_cents: int
+    previous_total_cents: int  # the same number of days just before
+    previous_count: int
+    sources: list[Source]
+    days: list[Day]
+    top_items: list[TopItem]
+    customers: int  # different people who bought
+    repeat_customers: int  # bought more than once in the period
+    new_accounts: int  # store accounts created in the period
+    active_members: int
+    members_monthly_cents: int  # what active memberships bring in a month (yearly ones / 12)
+
+
+Sale = tuple[str, datetime, int, str]  # (source, when, cents, who)
+
+
+def _sales(session: Session, business_id: uuid.UUID, since: datetime, until: datetime) -> list[Sale]:
+    out: list[Sale] = []
+    for src, when, cents, who in session.execute(
+        select(Order.source, Order.created_at, Order.total_cents - Order.gift_cents, Order.email)
+        .where(Order.business_id == business_id, Order.status.not_in(["cancelled", "pending"]), Order.created_at >= since, Order.created_at < until)
+    ):
+        out.append(("pos" if src == "pos" else "online", when, cents, who))
+    rows = [
+        (select(FoodOrder.created_at, FoodOrder.total_cents - FoodOrder.gift_cents, FoodOrder.email)
+         .where(FoodOrder.business_id == business_id, FoodOrder.status != "cancelled", FoodOrder.created_at >= since, FoodOrder.created_at < until), "food"),
+        (select(TicketOrder.created_at, TicketOrder.total_cents - TicketOrder.gift_cents, TicketOrder.email)
+         .where(TicketOrder.business_id == business_id, TicketOrder.status == "confirmed", TicketOrder.created_at >= since, TicketOrder.created_at < until), "tickets"),
+        (select(Rental.created_at, Rental.total_cents - Rental.gift_cents, Rental.email)
+         .where(Rental.business_id == business_id, Rental.status != "cancelled", Rental.created_at >= since, Rental.created_at < until), "rentals"),
+        (select(Booking.starts_at, Booking.price_cents, Booking.email)
+         .where(Booking.business_id == business_id, Booking.status.in_(["confirmed", "completed"]), Booking.pack_credits == 0,
+                Booking.starts_at >= since, Booking.starts_at < until), "bookings"),
+        (select(Pack.created_at, Pack.price_cents, Pack.holder_email)
+         .where(Pack.business_id == business_id, Pack.source == "sold", Pack.created_at >= since, Pack.created_at < until), "packs"),
+        (select(GiftCard.created_at, GiftCard.initial_cents, func.coalesce(GiftCard.purchaser_email, ""))
+         .where(GiftCard.business_id == business_id, GiftCard.source == "sold", GiftCard.created_at >= since, GiftCard.created_at < until), "gift_cards"),
+        (select(Document.paid_at, Document.total_cents, Document.customer_email)
+         .where(Document.business_id == business_id, Document.paid_at.is_not(None), Document.paid_at >= since, Document.paid_at < until), "invoices"),
+    ]
+    for q, src in rows:
+        out.extend((src, when, int(cents or 0), (who or "").lower()) for when, cents, who in session.execute(q))
+    return out
+
+
+def _top(session: Session, business_id: uuid.UUID, since: datetime, until: datetime) -> list[TopItem]:
+    found: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
+
+    def add(name: str, source: str, qty: int, cents: int) -> None:
+        found[(name, source)][0] += qty
+        found[(name, source)][1] += cents
+
+    for name, src, qty, cents in session.execute(
+        select(OrderItem.name, Order.source, func.sum(OrderItem.quantity), func.sum(OrderItem.quantity * OrderItem.unit_price_cents))
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(Order.business_id == business_id, Order.status.not_in(["cancelled", "pending"]), Order.created_at >= since, Order.created_at < until)
+        .group_by(OrderItem.name, Order.source)
+    ):
+        add(name, "pos" if src == "pos" else "online", int(qty), int(cents))
+    for name, qty, cents in session.execute(
+        select(FoodOrderItem.name, func.sum(FoodOrderItem.quantity), func.sum(FoodOrderItem.quantity * FoodOrderItem.unit_price_cents))
+        .join(FoodOrder, FoodOrder.id == FoodOrderItem.order_id)
+        .where(FoodOrder.business_id == business_id, FoodOrder.status != "cancelled", FoodOrder.created_at >= since, FoodOrder.created_at < until)
+        .group_by(FoodOrderItem.name)
+    ):
+        add(name, "food", int(qty), int(cents))
+    for name, qty, cents in session.execute(
+        select(TicketOrder.parent_name, func.sum(TicketOrder.quantity), func.sum(TicketOrder.total_cents))
+        .where(TicketOrder.business_id == business_id, TicketOrder.status == "confirmed", TicketOrder.created_at >= since, TicketOrder.created_at < until)
+        .group_by(TicketOrder.parent_name)
+    ):
+        add(name, "tickets", int(qty), int(cents))
+    for name, qty, cents in session.execute(
+        select(Rental.item_name, func.sum(Rental.quantity), func.sum(Rental.total_cents))
+        .where(Rental.business_id == business_id, Rental.status != "cancelled", Rental.created_at >= since, Rental.created_at < until)
+        .group_by(Rental.item_name)
+    ):
+        add(name, "rentals", int(qty), int(cents))
+    for name, qty, cents in session.execute(
+        select(Booking.service_name, func.sum(Booking.party_size), func.sum(Booking.price_cents))
+        .where(Booking.business_id == business_id, Booking.status.in_(["confirmed", "completed"]), Booking.starts_at >= since, Booking.starts_at < until)
+        .group_by(Booking.service_name)
+    ):
+        add(name, "bookings", int(qty), int(cents))
+    for name, qty, cents in session.execute(
+        select(Pack.name, func.count(), func.sum(Pack.price_cents))
+        .where(Pack.business_id == business_id, Pack.source == "sold", Pack.created_at >= since, Pack.created_at < until).group_by(Pack.name)
+    ):
+        add(name, "packs", int(qty), int(cents))
+    items = [TopItem(name=n, source=s, quantity=q, cents=c) for (n, s), (q, c) in found.items()]
+    return sorted(items, key=lambda i: (-i.cents, -i.quantity, i.name))[:10]
+
+
+@router.get("", response_model=Report)
+def report(business_id: uuid.UUID, user: CurrentUser, session: SessionDep,
+           start: Annotated[date | None, Query(description="First day (the business's time zone); default 30 days ago")] = None,
+           end: Annotated[date | None, Query(description="Last day, included; default today")] = None) -> Report:
+    """Owners and admins."""
+    require_member(session, user, business_id, minimum_role="admin")
+    business = session.get(Business, business_id)
+    assert business is not None
+    if not allowed(business):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "Reports are on the Pro and Premium plans")
+    tz = ZoneInfo(business.timezone)
+    today = datetime.now(tz).date()
+    end = end or today
+    start = start or end - timedelta(days=29)
+    if start > end or (end - start).days > 365:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick up to a year, with the start before the end")
+    since = datetime.combine(start, time.min, tzinfo=tz)
+    until = datetime.combine(end + timedelta(days=1), time.min, tzinfo=tz)
+    length = until - since
+
+    sales = _sales(session, business_id, since, until)
+    before = _sales(session, business_id, since - length, since)
+    by_source: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    by_day: dict[date, list[int]] = defaultdict(lambda: [0, 0])
+    buyers: dict[str, int] = defaultdict(int)
+    for src, when, cents, who in sales:
+        by_source[src][0] += cents
+        by_source[src][1] += 1
+        d = when.astimezone(tz).date()
+        by_day[d][0] += cents
+        by_day[d][1] += 1
+        if who:
+            buyers[who] += 1
+    total = sum(s[2] for s in sales)
+
+    on = set(session.scalars(select(BusinessModule.module).where(BusinessModule.business_id == business_id, BusinessModule.enabled)))
+    members = list(session.scalars(select(Member).where(Member.business_id == business_id, Member.status.in_(["active", "trialing", "past_due"])))) if "memberships" in on else []
+    return Report(
+        start=start, end=end, timezone=business.timezone, total_cents=total, count=len(sales), average_cents=total // len(sales) if sales else 0,
+        previous_total_cents=sum(s[2] for s in before), previous_count=len(before),
+        sources=sorted((Source(key=k, label=SOURCES[k], cents=v[0], count=v[1]) for k, v in by_source.items()), key=lambda s: -s.cents),
+        days=[Day(date=start + timedelta(days=i), cents=by_day[start + timedelta(days=i)][0], count=by_day[start + timedelta(days=i)][1])
+              for i in range((end - start).days + 1)],
+        top_items=_top(session, business_id, since, until),
+        customers=len(buyers), repeat_customers=sum(1 for n in buyers.values() if n > 1),
+        new_accounts=session.scalar(select(func.count()).where(Customer.business_id == business_id, Customer.created_at >= since, Customer.created_at < until)) or 0,
+        active_members=len(members),
+        members_monthly_cents=sum(m.price_cents if m.interval == "month" else m.price_cents // 12 for m in members),
+    )
