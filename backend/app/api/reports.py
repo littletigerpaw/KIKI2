@@ -9,7 +9,7 @@ gift card itself was counted when it was sold. Cancelled, declined and unpaid on
 
 import uuid
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -23,7 +23,8 @@ from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
 from app.models import (
-    Booking, Business, BusinessModule, Customer, Document, FoodOrder, FoodOrderItem, GiftCard, Member, Order, OrderItem, Pack, Rental, TicketOrder,
+    Booking, Business, BusinessModule, Customer, Document, FoodOrder, FoodOrderItem, GiftCard, Member, Membership, Order, OrderItem, Pack, Rental,
+    Service, TicketOrder, TimeEntry, User,
 )
 
 router = APIRouter(prefix="/businesses/{business_id}/reports", tags=["reports"])
@@ -217,3 +218,102 @@ def report(business_id: uuid.UUID, user: CurrentUser, session: SessionDep,
         active_members=len(members),
         members_monthly_cents=sum(m.price_cents if m.interval == "month" else m.price_cents // 12 for m in members),
     )
+
+
+
+# ---------- By team member (for payroll) ----------
+
+class TeamRow(BaseModel):
+    user_id: uuid.UUID
+    name: str
+    appointments: int  # 1-on-1 bookings done (or still to come in the period)
+    classes: int  # class sessions taught
+    attendees: int  # people in those classes
+    no_shows: int
+    service_cents: int  # sales from their appointments and classes (before tips)
+    tips_cents: int
+    in_store_cents: int  # KIKI Register sales they rang up
+    hours: float  # on the time clock
+    pay_rate_cents: int | None
+    commission_percent: float | None
+    wages_cents: int  # hours x hourly rate
+    commission_cents: int  # service sales x commission
+    total_pay_cents: int  # wages + commission + tips
+
+
+class TeamReport(BaseModel):
+    start: date
+    end: date
+    rows: list[TeamRow]
+
+
+@router.get("/team", response_model=TeamReport)
+def team_report(business_id: uuid.UUID, user: CurrentUser, session: SessionDep,
+                start: Annotated[date | None, Query()] = None, end: Annotated[date | None, Query()] = None) -> TeamReport:
+    """What each team member did and earned in a period: appointments, classes, sales, tips, hours,
+    and pay (hourly wages + commission on their services + tips). Owners and admins; Pro and Premium."""
+    require_member(session, user, business_id, minimum_role="admin")
+    business = session.get(Business, business_id)
+    assert business is not None
+    if not allowed(business):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "Reports are on the Pro and Premium plans")
+    tz = ZoneInfo(business.timezone)
+    end = end or datetime.now(tz).date()
+    start = start or end - timedelta(days=13)
+    if start > end or (end - start).days > 365:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick up to a year, with the start before the end")
+    since = datetime.combine(start, time.min, tzinfo=tz)
+    until = datetime.combine(end + timedelta(days=1), time.min, tzinfo=tz)
+
+    members = list(session.execute(select(Membership, User).join(User, User.id == Membership.user_id).where(Membership.business_id == business_id)))
+    groups = {s.id for s in session.scalars(select(Service).where(Service.business_id == business_id, Service.capacity > 1))}
+    rows: dict[uuid.UUID, dict] = {m.user_id: {"appointments": 0, "sessions": set(), "attendees": 0, "no_shows": 0, "service": 0, "tips": 0,
+                                               "in_store": 0, "seconds": 0.0} for m, _ in members}
+    for b in session.scalars(select(Booking).where(Booking.business_id == business_id, Booking.staff_user_id.is_not(None),
+                                                   Booking.starts_at >= since, Booking.starts_at < until, Booking.status != "cancelled")):
+        r = rows.get(b.staff_user_id)
+        if r is None:
+            continue
+        if b.status == "no_show":
+            r["no_shows"] += 1
+        elif b.service_id in groups:
+            r["sessions"].add((b.service_id, b.starts_at))
+            r["attendees"] += b.party_size
+        else:
+            r["appointments"] += 1
+        kept = b.paid_cents - b.refunded_cents
+        if b.checked_out_at:
+            r["service"] += kept + b.visit_paid_cents
+            r["tips"] += b.tip_cents
+        elif b.status in ("confirmed", "completed") and not b.pack_credits:
+            r["service"] += b.price_cents
+        else:
+            r["service"] += max(kept, 0)
+    by_email = {u.email.lower(): m.user_id for m, u in members}
+    for who, total, tip in session.execute(select(Order.sold_by, Order.total_cents, Order.tip_cents).where(
+            Order.business_id == business_id, Order.source == "pos", Order.status.not_in(["cancelled", "pending"]),
+            Order.created_at >= since, Order.created_at < until)):
+        uid = by_email.get((who or "").lower())
+        if uid in rows:
+            rows[uid]["in_store"] += total - (tip or 0)
+            rows[uid]["tips"] += tip or 0
+    now = datetime.now(UTC)
+    for t in session.scalars(select(TimeEntry).where(TimeEntry.business_id == business_id, TimeEntry.clock_in < until,
+                                                     (TimeEntry.clock_out.is_(None)) | (TimeEntry.clock_out > since))):
+        if t.user_id in rows:
+            a, b_ = max(t.clock_in, since), min(t.clock_out or now, until)
+            rows[t.user_id]["seconds"] += max((b_ - a).total_seconds(), 0)
+
+    out = []
+    for m, u in members:
+        r = rows[m.user_id]
+        hours = round(r["seconds"] / 3600, 2)
+        wages = round(hours * m.pay_rate_cents) if m.pay_rate_cents else 0
+        pct = float(m.commission_percent) if m.commission_percent is not None else None
+        commission = round(r["service"] * pct / 100) if pct else 0
+        out.append(TeamRow(user_id=m.user_id, name=u.display_name or u.email.split("@")[0], appointments=r["appointments"], classes=len(r["sessions"]),
+                           attendees=r["attendees"], no_shows=r["no_shows"], service_cents=r["service"], tips_cents=r["tips"], in_store_cents=r["in_store"],
+                           hours=hours, pay_rate_cents=m.pay_rate_cents, commission_percent=pct, wages_cents=wages, commission_cents=commission,
+                           total_pay_cents=wages + commission + r["tips"]))
+    out.sort(key=lambda r: (-r.service_cents - r.in_store_cents, r.name))
+    return TeamReport(start=start, end=end, rows=out)

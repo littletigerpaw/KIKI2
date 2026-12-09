@@ -92,6 +92,7 @@ export interface Member {
   workspace?: Workspace | "both";
   joined_at: string;
   pay_rate_cents: number | null; // hourly; only sent to owners and admins
+  commission_percent?: number | null; // on their services; only sent to owners and admins
 }
 
 export interface Customer {

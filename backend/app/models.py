@@ -111,6 +111,7 @@ class Membership(Base):
     )
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     pay_rate_cents: Mapped[int | None] = mapped_column(Integer)  # hourly; only managers see it
+    commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))  # on the services they do (team report)
     workspace: Mapped[str] = mapped_column(String(8), nullable=False, default="both")  # both | in_store | online
     created_at: Mapped[datetime] = _created()
 

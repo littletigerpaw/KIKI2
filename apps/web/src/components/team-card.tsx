@@ -61,10 +61,14 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
     if (answer === null) return;
     const clean = answer.replace(/[$,\s]/g, "");
     if (clean && !/^\d+(\.\d{0,2})?$/.test(clean)) return setError("Enter an hourly rate like 18 or 18.50");
+    const pct = prompt(`Commission on the services ${m.display_name ?? m.email} does, in % (leave empty for none)`, m.commission_percent == null ? "" : String(m.commission_percent));
+    if (pct === null) return;
+    const cleanPct = pct.replace(/[%\s]/g, "");
+    if (cleanPct && (!/^\d+(\.\d{0,2})?$/.test(cleanPct) || parseFloat(cleanPct) > 100)) return setError("Enter a commission like 40 or 12.5 (up to 100)");
     run(async () => {
       const updated = await api<Member>(`${path}/${m.user_id}/pay`, {
         method: "PUT",
-        body: JSON.stringify({ pay_rate_cents: clean ? Math.round(parseFloat(clean) * 100) : null }),
+        body: JSON.stringify({ pay_rate_cents: clean ? Math.round(parseFloat(clean) * 100) : null, commission_percent: cleanPct ? parseFloat(cleanPct) : null }),
       });
       return (members ?? []).map((x) => (x.user_id === m.user_id ? updated : x));
     });
@@ -103,10 +107,11 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
                 <button
                   onClick={() => setPay(m)}
                   disabled={busy}
-                  title="Hourly pay, used on timesheets"
+                  title="Hourly pay and commission, used on timesheets and the team report"
                   className="text-sm text-slate-500 tabular-nums hover:text-indigo-600"
                 >
-                  {m.pay_rate_cents === null ? "Set pay" : `$${(m.pay_rate_cents / 100).toFixed(2)}/h`}
+                  {m.pay_rate_cents === null && m.commission_percent == null ? "Set pay"
+                    : [m.pay_rate_cents !== null && `$${(m.pay_rate_cents / 100).toFixed(2)}/h`, m.commission_percent != null && `${m.commission_percent}%`].filter(Boolean).join(" · ")}
                 </button>
               ) : (
                 myRole === "admin" &&

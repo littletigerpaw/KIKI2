@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useBusiness } from "@/components/business-context";
+import { TeamReport } from "@/components/reports/team-report";
 import { Button, Card, ErrorNote, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { money } from "@/lib/money";
@@ -103,6 +104,7 @@ export default function ReportsPage() {
 
       <ErrorNote>{error?.message}</ErrorNote>
       {!report ? <div className="h-96 animate-pulse rounded-xl bg-slate-100" /> : <ReportView r={report} />}
+      {report && <TeamReport businessId={business.id} start={range[0]} end={range[1]} />}
     </div>
   );
 }

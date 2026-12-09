@@ -113,10 +113,12 @@ class MemberOut(BaseModel):
     workspace: str = "both"  # both | in_store | online
     joined_at: datetime
     pay_rate_cents: int | None = None  # hourly; only shown to owners and admins
+    commission_percent: float | None = None  # on their services; only shown to owners and admins
 
 
 class PayRateUpdate(BaseModel):
     pay_rate_cents: int | None = Field(ge=0, le=1_000_000, description="Per hour, or empty for none")
+    commission_percent: float | None = Field(default=None, ge=0, le=100, description="On the services they do; empty for none")
 
 
 class MemberAdd(BaseModel):

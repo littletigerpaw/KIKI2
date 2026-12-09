@@ -33,6 +33,7 @@ def _out(membership: Membership, user: User, show_pay: bool = True) -> MemberOut
         workspace=membership.workspace,
         joined_at=membership.created_at,
         pay_rate_cents=membership.pay_rate_cents if show_pay else None,
+        commission_percent=float(membership.commission_percent) if show_pay and membership.commission_percent is not None else None,
     )
 
 
@@ -111,6 +112,8 @@ def set_pay_rate(
     if membership is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That person isn't on this team")
     membership.pay_rate_cents = data.pay_rate_cents
+    if "commission_percent" in data.model_fields_set:
+        membership.commission_percent = data.commission_percent
     session.commit()
     person = session.get(User, user_id)
     assert person is not None
