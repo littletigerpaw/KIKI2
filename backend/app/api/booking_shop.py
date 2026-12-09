@@ -229,12 +229,8 @@ def create_booking(
         # Spent in the same transaction as the booking: if the time is taken, nothing is spent.
         _, entry = packs.use(session, business.id, customer.id, data.pack_id, "service", service.id, data.party_size, f"{service.name}, {when}")
     due = booking_pay.due_online(service, data.party_size, with_pack=entry is not None)
-    card = None
-    if due:
-        local = data.start.astimezone(ZoneInfo(business.timezone))
-        card = payments.verify(business, data.payment_intent_id, due, booking_pay.KIND, booking_pay.match(service.id, local, data.party_size, data.staff_id))
-        if card and session.scalar(select(Booking.id).where(Booking.business_id == business.id, Booking.payment_ref == card.intent_id)):
-            raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)
+    card = booking_pay.check(session, business, service, data.start.astimezone(ZoneInfo(business.timezone)), data.party_size, data.staff_id,
+                             data.payment_intent_id, due)
     try:
         booking = book(
             session, business, service, data.start,
@@ -249,18 +245,7 @@ def create_booking(
         booking.pack_id, booking.pack_credits, entry.ref = data.pack_id, data.party_size, f"booking:{booking.id}"
     if data.sms_ok and data.phone:
         booking.sms_ok = True
-    if due:
-        try:
-            booking.card_label = payments.capture(session, card, due)
-        except HTTPException:
-            # The card didn't go through: the time is released again.
-            dead = session.get(Booking, booking.id)
-            if dead is not None:
-                dead.status = "cancelled"
-                session.commit()
-            raise
-        booking.paid_cents = due
-        booking.payment_ref = card.intent_id if card else payments.charge(business_id=business.id, amount_cents=due, email=str(data.email))
+    booking_pay.settle(session, business, booking, card, due)
     session.commit()
     link = waivers.offer(session, business, background, source_kind="booking", source_id=booking.id, subject_kind="service", subject_id=booking.service_id,
                          label=f"{booking.service_name}, {booking.starts_at.astimezone(ZoneInfo(business.timezone)).strftime('%a %b %-d, %-I:%M %p')}",

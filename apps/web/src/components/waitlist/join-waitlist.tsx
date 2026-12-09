@@ -10,7 +10,7 @@ export interface WaitlistSpot {
   token: string; status: "waiting" | "offered" | "booked" | "expired" | "left" | "removed"; kind: "class" | "tickets";
   label: string; starts_at: string; party_size: number; place: number | null; offer_expires_at: string | null;
   service_id: string | null; session_id: string | null; name: string; email: string; phone: string | null; timezone: string;
-  price_cents: number | null; ticket_types: { name: string; price_cents: number; capacity?: number | null }[];
+  price_cents: number | null; pay_now_cents: number; ticket_types: { name: string; price_cents: number; capacity?: number | null }[];
   parent_kind: "event" | "tour" | null; parent_id: string | null;
 }
 

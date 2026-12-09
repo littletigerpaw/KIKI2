@@ -138,3 +138,19 @@ def test_waitlist_needs_the_module(client: TestClient, studio: dict) -> None:
     assert join(client, studio, "ann").status_code == 404
     avail = client.get(f"/shop/services/{studio['ride']['id']}/availability", params={**HOST, "date": DAY.isoformat()}).json()
     assert avail["full"] == []
+
+
+def test_claiming_a_paid_class_takes_payment(client: TestClient, studio: dict) -> None:
+    ride = studio["ride"]
+    client.put(f"{studio['url']}/services/{ride['id']}", json={**{k: v for k, v in ride.items() if k != "id"}, "pay_mode": "deposit", "deposit_cents": 1000}, headers=OWNER)
+    first = book(client, studio, "zoe").json()
+    book(client, studio, "yan")
+    assert first["paid_cents"] == 1000
+    ann = join(client, studio, "ann").json()
+    client.patch(f"{studio['url']}/bookings/{first['id']}", json={"status": "cancelled"}, headers=OWNER)
+    offered = spot(client, ann["token"])
+    assert offered["status"] == "offered" and offered["pay_now_cents"] == 1000
+    start = client.post(f"/shop/waitlist/{ann['token']}/pay", params=HOST, json={}).json()
+    assert start["required"] is False and start["amount_cents"] == 1000  # local test mode: no card form
+    booked = client.post(f"/shop/waitlist/{ann['token']}/book", params=HOST, json={}).json()
+    assert booked["paid_cents"] == 1000 and booked["name"] == "Ann"

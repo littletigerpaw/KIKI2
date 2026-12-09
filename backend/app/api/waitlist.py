@@ -3,6 +3,7 @@ spot, leave) and in the dashboard (who's waiting, remove someone). Claiming tick
 the normal ticket checkout with the offer's token."""
 
 import uuid
+from zoneinfo import ZoneInfo
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -11,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, packs, waitlist
+from app import booking_pay, emails, packs, payments, waitlist
 from app.api.bookings import BookingOut, booking_out
 from app.auth import CurrentUser, MaybeCustomerEmail, require_member
 from app.db import get_session
@@ -57,6 +58,7 @@ class Spot(BaseModel):
     phone: str | None
     timezone: str
     price_cents: int | None = None  # classes, per person
+    pay_now_cents: int = 0  # classes paid online: what's due to claim the spot (0 with a class pack)
     ticket_types: list[TicketType] = []  # tickets
     parent_kind: str | None = None  # tickets: event | tour
     parent_id: uuid.UUID | None = None
@@ -64,6 +66,7 @@ class Spot(BaseModel):
 
 class ClaimIn(BaseModel):
     pack_id: uuid.UUID | None = None
+    payment_intent_id: str | None = Field(default=None, max_length=64)  # from /pay, when the class is paid online
 
 
 def _spot(session: Session, business: Business, e: WaitlistEntry) -> Spot:
@@ -72,6 +75,7 @@ def _spot(session: Session, business: Business, e: WaitlistEntry) -> Spot:
                starts_at=e.starts_at, place=waitlist.place(session, e) if e.status == "waiting" else None, timezone=business.timezone)
     if e.kind == "class" and (svc := session.get(Service, e.service_id)):
         out.price_cents = svc.price_cents
+        out.pay_now_cents = booking_pay.due_online(svc, e.party_size)
     elif e.kind == "tickets" and (sess := session.get(TicketSession, e.session_id)):
         parent = session.get(Tour if sess.kind == "tour" else Event, sess.parent_id)
         if parent is not None:
@@ -137,9 +141,26 @@ def leave(token: str, session: SessionDep, host: HostQuery, background: Backgrou
     return _spot(session, business, entry)
 
 
+@router.post("/shop/waitlist/{token}/pay", response_model=payments.PaymentStart)
+def start_claim_payment(token: str, data: ClaimIn, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
+    """For classes paid online: starts the card payment for the held spot (required=false: nothing to pay)."""
+    business, _ = business_for_host(session, host)
+    entry = waitlist.find(session, business.id, token)
+    if entry.kind != "class":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not a class waitlist")
+    waitlist.hold_for(session, business.id, token, "class", service_id=entry.service_id, starts_at=entry.starts_at, quantity=entry.party_size)
+    svc = session.get(Service, entry.service_id)
+    if svc is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This class isn't offered anymore")
+    due = booking_pay.due_online(svc, entry.party_size, with_pack=data.pack_id is not None)
+    start = entry.starts_at.astimezone(ZoneInfo(business.timezone))
+    return payments.start(session, business, due, entry.email, f"{business.name} · {svc.name}", booking_pay.KIND,
+                          booking_pay.match(svc.id, start, entry.party_size, None))
+
+
 @router.post("/shop/waitlist/{token}/book", status_code=status.HTTP_201_CREATED, response_model=BookingOut)
 def claim_class(token: str, data: ClaimIn, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None) -> BookingOut:
-    """Books the class spot being held for this person (pay at the visit, or with a class pack)."""
+    """Books the class spot being held for this person (paying online if the class is, or with a class pack)."""
     business, _ = business_for_host(session, host)
     entry = waitlist.find(session, business.id, token)
     if entry.kind != "class":
@@ -154,12 +175,21 @@ def claim_class(token: str, data: ClaimIn, session: SessionDep, host: HostQuery,
         if customer is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in to use your class pack")
         _, pack_entry = packs.use(session, business.id, customer.id, data.pack_id, "service", svc.id, entry.party_size, entry.label)
+    due = booking_pay.due_online(svc, entry.party_size, with_pack=pack_entry is not None)
+    card = booking_pay.check(session, business, svc, entry.starts_at.astimezone(ZoneInfo(business.timezone)), entry.party_size, None,
+                             data.payment_intent_id, due)
     waitlist.claimed(entry, "booking")
-    booking = book(session, business, svc, entry.starts_at, staff_id=None, party_size=entry.party_size, name=entry.name, email=entry.email,
-                   phone=entry.phone, notes="From the waitlist", customer_id=(customer.id if customer else entry.customer_id), except_hold=entry.id)
+    try:
+        booking = book(session, business, svc, entry.starts_at, staff_id=None, party_size=entry.party_size, name=entry.name, email=entry.email,
+                       phone=entry.phone, notes="From the waitlist", customer_id=(customer.id if customer else entry.customer_id), except_hold=entry.id)
+    except HTTPException:
+        if card is not None:
+            payments.release(business, card.intent_id)
+        raise
     entry.booked_ref = f"booking:{booking.id}"
     if pack_entry is not None:
         booking.pack_id, booking.pack_credits, pack_entry.ref = data.pack_id, entry.party_size, f"booking:{booking.id}"
+    booking_pay.settle(session, business, booking, card, due)
     session.commit()
     out = booking_out(session, [booking], business.timezone, full_names=False)[0]
     background.add_task(emails.deliver, emails.booking_email(business.name, emails.store_url(session, business), out, "confirmed"))

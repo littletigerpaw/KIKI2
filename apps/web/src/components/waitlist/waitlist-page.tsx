@@ -36,7 +36,10 @@ export function WaitlistPage({ host, base, token, taxPercent, packsOn }: { host:
       <Box title="You're booked!" sub={`${spot.label}, ${when}`}>
         <p className="text-sm text-slate-600">
           A confirmation is on its way to {booked.email}.
-          {booked.pack_credits > 0 ? " Paid with your class pack." : booked.price_cents > 0 ? ` ${money(booked.price_cents)}, paid at your visit.` : ""}
+          {booked.pack_credits > 0 ? " Paid with your class pack."
+            : booked.paid_cents >= booked.price_cents && booked.paid_cents > 0 ? ` Paid ${money(booked.paid_cents)}.`
+              : booked.paid_cents > 0 ? ` Deposit of ${money(booked.paid_cents)} paid; ${money(booked.price_cents - booked.paid_cents)} at your visit.`
+                : booked.price_cents > 0 ? ` ${money(booked.price_cents)}, paid at your visit.` : ""}
         </p>
       </Box>
     );
@@ -87,25 +90,61 @@ function ClaimClass({ host, spot, packsOn, onBooked }: { host: string; spot: Wai
   const [packId, setPackId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [payment, setPayment] = useState<PaymentStart>();
+  const bookPath = `/waitlist/${encodeURIComponent(spot.token)}/book`;
+  const body = (intent: string | null = null) => JSON.stringify({ pack_id: packId, payment_intent_id: intent });
+
+  useEffect(() => {
+    // Back from a bank's approval page: finish claiming the spot.
+    const back = resumedPayment();
+    if (back) {
+      shopApi<Booking>(host, bookPath, { method: "POST", customer, body: JSON.stringify({ ...JSON.parse(back.saved), payment_intent_id: back.intentId }) })
+        .then(onBooked, (e: Error) => setError(e.message));
+    }
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const price = (spot.price_cents ?? 0) * spot.party_size;
+  const payNow = packId ? 0 : spot.pay_now_cents;
 
   async function claim() {
     setBusy(true);
     setError(undefined);
     try {
-      onBooked(await shopApi<Booking>(host, `/waitlist/${encodeURIComponent(spot.token)}/book`, { method: "POST", customer, body: JSON.stringify({ pack_id: packId }) }));
+      if (payNow > 0) {
+        const p = await shopApi<PaymentStart>(host, `/waitlist/${encodeURIComponent(spot.token)}/pay`, { method: "POST", customer, body: body() });
+        if (p.required) {
+          setPayment(p);
+          setBusy(false);
+          return;
+        }
+      }
+      onBooked(await shopApi<Booking>(host, bookPath, { method: "POST", customer, body: body() }));
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
   }
 
-  const price = (spot.price_cents ?? 0) * spot.party_size;
+  if (payment) {
+    return (
+      <div className="mt-6 space-y-3">
+        <p className="text-sm text-slate-600">{payNow < price ? `Deposit ${money(payNow)} now, ${money(price - payNow)} at your visit.` : `${money(payNow)} to book your spot.`}</p>
+        <CardStep start={payment} label={payNow < price ? "Pay deposit" : "Pay and book"}
+          onAuthorized={(id) => shopApi<Booking>(host, bookPath, { method: "POST", customer, body: body(id) }).then(onBooked, (e: Error) => { setPayment(undefined); setError(e.message); })}
+          onBack={() => setPayment(undefined)} resume={body()} />
+      </div>
+    );
+  }
   return (
     <div className="mt-6 space-y-4">
       <PackChoice packs={usable} value={packId} onChange={setPackId} needed={spot.party_size} />
       <ErrorNote>{error}</ErrorNote>
       <button onClick={claim} disabled={busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {busy ? "Booking…" : packId ? "Book my spot with my class pack" : `Book my spot${price ? ` · ${money(price)} at your visit` : ""}`}
+        {busy ? "Booking…" : packId ? "Book my spot with my class pack"
+          : payNow > 0 ? `Book my spot · pay ${money(payNow)}${payNow < price ? " deposit" : ""}`
+            : `Book my spot${price ? ` · ${money(price)} at your visit` : ""}`}
       </button>
     </div>
   );
