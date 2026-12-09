@@ -21,6 +21,9 @@ from app import waitlist
 from app.models import Booking, Business, ClassCancellation, Closure, Membership, OpeningHours, Service
 from app.staff import hidden_ids
 
+# Bookings that take a place (checked-in and no-shows still had theirs).
+TAKEN = ("confirmed", "completed", "no_show")
+
 
 @dataclass
 class Slot:
@@ -58,9 +61,10 @@ def bookable_staff(session: Session, business_id: uuid.UUID, service: Service) -
 
 
 def day_slots(session: Session, business: Business, service: Service, day: date, now: datetime | None = None,
-              except_hold: uuid.UUID | None = None, full: list[datetime] | None = None) -> list[Slot]:
+              except_hold: uuid.UUID | None = None, full: list[datetime] | None = None, walk_in: bool = False) -> list[Slot]:
     """Free start times. Group classes leave out seats held for waitlist offers (except
-    `except_hold`, the offer being booked); their full times are added to `full` if given."""
+    `except_hold`, the offer being booked); their full times are added to `full` if given.
+    `walk_in` (the team adding someone) ignores the notice period: any time that hasn't ended."""
     tz = zone(business)
     now = now or datetime.now(UTC)
     today = now.astimezone(tz).date()
@@ -75,8 +79,8 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
             .order_by(OpeningHours.opens)
         )
     )
-    earliest = now + timedelta(minutes=business.min_notice_minutes)
     length = timedelta(minutes=service.duration_minutes)
+    earliest = now - length + timedelta(seconds=1) if walk_in else now + timedelta(minutes=business.min_notice_minutes)
     blocked_for = length + timedelta(minutes=service.buffer_minutes)
     step = timedelta(minutes=business.slot_minutes)
 
@@ -109,7 +113,7 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
         session.scalars(
             select(Booking).where(
                 Booking.business_id == business.id,
-                Booking.status == "confirmed",
+                Booking.status.in_(TAKEN),
                 Booking.starts_at < window_end,
                 Booking.blocked_until > window_start,
             )
@@ -163,12 +167,13 @@ def book(
     notes: str | None,
     customer_id: uuid.UUID | None,
     except_hold: uuid.UUID | None = None,
+    walk_in: bool = False,
 ) -> Booking:
     """Books the time if it's still free. Raises 409 if someone just took it."""
     # One booking at a time per business, so the check below can't race another booking.
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"bookings:{business.id}"})
     local_start = start.astimezone(zone(business))
-    slot = next((s for s in day_slots(session, business, service, local_start.date(), except_hold=except_hold) if s.start == local_start), None)
+    slot = next((s for s in day_slots(session, business, service, local_start.date(), except_hold=except_hold, walk_in=walk_in) if s.start == local_start), None)
     if slot is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
 

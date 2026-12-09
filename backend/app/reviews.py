@@ -69,7 +69,7 @@ def _finished(session: Session, business: Business) -> list[Finished]:
     for r in session.scalars(select(Rental).where(Rental.business_id == business.id, Rental.status == "returned",
                                                   Rental.returned_at.between(since, now), _not_asked(business, "rental", Rental.id)).limit(BATCH)):
         out.append(Finished("rental", r.id, r.name, r.email, [{"kind": "rental", "id": str(r.item_id), "name": r.item_name, "image": None}]))
-    for b in session.scalars(select(Booking).where(Booking.business_id == business.id, Booking.status.in_(["confirmed", "completed"]),
+    for b in session.scalars(select(Booking).where(Booking.business_id == business.id, Booking.status.in_(["confirmed", "completed"]), Booking.email != "",
                                                    Booking.ends_at.between(since, until), _not_asked(business, "booking", Booking.id)).limit(BATCH)):
         subject = {"kind": "service", "id": str(b.service_id), "name": b.service_name, "image": None} if b.service_id else \
             {"kind": "business", "id": None, "name": f"Your visit to {business.name}", "image": None}

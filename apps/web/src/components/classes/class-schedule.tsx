@@ -12,7 +12,7 @@ export interface ClassSession {
   service_id: string; name: string; description: string; starts_at: string; ends_at: string;
   instructor: { id: string; name: string; photo_url: string | null } | null;
   price_cents: number; capacity: number; status: "open" | "full" | "cancelled";
-  spots_left: number | null; booked: number | null; waiting: number | null; cancel_reason: string | null;
+  spots_left: number | null; booked: number | null; checked_in?: number | null; waiting: number | null; cancel_reason: string | null;
 }
 export interface Week { timezone: string; waitlist: boolean; sessions: ClassSession[] }
 

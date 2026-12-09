@@ -68,7 +68,8 @@ def free_seats(session: Session, business_id: uuid.UUID, kind: str, service_id: 
         if service is None or not service.active:
             return 0
         taken = session.scalar(select(func.coalesce(func.sum(Booking.party_size), 0)).where(
-            Booking.business_id == business_id, Booking.service_id == service_id, Booking.starts_at == starts_at, Booking.status == "confirmed")) or 0
+            Booking.business_id == business_id, Booking.service_id == service_id, Booking.starts_at == starts_at,
+            Booking.status.in_(("confirmed", "completed", "no_show")))) or 0
         held = held_for_classes(session, service_id, starts_at, starts_at, except_id).get(starts_at, 0)
         return max(service.capacity - taken - held, 0)
     from app.ticketing import seats_left, sold  # here, as ticketing counts holds through this module

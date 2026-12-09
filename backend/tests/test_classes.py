@@ -119,3 +119,61 @@ def test_cancelling_one_session(client: TestClient, studio: dict) -> None:
     restored = client.delete(f"{url}/classes/cancel", params={"service_id": flow["id"], "starts_at": at(MONDAY, 18)}, headers=OWNER)
     assert restored.status_code == 200
     assert book(client, studio, at(MONDAY, 18)).status_code == 201
+
+
+def test_roster_check_in_no_shows_and_walk_ins(client: TestClient, studio: dict) -> None:
+    """A class that started 5 minutes ago (in a time zone where it's mid-day, whenever this runs)."""
+    url, flow = studio["url"], studio["flow"]
+    now = datetime.now(ZoneInfo("UTC"))
+    tz = next(f"Etc/GMT{-o:+d}" if o else "Etc/GMT" for o in range(-12, 13) if 3 <= (now + timedelta(hours=o)).hour <= 20)
+    local = now.astimezone(ZoneInfo(tz)) - timedelta(minutes=5)
+    hours = [{"weekday": d, "opens": "06:00", "closes": "21:00"} for d in range(7)]
+    client.put(f"{url}/booking-settings", json={"timezone": tz, "slot_minutes": 30, "min_notice_minutes": 0, "max_days_ahead": 30, "hours": hours}, headers=OWNER)
+    start = local.strftime("%H:%M")
+    at = local.replace(second=0, microsecond=0).isoformat()
+    body = {k: v for k, v in flow.items() if k != "id"}
+    body["class_times"] = [{"weekday": local.weekday(), "start": start, "instructor_id": studio["ana"]}]
+    assert client.put(f"{url}/services/{flow['id']}", json=body, headers=OWNER).status_code == 200
+
+    # Booked earlier (straight into the database: it's too late to book online now).
+    assert book(client, studio, at).status_code == 409
+    plan = next(p for p in client.get(f"{url}/pack-plans", headers=OWNER).json() if p["name"] == "5-class pack")
+    client.post("/shop/packs", params=HOST, json={"plan_id": plan["id"]}, headers=KIM)
+    q = {"service_id": flow["id"], "starts_at": at}
+    first = client.post(f"{url}/classes/walk-in", json={**q, "name": "Kim Lee", "email": "kim@mail.com", "use_pack": True, "check_in": False}, headers=DESK)
+    assert first.status_code == 201, first.text
+    client.post(f"{url}/classes/walk-in", json={**q, "name": "Leo", "email": "leo@mail.com", "check_in": False}, headers=DESK)
+
+    r = client.get(f"{url}/classes/roster", params=q, headers=DESK).json()
+    assert r["instructor"] == "Ana Lopez" and r["booked"] == 2 and r["checked_in"] == 0
+    kim, leo = r["people"]
+    assert kim["name"] == "Kim Lee" and kim["pack_credits"] == 1 and kim["waiver"]["needed"] == 1 and kim["waiver"]["signed"] == 0
+    assert leo["pack_credits"] == 0 and leo["price_cents"] == flow["price_cents"]
+    assert client.get("/shop/packs/mine", params=HOST, headers=KIM).json()[0]["credits_left"] == 4
+
+    # Check Kim in; the rest are no-shows. Checked-in and no-shows keep their places.
+    assert client.patch(f"{url}/bookings/{kim['booking_id']}", json={"status": "completed"}, headers=DESK).status_code == 200
+    r = client.post(f"{url}/classes/attendance", json={**q, "status": "no_show"}, headers=DESK).json()
+    assert [p["status"] for p in r["people"]] == ["completed", "no_show"] and r["checked_in"] == 1 and r["booked"] == 2
+
+    # A walk-in with no email, checked in straight away; no pack to use without one.
+    assert client.post(f"{url}/classes/walk-in", json={**q, "name": "Sam", "use_pack": True}, headers=DESK).status_code == 409
+    clear_outbox()
+    r = client.post(f"{url}/classes/walk-in", json={**q, "name": "Sam", "party_size": 2}, headers=DESK).json()
+    sam = next(p for p in r["people"] if p["name"] == "Sam")
+    assert sam["status"] == "completed" and sam["email"] == "" and r["booked"] == 4 and r["checked_in"] == 3
+    assert read_outbox() == []
+
+    team = client.get(f"{url}/classes", params={"start": local.date().isoformat(), "days": 1}, headers=DESK).json()
+    s = next(s for s in team["sessions"] if s["service_id"] == flow["id"])
+    assert s["booked"] == 4 and s["checked_in"] == 3
+
+    # Full: walk-ins can't go over the class size.
+    client.post(f"{url}/classes/walk-in", json={**q, "name": "Group", "party_size": 16}, headers=DESK)
+    assert client.post(f"{url}/classes/walk-in", json={**q, "name": "One more"}, headers=DESK).status_code == 409
+
+    # Next visit counts the classes they came to.
+    later = (local + timedelta(days=7)).replace(second=0, microsecond=0).isoformat()
+    client.post(f"{url}/classes/walk-in", json={"service_id": flow["id"], "starts_at": later, "name": "Kim Lee", "email": "kim@mail.com"}, headers=DESK)
+    nxt = client.get(f"{url}/classes/roster", params={"service_id": flow["id"], "starts_at": later}, headers=DESK).json()
+    assert nxt["people"][0]["visits"] == 1

@@ -2,18 +2,20 @@
 
 import { useState } from "react";
 import { addDays, dayTitle, localDay, type Week } from "@/components/classes/class-schedule";
+import { ClassRoster } from "@/components/classes/class-roster";
 import { Card, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { timeIn } from "@/lib/when";
 
-/** The team's class timetable for a week: who's booked, who's waiting, cancel a session. */
+/** The team's class timetable for a week: who's booked and checked in, the roster, cancel a session. */
 export function TeamClasses({ businessId, timeZone, manager }: { businessId: string; timeZone: string; manager: boolean }) {
   const today = localDay(new Date(), timeZone);
   const [start, setStart] = useState(today);
   const { data: week, error, reload } = useApi<Week>(`/businesses/${businessId}/classes?start=${start}&days=7`);
   const [actionError, setActionError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string>();
 
   async function cancel(serviceId: string, name: string, startsAt: string, booked: number) {
     const reason = prompt(
@@ -46,7 +48,7 @@ export function TeamClasses({ businessId, timeZone, manager }: { businessId: str
   return (
     <Card
       title="Class timetable"
-      description="Classes with weekly times (set them under Services). Cancel a single class if an instructor is out or for a holiday."
+      description="Classes with weekly times (set them under Services). Open a class for its roster: check people in and add walk-ins. Cancel a single class if an instructor is out or for a holiday."
       action={
         <div className="flex gap-2 text-sm">
           <button onClick={() => setStart(addDays(start, -7))} disabled={start <= today} className="rounded-lg px-3 py-1.5 ring-1 ring-slate-300 disabled:opacity-30">‹</button>
@@ -69,17 +71,21 @@ export function TeamClasses({ businessId, timeZone, manager }: { businessId: str
                 <ul className="mt-2 divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
                   {list.map((s) => {
                     const past = new Date(s.starts_at) <= new Date();
+                    const key = `${s.service_id}${s.starts_at}`;
                     return (
-                      <li key={`${s.service_id}${s.starts_at}`} className={`flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm ${s.status === "cancelled" ? "bg-slate-50" : ""}`}>
+                      <li key={key}>
+                      <div className={`flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm ${s.status === "cancelled" ? "bg-slate-50" : ""}`}>
+                        <button onClick={() => setOpen(open === key ? undefined : key)} aria-expanded={open === key}
+                          className="w-5 text-slate-400 hover:text-slate-700" title="Roster">{open === key ? "▾" : "▸"}</button>
                         <span className="w-16 font-semibold">{timeIn(s.starts_at, timeZone)}</span>
                         <span className="min-w-0 flex-1">
-                          <span className={s.status === "cancelled" ? "text-slate-400 line-through" : "text-slate-900"}>{s.name}</span>
+                          <button onClick={() => setOpen(open === key ? undefined : key)} className={`text-left hover:underline ${s.status === "cancelled" ? "text-slate-400 line-through" : "text-slate-900"}`}>{s.name}</button>
                           {s.instructor && <span className="text-slate-500"> · {s.instructor.name}</span>}
                           {s.status === "cancelled" && <span className="block text-xs text-red-600">Cancelled{s.cancel_reason ? `: ${s.cancel_reason}` : ""}</span>}
                         </span>
                         {s.status !== "cancelled" && (
                           <span className={`text-xs ${s.status === "full" ? "font-semibold text-amber-700" : "text-slate-600"}`}>
-                            {s.booked} / {s.capacity} booked{s.waiting ? ` · ${s.waiting} waiting` : ""}
+                            {s.booked} / {s.capacity} booked{s.checked_in ? ` · ${s.checked_in} here` : ""}{s.waiting ? ` · ${s.waiting} waiting` : ""}
                           </span>
                         )}
                         {manager && !past && (
@@ -87,6 +93,8 @@ export function TeamClasses({ businessId, timeZone, manager }: { businessId: str
                             ? <button disabled={busy} onClick={() => restore(s.service_id, s.starts_at)} className="text-xs font-medium text-indigo-600">Restore</button>
                             : <button disabled={busy} onClick={() => cancel(s.service_id, s.name, s.starts_at, s.booked ?? 0)} className="text-xs font-medium text-red-600">Cancel class</button>
                         )}
+                      </div>
+                      {open === key && <ClassRoster businessId={businessId} serviceId={s.service_id} startsAt={s.starts_at} onChange={reload} />}
                       </li>
                     );
                   })}

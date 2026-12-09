@@ -42,6 +42,8 @@ class Email:
 
 
 def deliver(email: Email) -> None:
+    if not any(email.to):  # e.g. a walk-in who gave no email
+        return
     try:
         if get_settings().email_mode == "outbox":
             folder = Path(get_settings().outbox_dir).resolve()
