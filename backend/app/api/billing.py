@@ -54,6 +54,8 @@ class BillingOut(BaseModel):
     trial_available: bool
     design_choice: str
     design_status: str
+    studio_access: bool  # can use KIKI Studio (paid once, with a KIKI design, or on Premium)
+    studio_live: bool  # Studio has launched (until then its fee isn't charged)
     fee_percent: float
     can_manage: bool  # owners only
 
@@ -95,7 +97,7 @@ def _out(business: Business, role: str) -> BillingOut:
         available=stripe_pay.enabled(), plan=business.plan, status=business.subscription_status, interval=business.billing_interval,
         renews_at=business.renews_at, trial_ends_at=business.trial_ends_at, cancel_at_period_end=business.cancel_at_period_end,
         trial_available=not business.had_trial and get_settings().trial_days > 0, design_choice=business.design_choice,
-        design_status=business.design_status, fee_percent=billing.fee_percent(business), can_manage=role == "owner",
+        design_status=business.design_status, studio_access=billing.has_studio(business), studio_live=get_settings().studio_live, fee_percent=billing.fee_percent(business), can_manage=role == "owner",
     )
 
 
@@ -123,7 +125,7 @@ def start_checkout(business_id: uuid.UUID, data: CheckoutIn, user: CurrentUser, 
     if not stripe_pay.enabled():
         raise HTTPException(status.HTTP_409_CONFLICT, "Billing isn't configured on this server yet")
     if business.subscription_status in billing.ACTIVE:
-        if billing.design_cost(business.plan, data.design) == 0:
+        if billing.design_cost(business.plan, data.design, business) == 0:
             raise HTTPException(status.HTTP_409_CONFLICT, "You already have a plan. Use Manage billing to change it.")
         if business.design_status != "none":
             raise HTTPException(status.HTTP_409_CONFLICT, "Your design package is already paid for")

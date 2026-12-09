@@ -1,8 +1,10 @@
 """KIKI's own subscriptions: what each business pays KIKI (Stripe Billing on KIKI's Stripe account).
 
 Separate from `payments`, where customers pay businesses. Here the business is the customer:
-- It picks a plan (monthly or yearly) and how its site gets designed: build it with KIKI Studio
-  (included) or have KIKI design it (one-time package; Premium includes the custom design).
+- It picks a plan (monthly or yearly) and how its site gets designed, each a one-time fee:
+  KIKI Studio access to build it yourself ($100), a quick-start design by KIKI ($300) or a custom
+  design by KIKI ($2,000). Both KIKI designs include Studio access to keep editing; Premium
+  includes everything. The Studio fee isn't charged until Studio launches (settings.studio_live).
 - Signing up and managing the plan happen on Stripe's hosted pages (Checkout and the billing
   portal), so card details never touch KIKI.
 - Stripe is the source of truth: `sync` copies the subscription onto the business, after Checkout,
@@ -20,7 +22,7 @@ from app import stripe_pay
 from app.config import get_settings
 from app.models import Business
 
-VERSION = "v1"  # bump when prices change: creates new Stripe prices, existing subscribers keep theirs
+VERSION = "v2"  # bump when prices change: creates new Stripe prices, existing subscribers keep theirs
 
 
 @dataclass(frozen=True)
@@ -55,17 +57,26 @@ class Design:
 
 
 DESIGNS: dict[str, Design] = {d.key: d for d in [
-    Design("studio", "Build it yourself with KIKI Studio", 0, "Pick a starter design and make it yours in the editor. Included in every plan."),
-    Design("quick", "Quick-start design by KIKI", 29900, "Our designers set up your site from your logo, photos and colors in about a week."),
-    Design("custom", "Custom design by KIKI", 99900, "A one-of-a-kind site designed around your brand, with two rounds of changes."),
+    Design("studio", "Build it yourself with KIKI Studio", 10000, "Lifetime access to KIKI Studio: pick a starter design and make it yours in the editor."),
+    Design("quick", "Quick-start design by KIKI", 30000, "Our designers set up your site from your logo, photos and colors in about a week. Includes KIKI Studio."),
+    Design("custom", "Custom design by KIKI", 200000, "A one-of-a-kind site designed around your brand, with two rounds of changes. Includes KIKI Studio."),
 ]}
 
 ACTIVE = ("trialing", "active", "past_due")  # the business has a plan
 
 
-def design_cost(plan: str, design: str) -> int:
-    """Premium includes the custom design (and so the quick one too)."""
-    return 0 if plan == "premium" else DESIGNS[design].price_cents
+def design_cost(plan: str, design: str, business: Business | None = None) -> int:
+    """What the design costs now. Premium includes every design; Studio access is bought once and
+    isn't charged before Studio launches."""
+    if plan == "premium":
+        return 0
+    if design == "studio" and (not get_settings().studio_live or (business is not None and business.studio_access)):
+        return 0
+    return DESIGNS[design].price_cents
+
+
+def has_studio(business: Business) -> bool:
+    return business.studio_access or business.plan == "premium"
 
 
 IN_STORE_PLANS = ("pro", "premium")
@@ -155,7 +166,7 @@ def checkout_url(business: Business, email: str, plan: str, interval: str, desig
     or, for a business that already has a plan, just the design package."""
     client = stripe_pay._client()
     meta = {"kiki_business": str(business.id), "plan": plan, "design": design}
-    design_line = [{"price": design_price(design), "quantity": 1}] if design_cost(plan, design) else []
+    design_line = [{"price": design_price(design), "quantity": 1}] if design_cost(plan, design, business) else []
     common = {
         "customer": customer_id(business, email),
         "success_url": f"{back}?checkout={{CHECKOUT_SESSION_ID}}",
@@ -256,6 +267,8 @@ def finish_checkout(business: Business, session_id: str) -> bool:
         business.design_choice, business.design_status = meta.get("design", "custom"), "paid"
     elif meta.get("design") == "studio" and business.design_status == "none":
         business.design_choice = "studio"
+    if meta.get("design") in ("quick", "custom") or (meta.get("design") == "studio" and get_settings().studio_live):
+        business.studio_access = True  # the Studio fee, or a KIKI design (which includes Studio)
     if session.mode == "subscription" and session.subscription:
         business.subscription_id = session.subscription if isinstance(session.subscription, str) else session.subscription.id
         sync(business, force=True)

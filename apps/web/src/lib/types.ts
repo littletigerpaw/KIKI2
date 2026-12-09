@@ -703,6 +703,8 @@ export interface Billing {
   trial_available: boolean;
   design_choice: DesignKey;
   design_status: "none" | "paid" | "in_progress" | "delivered";
+  studio_access: boolean; // can use KIKI Studio (one-time fee, a KIKI design, or Premium)
+  studio_live: boolean; // Studio has launched; until then its fee isn't charged
   fee_percent: number;
   can_manage: boolean;
 }

@@ -54,7 +54,16 @@ function ChoosePlan({ billing, catalog, businessId }: { billing: Billing; catalo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const chosen = catalog.plans.find((p) => p.key === plan)!;
-  const designCost = (key: DesignKey) => (plan === "premium" ? 0 : catalog.designs.find((d) => d.key === key)!.price_cents);
+  // What's charged today: Premium includes every design; Studio's fee waits until Studio launches.
+  const designCost = (key: DesignKey) =>
+    plan === "premium" || (key === "studio" && (!billing.studio_live || billing.studio_access)) ? 0 : catalog.designs.find((d) => d.key === key)!.price_cents;
+  const priceLabel = (key: DesignKey) => {
+    const listed = catalog.designs.find((d) => d.key === key)!.price_cents;
+    if (plan === "premium") return "Included in Premium";
+    if (key === "studio" && billing.studio_access) return "You have it";
+    if (key === "studio" && !billing.studio_live) return `${money(listed)} once · not charged until Studio launches`;
+    return `${money(listed)} once`;
+  };
   const planCost = interval === "year" ? chosen.yearly_cents : chosen.monthly_cents;
 
   async function start() {
@@ -118,17 +127,16 @@ function ChoosePlan({ billing, catalog, businessId }: { billing: Billing; catalo
 
       <div>
         <h2 className="text-xl font-semibold text-slate-900">How should your site be designed?</h2>
-        <p className="text-sm text-slate-500">You can always change your design in KIKI Studio later.</p>
+        <p className="text-sm text-slate-500">One-time fees. Both KIKI designs include KIKI Studio, so you can keep editing your site yourself.</p>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {catalog.designs.map((d) => {
             const on = d.key === design;
-            const cost = designCost(d.key);
             return (
               <button key={d.key} type="button" onClick={() => setDesign(d.key)} aria-pressed={on}
                 className={`rounded-xl bg-white p-4 text-left shadow-sm ring-2 ${on ? "ring-indigo-600" : "ring-transparent hover:ring-slate-300"}`}>
                 <span className="flex items-start justify-between gap-2">
                   <span className="font-semibold text-slate-900">{d.name}</span>
-                  <span className="shrink-0 text-sm font-semibold text-slate-700">{cost ? `${money(cost)} once` : "Included"}</span>
+                  <span className="max-w-[9rem] shrink-0 text-right text-sm font-semibold text-slate-700">{priceLabel(d.key)}</span>
                 </span>
                 <span className="mt-1 block text-sm text-slate-500">{d.description}</span>
               </button>
@@ -224,9 +232,15 @@ function CurrentPlan({ billing, catalog, businessId }: { billing: Billing; catal
       <Card title="Your site's design">
         {billing.design_status === "none" ? (
           <div className="space-y-4">
-            <p className="text-sm text-slate-600">You&apos;re designing your site yourself with KIKI Studio. Want our designers to do it for you?</p>
+            <p className="text-sm text-slate-600">
+              {billing.studio_access
+                ? "You have KIKI Studio, so you can design your site yourself. Want our designers to do it for you?"
+                : billing.studio_live
+                  ? "Get KIKI Studio to design your site yourself ($100 once), or have our designers do it for you."
+                  : "KIKI Studio is coming soon: access will be $100 once. Or have our designers design your site for you (includes Studio)."}
+            </p>
             <div className="grid gap-3 md:grid-cols-2">
-              {catalog.designs.filter((d) => d.key !== "studio").map((d) => {
+              {catalog.designs.filter((d) => d.key !== "studio" || (billing.studio_live && !billing.studio_access)).map((d) => {
                 const cost = billing.plan === "premium" ? 0 : d.price_cents;
                 return (
                   <div key={d.key} className="rounded-lg p-4 ring-1 ring-slate-200">

@@ -30,7 +30,9 @@ def test_catalog_and_premium_includes_design(client: TestClient) -> None:
     cat = client.get("/billing/plans").json()
     assert [p["key"] for p in cat["plans"]] == ["starter", "growth", "pro", "premium"]
     assert [d["key"] for d in cat["designs"]] == ["studio", "quick", "custom"] and cat["trial_days"] == 14
-    assert billing.design_cost("growth", "custom") == 99900 and billing.design_cost("premium", "custom") == 0
+    assert [d["price_cents"] for d in cat["designs"]] == [10000, 30000, 200000]  # Studio $100, quick-start $300, custom $2,000 (one-time)
+    assert billing.design_cost("growth", "custom") == 200000 and billing.design_cost("growth", "quick") == 30000
+    assert billing.design_cost("premium", "custom") == 0 and billing.design_cost("premium", "studio") == 0
     assert billing.plan_from_price(f"kiki_{billing.VERSION}_plan_pro_year") == ("pro", "year")
     assert billing.plan_from_price("something_else") is None
 
@@ -66,6 +68,7 @@ def test_subscription_sync_sets_plan_and_sales_fee(client: TestClient, biz: str,
     st = client.get(f"/businesses/{biz}/billing", params={"checkout": "cs_test_1"}, headers=OWNER).json()
     assert (st["plan"], st["status"], st["interval"], st["fee_percent"]) == ("growth", "trialing", "year", 1.0)
     assert (st["design_choice"], st["design_status"], st["trial_available"]) == ("quick", "paid", False)
+    assert st["studio_access"]  # a KIKI design includes Studio
     assert st["trial_ends_at"] is not None
 
     # Someone else's checkout can't be claimed.
@@ -75,3 +78,17 @@ def test_subscription_sync_sets_plan_and_sales_fee(client: TestClient, biz: str,
 
 def test_webhook_needs_a_secret(client: TestClient) -> None:
     assert client.post("/stripe/webhook", content=b"{}").status_code == 404  # not configured
+
+
+def test_studio_fee_waits_for_launch(client: TestClient, biz: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.config import get_settings
+    from app.models import Business
+
+    b = Business(plan="growth", studio_access=False)
+    assert billing.design_cost("growth", "studio", b) == 0  # Studio hasn't launched: no charge
+    assert not client.get(f"/businesses/{biz}/billing", headers=OWNER).json()["studio_live"]
+    monkeypatch.setattr(get_settings(), "studio_live", True)
+    assert billing.design_cost("growth", "studio", b) == 10000
+    b.studio_access = True
+    assert billing.design_cost("growth", "studio", b) == 0  # paid once, never again
+    assert billing.has_studio(Business(plan="premium", studio_access=False))

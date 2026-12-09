@@ -63,6 +63,7 @@ class Business(Base):
     had_trial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     design_choice: Mapped[str] = mapped_column(String(10), nullable=False, default="studio")  # studio | quick | custom
     design_status: Mapped[str] = mapped_column(String(12), nullable=False, default="none")  # none | paid | in_progress | delivered
+    studio_access: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # paid the one-time KIKI Studio fee (billing.py)
     google_review_url: Mapped[str | None] = mapped_column(String(500))  # happy reviewers are invited to post there too
     terminal_location_id: Mapped[str | None] = mapped_column(String(64))  # Stripe Terminal (card readers)
     tax_rate: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False, default=0)  # percent, e.g. 8.25

@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # KIKI's cut of online sales for businesses without a plan yet (each plan sets its own).
     platform_fee_percent: float = 2.0
     trial_days: int = 14
+    studio_live: bool = False  # KIKI Studio's $100 access fee is only charged once Studio launches
 
     # Uploaded photos. "local": saved in upload_dir and served by the API at <public_api_url>/uploads/...
     # "s3": cloud storage (Cloudflare R2 recommended; Amazon S3 and Backblaze B2 also work).
