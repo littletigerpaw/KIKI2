@@ -42,6 +42,17 @@ export default function BillingPage() {
   );
 }
 
+/** A design's one-time price, always shown: crossed out with a note when it's included. */
+function PriceTag({ cents, note, included = false }: { cents: number; note?: string; included?: boolean }) {
+  return (
+    <span className="shrink-0 text-right text-sm leading-tight">
+      <span className={included ? "text-slate-400 line-through" : "font-semibold text-slate-900"}>{money(cents)}</span>
+      {!included && <span className="text-slate-500"> once</span>}
+      {note && <span className={`block text-xs font-semibold ${included ? "text-emerald-700" : "text-slate-500"}`}>{note}</span>}
+    </span>
+  );
+}
+
 async function go(path: string, body?: object) {
   const { url } = await api<{ url: string }>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
   window.location.assign(url); // Stripe's secure pages; they send you back here
@@ -57,12 +68,12 @@ function ChoosePlan({ billing, catalog, businessId }: { billing: Billing; catalo
   // What's charged today: Premium includes every design; Studio's fee waits until Studio launches.
   const designCost = (key: DesignKey) =>
     plan === "premium" || (key === "studio" && (!billing.studio_live || billing.studio_access)) ? 0 : catalog.designs.find((d) => d.key === key)!.price_cents;
-  const priceLabel = (key: DesignKey) => {
+  const priceTag = (key: DesignKey) => {
     const listed = catalog.designs.find((d) => d.key === key)!.price_cents;
-    if (plan === "premium") return "Included in Premium";
-    if (key === "studio" && billing.studio_access) return "You have it";
-    if (key === "studio" && !billing.studio_live) return `${money(listed)} once · not charged until Studio launches`;
-    return `${money(listed)} once`;
+    if (plan === "premium") return <PriceTag cents={listed} included note="Included in Premium" />;
+    if (key === "studio" && billing.studio_access) return <PriceTag cents={listed} included note="You have it" />;
+    if (key === "studio" && !billing.studio_live) return <PriceTag cents={listed} note="Not charged until Studio launches" />;
+    return <PriceTag cents={listed} note={key === "studio" ? undefined : "Includes KIKI Studio"} />;
   };
   const planCost = interval === "year" ? chosen.yearly_cents : chosen.monthly_cents;
 
@@ -136,7 +147,7 @@ function ChoosePlan({ billing, catalog, businessId }: { billing: Billing; catalo
                 className={`rounded-xl bg-white p-4 text-left shadow-sm ring-2 ${on ? "ring-indigo-600" : "ring-transparent hover:ring-slate-300"}`}>
                 <span className="flex items-start justify-between gap-2">
                   <span className="font-semibold text-slate-900">{d.name}</span>
-                  <span className="max-w-[9rem] shrink-0 text-right text-sm font-semibold text-slate-700">{priceLabel(d.key)}</span>
+                  <span className="max-w-[10rem]">{priceTag(d.key)}</span>
                 </span>
                 <span className="mt-1 block text-sm text-slate-500">{d.description}</span>
               </button>
@@ -242,9 +253,12 @@ function CurrentPlan({ billing, catalog, businessId }: { billing: Billing; catal
             <div className="grid gap-3 md:grid-cols-2">
               {catalog.designs.filter((d) => d.key !== "studio" || (billing.studio_live && !billing.studio_access)).map((d) => {
                 const cost = billing.plan === "premium" ? 0 : d.price_cents;
+                const tag = billing.plan === "premium"
+                  ? <PriceTag cents={d.price_cents} included note="Included in Premium" />
+                  : <PriceTag cents={d.price_cents} note={d.key === "studio" ? undefined : "Includes KIKI Studio"} />;
                 return (
                   <div key={d.key} className="rounded-lg p-4 ring-1 ring-slate-200">
-                    <p className="flex justify-between gap-2 font-semibold text-slate-900"><span>{d.name}</span><span>{cost ? `${money(cost)} once` : "Included"}</span></p>
+                    <p className="flex justify-between gap-2 font-semibold text-slate-900"><span>{d.name}</span>{tag}</p>
                     <p className="mt-1 text-sm text-slate-500">{d.description}</p>
                     {billing.can_manage && cost > 0 && (
                       <Button variant="secondary" className="mt-3" disabled={!!busy} onClick={() => open(d.key, `/businesses/${businessId}/billing/checkout`, { plan: billing.plan, design: d.key })}>

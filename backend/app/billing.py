@@ -36,15 +36,25 @@ class Plan:
     features: list[str] = field(default_factory=list)
 
 
+# One-time design prices (also in DESIGNS below), named in the plans' features.
+STUDIO_CENTS, QUICK_CENTS, CUSTOM_CENTS = 10000, 30000, 200000
+
+
+def _usd(cents: int) -> str:
+    return f"${cents // 100:,}"
+
+
 PLANS: dict[str, Plan] = {p.key: p for p in [
     Plan("starter", "Starter", 2900, 27800, 2.0, "Everything to start selling online",
-         ["Website, online store and booking pages", "Card, Apple Pay and Google Pay checkout", "All your industry tools", "2% KIKI fee on online sales", "Email support"]),
+         ["Website, online store and booking pages", "Card, Apple Pay and Google Pay checkout", "All your industry tools", "2% KIKI fee on online sales", "Email support",
+          f"Design your site with KIKI Studio: {_usd(STUDIO_CENTS)} one-time (free with a KIKI design)"]),
     Plan("growth", "Growth", 7900, 75800, 1.0, "For businesses ready to grow",
          ["Everything in Starter", "24/7 AI support assistant", "Marketing and ad tracking tools", "1% KIKI fee on online sales"]),
     Plan("pro", "Pro", 14900, 143000, 0.5, "More tools for busy teams",
          ["Everything in Growth", "Sell in store: KIKI Register, card readers, barcode scanning, customer screen", "Advanced reports", "Priority support", "0.5% KIKI fee on online sales"]),
     Plan("premium", "Premium", 29900, 287000, 0.0, "Done for you, no KIKI fees",
-         ["Everything in Pro (including selling in store)", "Custom design by KIKI included", "Dedicated account manager", "No KIKI fee on online sales"]),
+         ["Everything in Pro (including selling in store)", f"Custom design by KIKI included ({_usd(CUSTOM_CENTS)} value)",
+          f"KIKI Studio included ({_usd(STUDIO_CENTS)} value)", "Dedicated account manager", "No KIKI fee on online sales"]),
 ]}
 
 
@@ -57,9 +67,9 @@ class Design:
 
 
 DESIGNS: dict[str, Design] = {d.key: d for d in [
-    Design("studio", "Build it yourself with KIKI Studio", 10000, "Lifetime access to KIKI Studio: pick a starter design and make it yours in the editor."),
-    Design("quick", "Quick-start design by KIKI", 30000, "Our designers set up your site from your logo, photos and colors in about a week. Includes KIKI Studio."),
-    Design("custom", "Custom design by KIKI", 200000, "A one-of-a-kind site designed around your brand, with two rounds of changes. Includes KIKI Studio."),
+    Design("studio", "Build it yourself with KIKI Studio", STUDIO_CENTS, "Lifetime access to KIKI Studio: pick a starter design and make it yours in the editor."),
+    Design("quick", "Quick-start design by KIKI", QUICK_CENTS, "Our designers set up your site from your logo, photos and colors in about a week. Includes KIKI Studio."),
+    Design("custom", "Custom design by KIKI", CUSTOM_CENTS, "A one-of-a-kind site designed around your brand, with two rounds of changes. Includes KIKI Studio."),
 ]}
 
 ACTIVE = ("trialing", "active", "past_due")  # the business has a plan
