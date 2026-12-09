@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useNav } from "@/components/business-shell";
 import { useBusiness } from "@/components/business-context";
 import { CustomersCard } from "@/components/customers-card";
+import { Greeting, SetupChecklist, TodayPanel } from "@/components/overview/home";
 import { useMe } from "@/components/me-context";
 import { StatsPanel } from "@/components/stats-panel";
 import { TeamCard } from "@/components/team-card";
@@ -71,10 +72,15 @@ export default function BusinessPage() {
 
   return (
     <div className="space-y-6">
+      <Greeting timeZone={business.timezone} />
+      <SetupChecklist businessId={business.id} />
+      <TodayPanel businessId={business.id} />
       <ToolsGrid />
       {sells && <StatsPanel businessId={business.id} />}
 
-      <WebsiteCard businessId={business.id} address={primary?.hostname} canPublish={canManage} />
+      <div id="website" className="scroll-mt-6">
+        <WebsiteCard businessId={business.id} address={primary?.hostname} canPublish={canManage} />
+      </div>
 
       <ModulesCard
         businessId={business.id}
@@ -83,7 +89,9 @@ export default function BusinessPage() {
         onChange={(modules) => setBusiness({ ...business, modules })}
       />
 
-      <TeamCard businessId={business.id} myRole={business.role} myId={me?.id} staffLoginUrl={site && `${site}/staff`} />
+      <div id="team" className="scroll-mt-6">
+        <TeamCard businessId={business.id} myRole={business.role} myId={me?.id} staffLoginUrl={site && `${site}/staff`} />
+      </div>
 
       <CustomersCard businessId={business.id} accountUrl={site && `${site}/account`} />
 
