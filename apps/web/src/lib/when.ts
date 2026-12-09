@@ -24,3 +24,12 @@ export function tripLength(minutes: number) {
   if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
   return duration(minutes);
 }
+
+/** A wall-clock time in a time zone as an exact instant: ("2026-12-24", "09:00", "America/Chicago")
+ *  -> "2026-12-24T15:00:00.000Z". Works out the zone's offset on that day (so daylight saving is right). */
+export function zonedTime(day: string, time: string, timeZone: string): string {
+  const guess = new Date(`${day}T${time}:00Z`);
+  const there = new Date(guess.toLocaleString("en-US", { timeZone }));
+  const utc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(guess.getTime() - (there.getTime() - utc.getTime())).toISOString();
+}

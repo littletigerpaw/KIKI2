@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import hours as module_hours
 from app import waitlist
-from app.models import Booking, Business, ClassCancellation, Closure, Membership, Service
+from app.models import Booking, Business, ClassCancellation, Closure, Membership, Service, StaffHours, StaffTimeOff
 from app.staff import hidden_ids
 
 def module_of(service: Service) -> str:
@@ -144,16 +144,47 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
     resources = bookable_staff(session, business.id, service)
     if not resources:
         return []
+    people = [r for r in resources if r is not None]
+    working = staff_windows(session, business.id, people, day, tz)
+    away = time_off(session, business.id, people, datetime.combine(day, time.min, tzinfo=tz) - timedelta(days=1),
+                    datetime.combine(day, time.min, tzinfo=tz) + timedelta(days=2))
     slots = []
     for start in starts:
         end = start + blocked_for
         free = [
             r for r in resources
             if not any(b.staff_user_id == r and b.starts_at < end and b.blocked_until > start for b in blocking)
+            and (r is None or r not in working or any(p0 <= start and start + length <= p1 for p0, p1 in working[r]))
+            and not any(who == r and a0 < end and a1 > start for who, a0, a1 in away)
         ]
         if free:
             slots.append(Slot(start=start, staff=[r for r in free if r is not None]))
     return slots
+
+
+def staff_windows(session: Session, business_id: uuid.UUID, people: list[uuid.UUID], day: date, tz) -> dict[uuid.UUID, list[tuple[datetime, datetime]]]:
+    """When each team member with their own working hours works around this day (the night before
+    included if it runs past midnight). People without their own hours work the business's hours
+    and aren't in the result."""
+    if not people:
+        return {}
+    rows = list(session.scalars(select(StaffHours).where(StaffHours.business_id == business_id, StaffHours.user_id.in_(people))))
+    out: dict[uuid.UUID, list[tuple[datetime, datetime]]] = {}
+    for h in rows:
+        out.setdefault(h.user_id, [])
+        for d in (day - timedelta(days=1), day):
+            if h.weekday == d.weekday():
+                ends = d + timedelta(days=1) if h.closes <= h.opens else d
+                out[h.user_id].append((datetime.combine(d, h.opens, tzinfo=tz), datetime.combine(ends, h.closes, tzinfo=tz)))
+    return out
+
+
+def time_off(session: Session, business_id: uuid.UUID, people: list[uuid.UUID], since: datetime, until: datetime) -> list[tuple[uuid.UUID, datetime, datetime]]:
+    """Team members' time off overlapping [since, until)."""
+    if not people:
+        return []
+    return [(t.user_id, t.starts_at, t.ends_at) for t in session.scalars(select(StaffTimeOff).where(
+        StaffTimeOff.business_id == business_id, StaffTimeOff.user_id.in_(people), StaffTimeOff.starts_at < until, StaffTimeOff.ends_at > since))]
 
 
 def book(

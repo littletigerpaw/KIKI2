@@ -201,7 +201,7 @@ function SharedCard({ businessId, data, manager, following, onSaved }: {
   );
 }
 
-function WeekHours({ hours, setHours }: { hours: Hours[]; setHours: (h: Hours[]) => void }) {
+export function WeekHours({ hours, setHours }: { hours: Hours[]; setHours: (h: Hours[]) => void }) {
   const update = (i: number, change: Partial<Hours>) => setHours(hours.map((h, j) => (j === i ? { ...h, ...change } : h)));
   return (
     <ul className="divide-y divide-slate-100">

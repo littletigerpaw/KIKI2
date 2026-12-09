@@ -420,6 +420,34 @@ class Newsletter(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class StaffHours(Base):
+    """One period a team member works on one weekday (their own hours; none = the business's)."""
+
+    __tablename__ = "staff_hours"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    weekday: Mapped[int] = mapped_column(Integer, nullable=False)  # 0 = Monday
+    opens: Mapped[time] = mapped_column(Time, nullable=False)
+    closes: Mapped[time] = mapped_column(Time, nullable=False)  # at or before opens = past midnight
+
+
+class StaffTimeOff(Base):
+    """Time a team member is away (holiday, sick, an appointment): no bookings with them then."""
+
+    __tablename__ = "staff_time_off"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(120))
+    created_by: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+
+
 class CustomerNote(Base):
     """The team's private notes and tags about one customer (by email, so guests count too)."""
 

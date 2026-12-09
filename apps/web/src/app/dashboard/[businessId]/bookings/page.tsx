@@ -7,6 +7,7 @@ import { Schedule } from "@/components/bookings/schedule";
 import { Services } from "@/components/bookings/services";
 import { TeamClasses } from "@/components/classes/team-classes";
 import { TablesCard } from "@/components/bookings/tables";
+import { TeamAvailability } from "@/components/bookings/team-availability";
 import { TeamProfiles } from "@/components/bookings/team-profiles";
 import { Loading } from "@/components/ui";
 import { useApi } from "@/lib/use-api";
@@ -57,7 +58,12 @@ export default function BookingsPage() {
       {view === "schedule" && <Schedule businessId={business.id} timeZone={settings.timezone} />}
       {view === "classes" && <TeamClasses businessId={business.id} timeZone={settings.timezone} manager={manager} />}
       {view === "services" && <Services businessId={business.id} manager={manager} />}
-      {view === "team" && <TeamProfiles businessId={business.id} manager={manager} />}
+      {view === "team" && (
+        <div className="space-y-6">
+          <TeamAvailability businessId={business.id} timeZone={settings.timezone} manager={manager} />
+          <TeamProfiles businessId={business.id} manager={manager} />
+        </div>
+      )}
       {view === "tables" && <TablesCard businessId={business.id} manager={manager} />}
       {view === "hours" && <HoursAndRules businessId={business.id} modules={["bookings", "reservations"]} manager={manager} onSaved={(h) => { reload(); setAllHours(h); }} />}
     </div>
