@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import hours as module_hours
 from app import waitlist
-from app.models import Booking, Business, ClassCancellation, Closure, Membership, OpeningHours, Service
+from app.models import Booking, Business, ClassCancellation, Closure, Membership, Service
 from app.staff import hidden_ids
 
 def module_of(service: Service) -> str:
@@ -80,14 +80,8 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
         return []
     if session.get(Closure, (business.id, day)):
         return []
-    hours = list(
-        session.scalars(
-            select(OpeningHours)
-            .where(OpeningHours.business_id == business.id, OpeningHours.scope == module_hours.scope(business, module),
-                   OpeningHours.weekday == day.weekday())
-            .order_by(OpeningHours.opens)
-        )
-    )
+    # Includes the night before if it runs past midnight; only starts on this day are kept below.
+    periods = module_hours.periods_around(session, business, module, day, tz)
     length = timedelta(minutes=service.duration_minutes)
     earliest = now - length + timedelta(seconds=1) if walk_in else now + timedelta(minutes=rules["min_notice_minutes"])
     blocked_for = length + timedelta(minutes=service.buffer_minutes)
@@ -106,14 +100,14 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
                 starts.append(t)
                 if ct.get("instructor_id"):
                     teachers[t] = uuid.UUID(ct["instructor_id"])
-        hours = []
-    for period in hours:
-        t = datetime.combine(day, period.opens, tzinfo=tz)
-        closes = datetime.combine(day, period.closes, tzinfo=tz)
+        periods = []
+    for opens, closes in periods:
+        t = opens
         while t + length <= closes:
-            if t >= earliest:
+            if t >= earliest and t.date() == day:
                 starts.append(t)
             t = (t.astimezone(UTC) + step).astimezone(tz)  # step in real time, safe across clock changes
+    starts.sort()
     if not starts:
         return []
 

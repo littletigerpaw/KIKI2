@@ -15,6 +15,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import emails, packs, waitlist
+from app import hours as module_hours
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Booking, Business, Closure, Membership, OpeningHours, Service, User
@@ -78,8 +79,8 @@ class HoursIn(BaseModel):
 
     @model_validator(mode="after")
     def _order(self) -> "HoursIn":
-        if self.closes <= self.opens:
-            raise ValueError("Closing time must be after opening time")
+        if self.closes == self.opens:
+            raise ValueError("Opening and closing times can't be the same")  # earlier = past midnight
         return self
 
 
@@ -107,10 +108,7 @@ class BookingSettings(BaseModel):
 
     @model_validator(mode="after")
     def _no_overlaps(self) -> "BookingSettings":
-        for day in range(7):
-            periods = sorted((h.opens, h.closes) for h in self.hours if h.weekday == day)
-            if any(a[1] > b[0] for a, b in zip(periods, periods[1:], strict=False)):
-                raise ValueError("Opening hours on the same day overlap")
+        module_hours.check_week([(h.weekday, h.opens, h.closes) for h in self.hours])
         return self
 
 

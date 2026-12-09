@@ -5,6 +5,9 @@ A module that takes orders or bookings at set times (bookings, table reservation
 ordering, rentals) can keep its own hours instead, e.g. a kitchen taking orders 11am to 9pm
 while the shop is open 9 to 5. Closed days (holidays) always apply to everything.
 
+A period that closes at or before the time it opens runs past midnight: Friday 9pm to 2am
+is Friday's period, ending early Saturday.
+
 Each module also has its own rules (notice, how far ahead, cancellation, last orders, when
 ticket sales close), stored in `businesses.module_rules[module]`. Bookings' notice, how far
 ahead and time step stay in their original business columns.
@@ -118,13 +121,43 @@ def closed(session: Session, business_id: uuid.UUID, day: date) -> bool:
     return session.get(Closure, (business_id, day)) is not None
 
 
+def overnight(opens: time, closes: time) -> bool:
+    return closes <= opens
+
+
+def check_week(periods: list[tuple[int, time, time]]) -> None:
+    """Raises ValueError if open periods overlap (including one running past midnight into the
+    next day's first period, and Sunday night into Monday)."""
+    week = 7 * 1440
+    spans = []
+    for weekday, opens, closes in periods:
+        if opens == closes:
+            raise ValueError("Opening and closing times can't be the same")
+        start = weekday * 1440 + opens.hour * 60 + opens.minute
+        end = weekday * 1440 + closes.hour * 60 + closes.minute + (1440 if overnight(opens, closes) else 0)
+        spans.append((start, end))
+    spans.sort()
+    if len(spans) > 1:
+        ring = [*spans, (spans[0][0] + week, spans[0][1] + week)]  # Sunday night runs into Monday
+        if any(a[1] > b[0] for a, b in zip(ring, ring[1:], strict=False)):
+            raise ValueError("Opening hours overlap (a time past midnight runs into the next day's hours)")
+
+
 def open_periods(session: Session, business: Business, module: str, day: date, tz) -> list[tuple[datetime, datetime]]:
-    """When the module is open on this day (local times); none on a closed day."""
+    """The open periods that start on this day (local times; one may end after midnight). None on a closed day."""
     if closed(session, business.id, day):
         return []
     rows = session.scalars(select(OpeningHours).where(OpeningHours.business_id == business.id, OpeningHours.scope == scope(business, module),
                                                       OpeningHours.weekday == day.weekday()).order_by(OpeningHours.opens))
-    return [(datetime.combine(day, h.opens, tzinfo=tz), datetime.combine(day, h.closes, tzinfo=tz)) for h in rows]
+    return [(datetime.combine(day, h.opens, tzinfo=tz), datetime.combine(day + timedelta(days=1) if overnight(h.opens, h.closes) else day, h.closes, tzinfo=tz))
+            for h in rows]
+
+
+def periods_around(session: Session, business: Business, module: str, day: date, tz) -> list[tuple[datetime, datetime]]:
+    """Everything open during this day: the night before running past midnight, then the day's own."""
+    midnight = datetime.combine(day, time.min, tzinfo=tz)
+    before = [(midnight, end) for _, end in open_periods(session, business, module, day - timedelta(days=1), tz) if end > midnight]
+    return before + open_periods(session, business, module, day, tz)
 
 
 def period_times(session: Session, business: Business, module: str, day: date) -> list[tuple[time, time]]:

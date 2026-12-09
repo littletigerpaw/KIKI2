@@ -155,7 +155,7 @@ function SharedCard({ businessId, data, manager, following, onSaved }: {
     <form onSubmit={save}>
       <fieldset disabled={!manager} className="space-y-6">
         <Card title="Business hours"
-          description={`Shared by your whole business${following.length ? `: ${following.join(", ")} follow these` : ""}. Add a second time on a day for a lunch break.`}>
+          description={`Shared by your whole business${following.length ? `: ${following.join(", ")} follow these` : ""}. Add a second time on a day for a lunch break. Late nights: a closing time earlier than the opening time means the next day (9pm to 2am).`}>
           <WeekHours hours={hours} setHours={setHours} />
           <label className={`mt-4 ${label}`}>
             Time zone
@@ -217,6 +217,7 @@ function WeekHours({ hours, setHours }: { hours: Hours[]; setHours: (h: Hours[])
                   <input type="time" required aria-label={`${name} opens`} value={h.opens} onChange={(e) => update(i, { opens: e.target.value })} className="rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
                   to
                   <input type="time" required aria-label={`${name} closes`} value={h.closes} onChange={(e) => update(i, { closes: e.target.value })} className="rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                  {h.closes && h.opens && h.closes <= h.opens && <span className="text-xs text-slate-500">next day</span>}
                   <button type="button" onClick={() => setHours(hours.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-600" aria-label="Remove these hours">✕</button>
                 </div>
               ))}

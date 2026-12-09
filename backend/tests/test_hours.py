@@ -3,10 +3,12 @@ own hours, and each module's rules (notice, how far ahead, cancellation, order a
 sales cutoff)."""
 
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
 from tests.test_classes import DESK, KIM, MONDAY, OWNER, studio  # noqa: F401 (fixture)
+from tests.conftest import owner_engine
 from tests.test_classes import HOST as STUDIO
 from tests.test_events import HOST as VENUE
 from tests.test_events import OWNER as VENUE_OWNER
@@ -139,3 +141,47 @@ def test_store_shows_its_hours(client: TestClient, osteria: dict) -> None:  # no
     assert store["hours"] == [{"weekday": 0, "opens": "11:00", "closes": "14:00"}, {"weekday": 0, "opens": "17:00", "closes": "22:00"}]
     assert store["closures"] == [{"day": holiday, "reason": "Staff party"}]
     assert store["own_hours"] == [{"label": "Online ordering", "hours": [{"weekday": 0, "opens": "17:00", "closes": "22:00"}]}]
+
+
+def test_hours_past_midnight(client: TestClient, studio: dict) -> None:  # noqa: F811
+    url, private = studio["url"], studio["services"]["Private yoga session"]
+    late = [{"weekday": 0, "opens": "21:00", "closes": "02:00"}]  # Monday 9pm to Tuesday 2am
+    clash = [*late, {"weekday": 1, "opens": "01:00", "closes": "05:00"}]
+    assert client.put(f"{url}/hours/bookings", json={"own_hours": True, "hours": clash}, headers=OWNER).status_code == 422
+    sunday = [{"weekday": 6, "opens": "22:00", "closes": "03:00"}, {"weekday": 0, "opens": "02:00", "closes": "04:00"}]
+    assert client.put(f"{url}/hours/bookings", json={"own_hours": True, "hours": sunday}, headers=OWNER).status_code == 422
+    same = [{"weekday": 0, "opens": "09:00", "closes": "09:00"}]
+    assert client.put(f"{url}/hours/bookings", json={"own_hours": True, "hours": same}, headers=OWNER).status_code == 422
+    assert client.put(f"{url}/hours/bookings", json={"own_hours": True, "hours": late}, headers=OWNER).status_code == 200
+
+    def times(day) -> list[str]:
+        slots = client.get(f"/shop/services/{private['id']}/availability", params={**STUDIO, "date": day.isoformat()}).json()["slots"]
+        return [datetime.fromisoformat(s["start"]).strftime("%H:%M") for s in slots]
+
+    assert times(MONDAY) == ["21:00", "21:30", "22:00", "22:30", "23:00", "23:30"]
+    assert times(MONDAY + timedelta(days=1)) == ["00:00", "00:30", "01:00"]  # an hour long, so the last starts at 1am
+    start = datetime(MONDAY.year, MONDAY.month, MONDAY.day, 0, 30, tzinfo=ZoneInfo("America/Chicago")) + timedelta(days=1)
+    res = client.post("/shop/bookings", params=STUDIO, json={"service_id": private["id"], "start": start.isoformat(), "name": "Kim", "email": "kim@mail.com"})
+    assert res.status_code == 201, res.text
+
+    store = client.get("/public/business", params=STUDIO).json()
+    assert store["own_hours"] == [{"label": "Appointments", "hours": [{"weekday": 0, "opens": "21:00", "closes": "02:00"}]}]
+
+
+def test_ordering_open_past_midnight(client: TestClient, osteria: dict) -> None:  # noqa: F811
+    from sqlalchemy.orm import Session
+
+    from app import restaurant
+    from app.models import Business
+
+    client.put(f"{osteria['url']}/hours", json={"timezone": "America/Chicago", "hours": [{"weekday": 4, "opens": "18:00", "closes": "02:00"}]}, headers=CHEF)
+    friday = datetime.now(TZ).date() + timedelta(days=(4 - datetime.now(TZ).weekday()) % 7)
+    at = lambda days, h: datetime.combine(friday + timedelta(days=days), datetime.min.time(), tzinfo=TZ).replace(hour=h)  # noqa: E731
+    with Session(owner_engine) as session:
+        business = session.get(Business, osteria["id"])
+        assert restaurant.open_now(session, business, at(0, 23))
+        assert restaurant.open_now(session, business, at(1, 1))  # Saturday 1am: still Friday night
+        assert not restaurant.open_now(session, business, at(1, 3))
+        assert not restaurant.open_now(session, business, at(0, 17))
+        times = restaurant.later_times(session, business, at(1, 0))
+        assert times and times[0] == at(1, 0) + timedelta(minutes=45) and times[-1] <= at(1, 2)  # 20 min prep + 15, on the quarter hour

@@ -168,7 +168,8 @@ def open_now(session: Session, business: Business, now: datetime | None = None) 
     if not has_hours(session, business):
         return not module_hours.closed(session, business.id, now.date())
     last = timedelta(minutes=module_hours.rule(business, "menu", "last_order_minutes"))
-    return any(start <= now < end - last for start, end in _periods(session, business, now.date()))
+    around = module_hours.periods_around(session, business, "menu", now.date(), zone(business))  # last night's may still be open
+    return any(start <= now < end - last for start, end in around)
 
 
 def later_times(session: Session, business: Business, now: datetime | None = None) -> list[datetime]:
@@ -178,7 +179,10 @@ def later_times(session: Session, business: Business, now: datetime | None = Non
     earliest = now + timedelta(minutes=business.prep_minutes + 15)
     times: list[datetime] = []
     for i in range(module_hours.rule(business, "menu", "schedule_days") + 1):
-        for start, end in _periods(session, business, now.date() + timedelta(days=i)):
+        day = now.date() + timedelta(days=i)
+        # Today also counts last night's hours if they run past midnight.
+        found = module_hours.periods_around(session, business, "menu", day, tz) if i == 0 else _periods(session, business, day)
+        for start, end in found:
             t = start + timedelta(minutes=business.prep_minutes)
             # line up on the quarter hour
             t = t + timedelta(minutes=(-t.minute) % 15, seconds=-t.second, microseconds=-t.microsecond)

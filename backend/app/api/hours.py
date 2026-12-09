@@ -23,10 +23,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 
 
 def _no_overlaps(hours: list[HoursIn]) -> list[HoursIn]:
-    for day in range(7):
-        periods = sorted((h.opens, h.closes) for h in hours if h.weekday == day)
-        if any(a[1] > b[0] for a, b in zip(periods, periods[1:], strict=False)):
-            raise ValueError("Opening hours on the same day overlap")
+    module_hours.check_week([(h.weekday, h.opens, h.closes) for h in hours])
     return hours
 
 

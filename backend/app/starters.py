@@ -162,7 +162,8 @@ HOURS: dict[str, list[tuple[list[int], str, str]]] = {
     "shop": [([0, 1, 2, 3, 4, 5], "09:00", "18:00")],
     "salon": [([1, 2, 3, 4], "10:00", "19:00"), ([5], "09:00", "17:00")],
     "studio": [([1, 2, 3, 4, 5], "12:00", "20:00")],
-    "evenings": [([3, 4, 5], "20:00", "23:59")],
+    "evenings": [([3, 4, 5], "21:00", "02:00")],  # past midnight: Thursday to Saturday nights, until 2am
+    "bar": [([1, 2, 3, 4, 5, 6], "16:00", "00:00")],
     "lessons": [([0, 1, 2, 3, 4], "14:00", "20:00"), ([5], "09:00", "15:00")],
     "daily": [([0, 1, 2, 3, 4, 5, 6], "08:00", "20:00")],
     "kids": [([0, 1, 2, 3, 4], "09:00", "18:00"), ([5, 6], "09:00", "17:00")],
@@ -188,7 +189,7 @@ TEMPLATES: dict[str, dict[str, dict]] = {
                        ["Skip the line", "Free entry before midnight", "+1 free once a month", "10% off tables"])],
         },
         "bar": {
-            "hours": "evenings",
+            "hours": "bar",
             "events": [("Trivia Night", "Teams of up to 6. Prizes for the top three.", "community", 120, 21, [("Team entry", 1000, None)], 2, "20:00", 30),
                        ("Live Music Saturdays", "Local bands on the patio.", "music", 180, 21, [("Entry", 1000, None)], 5, "20:30", 120)],
             "plans": [("Regulars club", 1900, "month", "For our regulars.", ["Happy hour prices all night", "Free trivia entry", "Members-only tastings"])],

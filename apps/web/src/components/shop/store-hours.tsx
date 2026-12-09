@@ -46,12 +46,21 @@ function localNow(timeZone: string, at: Date) {
   return { weekday: WEEKDAY[parts.weekday], time: `${parts.hour}:${parts.minute}`, day: `${parts.year}-${parts.month}-${parts.day}` };
 }
 
+const overnight = (h: Period) => h.closes <= h.opens; // e.g. 9pm to 2am
+
 /** "Open now · until 5pm" or "Closed · opens Tue 9am". */
 export function openState(business: PublicBusiness, minute: number): { open: boolean; text: string } {
-  const now = localNow(business.timezone, new Date(minute * 60_000));
+  const at = new Date(minute * 60_000);
+  const now = localNow(business.timezone, at);
+  const yesterday = localNow(business.timezone, new Date(at.getTime() - 86_400_000)).day;
   const closedToday = business.closures.some((c) => c.day === now.day);
+  const closedYesterday = business.closures.some((c) => c.day === yesterday);
+  // Last night's hours that run past midnight.
+  const lastNight = closedYesterday ? undefined
+    : business.hours.find((h) => h.weekday === (now.weekday + 6) % 7 && overnight(h) && now.time < h.closes);
+  if (lastNight) return { open: true, text: `Open now · until ${clock(lastNight.closes)}` };
   const today = business.hours.filter((h) => h.weekday === now.weekday).sort((a, b) => a.opens.localeCompare(b.opens));
-  const current = closedToday ? undefined : today.find((h) => h.opens <= now.time && now.time < h.closes);
+  const current = closedToday ? undefined : today.find((h) => h.opens <= now.time && (overnight(h) || now.time < h.closes));
   if (current) return { open: true, text: `Open now · until ${clock(current.closes)}` };
   const later = closedToday ? undefined : today.find((h) => h.opens > now.time);
   if (later) return { open: false, text: `Closed · opens ${clock(later.opens)}` };
