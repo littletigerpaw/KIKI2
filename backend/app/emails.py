@@ -304,7 +304,7 @@ def _booking_details(b: "BookingOut") -> str:
     return f'<table style="font-size:14px;border-collapse:collapse">{cells}</table>'
 
 
-def booking_email(store: str, url: str, b: "BookingOut", kind: str, was: str | None = None) -> Email:
+def booking_email(store: str, url: str, b: "BookingOut", kind: str, was: str | None = None, series: list | None = None) -> Email:
     """To the customer: their booking is confirmed, moved to a new time (`was`: the old one), or was cancelled."""
     if kind == "confirmed":
         heading, line = "You're booked!", f"See you {_when(b)}."
@@ -313,9 +313,12 @@ def booking_email(store: str, url: str, b: "BookingOut", kind: str, was: str | N
     else:
         heading, line = "Your booking was cancelled", "If you'd like another time, you can book again anytime."
     body = f'<p style="margin:0 0 16px;color:#475569">{escape(line)}</p>{_booking_details(b)}'
+    if series:
+        dates = "".join(f"<li>{escape(d.strftime('%A, %B %-d at %-I:%M %p'))}</li>" for d in series)
+        body += f'<p style="margin:16px 0 4px;font-weight:600;font-size:14px">All {len(series)} bookings</p><ul style="margin:0;padding-left:18px;color:#475569;font-size:14px">{dates}</ul>'
     return Email(
         to=[b.email],
-        subject=f"{heading} {b.service_name}, {_when(b)} – {store}",
+        subject=f"{heading} {b.service_name}, {_when(b)}{f' (+{len(series) - 1} more)' if series else ''} – {store}",
         html=_layout(store, heading, body, f"{url}/book" if kind == "cancelled" else f"{url}/account", "Book again" if kind == "cancelled" else "See your bookings"),
         text=f"{heading}\n{b.service_name}, {_when(b)}\n{url}",
         kind=f"booking_{kind}",

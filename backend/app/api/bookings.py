@@ -18,8 +18,8 @@ from app import booking_pay, emails, packs, waitlist, waivers
 from app import hours as module_hours
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Booking, Business, Closure, Membership, OpeningHours, ReminderLog, Service, User
-from app.scheduling import day_slots, move
+from app.models import Booking, Business, Closure, Customer, Membership, OpeningHours, ReminderLog, Service, User
+from app.scheduling import book, day_slots, move
 from app.staff import cards
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["bookings"])
@@ -457,3 +457,95 @@ def free_times(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentUser,
              if s.seats_left is None or s.seats_left >= booking.party_size]
     session.rollback()
     return slots
+
+
+# ---------- The team books for a customer (a call, a regular at the desk) ----------
+
+class TeamTime(BaseModel):
+    start: datetime
+    staff_ids: list[uuid.UUID]
+    seats_left: int | None
+
+
+@router.get("/services/{service_id}/times", response_model=list[TeamTime])
+def team_times(business_id: uuid.UUID, service_id: uuid.UUID, user: CurrentUser, session: SessionDep,
+               day: Annotated[date, Query(alias="date")]) -> list[TeamTime]:
+    """Free start times for the team to book (notice periods don't apply)."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    service = _service(session, business_id, service_id)
+    return [TeamTime(start=s.start, staff_ids=[i for i in s.staff if i], seats_left=s.seats_left)
+            for s in day_slots(session, business, service, day, walk_in=True)]
+
+
+class Repeat(BaseModel):
+    every_weeks: int = Field(ge=1, le=4)
+    times: int = Field(ge=2, le=26, description="How many bookings in all, including the first")
+
+
+class TeamBookingIn(BaseModel):
+    service_id: uuid.UUID
+    start: datetime
+    staff_id: uuid.UUID | None = None
+    party_size: int = Field(default=1, ge=1, le=500)
+    name: str = Field(min_length=1, max_length=120)
+    email: str | None = Field(default=None, max_length=320, pattern=r"^$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    phone: str | None = Field(default=None, max_length=40, pattern=r"^$|^[0-9+()\-. ]{5,40}$")
+    notes: str | None = Field(default=None, max_length=1000)
+    notify: bool = True  # email the customer a confirmation (and any forms to sign)
+    repeat: Repeat | None = None
+
+
+class Skipped(BaseModel):
+    start: datetime
+    reason: str
+
+
+class TeamBooked(BaseModel):
+    created: list[BookingOut]
+    skipped: list[Skipped]  # repeats that couldn't be booked (taken, closed...)
+
+
+@router.post("/bookings", response_model=TeamBooked, status_code=status.HTTP_201_CREATED)
+def team_book(business_id: uuid.UUID, data: TeamBookingIn, user: CurrentUser, session: SessionDep, background: BackgroundTasks) -> TeamBooked:
+    """Books for a customer, once or repeating every 1-4 weeks. Paid at the visit. Anyone on the team."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    service = _service(session, business_id, data.service_id)
+    if data.start.tzinfo is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The time needs a time zone")
+    email = (data.email or "").strip().lower()
+    customer = session.scalar(select(Customer).where(Customer.business_id == business_id, Customer.email == email)) if email else None
+    zone = ZoneInfo(business.timezone)
+    first = data.start.astimezone(zone)
+    starts = [first]
+    if data.repeat:
+        # Same wall-clock time each week (daylight saving doesn't shift it).
+        starts += [datetime.combine(first.date() + timedelta(weeks=data.repeat.every_weeks * i), first.time(), tzinfo=zone)
+                   for i in range(1, data.repeat.times)]
+    created: list[Booking] = []
+    skipped: list[Skipped] = []
+    for i, start in enumerate(starts):
+        try:
+            created.append(book(session, business, service, start, staff_id=data.staff_id, party_size=data.party_size, name=data.name,
+                                email=email, phone=(data.phone or "").strip() or None, notes=(data.notes or "").strip() or None,
+                                customer_id=customer.id if customer else None, walk_in=True))
+        except HTTPException as e:
+            session.rollback()
+            if i == 0 and not data.repeat:
+                raise
+            skipped.append(Skipped(start=start, reason=str(e.detail)))
+    if not created:
+        raise HTTPException(status.HTTP_409_CONFLICT, skipped[0].reason if skipped else "That time isn't available")
+    out = booking_out(session, created, business.timezone)
+    if email and data.notify:
+        url = emails.store_url(session, business)
+        for b, o in zip(created, out, strict=True):
+            link = waivers.offer(session, business, background if b is created[0] else None, source_kind="booking", source_id=b.id,
+                                 subject_kind="service", subject_id=service.id, label=f"{service.name}, {b.starts_at.astimezone(zone):%a %b %-d, %-I:%M %p}",
+                                 starts_at=b.starts_at, needed=b.party_size, name=b.name, email=email)
+            if link is not None:
+                o.waiver_url = waivers.url(session, business, link)
+        background.add_task(emails.deliver, emails.booking_email(business.name, url, out[0], "confirmed",
+                                                                  series=[o.starts_at for o in out] if len(out) > 1 else None))
+    return TeamBooked(created=out, skipped=skipped)

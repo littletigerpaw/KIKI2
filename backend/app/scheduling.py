@@ -70,13 +70,14 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
               except_hold: uuid.UUID | None = None, full: list[datetime] | None = None, walk_in: bool = False) -> list[Slot]:
     """Free start times. Group classes leave out seats held for waitlist offers (except
     `except_hold`, the offer being booked); their full times are added to `full` if given.
-    `walk_in` (the team adding someone) ignores the notice period: any time that hasn't ended."""
+    `walk_in` (the team adding or moving someone) ignores the notice period (any time that hasn't
+    ended) and how far ahead customers can book."""
     tz = zone(business)
     now = now or datetime.now(UTC)
     today = now.astimezone(tz).date()
     module = module_of(service)
     rules = module_hours.rules(business, module)
-    if day < today or day > today + timedelta(days=rules["max_days_ahead"]):
+    if day < today or (day > today + timedelta(days=rules["max_days_ahead"]) and not walk_in):  # the team books any distance ahead
         return []
     if session.get(Closure, (business.id, day)):
         return []

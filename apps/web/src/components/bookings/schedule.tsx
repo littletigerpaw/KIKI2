@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { MoveBooking } from "@/components/bookings/move-booking";
+import { NewBooking } from "@/components/bookings/new-booking";
 import { ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
@@ -29,6 +30,8 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
   const { data: bookings, error, setData } = useApi<Booking[]>(`/businesses/${businessId}/bookings?start=${day}`);
   const [actionError, setActionError] = useState<string>();
   const [moving, setMoving] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<string>();
   const times = useCallback(
     (d: string) => api<{ start: string }[]>(`/businesses/${businessId}/bookings/${moving}/times?date=${d}`).then((r) => r.map((t) => t.start)),
     [businessId, moving],
@@ -64,12 +67,26 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
           </button>
         )}
         <input type="date" aria-label="Go to day" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="ml-auto rounded-lg border-0 px-2 py-1 text-sm ring-1 ring-slate-300" />
+        {!adding && (
+          <button onClick={() => { setAdding(true); setNotice(undefined); }} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500">+ New booking</button>
+        )}
         {bookings && (
           <span className="w-full text-sm text-slate-500 sm:w-auto">
             {active.length} {active.length === 1 ? "booking" : "bookings"}
           </span>
         )}
       </div>
+      {adding && (
+        <NewBooking businessId={businessId} timeZone={timeZone} day={day} onClose={() => setAdding(false)}
+          onBooked={(created, skipped) => {
+            setAdding(false);
+            const onDay = created.filter((b) => new Date(b.starts_at).toLocaleDateString("en-CA", { timeZone }) === day);
+            if (bookings) setData([...bookings, ...onDay].sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
+            setNotice(`Booked ${created.length} ${created.length === 1 ? "time" : "times"}${skipped.length
+              ? `. Couldn't book ${skipped.map((s) => new Date(s.start).toLocaleDateString(undefined, { timeZone, month: "short", day: "numeric" })).join(", ")} (taken or closed).` : "."}`);
+          }} />
+      )}
+      {notice && <p className="mx-5 mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-emerald-200">{notice}</p>}
       {actionError && (
         <div className="px-5 pt-4">
           <ErrorNote>{actionError}</ErrorNote>
