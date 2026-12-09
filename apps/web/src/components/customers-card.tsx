@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Card, ErrorNote, Loading } from "@/components/ui";
 import type { Customer } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
@@ -15,7 +16,7 @@ export function CustomersCard({ businessId, accountUrl }: { businessId: string; 
           ? `Shoppers create an account on your site at ${accountUrl.replace(/^https?:\/\//, "")}.`
           : "Shoppers who create an account on your site."
       }
-      action={customers && customers.length > 0 ? <span className="text-sm text-slate-500">{customers.length} total</span> : null}
+      action={<Link href={`/dashboard/${businessId}/customers`} className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">Customer book →</Link>}
     >
       {error ? (
         <ErrorNote>{error}</ErrorNote>

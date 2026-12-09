@@ -383,6 +383,19 @@ class Service(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class CustomerNote(Base):
+    """The team's private notes and tags about one customer (by email, so guests count too)."""
+
+    __tablename__ = "customer_notes"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(30)), nullable=False, default=list)
+    updated_by: Mapped[str | None] = mapped_column(String(320))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class ClassCancellation(Base):
     """One session of a timetabled class that isn't happening."""
 
