@@ -328,6 +328,8 @@ export interface PublicService {
   price_cents: number;
   capacity: number; // 1 = appointment, more = group (tour, class)
   staff: StaffOption[];
+  pay_mode: "visit" | "deposit" | "full"; // what's paid online when booking
+  deposit_cents: number; // per person, for a deposit
 }
 
 export interface StaffOption {
@@ -365,6 +367,9 @@ export interface Booking {
   ends_at: string;
   price_cents: number;
   pack_credits: number; // paid with class pack credits
+  paid_cents: number; // paid online (deposit or in full)
+  refunded_cents: number;
+  card_label: string | null;
   status: "confirmed" | "completed" | "no_show" | "cancelled";
   created_at: string;
   waiver_url?: string | null;

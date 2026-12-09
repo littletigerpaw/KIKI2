@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import emails, packs, waitlist, waivers
+from app import booking_pay, emails, packs, waitlist, waivers
 from app.api.bookings import booking_out
 from app.auth import CurrentUser, require_member
 from app.db import get_session
@@ -199,6 +199,7 @@ def cancel_session(business_id: uuid.UUID, data: CancelIn, user: CurrentUser, se
     for b in bookings:
         b.status = "cancelled"
         packs.give_back(session, b.pack_id, b.pack_credits, f"booking:{b.id}", f"Class cancelled: {b.service_name}")
+        booking_pay.refund(business, b)
     for e in session.scalars(select(WaitlistEntry).where(WaitlistEntry.service_id == svc.id, WaitlistEntry.starts_at == data.starts_at,
                                                          WaitlistEntry.status.in_(waitlist.OPEN))):
         e.status = "removed"

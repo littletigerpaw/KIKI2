@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/bookings/team-profiles";
 import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
+import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { JoinWaitlist } from "@/components/waitlist/join-waitlist";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { money } from "@/lib/money";
@@ -55,6 +56,18 @@ export function BookingFlow({
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState<Booking>();
+  const [payment, setPayment] = useState<PaymentStart>();
+
+  useEffect(() => {
+    // Back from a bank's approval page: finish the booking that was being paid for.
+    const back = resumedPayment();
+    if (back) {
+      shopApi<Booking>(host, "/bookings", { method: "POST", customer, body: JSON.stringify({ ...JSON.parse(back.saved), payment_intent_id: back.intentId }) })
+        .then(setBooked, (e: Error) => setError(e.message));
+    }
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     shopApi<{ timezone: string; days: string[] }>(host, `/services/${service.id}/days`).then(
@@ -115,30 +128,36 @@ export function BookingFlow({
     [slots, staff],
   );
 
+  const people = group ? party : 1;
+  const fullPrice = service.price_cents * people;
+  const payNow = packId || service.pay_mode === "visit" ? 0 : service.pay_mode === "full" ? fullPrice : Math.min(service.deposit_cents * people, fullPrice);
+
+  function details(paymentIntentId: string | null = null) {
+    return JSON.stringify({
+      service_id: service.id, start: slot?.start, staff_id: staff === "anyone" ? null : staff, party_size: people, name, email,
+      phone: phone.trim() || null, sms_ok: smsOk, notes: notes.trim() || null, pack_id: packId, payment_intent_id: paymentIntentId,
+    });
+  }
+
+  async function place(body: string) {
+    setBooked(await shopApi<Booking>(host, "/bookings", { method: "POST", customer, body }));
+  }
+
   async function confirm(e: FormEvent) {
     e.preventDefault();
     if (!slot) return;
     setBusy(true);
     setError(undefined);
     try {
-      setBooked(
-        await shopApi<Booking>(host, "/bookings", {
-          method: "POST",
-          customer,
-          body: JSON.stringify({
-            service_id: service.id,
-            start: slot.start,
-            staff_id: staff === "anyone" ? null : staff,
-            party_size: group ? party : 1,
-            name,
-            email,
-            phone: phone.trim() || null,
-            sms_ok: smsOk,
-            notes: notes.trim() || null,
-            pack_id: packId,
-          }),
-        }),
-      );
+      if (payNow > 0) {
+        const p = await shopApi<PaymentStart>(host, "/bookings/pay", { method: "POST", customer, body: details() });
+        if (p.required) {
+          setPayment(p);
+          setBusy(false);
+          return;
+        }
+      }
+      await place(details());
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -171,7 +190,11 @@ export function BookingFlow({
           A confirmation is on its way to {booked.email}.
           {booked.pack_credits > 0
             ? ` Paid with your class pack (${booked.pack_credits} ${booked.pack_credits === 1 ? "credit" : "credits"}).`
-            : booked.price_cents > 0 && ` ${money(booked.price_cents)}, paid at your visit.`}
+            : booked.paid_cents >= booked.price_cents && booked.paid_cents > 0
+              ? ` Paid ${money(booked.paid_cents)}${booked.card_label ? ` (${booked.card_label})` : ""}.`
+              : booked.paid_cents > 0
+                ? ` Deposit of ${money(booked.paid_cents)} paid; ${money(booked.price_cents - booked.paid_cents)} at your visit.`
+                : booked.price_cents > 0 && ` ${money(booked.price_cents)}, paid at your visit.`}
         </p>
         <div className="mt-8 flex justify-center gap-6 text-sm font-semibold">
           <Link href={`${base}/book`} className="text-[var(--store)]">
@@ -332,6 +355,17 @@ export function BookingFlow({
             what={`${service.name}, ${dayIn(waitFor, timeZone)} at ${timeIn(waitFor, timeZone)},`} />
         ) : !slot || !timeZone ? (
           <p className="text-sm text-slate-500">Pick a day and time to continue.</p>
+        ) : payment ? (
+          <div className="space-y-4">
+            <div>
+              <p className="font-semibold text-slate-900">{service.name}</p>
+              <p className="text-sm text-slate-700">{dayIn(slot.start, timeZone)} at {timeIn(slot.start, timeZone)}</p>
+              <p className="mt-1 text-sm text-slate-600">{payNow < fullPrice ? `Deposit ${money(payNow)} now, ${money(fullPrice - payNow)} at your visit` : `${money(payNow)} paid now`}</p>
+            </div>
+            <CardStep start={payment} label={payNow < fullPrice ? "Pay deposit" : "Pay and book"}
+              onAuthorized={(id) => place(details(id)).catch((e: Error) => { setPayment(undefined); setError(e.message); })}
+              onBack={() => setPayment(undefined)} resume={details()} />
+          </div>
         ) : (
           <form onSubmit={confirm} className="space-y-4">
             <div>
@@ -372,15 +406,22 @@ export function BookingFlow({
               <textarea rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={`mt-1 ${inputClass}`} />
             </label>
             <PackChoice packs={usablePacks} value={packId} onChange={setPackId} needed={group ? party : 1} />
-            <div className="flex justify-between border-t border-slate-200 pt-3 text-sm font-semibold">
-              <span>Total{service.price_cents > 0 && !packId && " (pay at your visit)"}</span>
-              <span>
-                {packId ? `${group ? party : 1} class pack ${(group ? party : 1) === 1 ? "credit" : "credits"}` : service.price_cents ? money(service.price_cents * (group ? party : 1)) : "Free"}
-              </span>
+            <div className="space-y-1 border-t border-slate-200 pt-3 text-sm">
+              <div className="flex justify-between font-semibold">
+                <span>Total{service.price_cents > 0 && !packId && payNow === 0 && " (pay at your visit)"}</span>
+                <span>{packId ? `${people} class pack ${people === 1 ? "credit" : "credits"}` : service.price_cents ? money(fullPrice) : "Free"}</span>
+              </div>
+              {payNow > 0 && payNow < fullPrice && (
+                <>
+                  <div className="flex justify-between text-slate-700"><span>Deposit to book now</span><span>{money(payNow)}</span></div>
+                  <div className="flex justify-between text-slate-500"><span>At your visit</span><span>{money(fullPrice - payNow)}</span></div>
+                </>
+              )}
+              {payNow > 0 && <p className="text-xs text-slate-500">Cancel in time and it&apos;s refunded. No-shows keep the {payNow < fullPrice ? "deposit" : "payment"}.</p>}
             </div>
             <ErrorNote>{error}</ErrorNote>
             <button type="submit" disabled={busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-              {busy ? "Booking…" : "Confirm booking"}
+              {busy ? "Booking…" : payNow > 0 ? `Continue to pay ${money(payNow)}` : "Confirm booking"}
             </button>
             {!customer && (
               <p className="text-xs text-slate-500">

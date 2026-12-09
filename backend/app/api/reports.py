@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app import billing
@@ -99,9 +99,11 @@ def _sales(session: Session, business_id: uuid.UUID, since: datetime, until: dat
          .where(TicketOrder.business_id == business_id, TicketOrder.status == "confirmed", TicketOrder.created_at >= since, TicketOrder.created_at < until), "tickets"),
         (select(Rental.created_at, Rental.total_cents - Rental.gift_cents, Rental.email)
          .where(Rental.business_id == business_id, Rental.status != "cancelled", Rental.created_at >= since, Rental.created_at < until), "rentals"),
-        (select(Booking.starts_at, Booking.price_cents, Booking.email)
-         .where(Booking.business_id == business_id, Booking.status.in_(["confirmed", "completed"]), Booking.pack_credits == 0,
-                Booking.starts_at >= since, Booking.starts_at < until), "bookings"),
+        # Visits that happened (or will) count in full; no-shows and cancellations count what was kept online.
+        (select(Booking.starts_at, case((Booking.status.in_(["confirmed", "completed"]), Booking.price_cents),
+                                        else_=Booking.paid_cents - Booking.refunded_cents), Booking.email)
+         .where(Booking.business_id == business_id, Booking.pack_credits == 0, Booking.starts_at >= since, Booking.starts_at < until,
+                Booking.status.in_(["confirmed", "completed"]) | (Booking.paid_cents > Booking.refunded_cents)), "bookings"),
         (select(Pack.created_at, Pack.price_cents, Pack.holder_email)
          .where(Pack.business_id == business_id, Pack.source == "sold", Pack.created_at >= since, Pack.created_at < until), "packs"),
         (select(GiftCard.created_at, GiftCard.initial_cents, func.coalesce(GiftCard.purchaser_email, ""))

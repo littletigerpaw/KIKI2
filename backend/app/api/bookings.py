@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import emails, packs, waitlist
+from app import booking_pay, emails, packs, waitlist
 from app import hours as module_hours
 from app.auth import CurrentUser, require_member
 from app.db import get_session
@@ -43,11 +43,21 @@ class ServiceIn(BaseModel):
     staff_ids: list[uuid.UUID] | None = Field(default=None, description="Who can do it; empty = anyone (the business)")
     active: bool = True
     class_times: list[ClassTime] = Field(default=[], max_length=100, description="Classes: fixed weekly times; empty = any free time")
+    pay_mode: Literal["visit", "deposit", "full"] = "visit"  # pay at the visit, a deposit online, or in full online
+    deposit_cents: int = Field(default=0, ge=0, le=10_000_000, description="Per person, for a deposit")
 
     @field_validator("staff_ids")
     @classmethod
     def _empty_is_none(cls, v: list[uuid.UUID] | None) -> list[uuid.UUID] | None:
         return list(dict.fromkeys(v)) or None if v else None
+
+    @model_validator(mode="after")
+    def _deposit(self) -> "ServiceIn":
+        if self.pay_mode == "deposit" and not 0 < self.deposit_cents <= self.price_cents:
+            raise ValueError("Set a deposit between $0.01 and the price")
+        if self.pay_mode != "visit" and self.price_cents == 0:
+            raise ValueError("Free services are booked without paying")
+        return self
 
     @model_validator(mode="after")
     def _class_times(self) -> "ServiceIn":
@@ -129,6 +139,9 @@ class BookingOut(BaseModel):
     price_cents: int
     status: str
     pack_credits: int = 0  # paid with class pack credits
+    paid_cents: int = 0  # paid online
+    refunded_cents: int = 0
+    card_label: str | None = None
     created_at: datetime
     waiver_url: str | None = None  # forms to sign before the appointment (right after booking)
 
@@ -317,6 +330,7 @@ def set_booking_status(
     booking.status = data.status
     if data.status == "cancelled" and was != "cancelled":
         packs.give_back(session, booking.pack_id, booking.pack_credits, f"booking:{booking.id}", f"Cancelled: {booking.service_name}")
+        booking_pay.refund(business, booking)  # the business cancelled: what they paid online goes back
     session.commit()
     if data.status == "cancelled" and was != "cancelled" and booking.service_id:
         waitlist.opened(session, business, "class", booking.service_id, booking.starts_at, None, background)

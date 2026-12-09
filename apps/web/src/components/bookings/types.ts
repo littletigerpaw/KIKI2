@@ -24,6 +24,8 @@ export interface Service {
   staff_ids: string[] | null;
   active: boolean;
   class_times: ClassTime[];
+  pay_mode: "visit" | "deposit" | "full";
+  deposit_cents: number;
 }
 
 /** A weekly time a class runs (weekday 0 = Monday, start "18:00"). */

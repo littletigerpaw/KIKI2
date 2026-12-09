@@ -64,6 +64,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
                 <p className="text-sm text-slate-500">
                   {duration(s.duration_minutes)}
                   {s.buffer_minutes > 0 && ` + ${s.buffer_minutes} min cleanup`} · {s.price_cents ? money(s.price_cents) : "Free"}
+                  {s.pay_mode === "full" ? " · paid online" : s.pay_mode === "deposit" ? ` · ${money(s.deposit_cents)} deposit online` : ""}
                   {s.capacity > 1 ? ` · ${s.capacity} seats` : s.staff_ids ? ` · ${s.staff_ids.map((id) => names.get(id) ?? "former member").join(", ")}` : " · anyone"}
                 </p>
                 {s.class_times.length > 0 && (
@@ -96,6 +97,8 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
   const [length, setLength] = useState(String(service?.duration_minutes ?? 60));
   const [buffer, setBuffer] = useState(String(service?.buffer_minutes ?? 0));
   const [price, setPrice] = useState(service ? toDollars(service.price_cents) : "");
+  const [payMode, setPayMode] = useState<"visit" | "deposit" | "full">(service?.pay_mode ?? "visit");
+  const [deposit, setDeposit] = useState(service?.deposit_cents ? toDollars(service.deposit_cents) : "");
   const [group, setGroup] = useState((service?.capacity ?? 1) > 1);
   const [seats, setSeats] = useState(String(Math.max(service?.capacity ?? 10, 2)));
   const [staff, setStaff] = useState<string[]>(service?.staff_ids ?? []);
@@ -109,9 +112,14 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
     e.preventDefault();
     const cents = price.trim() ? toCents(price) : 0;
     if (cents === null) return setError("Enter a price like 45 or 39.99 (or leave it empty for free)");
+    const depositCents = payMode === "deposit" ? toCents(deposit) : 0;
+    if (payMode === "deposit" && (!depositCents || depositCents > cents)) return setError("Enter a deposit that's more than $0 and no more than the price");
+    if (payMode !== "visit" && cents === 0) return setError("Free services are booked without paying. Choose “At the visit”.");
     setBusy(true);
     setError(undefined);
     const body = {
+      pay_mode: payMode,
+      deposit_cents: depositCents ?? 0,
       name,
       description,
       duration_minutes: Number(length),
@@ -151,6 +159,24 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
             <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" className={`pl-7 ${inputClass}`} />
           </div>
         </label>
+        <label className={label}>
+          Customers pay
+          <select value={payMode} onChange={(e) => setPayMode(e.target.value as typeof payMode)} className={`mt-1 ${inputClass}`}>
+            <option value="visit">At the visit</option>
+            <option value="deposit">A deposit online to book</option>
+            <option value="full">In full online to book</option>
+          </select>
+          <span className="mt-1 block text-xs font-normal text-slate-500">Online payments cut no-shows: cancelling in time refunds them; no-shows keep them.</span>
+        </label>
+        {payMode === "deposit" && (
+          <label className={label}>
+            Deposit per person (USD)
+            <div className="relative mt-1">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-400">$</span>
+              <input inputMode="decimal" required value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="25.00" className={`pl-7 ${inputClass}`} />
+            </div>
+          </label>
+        )}
         <label className={label}>
           Length (minutes)
           <input type="number" required min={5} max={1440} step={5} value={length} onChange={(e) => setLength(e.target.value)} className={`mt-1 ${inputClass}`} />

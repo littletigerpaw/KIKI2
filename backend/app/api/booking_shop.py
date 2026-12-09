@@ -10,7 +10,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import emails, packs, waitlist, waivers
+from app import booking_pay, emails, packs, payments, waitlist, waivers
 from app import hours as module_hours
 from app.api.bookings import BookingOut, booking_out
 from app.auth import CustomerEmail, MaybeCustomerEmail
@@ -41,6 +41,8 @@ class PublicService(BaseModel):
     price_cents: int
     capacity: int
     staff: list[StaffOption]  # empty = no choice of team member
+    pay_mode: str = "visit"  # visit | deposit | full: what's paid online when booking
+    deposit_cents: int = 0  # per person, for a deposit
 
 
 class SlotOut(BaseModel):
@@ -72,6 +74,7 @@ class BookingIn(BaseModel):
     notes: str | None = Field(default=None, max_length=1000)
     sms_ok: bool = False  # agreed to text reminders
     pack_id: uuid.UUID | None = None  # pay with the signed-in customer's class pack (one credit per person)
+    payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/bookings/pay, when the service is paid online
 
 
 def _store(session: Session, host: str, module: str | None = "bookings") -> Business:
@@ -113,7 +116,7 @@ def services(session: SessionDep, host: HostQuery) -> list[PublicService]:
         out.append(
             PublicService(
                 id=s.id, name=s.name, description=s.description, duration_minutes=s.duration_minutes,
-                price_cents=s.price_cents, capacity=s.capacity,
+                price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents,
                 staff=[StaffOption(**vars(found[i])) for i in staff if i in found],
             )
         )
@@ -191,6 +194,22 @@ def availability(
     )
 
 
+@router.post("/bookings/pay", response_model=payments.PaymentStart)
+def start_payment(data: BookingIn, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
+    """Step 1 for services paid online (a deposit or in full): checks the time is free, then starts
+    the card payment. Step 2 is POST /bookings with its payment_intent_id. Nothing to pay: required=false."""
+    if data.start.tzinfo is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The time needs a time zone")
+    business = _store(session, host, module=None)
+    service = _active_service(session, business, data.service_id)
+    due = booking_pay.due_online(service, data.party_size, with_pack=data.pack_id is not None)
+    local = data.start.astimezone(ZoneInfo(business.timezone))
+    if due and not any(s.start == local for s in day_slots(session, business, service, local.date())):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
+    return payments.start(session, business, due, str(data.email), f"{business.name} · {service.name}", booking_pay.KIND,
+                          booking_pay.match(service.id, local, data.party_size, data.staff_id))
+
+
 @router.post("/bookings", status_code=status.HTTP_201_CREATED, response_model=BookingOut)
 def create_booking(
     data: BookingIn, session: SessionDep, host: HostQuery, background: BackgroundTasks, email: MaybeCustomerEmail = None
@@ -209,15 +228,39 @@ def create_booking(
         require_module(session, business, "packs")
         # Spent in the same transaction as the booking: if the time is taken, nothing is spent.
         _, entry = packs.use(session, business.id, customer.id, data.pack_id, "service", service.id, data.party_size, f"{service.name}, {when}")
-    booking = book(
-        session, business, service, data.start,
-        staff_id=data.staff_id, party_size=data.party_size, name=data.name, email=str(data.email),
-        phone=data.phone, notes=data.notes, customer_id=customer.id if customer else None,
-    )
+    due = booking_pay.due_online(service, data.party_size, with_pack=entry is not None)
+    card = None
+    if due:
+        local = data.start.astimezone(ZoneInfo(business.timezone))
+        card = payments.verify(business, data.payment_intent_id, due, booking_pay.KIND, booking_pay.match(service.id, local, data.party_size, data.staff_id))
+        if card and session.scalar(select(Booking.id).where(Booking.business_id == business.id, Booking.payment_ref == card.intent_id)):
+            raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)
+    try:
+        booking = book(
+            session, business, service, data.start,
+            staff_id=data.staff_id, party_size=data.party_size, name=data.name, email=str(data.email),
+            phone=data.phone, notes=data.notes, customer_id=customer.id if customer else None,
+        )
+    except HTTPException:
+        if card is not None:
+            payments.release(business, card.intent_id)  # someone took the time: drop the hold on their card
+        raise
     if entry is not None:
         booking.pack_id, booking.pack_credits, entry.ref = data.pack_id, data.party_size, f"booking:{booking.id}"
     if data.sms_ok and data.phone:
         booking.sms_ok = True
+    if due:
+        try:
+            booking.card_label = payments.capture(session, card, due)
+        except HTTPException:
+            # The card didn't go through: the time is released again.
+            dead = session.get(Booking, booking.id)
+            if dead is not None:
+                dead.status = "cancelled"
+                session.commit()
+            raise
+        booking.paid_cents = due
+        booking.payment_ref = card.intent_id if card else payments.charge(business_id=business.id, amount_cents=due, email=str(data.email))
     session.commit()
     link = waivers.offer(session, business, background, source_kind="booking", source_id=booking.id, subject_kind="service", subject_id=booking.service_id,
                          label=f"{booking.service_name}, {booking.starts_at.astimezone(ZoneInfo(business.timezone)).strftime('%a %b %-d, %-I:%M %p')}",
@@ -266,6 +309,7 @@ def cancel_my_booking(booking_id: uuid.UUID, email: CustomerEmail, session: Sess
         raise HTTPException(status.HTTP_409_CONFLICT, f"Bookings can be cancelled online up to {cutoff} {'hour' if cutoff == 1 else 'hours'} before. Please contact us.")
     booking.status = "cancelled"
     packs.give_back(session, booking.pack_id, booking.pack_credits, f"booking:{booking.id}", f"Cancelled: {booking.service_name}")
+    booking_pay.refund(business, booking)  # cancelled in time: what they paid online goes back
     session.commit()
     if booking.service_id:
         waitlist.opened(session, business, "class", booking.service_id, booking.starts_at, None, background)

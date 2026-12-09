@@ -283,7 +283,18 @@ def _booking_details(b: "BookingOut") -> str:
         rows.append(("With", b.staff_name))
     if b.party_size > 1:
         rows.append(("People", str(b.party_size)))
-    rows.append(("Price", _money(b.price_cents) + (" (pay at your visit)" if b.price_cents else "")))
+    left = b.price_cents - b.paid_cents if not b.pack_credits else 0
+    if b.pack_credits:
+        rows.append(("Paid", f"{b.pack_credits} class pack credit{'s' if b.pack_credits > 1 else ''}"))
+    elif b.paid_cents and left <= 0:
+        rows.append(("Paid", _money(b.paid_cents) + (f" ({b.card_label})" if b.card_label else "")))
+    elif b.paid_cents:
+        rows.append(("Deposit paid", _money(b.paid_cents)))
+        rows.append(("Due at your visit", _money(left)))
+    else:
+        rows.append(("Price", _money(b.price_cents) + (" (pay at your visit)" if b.price_cents else "")))
+    if b.refunded_cents:
+        rows.append(("Refunded", _money(b.refunded_cents)))
     cells = "".join(
         f'<tr><td style="padding:4px 12px 4px 0;color:#64748b">{escape(k)}</td><td style="padding:4px 0;font-weight:600">{escape(v)}</td></tr>'
         for k, v in rows

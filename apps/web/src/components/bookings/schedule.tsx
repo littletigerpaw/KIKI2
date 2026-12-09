@@ -103,7 +103,14 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
                   </p>
                   <p className="text-slate-500">
                     {b.staff_name ? `With ${b.staff_name}` : "Any team member"}
-                    {b.price_cents > 0 && ` · ${money(b.price_cents)} at visit`}
+                    {b.pack_credits > 0
+                      ? ` · class pack`
+                      : b.paid_cents >= b.price_cents && b.paid_cents > 0
+                        ? ` · paid ${money(b.paid_cents)} online`
+                        : b.paid_cents > 0
+                          ? ` · ${money(b.paid_cents)} deposit paid, ${money(b.price_cents - b.paid_cents)} at visit`
+                          : b.price_cents > 0 && ` · ${money(b.price_cents)} at visit`}
+                    {b.refunded_cents > 0 && ` · ${money(b.refunded_cents)} refunded`}
                   </p>
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
                 </div>

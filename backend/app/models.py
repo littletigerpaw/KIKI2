@@ -380,6 +380,8 @@ class Service(Base):
     max_party: Mapped[int | None] = mapped_column(Integer)  # tables: the biggest group that can book online
     # Classes on a timetable: [{"weekday": 0-6, "start": "18:00", "instructor_id": uuid | None}]; empty = any free time
     class_times: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    pay_mode: Mapped[str] = mapped_column(String(8), nullable=False, default="visit")  # visit | deposit | full (online; app/booking_pay.py)
+    deposit_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # per person, for "deposit"
     created_at: Mapped[datetime] = _created()
 
 
@@ -492,6 +494,10 @@ class Booking(Base):
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
     pack_credits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with class pack credits
+    paid_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid online (a deposit or in full)
+    refunded_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    payment_ref: Mapped[str | None] = mapped_column(String(200))
+    card_label: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = _created()
 
 
