@@ -207,6 +207,7 @@ function AccountForm({
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [newsOk, setNewsOk] = useState(false);
   const [error, setError] = useState<string>();
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -220,7 +221,7 @@ function AccountForm({
     const address = email.trim().toLowerCase();
     try {
       const customer = signup
-        ? await shopApi<Customer>(host, "/account", { customer: address, method: "POST", body: JSON.stringify({ display_name: name }) })
+        ? await shopApi<Customer>(host, "/account", { customer: address, method: "POST", body: JSON.stringify({ display_name: name, news_ok: newsOk }) })
         : await shopApi<Customer>(host, "/account", { customer: address });
       onDone(customer);
       setCustomerEmail(host, address);
@@ -288,6 +289,12 @@ function AccountForm({
             placeholder="you@example.com"
             className={`mt-2 ${inputClass}`}
           />
+          {signup && (
+            <label className="mt-4 flex items-start gap-2 text-sm text-slate-600">
+              <input type="checkbox" checked={newsOk} onChange={(e) => setNewsOk(e.target.checked)} className="mt-0.5" />
+              Email me news and offers from {business.name}. Unsubscribe anytime.
+            </label>
+          )}
           {notFound && (
             <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
               There&apos;s no account for this email at {business.name} yet.{" "}

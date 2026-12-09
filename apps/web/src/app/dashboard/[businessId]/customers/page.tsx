@@ -15,7 +15,7 @@ interface Person {
 }
 interface Page { people: Person[]; total: number; tags: string[] }
 interface Detail {
-  person: Person; notes: string; notes_updated_by: string | null; no_shows: number; pack_credits: number; memberships: string[];
+  person: Person; notes: string; notes_updated_by: string | null; no_shows: number; subscribed: boolean; pack_credits: number; memberships: string[];
   history: { source: string; at: string; title: string; cents: number; status: string; page: string }[];
 }
 
@@ -124,7 +124,7 @@ function PersonPanel({ businessId, email, onClose, onSaved }: { businessId: stri
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-xl font-semibold text-slate-900">{p.name}</h2>
           <p className="truncate text-sm text-slate-600"><a href={`mailto:${p.email}`} className="hover:underline">{p.email}</a>{p.phone && <> · <a href={`tel:${p.phone}`} className="hover:underline">{p.phone}</a></>}</p>
-          <p className="text-xs text-slate-500">{p.has_account ? "Has an account · " : "Guest · "}Customer since {day(p.first_seen)}</p>
+          <p className="text-xs text-slate-500">{p.has_account ? "Has an account · " : "Guest · "}Customer since {day(p.first_seen)}{data.subscribed ? " · 💌 Gets your newsletter" : ""}</p>
         </div>
         <button onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">✕</button>
       </div>

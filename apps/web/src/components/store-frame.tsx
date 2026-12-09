@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { CartLink } from "@/components/shop/cart-link";
 import { MarketingTags } from "@/components/shop/marketing-tags";
+import { NewsSignup } from "@/components/shop/news-signup";
 import { StoreHours } from "@/components/shop/store-hours";
 import { StoreNav } from "@/components/shop/store-nav";
 import { headerAction, storeLinks } from "@/lib/store-links";
@@ -23,6 +24,7 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
       />
       <div className="flex-1">{children}</div>
       <footer className="border-t border-slate-100 print:hidden">
+        <NewsSignup host={business.hostname} storeName={business.name} />
         <StoreHours business={business} />
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 text-xs text-slate-400">
           <span>

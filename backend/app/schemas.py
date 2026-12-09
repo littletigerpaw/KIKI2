@@ -194,6 +194,7 @@ class PublicBusiness(BaseModel):
 
 class CustomerSignup(BaseModel):
     display_name: str = Field(min_length=1, max_length=120)
+    news_ok: bool = False  # ticked "Email me news and offers" (never on by default)
 
 
 class CustomerOut(BaseModel):

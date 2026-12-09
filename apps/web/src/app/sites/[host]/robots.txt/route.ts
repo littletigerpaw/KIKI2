@@ -4,7 +4,7 @@ import { loadBusiness, toHost } from "@/lib/store";
 // Search engines may crawl the store, but not private pages (accounts, checkout, tickets, links
 // sent by email) or the staff side; the sitemap lists what to find.
 const PRIVATE = ["/account", "/cart", "/checkout", "/menu/checkout", "/pay/", "/order/", "/ticket/", "/rental/", "/member/", "/waiver/",
-  "/review/", "/waitlist/", "/doc/", "/form/", "/staff", "/dashboard", "/register/", "/display"];
+  "/review/", "/waitlist/", "/unsubscribe/", "/doc/", "/form/", "/staff", "/dashboard", "/register/", "/display"];
 
 export async function GET(_: Request, { params }: { params: Promise<{ host: string }> }) {
   const b = await loadBusiness(toHost((await params).host));

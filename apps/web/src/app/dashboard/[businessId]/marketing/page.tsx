@@ -3,6 +3,7 @@
 import { useBusiness } from "@/components/business-context";
 import { Campaigns } from "@/components/marketing/campaigns";
 import { Feeds } from "@/components/marketing/feeds";
+import { Newsletters } from "@/components/marketing/newsletters";
 import { TrackingIds } from "@/components/marketing/tracking-ids";
 import { Card, ErrorNote, Loading } from "@/components/ui";
 import { useApi } from "@/lib/use-api";
@@ -18,6 +19,7 @@ export default function MarketingPage() {
 
   return (
     <div className="space-y-6">
+      <Newsletters businessId={business.id} />
       <Campaigns businessId={business.id} />
       {data.feed && <Feeds feed={data.feed} />}
       <TrackingIds businessId={business.id} tracking={data.tracking} onSaved={(tracking) => setData({ ...data, tracking })} />

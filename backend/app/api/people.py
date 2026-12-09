@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import (
-    Booking, Customer, CustomerNote, Document, FoodOrder, GiftCard, Member, MemberPlan, Order, Pack, Rental, TicketOrder,
+    Booking, Customer, CustomerNote, Document, EmailSubscriber, FoodOrder, GiftCard, Member, MemberPlan, Order, Pack, Rental, TicketOrder,
 )
 
 router = APIRouter(prefix="/businesses/{business_id}/people", tags=["customers"])
@@ -146,6 +146,7 @@ class Detail(BaseModel):
     notes: str
     notes_updated_by: str | None
     no_shows: int
+    subscribed: bool  # gets the business's newsletters
     pack_credits: int  # usable class pack credits
     memberships: list[str]  # active ones, e.g. "Unlimited monthly"
     history: list[ActOut]
@@ -174,6 +175,7 @@ def person(business_id: uuid.UUID, email: str, user: CurrentUser, session: Sessi
                                      first_seen=note.updated_at, last_seen=note.updated_at, sources=[], tags=note.tags if note else []),
         notes=note.notes if note else "", notes_updated_by=note.updated_by if note else None,
         no_shows=sum(1 for a in acts if a.source == "bookings" and a.status == "no_show"),
+        subscribed=(sub := session.get(EmailSubscriber, (business_id, email))) is not None and sub.status == "subscribed",
         pack_credits=sum(k.credits_left for k in packs if k.expires_at is None or k.expires_at > now),
         memberships=[a.title.removesuffix(" membership") for a in acts if a.source == "membership" and a.status in ("active", "trialing", "past_due")],
         history=[ActOut(source=a.source, at=a.at, title=a.title, cents=a.cents, status=a.status, page=a.page) for a in acts[:200]],

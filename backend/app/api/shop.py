@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
 from app import emails, giftcards, payments
+from app.api import newsletters
 from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host, require_module
@@ -28,7 +29,7 @@ HostQuery = Annotated[str, Query(max_length=253, description="The store's addres
 
 
 @router.post("/account", status_code=status.HTTP_201_CREATED, response_model=CustomerOut)
-def create_account(data: CustomerSignup, email: CustomerEmail, session: SessionDep, host: HostQuery) -> Customer:
+def create_account(data: CustomerSignup, email: CustomerEmail, session: SessionDep, host: HostQuery, background: BackgroundTasks) -> Customer:
     """Creates the signed-in customer's account at this store."""
     business, _ = business_for_host(session, host)
     customer = Customer(business_id=business.id, email=email, display_name=data.display_name.strip())
@@ -39,6 +40,8 @@ def create_account(data: CustomerSignup, email: CustomerEmail, session: SessionD
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "You already have an account at this store. Please sign in.") from None
     session.refresh(customer)
+    if data.news_ok:
+        newsletters.subscribe(session, business, email, customer.display_name, "account", background)
     return customer
 
 

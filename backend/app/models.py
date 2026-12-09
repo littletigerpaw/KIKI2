@@ -383,6 +383,40 @@ class Service(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class EmailSubscriber(Base):
+    """Someone who opted in to a business's emails (never added without asking)."""
+
+    __tablename__ = "email_subscribers"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)  # lowercase
+    name: Mapped[str | None] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="subscribed")  # subscribed | unsubscribed
+    source: Mapped[str] = mapped_column(String(12), nullable=False)  # footer | account
+    token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)  # for the unsubscribe link
+    created_at: Mapped[datetime] = _created()
+    unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Newsletter(Base):
+    """An email a business sends to its subscribers (all, or one customer tag)."""
+
+    __tablename__ = "newsletters"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    subject: Mapped[str] = mapped_column(String(150), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    button_label: Mapped[str | None] = mapped_column(String(40))
+    button_path: Mapped[str | None] = mapped_column(String(200))  # on the store, e.g. /events
+    tag: Mapped[str | None] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="draft")  # draft | sent
+    recipients: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_by: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+
+
 class CustomerNote(Base):
     """The team's private notes and tags about one customer (by email, so guests count too)."""
 

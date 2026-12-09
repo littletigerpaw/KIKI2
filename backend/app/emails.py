@@ -808,3 +808,39 @@ def class_cancelled(store: str, url: str, b: "BookingOut", reason: str | None, c
         text=f"{b.service_name}, {_when(b)} is cancelled{' (' + reason + ')' if reason else ''}.{back} {url}/schedule",
         kind="class_cancelled", business=store,
     )
+
+
+# ---------- Newsletters ----------
+
+_URL = re.compile(r"(https?://[^\s<]+)")
+
+
+def _paragraphs(text: str) -> str:
+    """Plain text the owner wrote: blank lines make paragraphs, links become clickable."""
+    out = []
+    for para in [p.strip() for p in text.replace("\r\n", "\n").split("\n\n") if p.strip()]:
+        html = escape(para).replace("\n", "<br>")
+        html = _URL.sub(lambda m: f'<a href="{m.group(1)}" style="color:#4f46e5">{m.group(1)}</a>', html)
+        out.append(f'<p style="margin:0 0 14px;color:#334155;line-height:1.6">{html}</p>')
+    return "".join(out)
+
+
+def _unsubscribe_footer(store: str, link: str) -> str:
+    return (f'<p style="margin:20px 0 0;color:#94a3b8;font-size:12px">You get these because you signed up for emails from {escape(store)}. '
+            f'<a href="{escape(link)}" style="color:#64748b">Unsubscribe</a></p>')
+
+
+def newsletter(store: str, to: str, subject: str, body: str, button_label: str | None, button_url: str | None, unsubscribe_url: str) -> Email:
+    html = _layout(store, subject, _paragraphs(body), button_url or "", button_label or "")
+    html = html.replace("</div></body></html>", f"{_unsubscribe_footer(store, unsubscribe_url)}</div></body></html>")
+    return Email(to=[to], subject=f"{subject} – {store}", html=html,
+                 text=f"{subject}\n\n{body}\n\n{button_url or ''}\n\nUnsubscribe: {unsubscribe_url}", kind="newsletter", business=store)
+
+
+def subscribed(store: str, url: str, to: str, unsubscribe_url: str) -> Email:
+    body = (f'<p style="margin:0 0 14px;color:#475569">Thanks for signing up! We\'ll send you news and offers from {escape(store)} now and then. '
+            "You can unsubscribe anytime with the link at the bottom of any email.</p>")
+    html = _layout(store, "You're on the list", body, url, f"Visit {store}")
+    html = html.replace("</div></body></html>", f"{_unsubscribe_footer(store, unsubscribe_url)}</div></body></html>")
+    return Email(to=[to], subject=f"You're on the list – {store}", html=html,
+                 text=f"Thanks for signing up for emails from {store}.\n\nUnsubscribe: {unsubscribe_url}", kind="subscribed", business=store)
