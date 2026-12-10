@@ -38,7 +38,7 @@ def migrated_database() -> None:
 def empty_tables(migrated_database: None) -> None:
     with owner_engine.begin() as conn:
         conn.execute(text("TRUNCATE users, businesses RESTART IDENTITY CASCADE"))
-        conn.execute(text("TRUNCATE platform_errors, job_runs, admin_keys, admin_actions, bot_tasks, platform_settings, support_grants, firewall_blocks, firewall_events, design_orders, business_notes, platform_snapshots CASCADE"))
+        conn.execute(text("TRUNCATE platform_errors, job_runs, admin_keys, admin_actions, bot_tasks, platform_settings, support_grants, firewall_blocks, firewall_events, design_orders, business_notes, platform_snapshots, support_tickets CASCADE"))
     from app.emails import clear_outbox
 
     clear_outbox()

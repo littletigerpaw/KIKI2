@@ -10,12 +10,14 @@ import { GrowthTab } from "@/components/admin/growth-tab";
 import { HealthTab } from "@/components/admin/health-tab";
 import { KeysTab } from "@/components/admin/keys-tab";
 import { SecurityTab } from "@/components/admin/security-tab";
+import { SupportTab } from "@/components/admin/support-tab";
 import { useMe } from "@/components/me-context";
 import { Loading } from "@/components/ui";
 
 const TABS = [
   ["businesses", "Businesses"],
   ["growth", "Growth"],
+  ["support", "Support"],
   ["designs", "Designs"],
   ["errors", "Errors"],
   ["bot", "Bot"],
@@ -60,6 +62,7 @@ export default function AdminPage() {
       </nav>
       {tab === "businesses" && <BusinessesTab />}
       {tab === "growth" && <GrowthTab />}
+      {tab === "support" && <SupportTab />}
       {tab === "designs" && <DesignsTab />}
       {tab === "errors" && <ErrorsTab />}
       {tab === "bot" && <BotTab />}

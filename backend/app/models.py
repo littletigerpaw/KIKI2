@@ -9,7 +9,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, Time, UniqueConstraint, func
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Identity, Integer, Numeric, String, Text, Time, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, CIDR, INET, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -1665,4 +1665,36 @@ class PlatformSnapshot(Base):
     mrr_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     sales_30d_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
     by_plan: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class SupportTicket(Base):
+    """A business asking KIKI for help (app/api/support.py)."""
+
+    __tablename__ = "support_tickets"
+
+    id: Mapped[uuid.UUID] = _id()
+    number: Mapped[int] = mapped_column(Integer, Identity(start=1001), nullable=False, unique=True)
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False)
+    business_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    requester: Mapped[str] = mapped_column(String(320), nullable=False)
+    topic: Mapped[str] = mapped_column(String(12), nullable=False)
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    page: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="open")
+    assigned_to: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SupportMessage(Base):
+    __tablename__ = "support_messages"
+
+    id: Mapped[uuid.UUID] = _id()
+    ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("support_tickets.id", ondelete="CASCADE"), nullable=False)
+    side: Mapped[str] = mapped_column(String(8), nullable=False)  # business | kiki
+    author: Mapped[str] = mapped_column(String(320), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
