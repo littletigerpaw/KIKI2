@@ -31,6 +31,7 @@ const MODULE_HINTS: Record<string, string> = {
   waivers: "Waivers and intake forms customers sign before they arrive.",
   rentals: "Rent out gear, vehicles or places by the hour, day or night.",
   reminders: "Email and text reminders before visits, to cut no-shows.",
+  loyalty: "A stamp card: regulars earn rewards (store credit) for coming back.",
 };
 
 /** Every tool in the current workspace, so nothing is ever hidden behind the menu. */

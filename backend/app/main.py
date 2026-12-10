@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import agency, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
+from app.api import agency, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, loyalty, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
 from app.config import get_settings
 from app.db import SessionLocal
 
@@ -59,6 +59,7 @@ app.include_router(reports.router)
 app.include_router(people.router)
 app.include_router(newsletters.router)
 app.include_router(availability.router)
+app.include_router(loyalty.router)
 app.include_router(reviews.router)
 app.include_router(documents.router)
 app.include_router(waivers.router)

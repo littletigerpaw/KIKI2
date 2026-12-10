@@ -887,3 +887,15 @@ def visit_receipt(store: str, url: str, b: "BookingOut") -> Email:
     body = f'<p style="margin:0 0 16px;color:#475569">Thanks for coming in, {escape(b.name.split(" ")[0])}!</p><table style="font-size:14px;border-collapse:collapse">{cells}</table>'
     return Email(to=[b.email], subject=f"Your receipt – {store}", html=_layout(store, "Your receipt", body, f"{url}/book", "Book again"),
                  text=f"Receipt from {store}: {b.service_name}, total {_money(total)}", kind="visit_receipt", business=store)
+
+
+def loyalty_reward(store: str, url: str, to: str, name: str, code: str, cents: int) -> Email:
+    """To the customer: their loyalty card is full, here's their reward (store credit)."""
+    first = (name or "").split(" ")[0]
+    body = (f'<p style="margin:0 0 16px;color:#475569">{escape(f"Thanks for coming back, {first}!" if first else "Thanks for coming back!")} '
+            f'Here&apos;s {_money(cents)} to spend at {escape(store)}, online or in person.</p>'
+            f'<p style="margin:0 0 6px;font-size:13px;color:#64748b">Your reward code</p>'
+            f'<p style="margin:0 0 16px;font-family:monospace;font-size:22px;font-weight:700;letter-spacing:2px">{escape(code)}</p>'
+            '<p style="margin:0;color:#475569;font-size:14px">Enter it as a gift card at checkout, or show it at the counter.</p>')
+    return Email(to=[to], subject=f"You earned a reward: {_money(cents)} – {store}", html=_layout(store, "You earned a reward 🎉", body, url, f"Visit {store}"),
+                 text=f"You earned {_money(cents)} at {store}. Your code: {code}\n{url}", kind="loyalty_reward", business=store)

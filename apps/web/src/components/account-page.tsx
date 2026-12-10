@@ -13,6 +13,7 @@ import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { setCustomerEmail, useCustomerEmail } from "@/lib/session";
 import { MyPacks } from "@/components/packs/store-packs";
+import { MyLoyalty } from "@/components/loyalty/my-loyalty";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Order, PublicBusiness } from "@/lib/types";
 
@@ -127,6 +128,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
       </div>
 
       <div className="mt-8">{summary ? <NextUp summary={summary} base={base} packs={business.has_packs} /> : <div className="h-28 animate-pulse rounded-2xl bg-slate-100" />}</div>
+      {business.has_loyalty && <MyLoyalty host={host} email={email} storeName={business.name} />}
 
       <div role="tablist" className="mt-10 flex gap-1 overflow-x-auto border-b border-slate-200">
         {tabs.map(([key, label]) => (

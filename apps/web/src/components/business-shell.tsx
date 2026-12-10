@@ -106,6 +106,7 @@ export function useNav(workspace: Workspace): NavGroup[] {
       title: "Customers",
       items: [
         { href: `${root}/customers`, label: "Customer book" },
+        ...(on("loyalty") ? [{ href: `${root}/loyalty`, label: "Loyalty & rewards" }] : []),
         ...(on("invoices") ? [{ href: `${root}/invoices`, label: "Quotes & invoices" }] : []),
         ...(on("reviews") ? [{ href: `${root}/reviews`, label: "Reviews" }] : []),
         ...(on("reminders") ? [{ href: `${root}/reminders`, label: "Reminders" }] : []),

@@ -450,6 +450,25 @@ class StaffTimeOff(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class LoyaltyEntry(Base):
+    """Stamps/points a customer earned (once per sale), turned into a reward, or adjusted by the team."""
+
+    __tablename__ = "loyalty_entries"
+    __table_args__ = (UniqueConstraint("business_id", "source_kind", "source_id", name="loyalty_once_per_sale"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)  # earn | reward | adjust
+    source_kind: Mapped[str | None] = mapped_column(String(10))
+    source_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
+    created_by: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+
+
 class CustomerNote(Base):
     """The team's private notes and tags about one customer (by email, so guests count too)."""
 

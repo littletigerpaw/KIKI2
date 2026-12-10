@@ -125,6 +125,7 @@ export interface PublicBusiness {
   has_invoices: boolean;
   has_waivers: boolean;
   has_rentals: boolean;
+  has_loyalty?: boolean;
   tax_rate: number;
   tax_label: string;
   tax_on: string[];
