@@ -8,21 +8,21 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
-from app import emails, giftcards, payments, pricing
+from app import carts, emails, giftcards, payments, pricing
 from app.api import newsletters
 from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Customer, Order, Product
+from app.models import CheckoutCart, Customer, Order, Product
 from app.orders import SHOP, order_out, place_order, shop_match, shop_quote
 from app.pricing import public_product, quote, running_sales, variants_by_product
-from app.schemas import CartIn, CheckoutIn, CustomerOut, CustomerSignup, OrderOut, PublicProduct, Quote
+from app.schemas import CartIn, CartLine, CheckoutIn, CustomerOut, CustomerSignup, OrderOut, PublicProduct, Quote
 
 router = APIRouter(prefix="/shop", tags=["customers"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -111,6 +111,7 @@ def start_payment(data: CheckoutIn, session: SessionDep, host: HostQuery) -> pay
         raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
     if data.code and priced.code_error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, priced.code_error)
+    _save_cart(session, business, data, str(data.email), data.name)
     count = sum(line.quantity for line in priced.lines)
     due = priced.total_cents - giftcards.preview(session, business.id, data.gift_code, priced.total_cents)
     return payments.start(session, business, due, str(data.email), f"{business.name} order · {count} {'item' if count == 1 else 'items'}", SHOP, shop_match(data))
@@ -135,6 +136,7 @@ def checkout(
         if problem.detail != payments.ALREADY_USED:
             payments.release(business, data.payment_intent_id)  # no order, so no charge
         raise
+    carts.ordered(session, business.id, placed)
     order = order_out(session, [placed])[0]
 
     url = emails.store_url(session, business)
@@ -178,3 +180,58 @@ def check_code(data: CodeCheck, session: SessionDep, host: HostQuery) -> CodeOut
     sale = pricing.find_code(session, business.id, data.code, data.kind)
     assert sale is not None and sale.code
     return CodeOut(code=sale.code, name=sale.name, percent_off=sale.percent_off)
+
+
+
+# ---------- Abandoned carts ----------
+
+class CartStarted(CartIn):
+    email: EmailStr
+    name: str | None = Field(default=None, max_length=120)
+
+
+def _save_cart(session: Session, business, data: CartIn, email: str, name: str | None) -> None:  # noqa: ANN001
+    try:
+        priced = shop_quote(session, business, data, strict=False)
+    except HTTPException:
+        return
+    if not priced.lines:
+        return
+    items = [{"product_id": str(l.product_id), "variant_id": str(l.variant_id) if l.variant_id else None, "quantity": l.quantity, "name": l.name,
+              "variant_label": l.variant_label, "line_total_cents": l.line_total_cents} for l in priced.lines]
+    carts.save(session, business, email, name, items, data.code, priced.total_cents)
+
+
+@router.post("/checkout/started", status_code=status.HTTP_204_NO_CONTENT)
+def checkout_started(data: CartStarted, session: SessionDep, host: HostQuery) -> None:
+    """The shopper typed their email at checkout: keep their cart (for one reminder if they leave)."""
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    _save_cart(session, business, data, str(data.email), data.name)
+
+
+class SavedCart(BaseModel):
+    items: list[CartLine]
+    code: str | None
+
+
+@router.get("/carts/{token}", response_model=SavedCart)
+def saved_cart(token: str, session: SessionDep, host: HostQuery) -> SavedCart:
+    """The cart from a reminder's link, to put it back."""
+    business, _ = business_for_host(session, host)
+    cart = session.scalar(select(CheckoutCart).where(CheckoutCart.business_id == business.id, CheckoutCart.token == token))
+    if cart is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This cart link isn't valid anymore")
+    return SavedCart(items=[CartLine(product_id=i["product_id"], variant_id=i.get("variant_id"), quantity=i["quantity"]) for i in cart.items], code=cart.code)
+
+
+@router.post("/carts/{token}/stop", status_code=status.HTTP_204_NO_CONTENT)
+def stop_cart_reminders(token: str, session: SessionDep, host: HostQuery) -> None:
+    """'Stop cart reminders' from the email: no more, for this shopper at this store."""
+    business, _ = business_for_host(session, host)
+    cart = session.scalar(select(CheckoutCart).where(CheckoutCart.business_id == business.id, CheckoutCart.token == token))
+    if cart is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This link isn't valid anymore")
+    for c in session.scalars(select(CheckoutCart).where(CheckoutCart.business_id == business.id, CheckoutCart.email == cart.email)):
+        c.opted_out = True
+    session.commit()

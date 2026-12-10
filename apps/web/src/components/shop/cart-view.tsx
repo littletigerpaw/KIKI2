@@ -1,18 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { QuantityPicker } from "@/components/shop/add-to-cart";
 import { ProductImage } from "@/components/shop/price";
 import { Summary } from "@/components/shop/summary";
 import { useQuote } from "@/components/shop/use-quote";
 import type { StoreContext } from "@/components/store-shell";
 import { Loading } from "@/components/ui";
-import { setCode, setQuantity, useCart } from "@/lib/cart";
+import { replaceCart, setCode, setQuantity, useCart } from "@/lib/cart";
+import { shopApi } from "@/lib/shop-api";
 import { money } from "@/lib/money";
 
 export function CartView({ host, base }: StoreContext) {
   const cart = useCart(host);
+  const params = useSearchParams();
+  const [linkNote, setLinkNote] = useState<string>();
+  const restore = params.get("restore");
+  const stop = params.get("stop");
+  useEffect(() => {
+    // From a cart reminder: put the saved cart back, or stop the reminders.
+    if (restore) {
+      shopApi<{ items: { product_id: string; variant_id: string | null; quantity: number }[]; code: string | null }>(host, `/carts/${encodeURIComponent(restore)}`)
+        .then((saved) => { replaceCart(host, saved); setLinkNote("Your cart is back. Pick up where you left off."); }, (e: Error) => setLinkNote(e.message));
+    } else if (stop) {
+      shopApi(host, `/carts/${encodeURIComponent(stop)}/stop`, { method: "POST" })
+        .then(() => setLinkNote("Done: you won't get cart reminders from us again."), (e: Error) => setLinkNote(e.message));
+    }
+  }, [host, restore, stop]);
   const { quote, error, empty } = useQuote(host, cart);
   const [code, setCodeText] = useState("");
 
@@ -20,6 +36,7 @@ export function CartView({ host, base }: StoreContext) {
   if (empty) {
     return (
       <div className="py-24 text-center">
+        {linkNote && <p className="mx-auto mb-6 max-w-md rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700 ring-1 ring-slate-200">{linkNote}</p>}
         <h1 className="text-2xl font-bold text-slate-900">Your cart is empty</h1>
         <Link href={`${base}/products`} className="mt-4 inline-block font-semibold text-[var(--store)]">
           Start shopping →
@@ -36,6 +53,7 @@ export function CartView({ host, base }: StoreContext) {
   return (
     <div className="mx-auto max-w-5xl px-6 py-12">
       <h1 className="text-3xl font-bold text-slate-900">Your cart</h1>
+      {linkNote && <p className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-200">{linkNote}</p>}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       {!quote ? (
         <Loading />

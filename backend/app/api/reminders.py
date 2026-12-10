@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import loyalty, payments, reminders, reviews, waitlist
+from app import carts, loyalty, payments, reminders, reviews, waitlist
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session, use_tenant
@@ -125,5 +125,5 @@ def cron_all(session: SessionDep, x_cron_secret: Annotated[str | None, Header()]
     _check(x_cron_secret)
     return {"reminders": _each(session, "reminders", reminders.sweep)[1], "review_requests": _each(session, "reviews", reviews.sweep)[1],
             "released_payments": _release_abandoned(session), "waitlist_offers": _each(session, "waitlist", waitlist.sweep)[1],
-            "loyalty_rewards": _each(session, "loyalty", loyalty.sweep)[1]}
+            "loyalty_rewards": _each(session, "loyalty", loyalty.sweep)[1], "cart_reminders": _each(session, "products", carts.sweep)[1]}
 

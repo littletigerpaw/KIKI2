@@ -911,3 +911,21 @@ def loyalty_reward(store: str, url: str, to: str, name: str, code: str, cents: i
             '<p style="margin:0;color:#475569;font-size:14px">Enter it as a gift card at checkout, or show it at the counter.</p>')
     return Email(to=[to], subject=f"You earned a reward: {_money(cents)} – {store}", html=_layout(store, "You earned a reward 🎉", body, url, f"Visit {store}"),
                  text=f"You earned {_money(cents)} at {store}. Your code: {code}\n{url}", kind="loyalty_reward", business=store)
+
+
+def cart_reminder(store: str, url: str, to: str, name: str, items: list[dict], total_cents: int, restore_url: str, stop_url: str) -> Email:
+    """To a shopper who left items in their cart: one reminder, with a link that puts the cart back."""
+    first = (name or "").split(" ")[0]
+    rows = "".join(
+        f'<tr><td style="padding:6px 0">{escape(str(i.get("name", "")))}{escape(f" ({i["variant_label"]})") if i.get("variant_label") else ""} × {int(i.get("quantity", 1))}</td>'
+        f'<td style="padding:6px 0;text-align:right">{_money(int(i.get("line_total_cents", 0)))}</td></tr>' for i in items[:10])
+    body = (f'<p style="margin:0 0 16px;color:#475569">{escape(f"Hi {first}! " if first else "")}You left a few things in your cart. '
+            'They&apos;re saved for you, but we can&apos;t hold them forever.</p>'
+            f'<table style="width:100%;border-collapse:collapse;font-size:14px">{rows}'
+            f'<tr><td style="padding:10px 0;border-top:1px solid #e5e7eb;font-weight:600">Total</td>'
+            f'<td style="padding:10px 0;border-top:1px solid #e5e7eb;text-align:right;font-weight:600">{_money(total_cents)}</td></tr></table>')
+    html = _layout(store, "Still thinking it over?", body, restore_url, "Finish your order")
+    html = html.replace("</div></body></html>", f'<p style="margin:16px 0 0;color:#94a3b8;font-size:12px">You got this because you started checking out at {escape(store)}. '
+                                                  f'<a href="{escape(stop_url)}" style="color:#64748b">Stop cart reminders</a></p></div></body></html>')
+    return Email(to=[to], subject=f"You left something in your cart – {store}", html=html,
+                 text=f"You left items in your cart at {store}. Finish your order: {restore_url}\nStop cart reminders: {stop_url}", kind="cart_reminder", business=store)

@@ -75,6 +75,11 @@ export function setCode(host: string, code: string | null) {
   write(host, { ...read(host), code: code?.trim() || null });
 }
 
+/** Puts a saved cart back (from a cart reminder's link), replacing what's there. */
+export function replaceCart(host: string, cart: Cart) {
+  write(host, cart);
+}
+
 export function clearCart(host: string) {
   write(host, EMPTY);
 }

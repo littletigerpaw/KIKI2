@@ -471,6 +471,27 @@ class LoyaltyEntry(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class CheckoutCart(Base):
+    """A cart saved once a shopper entered their email at checkout (for one reminder if they leave)."""
+
+    __tablename__ = "checkout_carts"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    name: Mapped[str | None] = mapped_column(String(120))
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    code: Mapped[str | None] = mapped_column(String(40))
+    total_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
+    recovered: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    opted_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = _created()
+
+
 class CustomerNote(Base):
     """The team's private notes and tags about one customer (by email, so guests count too)."""
 

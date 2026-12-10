@@ -2,6 +2,7 @@
 
 import { useBusiness } from "@/components/business-context";
 import { Campaigns } from "@/components/marketing/campaigns";
+import { CartReminders } from "@/components/marketing/cart-reminders";
 import { Feeds } from "@/components/marketing/feeds";
 import { Newsletters } from "@/components/marketing/newsletters";
 import { TrackingIds } from "@/components/marketing/tracking-ids";
@@ -20,6 +21,7 @@ export default function MarketingPage() {
   return (
     <div className="space-y-6">
       <Newsletters businessId={business.id} />
+      {business.modules.some((m) => m.module === "products" && m.enabled) && <CartReminders businessId={business.id} />}
       <Campaigns businessId={business.id} />
       {data.feed && <Feeds feed={data.feed} />}
       <TrackingIds businessId={business.id} tracking={data.tracking} onSaved={(tracking) => setData({ ...data, tracking })} />

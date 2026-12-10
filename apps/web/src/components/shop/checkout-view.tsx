@@ -78,6 +78,12 @@ export function CheckoutView({ business, host, base }: StoreContext) {
     );
   }
 
+  // Once we have their email, the store keeps the cart (for one reminder if they leave).
+  function saveCart() {
+    if (!cart || cart.items.length === 0 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
+    shopApi(host, "/checkout/started", { method: "POST", body: JSON.stringify({ items: cart.items, code: cart.code, delivery, email, name: name || null }) }).catch(() => {});
+  }
+
   function details(paymentIntentId: string | null = null) {
     return JSON.stringify({
       items: quote!.lines.map((l) => ({ product_id: l.product_id, variant_id: l.variant_id, quantity: l.quantity })),
@@ -155,7 +161,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="text-sm font-medium text-slate-700">Email</span>
-              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${inputClass}`} />
+              <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={saveCart} className={`mt-1 ${inputClass}`} />
             </label>
             <label className="block">
               <span className="text-sm font-medium text-slate-700">Full name</span>
