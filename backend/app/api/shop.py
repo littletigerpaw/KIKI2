@@ -14,12 +14,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
-from app import carts, emails, giftcards, payments, pricing
+from app import carts, emails, giftcards, payments, pricing, stock_alerts
 from app.api import newsletters
 from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import CheckoutCart, Customer, Order, Product
+from app.models import CheckoutCart, Customer, Order, Product, ProductVariant, StockAlert
 from app.orders import SHOP, order_out, place_order, shop_match, shop_quote
 from app.pricing import public_product, quote, running_sales, variants_by_product
 from app.schemas import CartIn, CartLine, CheckoutIn, CustomerOut, CustomerSignup, OrderOut, PublicProduct, Quote
@@ -235,3 +235,32 @@ def stop_cart_reminders(token: str, session: SessionDep, host: HostQuery) -> Non
     for c in session.scalars(select(CheckoutCart).where(CheckoutCart.business_id == business.id, CheckoutCart.email == cart.email)):
         c.opted_out = True
     session.commit()
+
+
+
+# ---------- Back in stock ----------
+
+class NotifyIn(BaseModel):
+    email: EmailStr
+    variant_id: uuid.UUID | None = None
+
+
+@router.post("/products/{product_id}/notify", status_code=status.HTTP_202_ACCEPTED)
+def notify_me(product_id: uuid.UUID, data: NotifyIn, session: SessionDep, host: HostQuery) -> dict:
+    """'Email me when it's back' on a sold-out product (or size/color)."""
+    business, _ = business_for_host(session, host)
+    require_module(session, business, "products")
+    product = session.scalar(select(Product).where(Product.id == product_id, Product.business_id == business.id, Product.status == "active"))
+    variant = session.scalar(select(ProductVariant).where(ProductVariant.id == data.variant_id, ProductVariant.product_id == product_id)) if data.variant_id else None
+    if product is None or (data.variant_id and variant is None):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Product not found")
+    if stock_alerts.available(product, variant):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Good news: it's in stock now")
+    email = str(data.email).lower()
+    already = session.scalar(select(StockAlert.id).where(StockAlert.business_id == business.id, StockAlert.product_id == product_id,
+                                                         StockAlert.variant_id == data.variant_id if data.variant_id else StockAlert.variant_id.is_(None),
+                                                         StockAlert.email == email, StockAlert.notified_at.is_(None)))
+    if already is None:
+        session.add(StockAlert(business_id=business.id, product_id=product_id, variant_id=data.variant_id, email=email))
+        session.commit()
+    return {"ok": True}

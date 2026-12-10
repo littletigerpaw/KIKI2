@@ -5,13 +5,14 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Product, ProductVariant
+from app import stock_alerts
+from app.models import Business, Product, ProductVariant, StockAlert
 from app.pricing import variants_by_product
 from app.schemas import ProductIn, ProductOut, VariantOut
 
@@ -75,7 +76,12 @@ def list_products(business_id: uuid.UUID, user: CurrentUser, session: SessionDep
         session.scalars(select(Product).where(Product.business_id == business_id).order_by(Product.created_at.desc()))
     )
     variants = variants_by_product(session, [p.id for p in products])
-    return [_out(p, variants[p.id]) for p in products]
+    waiting = dict(session.execute(select(StockAlert.product_id, func.count()).where(StockAlert.business_id == business_id, StockAlert.notified_at.is_(None))
+                                   .group_by(StockAlert.product_id)).all())
+    out = [_out(p, variants[p.id]) for p in products]
+    for o in out:
+        o.waiting = waiting.get(o.id, 0)
+    return out
 
 
 @router.get("/{product_id}", response_model=ProductOut)
@@ -98,7 +104,11 @@ def update_product(
     business_id: uuid.UUID, product_id: uuid.UUID, data: ProductIn, user: CurrentUser, session: SessionDep
 ) -> ProductOut:
     require_member(session, user, business_id, minimum_role="admin")
-    return _save(session, business_id, _get(session, business_id, product_id), data)
+    out = _save(session, business_id, _get(session, business_id, product_id), data)
+    business = session.get(Business, business_id)
+    if business is not None:
+        stock_alerts.sweep(session, business)  # restocked? tell whoever was waiting, right away
+    return out
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)

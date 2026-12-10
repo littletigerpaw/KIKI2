@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Price } from "@/components/shop/price";
 import { addToCart } from "@/lib/cart";
+import { shopApi } from "@/lib/shop-api";
 import { track } from "@/lib/tracking";
 import type { PublicProduct } from "@/lib/types";
 
@@ -82,9 +83,12 @@ export function BuyBox({
       ))}
 
       {!available ? (
-        <p className="rounded-lg bg-slate-100 px-4 py-3 text-center font-semibold text-slate-500">
-          {hasOptions && !variant ? "This combination isn't available" : "Sold out"}
-        </p>
+        <div className="space-y-3">
+          <p className="rounded-lg bg-slate-100 px-4 py-3 text-center font-semibold text-slate-500">
+            {hasOptions && !variant ? "This combination isn't available" : "Sold out"}
+          </p>
+          {(!hasOptions || variant) && <NotifyMe key={variant?.id ?? "p"} host={host} productId={product.id} variantId={variant?.id ?? null} />}
+        </div>
       ) : (
         <div className="space-y-3">
           <div className="flex gap-3">
@@ -130,5 +134,41 @@ export function QuantityPicker({ value, onChange }: { value: number; onChange: (
         +
       </button>
     </div>
+  );
+}
+
+
+/** "Email me when it's back" for a sold-out product (or size/color). */
+function NotifyMe({ host, productId, variantId }: { host: string; productId: string; variantId: string | null }) {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState<string>();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setState("busy");
+    setError(undefined);
+    try {
+      await shopApi(host, `/products/${productId}/notify`, { method: "POST", body: JSON.stringify({ email, variant_id: variantId }) });
+      setState("done");
+    } catch (err) {
+      setError((err as Error).message);
+      setState("idle");
+    }
+  }
+
+  if (state === "done") return <p className="text-center text-sm font-medium text-emerald-700">We&apos;ll email you when it&apos;s back.</p>;
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <p className="text-sm text-slate-600">Want it? We&apos;ll email you when it&apos;s back in stock.</p>
+      <div className="flex gap-2">
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Your email"
+          className="min-w-0 flex-1 rounded-lg border-0 px-3 py-2 text-sm ring-1 ring-slate-300 focus:ring-2 focus:ring-[var(--store)] focus:outline-none" />
+        <button type="submit" disabled={state === "busy"} className="shrink-0 rounded-lg bg-[var(--store)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
+          {state === "busy" ? "…" : "Notify me"}
+        </button>
+      </div>
+      {error && <p className="text-xs text-rose-700">{error}</p>}
+    </form>
   );
 }

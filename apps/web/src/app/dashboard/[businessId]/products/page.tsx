@@ -81,7 +81,7 @@ function Products() {
                   </td>
                   <td className="px-4 py-3 text-slate-700">{money(p.price_cents)}</td>
                   <td className="hidden px-4 py-3 sm:table-cell">
-                    <Stock stock={totalStock(p)} />
+                    <Stock stock={totalStock(p)} />{(p.waiting ?? 0) > 0 && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200" title="Shoppers waiting to be emailed when it's back">{p.waiting} waiting</span>}
                   </td>
                   <td className="px-4 py-3">
                     <span

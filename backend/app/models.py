@@ -492,6 +492,20 @@ class CheckoutCart(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class StockAlert(Base):
+    """A shopper waiting for a sold-out product (or size/color) to come back."""
+
+    __tablename__ = "stock_alerts"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    variant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("product_variants.id", ondelete="CASCADE"))
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
 class CustomerNote(Base):
     """The team's private notes and tags about one customer (by email, so guests count too)."""
 

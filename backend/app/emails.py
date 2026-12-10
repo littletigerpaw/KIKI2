@@ -929,3 +929,12 @@ def cart_reminder(store: str, url: str, to: str, name: str, items: list[dict], t
                                                   f'<a href="{escape(stop_url)}" style="color:#64748b">Stop cart reminders</a></p></div></body></html>')
     return Email(to=[to], subject=f"You left something in your cart – {store}", html=html,
                  text=f"You left items in your cart at {store}. Finish your order: {restore_url}\nStop cart reminders: {stop_url}", kind="cart_reminder", business=store)
+
+
+def back_in_stock(store: str, to: str, name: str, image: str | None, link: str) -> Email:
+    """To a shopper who asked: the sold-out item is available again."""
+    img = f'<img src="{escape(image)}" alt="" width="200" style="display:block;max-width:200px;border-radius:12px;margin:0 0 16px">' if image and image.startswith("http") else ""
+    body = (f'{img}<p style="margin:0 0 16px;color:#475569"><strong>{escape(name)}</strong> is back in stock. '
+            'You asked us to let you know. It may sell out again, so don&apos;t wait too long.</p>')
+    return Email(to=[to], subject=f"It's back: {name} – {store}", html=_layout(store, "It's back in stock", body, link, "Shop it now"),
+                 text=f"{name} is back in stock at {store}: {link}", kind="back_in_stock", business=store)

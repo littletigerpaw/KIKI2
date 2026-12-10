@@ -297,6 +297,7 @@ class ProductOut(ProductIn):
     created_at: datetime
     updated_at: datetime
     variants: list[VariantOut] = []  # type: ignore[assignment]
+    waiting: int = 0  # shoppers waiting for it to be back in stock
 
 
 class PublicVariant(BaseModel):

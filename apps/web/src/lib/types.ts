@@ -175,6 +175,7 @@ export interface Product {
   variants: Variant[];
   created_at: string;
   updated_at: string;
+  waiting?: number; // shoppers waiting for it to be back in stock
 }
 
 export interface PublicVariant {
