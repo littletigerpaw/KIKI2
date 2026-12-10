@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { type BotTask, TaskCard } from "@/components/admin/bot-tab";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -127,6 +128,7 @@ function ErrorPanel({ id, onChange }: { id: string; onChange: () => void }) {
       {e.traceback && (
         <pre className="max-h-96 overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">{e.traceback}</pre>
       )}
+      <AskBot errorId={e.id} />
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={async () => { await navigator.clipboard.writeText(report); setCopied(true); }}
           className="rounded-lg bg-white px-3 py-1.5 font-medium text-slate-700 ring-1 ring-slate-300 hover:ring-slate-400">
@@ -147,6 +149,49 @@ function ErrorPanel({ id, onChange }: { id: string; onChange: () => void }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Hand this error to the maintenance bot, and see what it found before. */
+function AskBot({ errorId }: { errorId: string }) {
+  const { data: tasks, reload } = useApi<BotTask[]>(`/admin/bot/tasks?error_id=${errorId}`);
+  const [notes, setNotes] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string>();
+  const busy = tasks?.some((t) => t.status === "queued" || t.status === "working");
+
+  async function ask() {
+    setError(undefined);
+    try {
+      await api(`/admin/errors/${errorId}/bot`, { method: "POST", body: JSON.stringify({ instructions: notes.trim() || null }) });
+      setAsking(false);
+      setNotes("");
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {tasks && tasks.length > 0 && <ul className="space-y-2">{tasks.map((t) => <TaskCard key={t.id} task={t} onChange={reload} />)}</ul>}
+      {!busy && (asking ? (
+        <div className="space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
+          <textarea value={notes} onChange={(ev) => setNotes(ev.target.value)} rows={2} aria-label="Notes for the bot"
+            placeholder="Anything it should know (optional), e.g. 'happens only for restaurants'"
+            className={inputClass} />
+          <div className="flex gap-2">
+            <button onClick={ask} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500">Send to the bot</button>
+            <button onClick={() => setAsking(false)} className="text-slate-500 hover:text-slate-800">Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={() => setAsking(true)} className="rounded-lg bg-indigo-50 px-3 py-1.5 font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-100">
+          🤖 {tasks && tasks.length > 0 ? "Ask the bot again" : "Ask the bot to fix this"}
+        </button>
+      ))}
+      <ErrorNote>{error}</ErrorNote>
     </div>
   );
 }

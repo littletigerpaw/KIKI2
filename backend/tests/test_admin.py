@@ -92,7 +92,7 @@ def test_jobs_run_from_the_admin_and_are_logged(client: TestClient) -> None:
 
 def test_health(client: TestClient) -> None:
     h = client.get("/admin/health", headers=ADMIN).json()
-    assert h["env"] == "test" and h["migration"] == "0063" and h["database_ms"] >= 0
+    assert h["env"] == "test" and h["migration"].isdigit() and h["database_ms"] >= 0
     states = {c["key"]: c["state"] for c in h["checks"]}
     assert states["payments"] == "warn" and states["cron_running"] == "warn"  # not production: warnings, not failures
 

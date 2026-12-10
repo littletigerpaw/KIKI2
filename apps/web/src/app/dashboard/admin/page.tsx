@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { BotTab } from "@/components/admin/bot-tab";
 import { BusinessesTab } from "@/components/admin/businesses-tab";
 import { ErrorsTab } from "@/components/admin/errors-tab";
 import { HealthTab } from "@/components/admin/health-tab";
@@ -12,6 +13,7 @@ import { Loading } from "@/components/ui";
 const TABS = [
   ["businesses", "Businesses"],
   ["errors", "Errors"],
+  ["bot", "Bot"],
   ["health", "Health & jobs"],
   ["keys", "Bot keys & activity"],
 ] as const;
@@ -52,6 +54,7 @@ export default function AdminPage() {
       </nav>
       {tab === "businesses" && <BusinessesTab />}
       {tab === "errors" && <ErrorsTab />}
+      {tab === "bot" && <BotTab />}
       {tab === "health" && <HealthTab />}
       {tab === "keys" && <KeysTab />}
     </div>

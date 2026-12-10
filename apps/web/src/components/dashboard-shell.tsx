@@ -83,6 +83,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      {!storeHost && <PlatformNotice />}
       <main className="mx-auto max-w-7xl px-6 py-10">
         {error ? (
           <ErrorNote>{error}</ErrorNote>
@@ -94,4 +95,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       </main>
     </div>
   );
+}
+
+/** KIKI's notice for every dashboard (set in KIKI admin → Health & jobs), e.g. planned maintenance. */
+function PlatformNotice() {
+  const { data } = useApi<{ message: string; level: "info" | "warning" } | null>("/notice");
+  if (!data) return null;
+  const look = data.level === "warning" ? "bg-amber-50 text-amber-900 border-amber-200" : "bg-sky-50 text-sky-900 border-sky-200";
+  return <div role="status" className={`border-b px-6 py-2 text-center text-sm ${look}`}>{data.message}</div>;
 }

@@ -50,6 +50,7 @@ export function HealthTab() {
 
   return (
     <div className="space-y-6">
+      <NoticeCard />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="API" value="Up" note={`${h.env} · since ${ago(h.started_at)}`} />
         <Stat label="Database" value={`${h.database_ms} ms`} note={`Code expects migration ${h.migration}`} />
@@ -108,5 +109,47 @@ export function HealthTab() {
         ))}
       </section>
     </div>
+  );
+}
+
+interface Notice { message: string; level: "info" | "warning" }
+
+/** A message at the top of every business's dashboard, e.g. planned maintenance. */
+function NoticeCard() {
+  const { data: current, setData } = useApi<Notice | null>("/notice");
+  const [message, setMessage] = useState<string>();
+  const [picked, setLevel] = useState<Notice["level"]>();
+  const [error, setError] = useState<string>();
+  const text = message ?? current?.message ?? "";
+  const level = picked ?? current?.level ?? "info";
+
+  async function save(next: Notice | null) {
+    setError(undefined);
+    try {
+      setData(await api<Notice | null>("/admin/notice", { method: "PUT", body: JSON.stringify(next) }));
+      setMessage(undefined);
+      setLevel(undefined);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <section className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
+      <h2 className="text-sm font-semibold text-slate-900">Notice on every dashboard</h2>
+      <p className="text-xs text-slate-500">{current ? "Showing now to every business owner and their team." : "Nothing showing. Use it for planned maintenance or an outage."}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <input value={text} onChange={(e) => setMessage(e.target.value)} maxLength={500} aria-label="Notice"
+          placeholder="e.g. KIKI will be down for maintenance Sunday 2–3am Central" className="min-w-0 flex-1 rounded-lg border-0 px-3 py-1.5 text-sm ring-1 ring-slate-300" />
+        <select value={level} onChange={(e) => setLevel(e.target.value as Notice["level"])}
+          aria-label="Kind" className="rounded-lg border-0 px-2 py-1.5 text-sm ring-1 ring-slate-300">
+          <option value="info">Info (blue)</option><option value="warning">Warning (amber)</option>
+        </select>
+        <button disabled={!text.trim()} onClick={() => save({ message: text.trim(), level })}
+          className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40">{current ? "Update" : "Show it"}</button>
+        {current && <button onClick={() => save(null)} className="text-sm text-slate-500 hover:text-rose-600">Take it down</button>}
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+    </section>
   );
 }

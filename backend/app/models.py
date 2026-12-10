@@ -1525,3 +1525,40 @@ class AdminAction(Base):
     action: Mapped[str] = mapped_column(String(40), nullable=False)
     target: Mapped[str | None] = mapped_column(String(200))
     detail: Mapped[str | None] = mapped_column(Text)
+
+
+class BotTask(Base):
+    """One job for the KIKI maintenance bot: look into an error and propose a fix as a pull request."""
+
+    __tablename__ = "bot_tasks"
+
+    id: Mapped[uuid.UUID] = _id()
+    error_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("platform_errors.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="queued")
+    instructions: Mapped[str | None] = mapped_column(Text)
+    requested_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    session_id: Mapped[str | None] = mapped_column(String(80))
+    progress: Mapped[str | None] = mapped_column(String(300))
+    diagnosis: Mapped[str | None] = mapped_column(Text)
+    fix_summary: Mapped[str | None] = mapped_column(Text)
+    files_changed: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    tests: Mapped[str | None] = mapped_column(Text)
+    confidence: Mapped[str | None] = mapped_column(String(8))
+    branch: Mapped[str | None] = mapped_column(String(120))
+    pr_url: Mapped[str | None] = mapped_column(String(300))
+    cost_cents: Mapped[int | None] = mapped_column(Integer)
+    failure: Mapped[str | None] = mapped_column(Text)
+
+
+class PlatformSetting(Base):
+    """KIKI-wide switches set in the admin (e.g. the bot's settings, a notice on every dashboard)."""
+
+    __tablename__ = "platform_settings"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_by: Mapped[str | None] = mapped_column(String(320))
