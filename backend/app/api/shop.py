@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import CustomerEmail, MaybeCustomerEmail
-from app import carts, emails, giftcards, payments, pricing, stock_alerts
+from app import carts, emails, giftcards, payments, pricing, privacy, stock_alerts
 from app.api import newsletters
 from app.config import get_settings
 from app.db import get_session
@@ -264,3 +264,11 @@ def notify_me(product_id: uuid.UUID, data: NotifyIn, session: SessionDep, host: 
         session.add(StockAlert(business_id=business.id, product_id=product_id, variant_id=data.variant_id, email=email))
         session.commit()
     return {"ok": True}
+
+
+
+@router.post("/account/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(email: CustomerEmail, session: SessionDep, host: HostQuery) -> None:
+    """The customer deletes their account and personal data at this store."""
+    business, _ = business_for_host(session, host)
+    privacy.erase(session, business.id, email)

@@ -12,6 +12,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import privacy
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import (
@@ -215,3 +216,16 @@ def save_notes(business_id: uuid.UUID, email: EmailStr, data: NotesIn, user: Cur
     session.add(note)
     session.commit()
     return person(business_id, email, user, session)
+
+
+
+class Erased(BaseModel):
+    records: int
+
+
+@router.delete("/{email}", response_model=Erased)
+def erase_person(business_id: uuid.UUID, email: str, user: CurrentUser, session: SessionDep) -> Erased:
+    """Deletes a customer's personal data here (a privacy request). Owners only. Amounts stay for the
+    books; signed waivers are kept as the legal record."""
+    require_member(session, user, business_id, minimum_role="owner")
+    return Erased(records=privacy.erase(session, business_id, _email(email)))

@@ -192,6 +192,13 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
             ))}
           </dl>
         )}
+        {tab === "details" && (
+          <button onClick={async () => {
+            if (!confirm(`Delete your account and personal details at ${business.name}? Your name, email and phone are removed from your orders and bookings, and you'll be signed out. This can't be undone.`)) return;
+            await shopApi(host, "/account/delete", { method: "POST", customer: email });
+            signOut();
+          }} className="mt-6 text-sm font-medium text-slate-400 hover:text-rose-600">Delete my account</button>
+        )}
       </div>
     </div>
   );

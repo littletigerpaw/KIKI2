@@ -61,6 +61,7 @@ function Book() {
           <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)} className={`w-auto ${inputClass}`}>
             <option value="recent">Most recent</option><option value="spent">Top spenders</option><option value="visits">Most visits</option><option value="name">Name</option>
           </select>
+          <Button type="button" variant="secondary" onClick={() => exportCsv(business.id, business.name)}>Export CSV</Button>
         </form>
       </div>
       {data && data.tags.length > 0 && (
@@ -103,7 +104,7 @@ function Book() {
           )}
         </section>
         <section>
-          {selected ? <PersonPanel key={selected} businessId={business.id} email={selected} onClose={() => open(null)} onSaved={reload} />
+          {selected ? <PersonPanel key={selected} businessId={business.id} email={selected} owner={business.role === "owner"} onClose={() => open(null)} onSaved={reload} />
             : <div className="hidden rounded-xl border-2 border-dashed border-slate-200 px-6 py-24 text-center text-sm text-slate-500 lg:block">Pick someone to see everything they&apos;ve bought and booked, and your team&apos;s notes.</div>}
         </section>
       </div>
@@ -111,7 +112,7 @@ function Book() {
   );
 }
 
-function PersonPanel({ businessId, email, onClose, onSaved }: { businessId: string; email: string; onClose: () => void; onSaved: () => void }) {
+function PersonPanel({ businessId, email, owner, onClose, onSaved }: { businessId: string; email: string; owner: boolean; onClose: () => void; onSaved: () => void }) {
   const { data, error, setData } = useApi<Detail>(`/businesses/${businessId}/people/${encodeURIComponent(email)}`);
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!data) return <div className="h-96 animate-pulse rounded-xl bg-slate-100" />;
@@ -162,6 +163,7 @@ function PersonPanel({ businessId, email, onClose, onSaved }: { businessId: stri
           })}
         </ol>
       </div>
+      {owner && <EraseButton businessId={businessId} email={email} name={p.name} onDone={() => { onSaved(); onClose(); }} />}
     </div>
   );
 }
@@ -218,4 +220,43 @@ function NotesBox({ businessId, email, detail, onSaved }: { businessId: string; 
 
 export default function CustomersPage() {
   return <Suspense><Book /></Suspense>;
+}
+
+
+/** Owners: delete this person's personal data (a privacy request). */
+function EraseButton({ businessId, email, name, onDone }: { businessId: string; email: string; name: string; onDone: () => void }) {
+  const [error, setError] = useState<string>();
+  async function erase() {
+    const typed = prompt(`Delete ${name}'s personal data? Their name, email, phone, addresses and notes are removed from every order, booking and list. Amounts stay for your books; signed waivers are kept as your legal record. This can't be undone.\n\nType DELETE to confirm.`);
+    if (typed !== "DELETE") return;
+    try {
+      await api(`/businesses/${businessId}/people/${encodeURIComponent(email)}`, { method: "DELETE" });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <div className="border-t border-slate-100 pt-3">
+      <button onClick={erase} className="text-xs font-medium text-slate-400 hover:text-rose-600">Delete their personal data (privacy request)…</button>
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  );
+}
+
+/** Everyone in the customer book as a spreadsheet. */
+async function exportCsv(businessId: string, name: string) {
+  const page = await api<Page>(`/businesses/${businessId}/people?sort=name&limit=500`);
+  const esc = (v: string | number | null) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const rows = [
+    ["Name", "Email", "Phone", "Has account", "Spent", "Visits", "First seen", "Last seen", "Uses", "Tags"],
+    ...page.people.map((p) => [p.name, p.email, p.phone, p.has_account ? "yes" : "no", (p.spent_cents / 100).toFixed(2), p.visits,
+      p.first_seen.slice(0, 10), p.last_seen.slice(0, 10), p.sources.join(" "), p.tags.join(", ")]),
+  ];
+  const blob = new Blob([rows.map((r) => r.map(esc).join(",")).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-customers.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
