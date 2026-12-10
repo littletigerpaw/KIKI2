@@ -17,7 +17,7 @@ const ACTIONS: Record<string, string> = {
   "support.open": "Opened support view", "support.end": "Ended support view", "bot.ask": "Asked the bot", "bot.cancel": "Stopped the bot",
   "bot.finish": "Bot reported", "bot.settings": "Changed bot settings", "notice.set": "Set dashboard notice", "notice.clear": "Took down notice",
   "firewall.block": "Blocked", "firewall.unblock": "Unblocked", "firewall.settings": "Changed firewall",
-  "design.create": "Added design order", "design.in_progress": "Started design", "design.review": "Sent design preview",
+  "design.create": "Added design order", "business.email": "Emailed owners", "design.in_progress": "Started design", "design.review": "Sent design preview",
   "design.delivered": "Design delivered", "design.cancelled": "Cancelled design",
 };
 

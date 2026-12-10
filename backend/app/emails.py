@@ -958,3 +958,10 @@ def business_restored(store: str, to: list[str]) -> Email:
     return Email(to=to, subject=f"{store} is back online",
                  html=_layout("KIKI", "Your store is back online", body, get_settings().dashboard_url, "Open your dashboard"),
                  text=f"{store} is back online.", kind="business_restored", business=store)
+
+
+def kiki_message(store: str, to: list[str], subject: str, text: str) -> Email:
+    """A personal message from the KIKI team to a business's owners."""
+    body = _paragraphs(text)
+    return Email(to=to, subject=subject, html=_layout("KIKI", subject, body, get_settings().dashboard_url, "Open your dashboard"),
+                 text=f"{text}\n\n{get_settings().dashboard_url}", kind="kiki_message", business=store)

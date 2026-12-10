@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { BusinessMore } from "@/components/admin/business-more";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { INDUSTRY_ICONS, siteUrl } from "@/lib/industries";
@@ -189,6 +190,7 @@ function Details({ b, onChange }: { b: AdminBusiness; onChange: (b: AdminBusines
           🛍️ See their store (what shoppers see) ↗
         </a>
       </div>
+      <BusinessMore businessId={b.id} />
       {b.status === "suspended" ? (
         <div className="rounded-lg bg-rose-50 p-3 ring-1 ring-rose-200">
           <p className="text-rose-800">Suspended {b.suspended_at ? day(b.suspended_at) : ""}: {b.suspended_reason}</p>

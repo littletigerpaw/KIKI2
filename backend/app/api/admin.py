@@ -19,13 +19,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import billing, emails, ops
+from app import billing, emails, ops, stripe_pay
 from app.api.reminders import JOBS
 from app.api.reports import _sales
 from app.auth import get_current_user, optional_customer_email
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import AdminAction, AdminKey, SupportGrant, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
+from app.models import AdminAction, AdminKey, BusinessNote, DesignOrder, SupportGrant, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
 
 router = APIRouter(prefix="/admin", tags=["platform admin"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -611,3 +611,144 @@ def end_support(business_id: uuid.UUID, admin: PersonAdmin, session: SessionDep)
     if ended:
         log(session, admin, "support.end", str(business_id))
     session.commit()
+
+
+# ---------- One business in detail ----------
+
+class TeamMemberOut(BaseModel):
+    email: str
+    role: str
+
+
+class PaymentsOut(BaseModel):
+    connected: bool  # has a Stripe account for its customers' payments
+    ready: bool | None  # can take cards (None: couldn't ask Stripe)
+    needs_info: int | None  # things the owner still has to fill in on Stripe
+    problem: str | None = None
+
+
+class DomainInfo(BaseModel):
+    hostname: str
+    kind: str
+    verified: bool
+    is_primary: bool
+
+
+class NoteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    author: str
+    body: str
+    created_at: datetime
+
+
+class ErrorBrief(BaseModel):
+    id: uuid.UUID
+    kind: str
+    message: str
+    count: int
+    last_seen: datetime
+    resolved: bool
+
+
+class VisitOut(BaseModel):
+    admin: str
+    reason: str
+    created_at: datetime
+
+
+class DesignBrief(BaseModel):
+    id: uuid.UUID
+    kind: str
+    status: str
+
+
+class BusinessDetailAdmin(BaseModel):
+    business: AdminBusiness
+    team: list[TeamMemberOut]
+    payments: PaymentsOut
+    domains: list[DomainInfo]
+    notes: list[NoteOut]
+    errors: list[ErrorBrief]
+    support_visits: list[VisitOut]
+    design: DesignBrief | None
+
+
+def _payments(session: Session, business_id: uuid.UUID) -> PaymentsOut:
+    account = session.scalar(select(Business.stripe_account_id).where(Business.id == business_id))
+    if not account:
+        return PaymentsOut(connected=False, ready=False, needs_info=None)
+    if not stripe_pay.enabled():
+        return PaymentsOut(connected=True, ready=None, needs_info=None, problem="Stripe isn't set up on this server")
+    try:
+        st = stripe_pay.account_status(account)
+    except stripe_pay.PaymentError as e:
+        return PaymentsOut(connected=True, ready=None, needs_info=None, problem=str(e))
+    return PaymentsOut(connected=True, ready=st.ready, needs_info=st.needs_info)
+
+
+@router.get("/businesses/{business_id}", response_model=BusinessDetailAdmin)
+def business_detail(business_id: uuid.UUID, _: AdminUser, session: SessionDep) -> BusinessDetailAdmin:
+    """Everything KIKI knows about one business: team, payouts, domains, notes, errors, support visits."""
+    now = datetime.now(UTC)
+    row = _row(session, business_id, now - timedelta(days=30), now)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
+    team = [TeamMemberOut(email=e, role=r) for e, r in session.execute(
+        select(User.email, Membership.role).join(User, User.id == Membership.user_id).where(Membership.business_id == business_id)
+        .order_by(Membership.role.desc(), User.email))]
+    domains = [DomainInfo(hostname=d.hostname, kind=d.kind, verified=d.verified, is_primary=d.is_primary)
+               for d in session.scalars(select(Domain).where(Domain.business_id == business_id).order_by(Domain.is_primary.desc(), Domain.hostname))]
+    payments = _payments(session, business_id)
+    notes = [NoteOut.model_validate(n) for n in session.scalars(
+        select(BusinessNote).where(BusinessNote.business_id == business_id).order_by(BusinessNote.created_at.desc()).limit(100))]
+    errors = [ErrorBrief(id=e.id, kind=e.kind, message=e.message[:200], count=e.count, last_seen=e.last_seen, resolved=e.resolved_at is not None)
+              for e in session.scalars(select(PlatformError).where(PlatformError.business_id == business_id).order_by(PlatformError.last_seen.desc()).limit(20))]
+    visits = [VisitOut(admin=email, reason=g.reason, created_at=g.created_at) for g, email in session.execute(
+        select(SupportGrant, User.email).join(User, User.id == SupportGrant.user_id).where(SupportGrant.business_id == business_id)
+        .order_by(SupportGrant.created_at.desc()).limit(20))]
+    order = session.scalar(select(DesignOrder).where(DesignOrder.business_id == business_id).order_by(DesignOrder.created_at.desc()).limit(1))
+    return BusinessDetailAdmin(business=row, team=team, payments=payments, domains=domains, notes=notes, errors=errors, support_visits=visits,
+                               design=DesignBrief(id=order.id, kind=order.kind, status=order.status) if order else None)
+
+
+class NoteIn(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+
+
+@router.post("/businesses/{business_id}/notes", response_model=NoteOut, status_code=status.HTTP_201_CREATED)
+def add_note(business_id: uuid.UUID, data: NoteIn, admin: AdminUser, session: SessionDep) -> BusinessNote:
+    _business(session, business_id)
+    note = BusinessNote(business_id=business_id, author=admin.who, body=data.body.strip())
+    session.add(note)
+    session.commit()
+    return note
+
+
+@router.delete("/businesses/{business_id}/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_note(business_id: uuid.UUID, note_id: uuid.UUID, _: PersonAdmin, session: SessionDep) -> None:
+    note = session.get(BusinessNote, note_id)
+    if note is None or note.business_id != business_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Note not found")
+    session.delete(note)
+    session.commit()
+
+
+class EmailIn(BaseModel):
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=10000)
+
+
+@router.post("/businesses/{business_id}/email", status_code=status.HTTP_202_ACCEPTED)
+def email_owners(business_id: uuid.UUID, data: EmailIn, admin: PersonAdmin, session: SessionDep, background: BackgroundTasks) -> dict:
+    """Emails the business's owners and admins from KIKI, and keeps a copy in its notes."""
+    b = _business(session, business_id)
+    to = emails.team_emails(session, business_id)
+    if not to:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This business has no owner to email")
+    background.add_task(emails.deliver, emails.kiki_message(b.name, to, data.subject.strip(), data.body.strip()))
+    session.add(BusinessNote(business_id=business_id, author=admin.who, body=f"✉️ Emailed {', '.join(to)}: {data.subject.strip()}\n\n{data.body.strip()}"))
+    log(session, admin, "business.email", b.name, data.subject.strip())
+    session.commit()
+    return {"sent_to": to}

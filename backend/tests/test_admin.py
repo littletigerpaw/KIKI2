@@ -147,3 +147,27 @@ def test_support_view_is_read_only_and_expires(client: TestClient, studio: dict)
     with owner_engine.begin() as conn:
         conn.execute(text("UPDATE support_grants SET expires_at = now() - interval '1 minute'"))
     assert client.get(f"/businesses/{bid}", headers=ADMIN).status_code == 404  # expired
+
+
+def test_business_detail_notes_and_email(client: TestClient, studio: dict) -> None:  # noqa: F811
+    bid = studio["id"]
+    assert client.get(f"/admin/businesses/{bid}", headers=OWNER).status_code == 404
+    d = client.get(f"/admin/businesses/{bid}", headers=ADMIN).json()
+    assert d["business"]["name"] == "Zen Yoga" and {"email": "ana@zen.com", "role": "owner"} in d["team"]
+    assert d["payments"] == {"connected": False, "ready": False, "needs_info": None, "problem": None}
+    assert d["domains"][0]["hostname"] == "zen.kiki.localhost" and d["notes"] == [] and d["design"] is None
+
+    n = client.post(f"/admin/businesses/{bid}/notes", json={"body": "Called about the schedule page"}, headers=ADMIN)
+    assert n.status_code == 201 and n.json()["author"] == "admin@kiki.dev"
+    res = client.post(f"/admin/businesses/{bid}/email", json={"subject": "Quick question", "body": "Hi Ana,\n\nHow's the new schedule?"}, headers=ADMIN)
+    assert res.status_code == 202 and res.json()["sent_to"] == ["ana@zen.com"]
+    mail = next(e for e in read_outbox() if e["kind"] == "kiki_message")
+    assert mail["subject"] == "Quick question" and "new schedule" in mail["text"]
+    notes = client.get(f"/admin/businesses/{bid}", headers=ADMIN).json()["notes"]
+    assert notes[0]["body"].startswith("✉️ Emailed ana@zen.com: Quick question") and len(notes) == 2
+
+    client.post(f"/admin/businesses/{bid}/support", json={"reason": "Checking the schedule"}, headers=ADMIN)
+    d = client.get(f"/admin/businesses/{bid}", headers=ADMIN).json()
+    assert d["support_visits"][0] == {**d["support_visits"][0], "admin": "admin@kiki.dev", "reason": "Checking the schedule"}
+    assert client.delete(f"/admin/businesses/{bid}/notes/{n.json()['id']}", headers=ADMIN).status_code == 204
+    assert len(client.get(f"/admin/businesses/{bid}", headers=ADMIN).json()["notes"]) == 1
