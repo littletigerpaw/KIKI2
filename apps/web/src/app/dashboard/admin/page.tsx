@@ -7,6 +7,7 @@ import { BusinessesTab } from "@/components/admin/businesses-tab";
 import { ErrorsTab } from "@/components/admin/errors-tab";
 import { HealthTab } from "@/components/admin/health-tab";
 import { KeysTab } from "@/components/admin/keys-tab";
+import { SecurityTab } from "@/components/admin/security-tab";
 import { useMe } from "@/components/me-context";
 import { Loading } from "@/components/ui";
 
@@ -15,6 +16,7 @@ const TABS = [
   ["errors", "Errors"],
   ["bot", "Bot"],
   ["health", "Health & jobs"],
+  ["security", "Security"],
   ["keys", "Bot keys & activity"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -56,6 +58,7 @@ export default function AdminPage() {
       {tab === "errors" && <ErrorsTab />}
       {tab === "bot" && <BotTab />}
       {tab === "health" && <HealthTab />}
+      {tab === "security" && <SecurityTab />}
       {tab === "keys" && <KeysTab />}
     </div>
   );

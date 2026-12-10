@@ -476,6 +476,10 @@ def health(_: AdminUser, session: SessionDep) -> Health:
         check("cron_secret", "Scheduled jobs secret", bool(s.cron_secret), "Set" if s.cron_secret else "CRON_SECRET not set, so /cron/run can't be called"),
         check("cron_running", "Scheduled jobs running", since_run is not None and since_run < timedelta(hours=1),
               "Never run on a schedule" if since_run is None else f"Last scheduled run {int(since_run.total_seconds() // 60)} min ago"),
+        check("firewall_ip", "Firewall sees real visitor IPs", s.firewall_trust != "none",
+              f"Reading IPs from {s.firewall_trust}" if s.firewall_trust != "none" else "FIREWALL_TRUST not set (fine locally; set to cloudflare behind Cloudflare)"),
+        check("web_secret", "Web server secret", bool(s.web_server_secret),
+              "Set" if s.web_server_secret else "WEB_SERVER_SECRET / KIKI_WEB_SECRET not set (store pages share one IP's limits)"),
         check("admins", "KIKI admins", bool(s.kiki_admins.strip()), "Set" if s.kiki_admins.strip() else "KIKI_ADMINS not set (local fallback admin@kiki.dev)"),
     ]
     open_errors = session.scalar(select(func.count()).select_from(PlatformError).where(PlatformError.resolved_at.is_(None))) or 0

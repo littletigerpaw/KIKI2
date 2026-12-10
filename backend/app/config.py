@@ -78,6 +78,14 @@ class Settings(BaseSettings):
     # Scheduled jobs (e.g. sending review requests) must send this in the X-Cron-Secret header.
     cron_secret: str = ""
 
+    # Where the visitor's IP comes from, for the firewall (app/firewall.py): "none" = the connection itself
+    # (local), "cloudflare" = the CF-Connecting-IP header, "forwarded" = the first X-Forwarded-For address.
+    # Only trust a header when the API can't be reached except through that proxy.
+    firewall_trust: Literal["none", "cloudflare", "forwarded"] = "none"
+    # Shared with the web app's server (KIKI_WEB_SECRET there): its page loads for every shopper come from one
+    # address, so requests carrying this secret skip the overall per-IP limit. Same value on both; keep it secret.
+    web_server_secret: str = ""
+
     # KIKI's own team: these sign-ins can open the platform admin (every business, plans, suspending).
     # Comma-separated emails. Locally (not production), admin@kiki.dev works when this is empty.
     kiki_admins: str = ""

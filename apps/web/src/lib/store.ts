@@ -22,9 +22,16 @@ export function currentStoreHost(): string | null {
   return isStoreHost(host) ? host : null;
 }
 
+/** On the web server: proves to the API's firewall that these page loads are KIKI's own (see firewall.py).
+ * KIKI_WEB_SECRET is a server-only setting, so it never reaches the browser. */
+export function serverHeaders(): HeadersInit {
+  const secret = typeof window === "undefined" ? process.env.KIKI_WEB_SECRET : undefined;
+  return secret ? { "x-kiki-web": secret } : {};
+}
+
 export async function loadBusiness(host: string): Promise<PublicBusiness | null> {
   try {
-    const res = await fetch(`${API_URL}/public/business?host=${encodeURIComponent(host)}`, { cache: "no-store" });
+    const res = await fetch(`${API_URL}/public/business?host=${encodeURIComponent(host)}`, { cache: "no-store", headers: serverHeaders() });
     return res.ok ? res.json() : null;
   } catch {
     return null;
@@ -33,7 +40,7 @@ export async function loadBusiness(host: string): Promise<PublicBusiness | null>
 
 async function getJson<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    const res = await fetch(`${API_URL}${path}`, { cache: "no-store", headers: serverHeaders() });
     return res.ok ? res.json() : null;
   } catch {
     return null;

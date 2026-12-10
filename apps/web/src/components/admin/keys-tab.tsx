@@ -15,6 +15,7 @@ const ACTIONS: Record<string, string> = {
   "jobs.run": "Ran jobs", "key.create": "Made key", "key.revoke": "Revoked key",
   "support.open": "Opened support view", "support.end": "Ended support view", "bot.ask": "Asked the bot", "bot.cancel": "Stopped the bot",
   "bot.finish": "Bot reported", "bot.settings": "Changed bot settings", "notice.set": "Set dashboard notice", "notice.clear": "Took down notice",
+  "firewall.block": "Blocked", "firewall.unblock": "Unblocked", "firewall.settings": "Changed firewall",
 };
 
 /** Keys for KIKI's own tools (like a maintenance bot) to use the admin API, and everything admins changed. */

@@ -103,6 +103,24 @@ modules that each business switches on.
 6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
 7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).
 8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.
+8b. **Security & firewall** (before launch; layers, outside in)
+   - **Edge firewall (Cloudflare)** in front of the API, dashboards and every store: managed WAF
+     rules (SQL injection, XSS, known exploits), DDoS protection, bot fight mode, rate-limiting
+     rules, country/IP blocks when needed, HTTPS only. The API (Cloud Run) only accepts traffic
+     that comes through Cloudflare/Vercel, so nobody can go around the firewall.
+   - **KIKI's own firewall (in the API)**: limits per IP on the endpoints people could abuse
+     (checkout, sign-up and contact forms, error reports, sign-in once Firebase is on), a block
+     list run from KIKI admin (IPs and ranges, with a reason and an end date), automatic short
+     blocks for IPs that keep hitting the limits, and a Security tab showing what was blocked.
+     *Later:* shared limits across servers (Redis) when the API runs on more than one machine.
+   - **Security headers** on the API, dashboards and stores (no framing of the dashboard, no
+     content-type sniffing, strict referrer policy, HSTS in production); a Content Security
+     Policy once Stripe, ad pixels and Studio scripts are final; CORS locked to KIKI's domains.
+   - **Spam protection** on public forms (Cloudflare Turnstile) and email checks on sign-ups.
+   - **Accounts**: two-step sign-in for owners and required for KIKI admins (with Firebase);
+     sign-in alerts; admin keys rotated regularly.
+   - **Code & secrets**: GitHub secret scanning and Dependabot, dependency audits in CI, an
+     outside penetration test before launch, then a bug-report address (security.txt).
 9. **KIKI Studio** (last, while the Studio itself is being finished): design and publish the
    business's site; industry templates (carried over from BSTUDIO).
    - Integrated into every module: each module's store pages become Studio blocks that show

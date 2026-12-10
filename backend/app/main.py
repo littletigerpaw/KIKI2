@@ -7,8 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import admin, agency, bot, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, loyalty, shipping_settings, cart_reminders, checkin, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
-from app import ops
+from app.api import admin, agency, bot, security, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, loyalty, shipping_settings, cart_reminders, checkin, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
+from app import firewall, ops
 from app.auth import REQUEST_METHOD
 from app.config import get_settings
 from app.db import SessionLocal
@@ -32,6 +32,32 @@ async def catch_unexpected_errors(request: Request, call_next):  # noqa: ANN001,
         ref = str(error_id)[:8] if error_id else None
         return JSONResponse({"detail": f"Something went wrong on our side. We've been told{f' (ref {ref})' if ref else ''}.",
                              "error_id": ref}, status_code=500)
+
+
+@app.middleware("http")
+async def kiki_firewall(request: Request, call_next):  # noqa: ANN001, ANN201
+    """KIKI's own firewall (app/firewall.py): blocked networks, limits per IP, security headers.
+    Added before CORS so its answers still reach the browser."""
+    if firewall.active() and not firewall.EXEMPT.match(request.url.path) and await run_in_threadpool(firewall.enabled):
+        ip = firewall.client_ip(request)
+        if await run_in_threadpool(firewall.blocked, ip):
+            await run_in_threadpool(firewall.record, ip, "blocked", request.url.path)
+            return JSONResponse({"detail": "Access from your network is blocked. If this is a mistake, contact KIKI support."}, status_code=403)
+        rule = firewall.over_limit(request, ip)
+        if rule is not None:
+            await run_in_threadpool(firewall.record, ip, rule.name, request.url.path)
+            return JSONResponse({"detail": "Too many requests. Please wait a moment and try again."}, status_code=429,
+                                headers={"Retry-After": str(firewall.retry_after(rule))})
+        response = await call_next(request)
+        if response.status_code == 401:
+            firewall.failed_sign_in(ip)
+    else:
+        response = await call_next(request)
+    for name, value in firewall.SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if get_settings().app_env == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 
 if get_settings().app_env != "production":
@@ -91,6 +117,7 @@ app.include_router(admin.router)
 app.include_router(admin.public_router)
 app.include_router(bot.router)
 app.include_router(bot.public_router)
+app.include_router(security.router)
 app.include_router(pos.router)
 app.include_router(displays.router)
 app.include_router(taxes.router)

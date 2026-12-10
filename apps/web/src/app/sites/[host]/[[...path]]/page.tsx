@@ -4,7 +4,7 @@ import { ActionBar, StoreHome } from "@/components/shop/store-home";
 import { JsonLd } from "@/components/json-ld";
 import { StoreShell, storeTitle } from "@/components/store-shell";
 import { businessLd } from "@/lib/seo";
-import { loadReviews } from "@/lib/store";
+import { loadReviews, serverHeaders } from "@/lib/store";
 import { API_URL } from "@/lib/config";
 import type { PublicSite } from "@/lib/types";
 
@@ -12,7 +12,7 @@ type Props = PageProps<"/sites/[host]/[[...path]]">;
 
 async function loadSite(host: string): Promise<PublicSite | null> {
   try {
-    const res = await fetch(`${API_URL}/public/site?host=${encodeURIComponent(host)}`, { cache: "no-store" });
+    const res = await fetch(`${API_URL}/public/site?host=${encodeURIComponent(host)}`, { cache: "no-store", headers: serverHeaders() });
     return res.ok ? res.json() : null;
   } catch {
     return null;
