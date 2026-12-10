@@ -42,6 +42,7 @@ export interface BusinessDetail extends Omit<MyBusiness, "address"> {
   workspace: Workspace | "both"; // where this person works (owners and admins: both)
   in_store: boolean; // the plan includes the In store workspace (Pro and Premium)
   suspended_reason?: string | null; // KIKI paused the store (status "suspended")
+  support_until?: string | null; // a KIKI admin's read-only support view, until then
   modules: ModuleState[];
   domains: Domain[];
 }

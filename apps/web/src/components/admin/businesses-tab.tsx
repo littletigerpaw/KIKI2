@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -146,6 +147,21 @@ function Details({ b, onChange }: { b: AdminBusiness; onChange: (b: AdminBusines
     setBusy(false);
   }
 
+  const router = useRouter();
+
+  async function support() {
+    const why = prompt(`Why are you opening ${b.name}'s dashboard? (Saved in the activity log.)`, "Looking into a problem the owner reported");
+    if (!why || why.trim().length < 3) return;
+    setBusy(true);
+    try {
+      await api(`/admin/businesses/${b.id}/support`, { method: "POST", body: JSON.stringify({ reason: why.trim() }) });
+      router.push(`/dashboard/${b.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
   const rows: [string, string][] = [
     ["Industry", b.industry],
     ["Joined", day(b.created_at)],
@@ -163,7 +179,10 @@ function Details({ b, onChange }: { b: AdminBusiness; onChange: (b: AdminBusines
           <div key={k} className="flex gap-2"><dt className="w-28 shrink-0 text-slate-500">{k}</dt><dd className="capitalize text-slate-900">{v}</dd></div>
         ))}
       </dl>
-      <a href={siteUrl(b.address)} target="_blank" rel="noreferrer" className="inline-block font-medium text-indigo-600 hover:underline">Open their store ↗</a>
+      <div className="flex flex-wrap gap-4">
+        <a href={siteUrl(b.address)} target="_blank" rel="noreferrer" className="font-medium text-indigo-600 hover:underline">Open their store ↗</a>
+        <button onClick={support} disabled={busy} className="font-medium text-indigo-600 hover:underline">Open their dashboard (read-only)</button>
+      </div>
       {b.status === "suspended" ? (
         <div className="rounded-lg bg-rose-50 p-3 ring-1 ring-rose-200">
           <p className="text-rose-800">Suspended {b.suspended_at ? day(b.suspended_at) : ""}: {b.suspended_reason}</p>

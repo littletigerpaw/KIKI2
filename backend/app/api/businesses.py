@@ -94,7 +94,9 @@ def get_business(business_id: uuid.UUID, user: CurrentUser, session: SessionDep)
     business = session.get(Business, business_id)
     if business is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
-    return _detail(session, business, membership.role, membership.workspace)
+    detail = _detail(session, business, membership.role, membership.workspace)
+    detail.support_until = getattr(membership, "support_until", None)
+    return detail
 
 
 @router.patch("/{business_id}", response_model=BusinessDetail)

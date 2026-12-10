@@ -158,9 +158,10 @@ function Body({ children }: { children: ReactNode }) {
       <p className="mt-0.5">Your data is safe. Reply to our email and we&apos;ll help you get back online.</p>
     </div>
   );
-  if (!current) return <>{paused}<WorkspacePicker choices={choices} onChoose={choose} upsell={upsell} /></>;
+  const support = business.support_until && <SupportBanner businessId={business.id} until={business.support_until} />;
+  if (!current) return <>{support}{paused}<WorkspacePicker choices={choices} onChoose={choose} upsell={upsell} /></>;
   return (
-    <>{paused}
+    <>{support}{paused}
     <div className="mt-8 md:grid md:grid-cols-[190px_1fr] md:gap-8 lg:grid-cols-[210px_1fr] lg:gap-10">
       <aside className="md:sticky md:top-6 md:h-fit"><SideNav workspace={current} choices={choices} onChoose={choose} /></aside>
       <div className="min-w-0">{children}</div>
@@ -244,5 +245,22 @@ function SideNav({ workspace, choices, onChoose }: { workspace: Workspace; choic
         )}
       </nav>
     </>
+  );
+}
+
+/** Shown while a KIKI admin looks at this dashboard in a read-only support view. */
+function SupportBanner({ businessId, until }: { businessId: string; until: string }) {
+  const router = useRouter();
+  async function end() {
+    await api(`/admin/businesses/${businessId}/support`, { method: "DELETE" }).catch(() => {});
+    router.push("/dashboard/admin");
+  }
+  const time = new Date(until).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return (
+    <div role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-indigo-600 px-4 py-3 text-sm text-white">
+      <span className="font-semibold">🔍 KIKI support view</span>
+      <span className="opacity-90">You see what the owner sees. Nothing can be changed here. Ends at {time}.</span>
+      <button onClick={end} className="ml-auto rounded-lg bg-white/15 px-3 py-1 font-semibold hover:bg-white/25">End and go back</button>
+    </div>
   );
 }

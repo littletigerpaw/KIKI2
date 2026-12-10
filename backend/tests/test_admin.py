@@ -118,3 +118,32 @@ def test_bot_keys(client: TestClient, studio: dict) -> None:  # noqa: F811
     assert client.get("/admin/whoami", headers=W).status_code == 401  # revoked
     actions = [(a["who"], a["action"]) for a in client.get("/admin/activity", headers=ADMIN).json()]
     assert ("key: Fixer bot", "business.suspend") in actions and ("admin@kiki.dev", "key.revoke") in actions
+
+
+def test_support_view_is_read_only_and_expires(client: TestClient, studio: dict) -> None:  # noqa: F811
+    bid = studio["id"]
+    assert client.get(f"/businesses/{bid}", headers=ADMIN).status_code == 404  # no access without a reason
+    assert client.post(f"/admin/businesses/{bid}/support", json={"reason": "Owner says bookings page crashes"}, headers=OWNER).status_code == 404
+    g = client.post(f"/admin/businesses/{bid}/support", json={"reason": "Owner says bookings page crashes"}, headers=ADMIN)
+    assert g.status_code == 201
+
+    detail = client.get(f"/businesses/{bid}", headers=ADMIN).json()
+    assert detail["role"] == "owner" and detail["support_until"] and detail["name"] == "Zen Yoga"
+    assert client.get(f"/businesses/{bid}/services", headers=ADMIN).status_code == 200
+    blocked = client.patch(f"/businesses/{bid}", json={"name": "Hacked"}, headers=ADMIN)
+    assert blocked.status_code == 403 and "read-only" in blocked.json()["detail"]
+    assert client.get(f"/businesses/{bid}", headers=OWNER).json()["support_until"] is None  # the owner's own view is normal
+    assert client.get(f"/businesses/{bid}", headers=OWNER).json()["name"] == "Zen Yoga"
+
+    actions = [a["action"] for a in client.get("/admin/activity", headers=ADMIN).json()]
+    assert "support.open" in actions
+    assert client.delete(f"/admin/businesses/{bid}/support", headers=ADMIN).status_code == 204
+    assert client.get(f"/businesses/{bid}", headers=ADMIN).status_code == 404  # ended
+
+    client.post(f"/admin/businesses/{bid}/support", json={"reason": "Again"}, headers=ADMIN)
+    from sqlalchemy import text
+
+    from tests.conftest import owner_engine
+    with owner_engine.begin() as conn:
+        conn.execute(text("UPDATE support_grants SET expires_at = now() - interval '1 minute'"))
+    assert client.get(f"/businesses/{bid}", headers=ADMIN).status_code == 404  # expired

@@ -11,6 +11,8 @@ Sign-in modes:
 - firebase: send a Firebase ID token. Connected in a later milestone.
 """
 
+from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -21,11 +23,15 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import Membership, User
+from app.models import Membership, SupportGrant, User
 
 _email = TypeAdapter(EmailStr)
 
 ROLE_RANK = {"staff": 1, "admin": 2, "owner": 3}
+
+# The HTTP method of the request being handled (set in app/main.py). Support views may only read.
+REQUEST_METHOD: ContextVar[str] = ContextVar("request_method", default="")
+READ_ONLY = "KIKI support view is read-only: you can look, but not change anything."
 
 
 def _unauthorized(detail: str) -> HTTPException:
@@ -91,7 +97,27 @@ def require_member(session: Session, user: User, business_id: UUID, minimum_role
         select(Membership).where(Membership.business_id == business_id, Membership.user_id == user.id)
     )
     if membership is None:
+        membership = _support_view(session, user, business_id)
+    if membership is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Business not found")
     if ROLE_RANK[membership.role] < ROLE_RANK[minimum_role]:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"This needs the {minimum_role} role")
     return membership
+
+
+def _support_view(session: Session, user: User, business_id: UUID) -> Membership | None:
+    """A KIKI admin with an open support grant sees the dashboard as the owner does, read-only.
+    The membership returned isn't saved; `support_until` marks it."""
+    if user.email.lower() not in get_settings().admin_emails():
+        return None
+    now = datetime.now(UTC)
+    grant = session.scalar(select(SupportGrant).where(
+        SupportGrant.business_id == business_id, SupportGrant.user_id == user.id,
+        SupportGrant.ended_at.is_(None), SupportGrant.expires_at > now).order_by(SupportGrant.expires_at.desc()).limit(1))
+    if grant is None:
+        return None
+    if REQUEST_METHOD.get() not in ("GET", "HEAD"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, READ_ONLY)
+    view = Membership(business_id=business_id, user_id=user.id, role="owner", workspace="both")
+    view.support_until = grant.expires_at  # type: ignore[attr-defined]
+    return view

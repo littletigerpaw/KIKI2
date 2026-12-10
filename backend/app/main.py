@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app.api import admin, agency, bot, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, loyalty, shipping_settings, cart_reminders, checkin, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
 from app import ops
+from app.auth import REQUEST_METHOD
 from app.config import get_settings
 from app.db import SessionLocal
 
@@ -23,6 +24,7 @@ app = FastAPI(
 async def catch_unexpected_errors(request: Request, call_next):  # noqa: ANN001, ANN201
     """Anything that wasn't handled is saved for the KIKI admin (Errors) and the person gets a plain message.
     Added before CORS so the answer still reaches the browser."""
+    REQUEST_METHOD.set(request.method)  # support views may only read (app/auth.py)
     try:
         return await call_next(request)
     except Exception as exc:  # noqa: BLE001

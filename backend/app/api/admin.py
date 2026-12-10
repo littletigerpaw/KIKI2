@@ -25,7 +25,7 @@ from app.api.reports import _sales
 from app.auth import get_current_user, optional_customer_email
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import AdminAction, AdminKey, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
+from app.models import AdminAction, AdminKey, SupportGrant, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
 
 router = APIRouter(prefix="/admin", tags=["platform admin"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -555,3 +555,55 @@ class ActionOut(BaseModel):
 def activity(_: AdminUser, session: SessionDep, limit: int = 100) -> list[AdminAction]:
     """What KIKI admins and their tools changed, newest first."""
     return list(session.scalars(select(AdminAction).order_by(AdminAction.at.desc()).limit(min(max(limit, 1), 500))))
+
+
+# ---------- Support view: see a business's dashboard as its owner does, read-only ----------
+
+SUPPORT_MINUTES = 60
+
+
+class SupportIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)  # e.g. "Owner says the menu page crashes"
+
+
+class SupportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    business_id: uuid.UUID
+    reason: str
+    created_at: datetime
+    expires_at: datetime
+
+
+@router.post("/businesses/{business_id}/support", response_model=SupportOut, status_code=status.HTTP_201_CREATED)
+def open_support(business_id: uuid.UUID, data: SupportIn, admin: PersonAdmin, session: SessionDep) -> SupportGrant:
+    """Lets the signed-in admin open this business's dashboard for an hour. Everything is visible as the
+    owner sees it, but nothing can be changed, and the visit is in the activity log."""
+    b = _business(session, business_id)
+    user = session.scalar(select(User).where(User.email == admin.who))
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    now = datetime.now(UTC)
+    for old in session.scalars(select(SupportGrant).where(SupportGrant.business_id == business_id, SupportGrant.user_id == user.id,
+                                                          SupportGrant.ended_at.is_(None))):
+        old.ended_at = now
+    grant = SupportGrant(business_id=business_id, user_id=user.id, reason=data.reason.strip(), expires_at=now + timedelta(minutes=SUPPORT_MINUTES))
+    session.add(grant)
+    log(session, admin, "support.open", b.name, data.reason.strip())
+    session.commit()
+    return grant
+
+
+@router.delete("/businesses/{business_id}/support", status_code=status.HTTP_204_NO_CONTENT)
+def end_support(business_id: uuid.UUID, admin: PersonAdmin, session: SessionDep) -> None:
+    user = session.scalar(select(User).where(User.email == admin.who))
+    now = datetime.now(UTC)
+    ended = 0
+    for g in session.scalars(select(SupportGrant).where(SupportGrant.business_id == business_id, SupportGrant.user_id == (user.id if user else None),
+                                                        SupportGrant.ended_at.is_(None), SupportGrant.expires_at > now)):
+        g.ended_at = now
+        ended += 1
+    if ended:
+        log(session, admin, "support.end", str(business_id))
+    session.commit()

@@ -82,6 +82,7 @@ class BusinessDetail(BusinessOut):
     workspace: str = "both"  # where this person works: both | in_store | online
     in_store: bool = False  # the plan includes the In store workspace (Pro and Premium)
     suspended_reason: str | None = None  # KIKI paused the store (status "suspended")
+    support_until: datetime | None = None  # a KIKI admin's read-only support view, until then
     modules: list[ModuleState]
     domains: list[DomainOut]
 
