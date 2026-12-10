@@ -22,7 +22,7 @@ interface Detail {
 const SOURCE: Record<string, [string, string]> = {
   online: ["Online", "🛍️"], pos: ["In store", "🏪"], food: ["Food", "🍽️"], tickets: ["Tickets", "🎟️"], rentals: ["Rentals", "🔑"],
   bookings: ["Bookings", "📅"], packs: ["Class packs", "🎫"], gift_cards: ["Gift cards", "🎁"], invoices: ["Invoices", "🧾"],
-  membership: ["Membership", "⭐"], account: ["Account", "👤"],
+  membership: ["Membership", "⭐"], visit: ["Check-in", "✅"], account: ["Account", "👤"],
 };
 const BAD = new Set(["cancelled", "declined", "no_show", "canceled", "disabled", "incomplete_expired"]);
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });

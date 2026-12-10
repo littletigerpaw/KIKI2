@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import (
-    Booking, Customer, CustomerNote, Document, EmailSubscriber, FoodOrder, GiftCard, Member, MemberPlan, Order, Pack, Rental, TicketOrder,
+    Booking, Customer, CustomerNote, Document, EmailSubscriber, MemberVisit, FoodOrder, GiftCard, Member, MemberPlan, Order, Pack, Rental, TicketOrder,
 )
 
 router = APIRouter(prefix="/businesses/{business_id}/people", tags=["customers"])
@@ -75,6 +75,9 @@ def _acts(session: Session, business_id: uuid.UUID, email: str | None = None) ->
     for m, plan in session.execute(select(Member, MemberPlan.name).join(MemberPlan, MemberPlan.id == Member.plan_id)
                                    .where(Member.business_id == business_id, *mine(Member.email))):
         out.append(Act("membership", m.created_at, f"{plan} membership", 0, m.status, m.email, m.name, None, "memberships"))
+    for v, m in session.execute(select(MemberVisit, Member).join(Member, Member.id == MemberVisit.member_id)
+                                .where(MemberVisit.business_id == business_id, *mine(Member.email)).order_by(MemberVisit.checked_in_at.desc()).limit(2000)):
+        out.append(Act("visit", v.checked_in_at, "Checked in", 0, "done", m.email, m.name, None, "check-in"))
     for c in session.scalars(select(Customer).where(Customer.business_id == business_id, *mine(Customer.email))):
         out.append(Act("account", c.created_at, "Created an account", 0, "active", c.email, c.display_name, None, ""))
     out.sort(key=lambda a: a.at, reverse=True)
@@ -105,8 +108,8 @@ def _people(acts: list[Act], notes: dict[str, CustomerNote]) -> list[Person]:
         out.append(Person(
             email=email, name=next((a.name for a in mine if a.name), email.split("@")[0]), phone=next((a.phone for a in mine if a.phone), None),
             has_account=any(a.source == "account" for a in mine), spent_cents=sum(a.cents for a in mine),
-            visits=sum(1 for a in mine if a.cents > 0 or (a.source == "bookings" and a.status in ("confirmed", "completed"))),
-            first_seen=mine[-1].at, last_seen=mine[0].at, sources=sorted({a.source for a in mine} - {"account"}), tags=n.tags if n else [],
+            visits=sum(1 for a in mine if a.cents > 0 or a.source == "visit" or (a.source == "bookings" and a.status in ("confirmed", "completed"))),
+            first_seen=min(a.at for a in mine), last_seen=max(a.at for a in mine), sources=sorted({a.source for a in mine} - {"account", "visit"}), tags=n.tags if n else [],
         ))
     return out
 

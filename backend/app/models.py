@@ -506,6 +506,19 @@ class StockAlert(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class MemberVisit(Base):
+    """A member checked in at the front desk."""
+
+    __tablename__ = "member_visits"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), nullable=False)
+    checked_in_at: Mapped[datetime] = _created()
+    by_email: Mapped[str | None] = mapped_column(String(320))
+    override: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # let in although not active
+
+
 class CustomerNote(Base):
     """The team's private notes and tags about one customer (by email, so guests count too)."""
 

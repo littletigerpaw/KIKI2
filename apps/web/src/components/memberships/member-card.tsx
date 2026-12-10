@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorNote, Loading } from "@/components/ui";
 import { money } from "@/lib/money";
@@ -55,9 +56,10 @@ export function MemberCard({ host, base, memberId, accessKey, storeName }: { hos
             <p className="font-mono text-lg tracking-widest">#{m.number}</p>
             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${look}`}>{label}</span>
           </div>
+          {live && <CardCode number={m.number} />}
         </div>
       )}
-      <p className="mt-3 text-center text-xs text-slate-500">Show this card (or your member number) when you visit.</p>
+      <p className="mt-3 text-center text-xs text-slate-500">Show this code at the front desk to check in (or tell them your member number).</p>
       {m.waiver_url && (
         <a href={m.waiver_url} className="mt-6 block rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
             <span className="font-semibold">One more step: sign before you arrive ✍️</span>
@@ -117,5 +119,22 @@ export function MyMemberships({ host, base, email }: { host: string; base: strin
         ))}
       </ul>
     </section>
+  );
+}
+
+
+/** The QR code the front desk scans to check the member in. */
+function CardCode({ number }: { number: number }) {
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    let stale = false;
+    QRCode.toDataURL(`KIKI-M-${number}`, { margin: 1, width: 280 }).then((url) => { if (!stale) setSrc(url); });
+    return () => { stale = true; };
+  }, [number]);
+  return (
+    <div className="mt-5 flex justify-center">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src ? <img src={src} alt="Your member code" className="size-36 rounded-lg bg-white p-2" /> : <div className="size-36 rounded-lg bg-white/30" />}
+    </div>
   );
 }
