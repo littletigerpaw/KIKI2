@@ -866,6 +866,10 @@ export interface Doc {
   viewed_at: string | null;
   accepted_at: string | null;
   paid_at: string | null;
+  repeat_every?: "week" | "2weeks" | "month" | "quarter" | "year" | null; // sends a fresh copy on a schedule
+  repeat_until?: string | null;
+  next_issue_on?: string | null;
+  repeat_of_id?: string | null; // sent automatically from a repeating invoice
   created_at: string;
   payments: { amount_cents: number; method: string; ref: string | null; by_email: string | null; created_at: string }[];
   link: string;

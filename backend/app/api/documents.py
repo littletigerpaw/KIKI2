@@ -2,6 +2,7 @@
 
 import secrets
 import uuid
+from zoneinfo import ZoneInfo
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -98,6 +99,10 @@ class DocumentOut(BaseModel):
     accepted_at: datetime | None
     paid_at: datetime | None
     created_at: datetime
+    repeat_every: str | None = None  # week | 2weeks | month | quarter | year
+    repeat_until: date | None = None
+    next_issue_on: date | None = None  # when the next copy is sent
+    repeat_of_id: uuid.UUID | None = None  # sent automatically from this repeating invoice
     payments: list[PaymentOut] = []
     link: str = ""  # the customer's page (team only)
 
@@ -441,3 +446,48 @@ def pay(doc_id: uuid.UUID, data: PayIn, session: SessionDep, host: HostQuery, ke
     what = "deposit" if doc.kind == "quote" else "payment"
     _team_alert(session, business, doc, "paid", f"{doc.customer_name} paid a {amount / 100:.2f} {what} by card.", background)
     return _view(session, business, doc)
+
+
+
+# ---------- Repeating invoices ----------
+
+class RepeatIn(BaseModel):
+    every: Literal["week", "2weeks", "month", "quarter", "year"] | None  # None = stop repeating
+    starts_on: date | None = None  # the first new copy (default: one period from today)
+    until: date | None = None  # last date a copy can go out (empty = until stopped)
+
+
+@router.put("/businesses/{business_id}/documents/{doc_id}/repeat", response_model=DocumentOut)
+def set_repeat(business_id: uuid.UUID, doc_id: uuid.UUID, data: RepeatIn, user: CurrentUser, session: SessionDep) -> DocumentOut:
+    """Sends a fresh copy of this invoice every week/2 weeks/month/quarter/year (e.g. a monthly
+    cleaning or lawn plan), or stops it. Owners and admins."""
+    require_member(session, user, business_id, minimum_role="admin")
+    business = _business(session, business_id)
+    doc = _doc(session, business_id, doc_id, lock=True)
+    if doc.kind != "invoice" or doc.status == "void":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only invoices can repeat")
+    if data.every is None:
+        doc.repeat_every = doc.repeat_until = doc.next_issue_on = None
+    else:
+        today = datetime.now(ZoneInfo(business.timezone)).date()
+        first = data.starts_on or docs.advance(today, data.every)
+        if first <= today:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The first repeat has to be after today (this invoice is today's)")
+        if data.until and data.until < first:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The end date is before the first repeat")
+        doc.repeat_every, doc.repeat_until, doc.next_issue_on = data.every, data.until, first
+    session.commit()
+    return _out(session, business, doc)
+
+
+def send_repeats(session: Session, business: Business) -> int:
+    """The regular job: sends every repeating invoice that's due. Returns how many."""
+    today = datetime.now(ZoneInfo(business.timezone)).date()
+    made = docs.due_repeats(session, business.id, today)
+    session.commit()
+    url = emails.store_url(session, business) if made else ""
+    for _, inv in made:
+        due = inv.due_date.strftime("%b %-d, %Y") if inv.due_date else None
+        emails.deliver(emails.document_email(business.name, "invoice", docs.label(inv), inv.title, inv.total_cents, inv.total_cents,
+                                             f"{url}/doc/{inv.id}?key={inv.access_key}", inv.customer_email, inv.customer_name, due, False))
+    return len(made)

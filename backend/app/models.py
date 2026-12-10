@@ -1225,6 +1225,10 @@ class Document(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    repeat_every: Mapped[str | None] = mapped_column(String(8))  # week | 2weeks | month | quarter | year (invoices; app/documents.py)
+    repeat_until: Mapped[date | None] = mapped_column(Date)
+    next_issue_on: Mapped[date | None] = mapped_column(Date)
+    repeat_of_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))  # sent automatically from this one
     created_at: Mapped[datetime] = _created()
 
 

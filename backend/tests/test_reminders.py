@@ -93,4 +93,4 @@ def test_scheduled_job(client: TestClient, biz: dict, monkeypatch: pytest.Monkey
     assert client.post("/cron/run").status_code == 404
     monkeypatch.setattr(get_settings(), "cron_secret", "s3cret")
     assert client.post("/cron/run", headers={"X-Cron-Secret": "wrong"}).status_code == 404
-    assert client.post("/cron/run", headers={"X-Cron-Secret": "s3cret"}).json() == {"reminders": 1, "review_requests": 0, "released_payments": 0, "waitlist_offers": 0, "loyalty_rewards": 0, "cart_reminders": 0, "back_in_stock": 0}
+    assert client.post("/cron/run", headers={"X-Cron-Secret": "s3cret"}).json() == {"reminders": 1, "review_requests": 0, "released_payments": 0, "waitlist_offers": 0, "loyalty_rewards": 0, "cart_reminders": 0, "back_in_stock": 0, "repeat_invoices": 0}

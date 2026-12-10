@@ -149,6 +149,10 @@ function DocDetail({ businessId, businessName, docId, manager, onBack, onEdit, o
             <div className="mt-2"><ErrorNote>{actionError}</ErrorNote></div>
           </Card>
           {paying && <RecordPayment owed={d.total_cents - d.paid_cents} onSave={(body) => { setPaying(false); run("/payments", { body, done: "Payment recorded." }); }} />}
+          {d.kind === "invoice" && d.status !== "void" && !d.repeat_of_id && (
+            <Repeat doc={d} manager={manager} busy={busy} onSave={(body) => run("/repeat", { method: "PUT", body, done: body.every ? "Repeating invoice set." : "It won't repeat anymore." })} />
+          )}
+          {d.repeat_of_id && <p className="text-xs text-slate-500">🔁 Sent automatically from a repeating invoice. <button onClick={() => onOpen(d.repeat_of_id!)} className="font-medium text-indigo-600 hover:underline">See the original</button></p>}
         </div>
       </div>
     </div>
@@ -267,5 +271,41 @@ function DocForm({ businessId, doc, kind, onDone }: { businessId: string; doc?: 
       </div>
       <p className="text-xs text-slate-500">Saving keeps it as a draft (or updates the sent one). You send it from the next screen.</p>
     </form>
+  );
+}
+
+
+const EVERY: [string, string][] = [["week", "Every week"], ["2weeks", "Every 2 weeks"], ["month", "Every month"], ["quarter", "Every 3 months"], ["year", "Every year"]];
+
+/** Send a fresh copy of this invoice on a schedule (a monthly cleaning or lawn plan, a retainer). */
+function Repeat({ doc, manager, busy, onSave }: { doc: Doc; manager: boolean; busy: boolean; onSave: (body: { every: string | null; until?: string | null }) => void }) {
+  const [every, setEvery] = useState(doc.repeat_every ?? "month");
+  const [until, setUntil] = useState(doc.repeat_until ?? "");
+  const on = !!doc.repeat_every;
+  const pretty = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return (
+    <Card>
+      <p className="font-semibold text-slate-900">🔁 Repeat this invoice</p>
+      {on ? (
+        <p className="mt-1 text-sm text-slate-600">
+          {EVERY.find(([k]) => k === doc.repeat_every)?.[1]}: the next copy goes to {doc.customer_email} on {pretty(doc.next_issue_on!)}
+          {doc.repeat_until ? `, until ${pretty(doc.repeat_until)}` : ""}.
+        </p>
+      ) : (
+        <p className="mt-1 text-sm text-slate-500">Send {doc.customer_name.split(" ")[0]} a fresh copy on a schedule, with a pay link each time.</p>
+      )}
+      {manager && (
+        <div className="mt-3 space-y-2 text-sm">
+          <select value={every} onChange={(e) => setEvery(e.target.value as typeof every)} className="w-full rounded-lg border-0 px-2 py-1.5 ring-1 ring-slate-300">
+            {EVERY.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <label className="flex items-center gap-2 text-slate-600">Until (optional)
+            <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="flex-1 rounded-lg border-0 px-2 py-1 ring-1 ring-slate-300" />
+          </label>
+          <Button className="w-full" disabled={busy} onClick={() => onSave({ every, until: until || null })}>{on ? "Update" : "Start repeating"}</Button>
+          {on && <button disabled={busy} onClick={() => onSave({ every: null })} className="w-full text-sm text-slate-400 hover:text-red-600">Stop repeating</button>}
+        </div>
+      )}
+    </Card>
   );
 }
