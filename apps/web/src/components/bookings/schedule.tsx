@@ -33,6 +33,18 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
   const [moving, setMoving] = useState<string>();
   const [adding, setAdding] = useState(false);
   const [checking, setChecking] = useState<string>();
+  const [cancelling, setCancelling] = useState<string>();
+  async function cancelFollowing(b: Booking) {
+    try {
+      const gone = await api<Booking[]>(`/businesses/${businessId}/bookings/${b.id}/cancel-following`, { method: "POST", body: JSON.stringify({ notify: true }) });
+      const byId = new Map(gone.map((x) => [x.id, x]));
+      setData(bookings!.map((x) => byId.get(x.id) ?? x));
+      setCancelling(undefined);
+      setNotice(`Cancelled ${gone.length} ${gone.length === 1 ? "booking" : "bookings"} in the series.`);
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
   const replace = (updated: Booking) => setData(bookings!.map((x) => (x.id === updated.id ? updated : x)));
   async function undoCheckout(b: Booking) {
     if (!confirm("Clear this checkout? Use this if it was entered by mistake.")) return;
@@ -125,6 +137,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                   <p className="font-semibold text-slate-900">
                     {b.service_name}
                     {b.party_size > 1 && <span className="font-normal text-slate-500"> · {b.party_size} people</span>}
+                    {b.series_id && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200">🔁 Repeats</span>}
                   </p>
                   <p className="text-slate-700">
                     {b.name} · <a href={`mailto:${b.email}`} className="text-indigo-600">{b.email}</a>
@@ -180,12 +193,20 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                       {(b.status === "confirmed" || b.status === "completed") && !b.checked_out_at && (
                         <button onClick={() => setChecking(checking === b.id ? undefined : b.id)} className="font-semibold text-indigo-700 hover:text-indigo-900">Check out</button>
                       )}
-                      <button onClick={() => setStatus(b, "cancelled")} className="text-slate-400 hover:text-red-600">
+                      <button onClick={() => (b.series_id && b.status === "confirmed" ? setCancelling(cancelling === b.id ? undefined : b.id) : setStatus(b, "cancelled"))} className="text-slate-400 hover:text-red-600">
                         Cancel
                       </button>
                     </div>
                   )}
                 </div>
+                {cancelling === b.id && (
+                  <div className="mt-3 flex w-full flex-wrap items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm ring-1 ring-rose-200">
+                    <span className="font-medium text-rose-900">Cancel {b.name.split(" ")[0]}&apos;s repeating booking:</span>
+                    <button onClick={() => { setCancelling(undefined); setStatus(b, "cancelled"); }} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-rose-700 ring-1 ring-rose-300 hover:bg-rose-100">Just this one</button>
+                    <button onClick={() => { if (confirm(`Cancel this and every later booking in ${b.name}'s series? They'll get one email.`)) cancelFollowing(b); }} className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700">This and all following</button>
+                    <button onClick={() => setCancelling(undefined)} className="px-2 text-slate-500 hover:text-slate-800">Keep</button>
+                  </div>
+                )}
                 {checking === b.id && (
                   <CheckOut businessId={businessId} booking={b} register={inStore} onCancel={() => setChecking(undefined)}
                     onDone={(updated) => { replace(updated); setChecking(undefined); }} />

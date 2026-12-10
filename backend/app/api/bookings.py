@@ -147,6 +147,7 @@ class BookingOut(BaseModel):
     tip_cents: int = 0
     visit_method: str | None = None
     checked_out_at: datetime | None = None
+    series_id: uuid.UUID | None = None  # part of a repeating series
     refunded_cents: int = 0
     card_label: str | None = None
     created_at: datetime
@@ -529,11 +530,15 @@ def team_book(business_id: uuid.UUID, data: TeamBookingIn, user: CurrentUser, se
                    for i in range(1, data.repeat.times)]
     created: list[Booking] = []
     skipped: list[Skipped] = []
+    series = uuid.uuid4() if data.repeat else None
     for i, start in enumerate(starts):
         try:
             created.append(book(session, business, service, start, staff_id=data.staff_id, party_size=data.party_size, name=data.name,
                                 email=email, phone=(data.phone or "").strip() or None, notes=(data.notes or "").strip() or None,
                                 customer_id=customer.id if customer else None, walk_in=True))
+            if series:
+                created[-1].series_id = series
+                session.commit()
         except HTTPException as e:
             session.rollback()
             if i == 0 and not data.repeat:
@@ -601,3 +606,40 @@ def undo_check_out(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentU
     b.visit_method = b.visit_ref = b.checked_out_at = b.checked_out_by = None
     session.commit()
     return booking_out(session, [b], business.timezone)[0]
+
+
+
+class SeriesCancel(BaseModel):
+    notify: bool = True  # email the customer the cancelled dates
+
+
+@router.post("/bookings/{booking_id}/cancel-following", response_model=list[BookingOut])
+def cancel_following(business_id: uuid.UUID, booking_id: uuid.UUID, data: SeriesCancel, user: CurrentUser, session: SessionDep,
+                     background: BackgroundTasks) -> list[BookingOut]:
+    """Cancels this booking and every later one in its repeating series (e.g. a regular stops
+    coming). Earlier ones are kept. Anyone on the team."""
+    require_member(session, user, business_id)
+    business = _business(session, business_id)
+    b = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business_id))
+    if b is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if b.series_id is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This booking isn't part of a repeating series")
+    gone = list(session.scalars(select(Booking).where(Booking.business_id == business_id, Booking.series_id == b.series_id,
+                                                      Booking.starts_at >= b.starts_at, Booking.status == "confirmed")
+                                .order_by(Booking.starts_at).with_for_update()))
+    if not gone:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing left to cancel in this series")
+    for x in gone:
+        x.status = "cancelled"
+        packs.give_back(session, x.pack_id, x.pack_credits, f"booking:{x.id}", f"Cancelled: {x.service_name}")
+        booking_pay.refund(business, x)
+    session.commit()
+    for x in gone:
+        if x.service_id:
+            waitlist.opened(session, business, "class", x.service_id, x.starts_at, None, background)
+    out = booking_out(session, gone, business.timezone)
+    if data.notify and gone[0].email:
+        background.add_task(emails.deliver, emails.booking_email(business.name, emails.store_url(session, business), out[0], "cancelled",
+                                                                  series=[o.starts_at for o in out] if len(out) > 1 else None))
+    return out

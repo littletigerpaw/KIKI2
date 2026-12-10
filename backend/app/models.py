@@ -538,6 +538,7 @@ class Booking(Base):
     checked_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     checked_out_by: Mapped[str | None] = mapped_column(String(320))
     settled_order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))  # checked out at the Register
+    series_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # repeating bookings made together (team bookings)
     created_at: Mapped[datetime] = _created()
 
 

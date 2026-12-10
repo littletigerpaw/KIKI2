@@ -378,6 +378,7 @@ export interface Booking {
   tip_cents: number;
   visit_method: "cash" | "card" | "other" | null;
   checked_out_at: string | null;
+  series_id?: string | null; // part of a repeating series (team bookings)
   status: "confirmed" | "completed" | "no_show" | "cancelled";
   created_at: string;
   waiver_url?: string | null;

@@ -36,3 +36,22 @@ def test_team_books_once_and_repeating(client: TestClient, studio: dict) -> None
 
     bad = client.post(f"{url}/bookings", json={"service_id": private["id"], "start": at(MONDAY, 16), "name": "X", "email": "not-an-email"}, headers=DESK)
     assert bad.status_code == 422
+
+
+def test_cancel_this_and_following(client: TestClient, studio: dict) -> None:  # noqa: F811
+    url, private = studio["url"], studio["services"]["Private yoga session"]
+    body = {"service_id": private["id"], "start": at(MONDAY, 9), "name": "Rita", "email": "rita@mail.com", "repeat": {"every_weeks": 1, "times": 4}}
+    made = client.post(f"{url}/bookings", json=body, headers=DESK).json()["created"]
+    assert len(made) == 4 and len({b["series_id"] for b in made}) == 1 and made[0]["series_id"]
+
+    clear_outbox()
+    gone = client.post(f"{url}/bookings/{made[2]['id']}/cancel-following", json={}, headers=DESK).json()
+    assert [b["id"] for b in gone] == [made[2]["id"], made[3]["id"]] and all(b["status"] == "cancelled" for b in gone)
+    mail = next(e for e in read_outbox() if e["kind"] == "booking_cancelled")
+    assert "All 2 cancelled" in mail["html"]
+    kept = client.get(f"{url}/bookings", params={"start": MONDAY.isoformat(), "days": 10}, headers=DESK).json()
+    assert sum(1 for b in kept if b.get("series_id") == made[0]["series_id"] and b["status"] == "confirmed") == 2
+    assert client.post(f"{url}/bookings/{made[3]['id']}/cancel-following", json={}, headers=DESK).status_code == 409  # nothing left after it
+    single = client.post(f"{url}/bookings", json={**body, "start": at(MONDAY, 15), "repeat": None}, headers=DESK).json()["created"][0]
+    assert single["series_id"] is None
+    assert client.post(f"{url}/bookings/{single['id']}/cancel-following", json={}, headers=DESK).status_code == 409

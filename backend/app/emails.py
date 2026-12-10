@@ -315,7 +315,8 @@ def booking_email(store: str, url: str, b: "BookingOut", kind: str, was: str | N
     body = f'<p style="margin:0 0 16px;color:#475569">{escape(line)}</p>{_booking_details(b)}'
     if series:
         dates = "".join(f"<li>{escape(d.strftime('%A, %B %-d at %-I:%M %p'))}</li>" for d in series)
-        body += f'<p style="margin:16px 0 4px;font-weight:600;font-size:14px">All {len(series)} bookings</p><ul style="margin:0;padding-left:18px;color:#475569;font-size:14px">{dates}</ul>'
+        title = f"All {len(series)} cancelled" if kind == "cancelled" else f"All {len(series)} bookings"
+        body += f'<p style="margin:16px 0 4px;font-weight:600;font-size:14px">{title}</p><ul style="margin:0;padding-left:18px;color:#475569;font-size:14px">{dates}</ul>'
     return Email(
         to=[b.email],
         subject=f"{heading} {b.service_name}, {_when(b)}{f' (+{len(series) - 1} more)' if series else ''} – {store}",
