@@ -151,12 +151,21 @@ function Body({ children }: { children: ReactNode }) {
   const { business } = useBusiness();
   const { current, choices, choose } = useWorkspace(business);
   const upsell = !business.in_store && business.role !== "staff" ? "Included with Pro and Premium →" : null;
-  if (!current) return <WorkspacePicker choices={choices} onChoose={choose} upsell={upsell} />;
+  const paused = business.status === "suspended" && (
+    <div role="alert" className="mt-6 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200">
+      <p className="font-semibold">Your store is paused by KIKI, so customers can&apos;t see it or buy right now.</p>
+      {business.suspended_reason && <p className="mt-0.5">Why: {business.suspended_reason}</p>}
+      <p className="mt-0.5">Your data is safe. Reply to our email and we&apos;ll help you get back online.</p>
+    </div>
+  );
+  if (!current) return <>{paused}<WorkspacePicker choices={choices} onChoose={choose} upsell={upsell} /></>;
   return (
+    <>{paused}
     <div className="mt-8 md:grid md:grid-cols-[190px_1fr] md:gap-8 lg:grid-cols-[210px_1fr] lg:gap-10">
       <aside className="md:sticky md:top-6 md:h-fit"><SideNav workspace={current} choices={choices} onChoose={choose} /></aside>
       <div className="min-w-0">{children}</div>
     </div>
+    </>
   );
 }
 

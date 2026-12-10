@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.auth import CurrentUser
 from app.catalog import INDUSTRIES, MODULES
 from app.starters import INDUSTRY_STYLES, STARTER_NOTES, STYLES
+from app.config import get_settings
 from app.db import get_session
 from app.models import Business, Domain, Membership
 from app.schemas import MeOut, MeUpdate, MyBusiness
@@ -35,6 +36,7 @@ def me(user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> 
         id=user.id,
         email=user.email,
         display_name=user.display_name,
+        kiki_admin=user.email.lower() in get_settings().admin_emails(),
         businesses=[
             MyBusiness.model_validate(
                 {**{c: getattr(b, c) for c in ("id", "name", "slug", "industry", "plan", "status", "created_at")},

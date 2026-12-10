@@ -33,6 +33,7 @@ export default function DashboardHome() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-slate-900">Your businesses</h1>
+        {me.kiki_admin && <Link href="/dashboard/admin" className="ml-auto mr-3 text-sm font-medium text-slate-600 hover:text-indigo-600">KIKI admin →</Link>}
         <Link
           href="/dashboard/new"
           className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"

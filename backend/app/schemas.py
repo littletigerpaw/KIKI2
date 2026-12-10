@@ -51,6 +51,7 @@ class MeOut(BaseModel):
     email: str
     display_name: str | None
     businesses: list[MyBusiness]
+    kiki_admin: bool = False  # can open the KIKI platform admin
 
 
 class MeUpdate(BaseModel):
@@ -80,6 +81,7 @@ class BusinessDetail(BusinessOut):
     role: Role
     workspace: str = "both"  # where this person works: both | in_store | online
     in_store: bool = False  # the plan includes the In store workspace (Pro and Premium)
+    suspended_reason: str | None = None  # KIKI paused the store (status "suspended")
     modules: list[ModuleState]
     domains: list[DomainOut]
 

@@ -940,3 +940,21 @@ def back_in_stock(store: str, to: str, name: str, image: str | None, link: str) 
             'You asked us to let you know. It may sell out again, so don&apos;t wait too long.</p>')
     return Email(to=[to], subject=f"It's back: {name} – {store}", html=_layout(store, "It's back in stock", body, link, "Shop it now"),
                  text=f"{name} is back in stock at {store}: {link}", kind="back_in_stock", business=store)
+
+
+def business_suspended(store: str, to: list[str], reason: str) -> Email:
+    """KIKI paused a business: its store is offline until it's sorted out."""
+    body = (f'<p style="margin:0 0 12px;color:#475569">Your KIKI store <strong>{escape(store)}</strong> has been paused, so customers can\'t '
+            'see it or buy right now. Your dashboard and data are safe.</p>'
+            f'<p style="margin:0 0 12px;color:#475569"><strong>Why:</strong> {escape(reason)}</p>'
+            '<p style="margin:0;color:#475569">Reply to this email and we\'ll help you get back online.</p>')
+    return Email(to=to, subject=f"Your store {store} is paused",
+                 html=_layout("KIKI", "Your store is paused", body, get_settings().dashboard_url, "Open your dashboard"),
+                 text=f"Your KIKI store {store} has been paused. Why: {reason}. Reply to this email and we'll help.", kind="business_suspended", business=store)
+
+
+def business_restored(store: str, to: list[str]) -> Email:
+    body = f'<p style="margin:0;color:#475569">Good news: <strong>{escape(store)}</strong> is back online and customers can buy again.</p>'
+    return Email(to=to, subject=f"{store} is back online",
+                 html=_layout("KIKI", "Your store is back online", body, get_settings().dashboard_url, "Open your dashboard"),
+                 text=f"{store} is back online.", kind="business_restored", business=store)

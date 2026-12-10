@@ -48,6 +48,7 @@ def _detail(session: Session, business: Business, role: str, workspace: str = "b
             "role": role,
             "workspace": workspace if role == "staff" else "both",
             "in_store": billing.in_store_allowed(business),
+            "suspended_reason": business.suspended_reason,
             "modules": _modules(session, business.id),
             "domains": [DomainOut.model_validate(d) for d in domains],
         }

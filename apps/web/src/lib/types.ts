@@ -19,6 +19,7 @@ export interface Me {
   email: string;
   display_name: string | null;
   businesses: MyBusiness[];
+  kiki_admin?: boolean; // can open the KIKI platform admin
 }
 
 export interface ModuleState {
@@ -40,6 +41,7 @@ export interface BusinessDetail extends Omit<MyBusiness, "address"> {
   timezone: string;
   workspace: Workspace | "both"; // where this person works (owners and admins: both)
   in_store: boolean; // the plan includes the In store workspace (Pro and Premium)
+  suspended_reason?: string | null; // KIKI paused the store (status "suspended")
   modules: ModuleState[];
   domains: Domain[];
 }

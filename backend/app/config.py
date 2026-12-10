@@ -78,6 +78,16 @@ class Settings(BaseSettings):
     # Scheduled jobs (e.g. sending review requests) must send this in the X-Cron-Secret header.
     cron_secret: str = ""
 
+    # KIKI's own team: these sign-ins can open the platform admin (every business, plans, suspending).
+    # Comma-separated emails. Locally (not production), admin@kiki.dev works when this is empty.
+    kiki_admins: str = ""
+
+    def admin_emails(self) -> set[str]:
+        emails = {e.strip().lower() for e in self.kiki_admins.split(",") if e.strip()}
+        if not emails and self.app_env != "production":
+            emails = {"admin@kiki.dev"}
+        return emails
+
     # Largest site design the API accepts, in bytes.
     max_design_bytes: int = 2_000_000
 
