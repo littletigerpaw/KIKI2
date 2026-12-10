@@ -8,7 +8,7 @@ import hashlib
 import secrets
 import subprocess
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -21,11 +21,11 @@ from sqlalchemy.orm import Session
 
 from app import billing, emails, ops, stripe_pay
 from app.api.reminders import JOBS
-from app.api.reports import _sales
+from app.platform_stats import AdminBusiness, AdminOverview, _row, overview
 from app.auth import get_current_user, optional_customer_email
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import AdminAction, AdminKey, BusinessNote, DesignOrder, SupportGrant, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
+from app.models import AdminAction, AdminKey, BusinessNote, DesignOrder, PlatformSnapshot, SupportGrant, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
 
 router = APIRouter(prefix="/admin", tags=["platform admin"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -81,112 +81,15 @@ def log(session: Session, admin: Admin, action: str, target: str | None = None, 
     session.add(AdminAction(who=admin.who, action=action, target=(target or "")[:200] or None, detail=detail))
 
 
-class AdminBusiness(BaseModel):
-    id: uuid.UUID
-    name: str
-    slug: str
-    address: str  # its main web address
-    industry: str
-    plan: str
-    subscription_status: str  # none | trialing | active | past_due | canceled ...
-    billing_interval: str | None
-    monthly_cents: int  # what its KIKI plan brings in a month (yearly / 12); 0 unless paying
-    design_choice: str
-    design_status: str
-    studio_access: bool
-    status: str  # active | suspended
-    suspended_reason: str | None
-    suspended_at: datetime | None
-    owner_email: str | None
-    team: int
-    modules: list[str]
-    sales_30d_cents: int  # what its customers spent in the last 30 days
-    sales_30d_count: int
-    created_at: datetime
-
-
-class Totals(BaseModel):
-    businesses: int
-    active: int
-    suspended: int
-    paying: int  # active or past due subscriptions
-    trialing: int
-    no_plan: int
-    mrr_cents: int  # monthly recurring revenue from plans
-    by_plan: dict[str, int]
-    by_industry: dict[str, int]
-    new_30d: int
-    sales_30d_cents: int  # what customers spent across every store in the last 30 days
-
-
-class AdminOverview(BaseModel):
-    totals: Totals
-    businesses: list[AdminBusiness]
-
-
 class SuspendIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
     notify: bool = True  # email the owners
 
 
-def _monthly(b: Business) -> int:
-    plan = billing.PLANS.get(b.plan)
-    if plan is None or b.subscription_status not in ("active", "past_due"):
-        return 0
-    return round(plan.yearly_cents / 12) if b.billing_interval == "year" else plan.monthly_cents
-
-
-def _row(session: Session, business_id: uuid.UUID, since: datetime, now: datetime) -> AdminBusiness | None:
-    session.rollback()
-    use_tenant(session, business_id=business_id)
-    b = session.get(Business, business_id)
-    if b is None:
-        return None
-    session.refresh(b)
-    roles = session.execute(select(User.email, Membership.role).join(User, User.id == Membership.user_id)
-                            .where(Membership.business_id == business_id).order_by(User.email)).all()
-    domains = session.scalars(select(Domain).where(Domain.business_id == business_id)).all()
-    primary = next((d.hostname for d in domains if d.is_primary), None) or next((d.hostname for d in domains if d.kind == "subdomain"), "")
-    sales = _sales(session, business_id, since, now)
-    return AdminBusiness(
-        id=b.id, name=b.name, slug=b.slug, address=primary, industry=b.industry, plan=b.plan,
-        subscription_status=b.subscription_status, billing_interval=b.billing_interval, monthly_cents=_monthly(b),
-        design_choice=b.design_choice, design_status=b.design_status, studio_access=b.studio_access,
-        status=b.status, suspended_reason=b.suspended_reason, suspended_at=b.suspended_at,
-        owner_email=next((e for e, r in roles if r == "owner"), None), team=len(roles),
-        modules=sorted(session.scalars(select(BusinessModule.module).where(BusinessModule.business_id == business_id, BusinessModule.enabled))),
-        sales_30d_cents=sum(c for _, _, c, _ in sales), sales_30d_count=len(sales), created_at=b.created_at,
-    )
-
-
 @router.get("/businesses", response_model=AdminOverview)
 def businesses(_: AdminUser, session: SessionDep) -> AdminOverview:
     """Every business on KIKI, newest first, with platform totals."""
-    now = datetime.now(UTC)
-    since = now - timedelta(days=30)
-    # Every business has its free address, and addresses are public, so this lists them all.
-    ids = list(session.scalars(select(Domain.business_id).where(Domain.kind == "subdomain").distinct()))
-    rows = [r for r in (_row(session, i, since, now) for i in ids) if r is not None]
-    rows.sort(key=lambda r: r.created_at, reverse=True)
-    by_plan: dict[str, int] = {}
-    by_industry: dict[str, int] = {}
-    for r in rows:
-        if r.subscription_status in billing.ACTIVE:
-            by_plan[r.plan] = by_plan.get(r.plan, 0) + 1
-        by_industry[r.industry] = by_industry.get(r.industry, 0) + 1
-    totals = Totals(
-        businesses=len(rows),
-        active=sum(r.status == "active" for r in rows),
-        suspended=sum(r.status == "suspended" for r in rows),
-        paying=sum(r.subscription_status in ("active", "past_due") for r in rows),
-        trialing=sum(r.subscription_status == "trialing" for r in rows),
-        no_plan=sum(r.subscription_status not in billing.ACTIVE for r in rows),
-        mrr_cents=sum(r.monthly_cents for r in rows),
-        by_plan=by_plan, by_industry=by_industry,
-        new_30d=sum(r.created_at >= since for r in rows),
-        sales_30d_cents=sum(r.sales_30d_cents for r in rows),
-    )
-    return AdminOverview(totals=totals, businesses=rows)
+    return overview(session)
 
 
 def _owners(session: Session, business_id: uuid.UUID) -> list[str]:
@@ -752,3 +655,49 @@ def email_owners(business_id: uuid.UUID, data: EmailIn, admin: PersonAdmin, sess
     log(session, admin, "business.email", b.name, data.subject.strip())
     session.commit()
     return {"sent_to": to}
+
+
+# ---------- Growth over time ----------
+
+class Week(BaseModel):
+    start: date  # Monday
+    signups: int  # new businesses that week
+    businesses: int | None  # at the end of the week (None before snapshots began)
+    paying: int | None
+    trialing: int | None
+    mrr_cents: int | None  # monthly plan revenue at the end of the week
+
+
+class Growth(BaseModel):
+    weeks: list[Week]
+    tracking_since: date | None  # the first daily snapshot (paying and revenue history starts here)
+
+
+@router.get("/growth", response_model=Growth)
+def growth(_: AdminUser, session: SessionDep, weeks: int = 26) -> Growth:
+    """Week by week: sign-ups (from each business's join date), and paying businesses and plan revenue
+    (from the daily snapshots; this week is live)."""
+    weeks = min(max(weeks, 4), 104)
+    live = overview(session)
+    session.rollback()
+    today = date.today()
+    this_monday = today - timedelta(days=today.weekday())
+    starts = [this_monday - timedelta(weeks=n) for n in range(weeks - 1, -1, -1)]
+    signups: dict[date, int] = {}
+    for r in live.businesses:
+        d = r.created_at.date()
+        monday = d - timedelta(days=d.weekday())
+        signups[monday] = signups.get(monday, 0) + 1
+    snaps = list(session.scalars(select(PlatformSnapshot).where(PlatformSnapshot.day >= starts[0]).order_by(PlatformSnapshot.day)))
+    first = session.scalar(select(PlatformSnapshot.day).order_by(PlatformSnapshot.day).limit(1))
+    out = []
+    for start in starts:
+        end = start + timedelta(days=6)
+        if start == this_monday:
+            t = live.totals
+            out.append(Week(start=start, signups=signups.get(start, 0), businesses=t.businesses, paying=t.paying, trialing=t.trialing, mrr_cents=t.mrr_cents))
+            continue
+        last = next((s for s in reversed(snaps) if start <= s.day <= end), None)
+        out.append(Week(start=start, signups=signups.get(start, 0), businesses=last.businesses if last else None,
+                        paying=last.paying if last else None, trialing=last.trialing if last else None, mrr_cents=last.mrr_cents if last else None))
+    return Growth(weeks=out, tracking_since=first)

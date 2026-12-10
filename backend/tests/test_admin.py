@@ -171,3 +171,14 @@ def test_business_detail_notes_and_email(client: TestClient, studio: dict) -> No
     assert d["support_visits"][0] == {**d["support_visits"][0], "admin": "admin@kiki.dev", "reason": "Checking the schedule"}
     assert client.delete(f"/admin/businesses/{bid}/notes/{n.json()['id']}", headers=ADMIN).status_code == 204
     assert len(client.get(f"/admin/businesses/{bid}", headers=ADMIN).json()["notes"]) == 1
+
+
+def test_growth_weeks_and_snapshots(client: TestClient, studio: dict) -> None:  # noqa: F811
+    g = client.get("/admin/growth", params={"weeks": 8}, headers=ADMIN).json()
+    assert len(g["weeks"]) == 8 and g["tracking_since"] is None
+    this_week = g["weeks"][-1]
+    assert this_week["signups"] == 1 and this_week["businesses"] == 1 and this_week["paying"] == 0  # live
+    assert g["weeks"][0]["paying"] is None  # no history yet
+    client.post("/admin/jobs/run", json={"only": ["growth_snapshot"]}, headers=ADMIN)
+    assert client.get("/admin/growth", headers=ADMIN).json()["tracking_since"] is not None
+    assert client.post("/admin/jobs/run", json={"only": ["growth_snapshot"]}, headers=ADMIN).json()["results"]["growth_snapshot"] == 0  # once a day

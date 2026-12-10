@@ -1650,3 +1650,19 @@ class BusinessNote(Base):
     author: Mapped[str] = mapped_column(String(320), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class PlatformSnapshot(Base):
+    """KIKI's totals on one day (app/platform_stats.py), for growth charts."""
+
+    __tablename__ = "platform_snapshots"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    businesses: Mapped[int] = mapped_column(Integer, nullable=False)
+    paying: Mapped[int] = mapped_column(Integer, nullable=False)
+    trialing: Mapped[int] = mapped_column(Integer, nullable=False)
+    suspended: Mapped[int] = mapped_column(Integer, nullable=False)
+    mrr_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    sales_30d_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    by_plan: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
