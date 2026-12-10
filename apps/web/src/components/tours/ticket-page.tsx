@@ -7,6 +7,7 @@ import { money } from "@/lib/money";
 import { shopApi } from "@/lib/shop-api";
 import type { TicketOrder } from "@/lib/types";
 import { dayIn, timeIn } from "@/lib/when";
+import { confirmAction } from "@/lib/dialog";
 
 interface Page {
   order: TicketOrder;
@@ -32,7 +33,7 @@ export function TicketPage({ host, base, orderId, accessKey }: { host: string; b
   }, [load]);
 
   async function cancel() {
-    if (!confirm("Cancel this booking? Your seats will be released.")) return;
+    if (!(await confirmAction("Cancel this booking? Your seats will be released."))) return;
     try {
       setPage(await shopApi<Page>(host, `/tickets/${orderId}/cancel?key=${encodeURIComponent(accessKey)}`, { method: "POST" }));
     } catch (e) {

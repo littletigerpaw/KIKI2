@@ -5,6 +5,7 @@ import { useMe } from "@/components/me-context";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api, uploadPhoto } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 export interface Profile {
   user_id: string;
@@ -155,7 +156,7 @@ function ProfileForm({ businessId, path, profile, onDone }: { businessId: string
   }
 
   async function removeProfile() {
-    if (!confirm("Take this person off your store's Our team page?")) return;
+    if (!(await confirmAction("Take this person off your store's Our team page?"))) return;
     await api(`${path}/${profile.user_id}`, { method: "DELETE" });
     onDone();
   }

@@ -8,6 +8,7 @@ import { Button, ErrorNote, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
+import { ask } from "@/lib/dialog";
 
 interface Person {
   email: string; name: string; phone: string | null; has_account: boolean; spent_cents: number; visits: number;
@@ -227,7 +228,7 @@ export default function CustomersPage() {
 function EraseButton({ businessId, email, name, onDone }: { businessId: string; email: string; name: string; onDone: () => void }) {
   const [error, setError] = useState<string>();
   async function erase() {
-    const typed = prompt(`Delete ${name}'s personal data? Their name, email, phone, addresses and notes are removed from every order, booking and list. Amounts stay for your books; signed waivers are kept as your legal record. This can't be undone.\n\nType DELETE to confirm.`);
+    const typed = (await ask(`Delete ${name}'s personal data? Their name, email, phone, addresses and notes are removed from every order, booking and list. Amounts stay for your books; signed waivers are kept as your legal record. This can't be undone.\n\nType DELETE to confirm.`));
     if (typed !== "DELETE") return;
     try {
       await api(`/businesses/${businessId}/people/${encodeURIComponent(email)}`, { method: "DELETE" });

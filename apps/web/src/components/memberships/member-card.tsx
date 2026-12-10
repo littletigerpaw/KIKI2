@@ -8,6 +8,7 @@ import { money } from "@/lib/money";
 import { shopApi } from "@/lib/shop-api";
 import type { MemberPage } from "@/lib/types";
 import { day, memberStatus, per } from "./status";
+import { confirmAction } from "@/lib/dialog";
 
 /** A member's own page: their membership card, what's included, and cancel/resume. */
 export function MemberCard({ host, base, memberId, accessKey, storeName }: { host: string; base: string; memberId: string; accessKey: string; storeName: string }) {
@@ -28,7 +29,7 @@ export function MemberCard({ host, base, memberId, accessKey, storeName }: { hos
   }, [m, load]);
 
   async function act(what: "cancel" | "resume") {
-    if (what === "cancel" && !confirm(`Cancel your membership? It stays active until ${day(m?.renews_at ?? null)}, and you won't be charged again.`)) return;
+    if (what === "cancel" && !(await confirmAction(`Cancel your membership? It stays active until ${day(m?.renews_at ?? null)}, and you won't be charged again.`))) return;
     setBusy(true);
     setError(undefined);
     try {

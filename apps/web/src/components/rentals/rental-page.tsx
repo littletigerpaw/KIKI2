@@ -6,6 +6,7 @@ import { money } from "@/lib/money";
 import { shopApi } from "@/lib/shop-api";
 import type { Rental } from "@/lib/types";
 import { plural } from "./rate";
+import { confirmAction } from "@/lib/dialog";
 
 interface Page { rental: Rental; location: string | null; can_cancel: boolean; cancel_hours: number; waiver_url: string | null; timezone: string }
 const STATUS = { confirmed: "Booked", out: "Picked up", returned: "Returned", cancelled: "Cancelled" };
@@ -21,7 +22,7 @@ export function RentalPage({ host, rentalId, accessKey }: { host: string; rental
   }, [load]);
 
   async function cancel() {
-    if (!confirm("Cancel this rental? You'll be refunded.")) return;
+    if (!(await confirmAction("Cancel this rental? You'll be refunded."))) return;
     try {
       setPage(await shopApi<Page>(host, `/rental-bookings/${rentalId}/cancel${q}`, { method: "POST" }));
     } catch (e) {

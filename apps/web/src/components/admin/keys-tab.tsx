@@ -6,6 +6,7 @@ import { Button, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { API_URL } from "@/lib/config";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 interface Key { id: string; name: string; prefix: string; scope: "read" | "write"; created_by: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
 interface Action { at: string; who: string; action: string; target: string | null; detail: string | null }
@@ -46,7 +47,7 @@ export function KeysTab() {
   }
 
   async function revoke(k: Key) {
-    if (!confirm(`Revoke "${k.name}"? Anything using it stops working right away.`)) return;
+    if (!(await confirmAction(`Revoke "${k.name}"? Anything using it stops working right away.`))) return;
     await api(`/admin/keys/${k.id}`, { method: "DELETE" });
     reload();
     reloadActions();

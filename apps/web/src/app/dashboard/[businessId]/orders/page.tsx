@@ -8,6 +8,7 @@ import { money } from "@/lib/money";
 import type { Carrier, Order } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { RefundForm } from "@/components/refund-form";
+import { confirmAction } from "@/lib/dialog";
 
 const STATUS: Record<Order["status"], [string, string]> = {
   pending: ["Waiting for payment", "bg-slate-100 text-slate-500"],
@@ -43,7 +44,7 @@ export default function OrdersPage() {
   if (!orders) return <Loading />;
 
   async function update(order: Order, body: Record<string, unknown>): Promise<boolean> {
-    if (body.status === "cancelled" && !confirm(`Cancel order #${order.number}? Its items go back into stock.`)) return false;
+    if (body.status === "cancelled" && !(await confirmAction(`Cancel order #${order.number}? Its items go back into stock.`))) return false;
     setBusy(order.id);
     setActionError(undefined);
     try {

@@ -6,6 +6,7 @@ import { Button, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 export interface BotTask {
   id: string; error_id: string | null; status: "queued" | "working" | "done" | "failed" | "cancelled";
@@ -104,7 +105,7 @@ export function TaskCard({ task: t, onChange }: { task: BotTask; onChange: () =>
   const [open, setOpen] = useState(t.status === "working" || t.status === "queued");
   const [label, look] = STATUS[t.status];
   async function cancel() {
-    if (!confirm("Stop this investigation?")) return;
+    if (!(await confirmAction("Stop this investigation?"))) return;
     await api(`/admin/bot/tasks/${t.id}/cancel`, { method: "POST" });
     onChange();
   }

@@ -5,6 +5,7 @@ import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money, toCents } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
+import { ask } from "@/lib/dialog";
 
 interface GiftCard {
   id: string; code: string; initial_cents: number; balance_cents: number; status: "active" | "disabled"; source: "sold" | "issued";
@@ -144,9 +145,9 @@ function CardDetail({ businessId, cardId, manager, onBack }: { businessId: strin
           {manager && (
             <Card title="Manage">
               <div className="space-y-3 text-sm">
-                <button disabled={busy} onClick={() => {
-                  const raw = prompt("Change the balance by how much? Use a minus for less (e.g. -5 or 10)");
-                  const why = raw ? prompt("Reason (shown in the history)") : null;
+                <button disabled={busy} onClick={async () => {
+                  const raw = (await ask("Change the balance by how much? Use a minus for less (e.g. -5 or 10)"));
+                  const why = raw ? (await ask("Reason (shown in the history)")) : null;
                   const cents = raw ? toCents(raw.replace("-", "")) : null;
                   if (cents && why) run("adjust", { amount_cents: raw!.trim().startsWith("-") ? -cents : cents, note: why });
                 }} className="block font-medium text-indigo-600">Correct the balance</button>

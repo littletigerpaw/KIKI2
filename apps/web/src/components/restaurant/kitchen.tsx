@@ -7,6 +7,7 @@ import { money } from "@/lib/money";
 import type { FoodOrder, FoodStatus } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import type { Ordering } from "./ordering-settings";
+import { confirmAction } from "@/lib/dialog";
 
 const COLUMNS: { status: FoodStatus; title: string; tone: string }[] = [
   { status: "new", title: "New", tone: "bg-amber-50 ring-amber-200" },
@@ -48,7 +49,7 @@ export function Kitchen({ businessId }: { businessId: string }) {
   }
 
   async function move(o: FoodOrder, status: FoodStatus) {
-    if (status === "cancelled" && !confirm(`Cancel order #${o.number}? The customer will be emailed.`)) return;
+    if (status === "cancelled" && !(await confirmAction(`Cancel order #${o.number}? The customer will be emailed.`))) return;
     setActionError(undefined);
     try {
       const updated = await api<FoodOrder>(`${path}/${o.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
@@ -60,7 +61,7 @@ export function Kitchen({ businessId }: { businessId: string }) {
   }
 
   async function courier(o: FoodOrder, book: boolean) {
-    if (!book && !confirm(`Cancel the courier for order #${o.number}? You'll need to deliver it yourself.`)) return;
+    if (!book && !(await confirmAction(`Cancel the courier for order #${o.number}? You'll need to deliver it yourself.`))) return;
     setActionError(undefined);
     try {
       replace(await api<FoodOrder>(`${path}/${o.id}/courier`, { method: book ? "POST" : "DELETE" }));

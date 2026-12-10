@@ -16,6 +16,7 @@ import { MyPacks } from "@/components/packs/store-packs";
 import { MyLoyalty } from "@/components/loyalty/my-loyalty";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Order, PublicBusiness } from "@/lib/types";
+import { confirmAction } from "@/lib/dialog";
 
 interface Upcoming { at: string; kind: string; title: string; detail: string; path: string; status: string }
 interface Summary { timezone: string; upcoming: Upcoming[]; pack_credits: number }
@@ -194,7 +195,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
         )}
         {tab === "details" && (
           <button onClick={async () => {
-            if (!confirm(`Delete your account and personal details at ${business.name}? Your name, email and phone are removed from your orders and bookings, and you'll be signed out. This can't be undone.`)) return;
+            if (!(await confirmAction(`Delete your account and personal details at ${business.name}? Your name, email and phone are removed from your orders and bookings, and you'll be signed out. This can't be undone.`))) return;
             await shopApi(host, "/account/delete", { method: "POST", customer: email });
             signOut();
           }} className="mt-6 text-sm font-medium text-slate-400 hover:text-rose-600">Delete my account</button>

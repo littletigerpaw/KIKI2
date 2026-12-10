@@ -5,6 +5,7 @@ import { Card, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { dayIn, timeIn } from "@/lib/when";
+import { confirmAction } from "@/lib/dialog";
 
 interface Entry {
   id: string; kind: "class" | "tickets"; label: string; starts_at: string; service_id: string | null; session_id: string | null;
@@ -27,7 +28,7 @@ export function WaitlistManager({ businessId, timeZone }: { businessId: string; 
   const [actionError, setActionError] = useState<string>();
 
   async function remove(e: Entry) {
-    if (!confirm(`Take ${e.name} off the waitlist?${e.status === "offered" ? " The spot they're holding goes to the next person." : ""}`)) return;
+    if (!(await confirmAction(`Take ${e.name} off the waitlist?${e.status === "offered" ? " The spot they're holding goes to the next person." : ""}`))) return;
     setActionError(undefined);
     await api(`/businesses/${businessId}/waitlist/${e.id}`, { method: "DELETE" }).then(reload, (err: Error) => setActionError(err.message));
   }

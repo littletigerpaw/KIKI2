@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { INDUSTRY_ICONS, siteUrl } from "@/lib/industries";
 import { money } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
+import { ask, confirmAction } from "@/lib/dialog";
 
 interface AdminBusiness {
   id: string; name: string; slug: string; address: string; industry: string; plan: string;
@@ -150,7 +151,7 @@ function Details({ b, onChange }: { b: AdminBusiness; onChange: (b: AdminBusines
   const router = useRouter();
 
   async function support() {
-    const why = prompt(`Why are you opening ${b.name}'s dashboard? (Saved in the activity log.)`, "Looking into a problem the owner reported");
+    const why = (await ask(`Why are you opening ${b.name}'s dashboard? (Saved in the activity log.)`, { value: "Looking into a problem the owner reported" }));
     if (!why || why.trim().length < 3) return;
     setBusy(true);
     try {
@@ -199,7 +200,7 @@ function Details({ b, onChange }: { b: AdminBusiness; onChange: (b: AdminBusines
         <div className="flex flex-wrap gap-2">
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why (the owners are emailed this)" aria-label="Reason" className={`min-w-0 flex-1 ${inputClass}`} />
           <button disabled={busy || reason.trim().length < 3}
-            onClick={() => { if (confirm(`Suspend ${b.name}? Their store goes offline right away (their dashboard and data stay).`)) act("suspend", { reason: reason.trim() }); }}
+            onClick={async () => { if ((await confirmAction(`Suspend ${b.name}? Their store goes offline right away (their dashboard and data stay).`))) act("suspend", { reason: reason.trim() }); }}
             className="rounded-lg px-3 py-1.5 font-semibold text-rose-700 ring-1 ring-rose-300 hover:bg-rose-50 disabled:opacity-50">
             Suspend
           </button>

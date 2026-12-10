@@ -5,6 +5,7 @@ import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money, toCents } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
+import { ask, confirmAction } from "@/lib/dialog";
 
 type Kind = "service" | "event" | "tour";
 interface Rule { kind: Kind; id: string | null }
@@ -176,14 +177,14 @@ function PackDetail({ businessId, packId, manager, onBack }: { businessId: strin
           {manager && (
             <Card title="Manage">
               <div className="space-y-3 text-sm">
-                <button disabled={busy} onClick={() => {
-                  const raw = prompt("Add or remove how many credits? Use a minus to remove (e.g. -1 or 2)");
+                <button disabled={busy} onClick={async () => {
+                  const raw = (await ask("Add or remove how many credits? Use a minus to remove (e.g. -1 or 2)"));
                   const n = raw ? parseInt(raw, 10) : NaN;
-                  const why = n ? prompt("Reason (shown in the history)") : null;
+                  const why = n ? (await ask("Reason (shown in the history)")) : null;
                   if (n && why) run("adjust", { credits: n, note: why });
                 }} className="block font-medium text-indigo-600">Add or remove credits</button>
-                <button disabled={busy} onClick={() => {
-                  const raw = prompt("New expiry date (YYYY-MM-DD), or leave empty for no expiry", p.expires_at ? p.expires_at.slice(0, 10) : "");
+                <button disabled={busy} onClick={async () => {
+                  const raw = (await ask("New expiry date (YYYY-MM-DD), or leave empty for no expiry", { value: p.expires_at ? p.expires_at.slice(0, 10) : "" }));
                   if (raw === null) return;
                   if (raw.trim() && Number.isNaN(Date.parse(raw))) return setActionError("Use a date like 2027-03-31");
                   run("expiry", { expires_at: raw.trim() ? new Date(`${raw.trim()}T23:59:59`).toISOString() : null });
@@ -327,7 +328,7 @@ function PlanForm({ businessId, plan, targets, onDone }: { businessId: string; p
   }
 
   async function remove() {
-    if (!plan || !confirm(`Stop selling “${plan.name}”? Customers who already bought it keep their credits.`)) return;
+    if (!plan || !(await confirmAction(`Stop selling “${plan.name}”? Customers who already bought it keep their credits.`))) return;
     await api(`/businesses/${businessId}/pack-plans/${plan.id}`, { method: "DELETE" }).then(onDone, (e: Error) => setError(e.message));
   }
 

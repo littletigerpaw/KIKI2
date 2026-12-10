@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { money, toCents, toDollars } from "@/lib/money";
 import type { PartnerProvider, PartnerTour } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 const PROVIDERS: { id: PartnerProvider; name: string; hint: string; placeholder: string }[] = [
   { id: "fareharbor", name: "FareHarbor", hint: "Paste the operator's FareHarbor booking link. Your affiliate name (Agency profile) is added so the booking is credited to you.", placeholder: "https://fareharbor.com/embeds/book/operator/items/12345/" },
@@ -100,7 +101,7 @@ function PartnerForm({ path, tour, onDone }: { path: string; tour?: PartnerTour;
   }
 
   async function remove() {
-    if (!tour || !confirm(`Remove ${tour.name}? Logged commissions are kept.`)) return;
+    if (!tour || !(await confirmAction(`Remove ${tour.name}? Logged commissions are kept.`))) return;
     await api(`${path}/${tour.id}`, { method: "DELETE" });
     onDone();
   }

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 interface DomainInfo {
   hostname: string;
@@ -60,7 +61,7 @@ export function DomainsCard({ businessId }: { businessId: string }) {
                   : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">Waiting for DNS</span>)}
                 <span className="ml-auto flex gap-3 text-sm">
                   {d.verified && !d.is_primary && <button onClick={() => run(d.hostname, () => api(path(d, "/primary"), { method: "POST" }))} disabled={!!busy} className="font-medium text-indigo-600">Make main address</button>}
-                  {d.kind === "custom" && <button onClick={() => confirm(`Disconnect ${d.hostname} from your store?`) && run(d.hostname, () => api(path(d), { method: "DELETE" }))} disabled={!!busy} className="text-slate-400 hover:text-red-600">Remove</button>}
+                  {d.kind === "custom" && <button onClick={async () => (await confirmAction(`Disconnect ${d.hostname} from your store?`)) && run(d.hostname, () => api(path(d), { method: "DELETE" }))} disabled={!!busy} className="text-slate-400 hover:text-red-600">Remove</button>}
                 </span>
               </div>
               {d.records.length > 0 && (

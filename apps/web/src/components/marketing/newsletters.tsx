@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 interface Letter {
   id: string; subject: string; body: string; button_label: string | null; button_path: string | null; tag: string | null;
@@ -156,7 +157,7 @@ function Composer({ path, draft, overview, onDone, onCancel }: { path: string; d
             setNote(`Test sent to ${r.sent_to}.`);
           })}>{busy === "test" ? "Sending…" : "Send me a test"}</Button>
           <Button disabled={!ready || !!busy || audience === 0} onClick={() => run("send", async () => {
-            if (!confirm(`Send "${d.subject}" to ${audience} ${audience === 1 ? "person" : "people"} now? This can't be undone.`)) return;
+            if (!(await confirmAction(`Send "${d.subject}" to ${audience} ${audience === 1 ? "person" : "people"} now? This can't be undone.`))) return;
             const nid = await persist();
             await api(`${path}/${nid}/send`, { method: "POST" });
             onDone();

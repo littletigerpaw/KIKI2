@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 type QType = "text" | "long_text" | "yes_no" | "checkbox" | "date" | "choice";
 interface Question { id: string; label: string; type: QType; required: boolean; options: string[] }
@@ -106,7 +107,7 @@ function FormEditor({ businessId, form, options, onDone }: { businessId: string;
   }
 
   async function remove() {
-    if (!form || !confirm(`Delete ${form.name}?`)) return;
+    if (!form || !(await confirmAction(`Delete ${form.name}?`))) return;
     try {
       await api(`/businesses/${businessId}/waiver-forms/${form.id}`, { method: "DELETE" });
       onDone();

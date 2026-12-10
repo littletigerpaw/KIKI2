@@ -7,6 +7,7 @@ import { TAG_LABELS } from "@/lib/bag";
 import { money, toCents, toDollars } from "@/lib/money";
 import type { ChoiceGroup, MenuItem, MenuSection, MenuTag } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { ask, confirmAction } from "@/lib/dialog";
 
 export function MenuEditor({ businessId, manager }: { businessId: string; manager: boolean }) {
   const base = `/businesses/${businessId}/menu`;
@@ -26,14 +27,14 @@ export function MenuEditor({ businessId, manager }: { businessId: string; manage
   }
 
   async function renameSection(s: MenuSection) {
-    const name = prompt("Section name", s.name);
+    const name = (await ask("Section name", { value: s.name }));
     if (!name?.trim()) return;
     await api(`${base}/sections/${s.id}`, { method: "PUT", body: JSON.stringify({ name, description: s.description, position: s.position }) });
     reload();
   }
 
   async function deleteSection(s: MenuSection) {
-    if (!confirm(`Delete "${s.name}" and its ${s.items.length} items?`)) return;
+    if (!(await confirmAction(`Delete "${s.name}" and its ${s.items.length} items?`))) return;
     await api(`${base}/sections/${s.id}`, { method: "DELETE" });
     reload();
   }
@@ -163,7 +164,7 @@ function ItemForm({ businessId, sections, sectionId, item, onDone }: { businessI
   }
 
   async function remove() {
-    if (!item || !confirm(`Delete ${item.name}?`)) return;
+    if (!item || !(await confirmAction(`Delete ${item.name}?`))) return;
     await api(`/businesses/${businessId}/menu/items/${item.id}`, { method: "DELETE" });
     onDone();
   }

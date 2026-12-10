@@ -7,6 +7,7 @@ import { api, uploadPhoto } from "@/lib/api";
 import type { Member, Property, PropertyType } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { TYPE_LABEL, facts, price } from "./format";
+import { confirmAction } from "@/lib/dialog";
 
 const STATUS: Record<Property["status"], [string, string]> = {
   draft: ["Draft", "bg-slate-100 text-slate-600"],
@@ -166,7 +167,7 @@ function ListingForm({
   }
 
   async function remove() {
-    if (!p || !confirm(`Delete "${p.title}"? Its leads are kept.`)) return;
+    if (!p || !(await confirmAction(`Delete "${p.title}"? Its leads are kept.`))) return;
     await api(`${path}/${p.id}`, { method: "DELETE" });
     onDone();
   }

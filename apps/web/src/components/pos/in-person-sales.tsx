@@ -8,6 +8,7 @@ import { money } from "@/lib/money";
 import type { Order } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { RefundForm } from "@/components/refund-form";
+import { confirmAction } from "@/lib/dialog";
 
 interface Summary {
   day: string; sales: Order[]; count: number; gross_cents: number; tips_cents: number; refunded_cents: number;
@@ -31,7 +32,7 @@ export function InPersonSales({ businessId, timeZone, manager }: { businessId: s
 
   async function refund(o: Order) {
     const how = o.pay_method === "cash" ? "Give the customer their cash back." : o.pay_method === "other" ? "Refund it on the other card machine too." : "The card is refunded automatically.";
-    if (!confirm(`Refund order #${o.number} (${money(o.total_cents)})? ${how} Items go back into stock.`)) return;
+    if (!(await confirmAction(`Refund order #${o.number} (${money(o.total_cents)})? ${how} Items go back into stock.`))) return;
     setActionError(undefined);
     try {
       await api(`/businesses/${businessId}/pos/sales/${o.id}/refund`, { method: "POST" });

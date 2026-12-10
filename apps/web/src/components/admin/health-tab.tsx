@@ -6,6 +6,7 @@ import { ago } from "@/components/admin/errors-tab";
 import { ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 interface Check { key: string; label: string; state: "ok" | "warn" | "bad"; detail: string }
 interface JobRun { id: string; trigger: "schedule" | "admin"; started_at: string; finished_at: string | null; results: Record<string, number>; failed: Record<string, string> }
@@ -31,7 +32,7 @@ export function HealthTab() {
   const [runError, setRunError] = useState<string>();
 
   async function run() {
-    if (!confirm(only ? `Run "${nice(only)}" now?` : "Run every scheduled job now? (Reminders and other emails that are due will be sent.)")) return;
+    if (!(await confirmAction(only ? `Run "${nice(only)}" now?` : "Run every scheduled job now? (Reminders and other emails that are due will be sent.)"))) return;
     setBusy(true);
     setRunError(undefined);
     try {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 export interface DesignMessage { side: "owner" | "kiki"; author: string; body: string; created_at: string }
 export interface DesignOrder {
@@ -78,7 +79,7 @@ export function DesignOrderPanel({ businessId, owner }: { businessId: string; ow
             <div className="mt-3 space-y-2">
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} placeholder="What should we change? (leave empty to approve)" aria-label="Changes" className={inputClass} />
               <div className="flex flex-wrap gap-2">
-                <Button disabled={busy} onClick={() => { if (confirm("Approve this design? We'll put it live.")) act("/approve"); }}>Approve and go live</Button>
+                <Button disabled={busy} onClick={async () => { if ((await confirmAction("Approve this design? We'll put it live."))) act("/approve"); }}>Approve and go live</Button>
                 <Button variant="secondary" disabled={busy || !message.trim()} onClick={async () => { if (await act("/changes", { body: message.trim() })) setMessage(""); }}>Ask for changes</Button>
               </div>
             </div>

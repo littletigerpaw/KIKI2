@@ -7,6 +7,7 @@ import { money, toCents, toDollars } from "@/lib/money";
 import type { Doc } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { DocView } from "./doc-view";
+import { confirmAction } from "@/lib/dialog";
 
 interface Summary { documents: Doc[]; unpaid_cents: number; overdue_cents: number; quotes_waiting: number; paid_30_days_cents: number }
 
@@ -141,8 +142,8 @@ function DocDetail({ businessId, businessName, docId, manager, onBack, onEdit, o
                 {d.kind === "invoice" && ["draft", "sent", "overdue"].includes(d.status) && <Button variant="secondary" className="w-full" disabled={busy} onClick={() => setPaying(!paying)}>Record a payment</Button>}
                 {editable && <Button variant="secondary" className="w-full" disabled={busy} onClick={() => onEdit(d)}>Edit</Button>}
                 {d.status !== "draft" && <Button variant="secondary" className="w-full" onClick={() => { navigator.clipboard.writeText(d.link); setMsg("Link copied. Share it by text or email."); }}>Copy customer link</Button>}
-                {d.status === "draft" && <button disabled={busy} onClick={() => confirm("Delete this draft?") && run("", { method: "DELETE" })} className="w-full text-sm text-slate-400 hover:text-red-600">Delete draft</button>}
-                {d.kind === "invoice" && ["draft", "sent", "overdue"].includes(d.status) && <button disabled={busy} onClick={() => confirm("Void this invoice? The customer can't pay it anymore.") && run("/void")} className="w-full text-sm text-slate-400 hover:text-red-600">Void invoice</button>}
+                {d.status === "draft" && <button disabled={busy} onClick={async () => (await confirmAction("Delete this draft?")) && run("", { method: "DELETE" })} className="w-full text-sm text-slate-400 hover:text-red-600">Delete draft</button>}
+                {d.kind === "invoice" && ["draft", "sent", "overdue"].includes(d.status) && <button disabled={busy} onClick={async () => (await confirmAction("Void this invoice? The customer can't pay it anymore.")) && run("/void")} className="w-full text-sm text-slate-400 hover:text-red-600">Void invoice</button>}
               </div>
             )}
             {msg && <p className="mt-3 text-sm text-green-700">{msg}</p>}

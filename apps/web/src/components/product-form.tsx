@@ -9,6 +9,7 @@ import { Button, Card, ErrorNote, inputClass } from "@/components/ui";
 import { api, uploadPhoto } from "@/lib/api";
 import { toCents, toDollars } from "@/lib/money";
 import type { Product } from "@/lib/types";
+import { confirmAction } from "@/lib/dialog";
 
 const MAX_PHOTOS = 10;
 const MAX_OPTIONS = 3;
@@ -121,7 +122,7 @@ export function ProductForm({ product }: { product?: Product }) {
   }
 
   async function remove() {
-    if (!product || !confirm(`Delete ${product.name}? Past orders keep their details.`)) return;
+    if (!product || !(await confirmAction(`Delete ${product.name}? Past orders keep their details.`))) return;
     setBusy(true);
     try {
       await api(`/businesses/${business.id}/products/${product.id}`, { method: "DELETE" });

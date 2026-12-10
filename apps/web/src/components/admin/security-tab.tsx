@@ -6,6 +6,7 @@ import { ago } from "@/components/admin/errors-tab";
 import { Button, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 interface Settings { enabled: boolean; auto_block: boolean; auto_block_after: number; auto_block_minutes: number }
 interface Block { id: string; network: string; reason: string; created_by: string; created_at: string; expires_at: string | null }
@@ -41,13 +42,13 @@ export function SecurityTab() {
       reload();
     } catch (ex) {
       const msg = (ex as Error).message;
-      if (msg.includes("your own IP") && confirm(`${msg}\n\nBlock it anyway?`)) return block(e, true);
+      if (msg.includes("your own IP") && (await confirmAction(`${msg}\n\nBlock it anyway?`))) return block(e, true);
       setFormError(msg);
     }
   }
 
   async function unblock(b: Block) {
-    if (!confirm(`Unblock ${b.network}?`)) return;
+    if (!(await confirmAction(`Unblock ${b.network}?`))) return;
     await api(`/admin/security/blocks/${b.id}`, { method: "DELETE" });
     reload();
   }

@@ -5,6 +5,7 @@ import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Member, Role } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { ask, confirmAction } from "@/lib/dialog";
 
 const ROLE_HELP = "Admins can change tools, publish and add staff. Staff can work in the dashboard.";
 
@@ -46,8 +47,8 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
       return (members ?? []).map((x) => (x.user_id === m.user_id ? updated : x));
     });
 
-  const remove = (m: Member) => {
-    if (!confirm(`Remove ${m.display_name ?? m.email} from the team?`)) return;
+  const remove = async (m: Member) => {
+    if (!(await confirmAction(`Remove ${m.display_name ?? m.email} from the team?`))) return;
     run(async () => {
       await api(`${path}/${m.user_id}`, { method: "DELETE" });
       return (members ?? []).filter((x) => x.user_id !== m.user_id);
@@ -57,11 +58,11 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
   // Owners set hourly pay (used on timesheets); admins can see it; staff never get it.
   async function setPay(m: Member) {
     const current = m.pay_rate_cents === null ? "" : (m.pay_rate_cents / 100).toFixed(2);
-    const answer = prompt(`Hourly pay for ${m.display_name ?? m.email} (leave empty for none)`, current);
+    const answer = (await ask(`Hourly pay for ${m.display_name ?? m.email} (leave empty for none)`, { value: current }));
     if (answer === null) return;
     const clean = answer.replace(/[$,\s]/g, "");
     if (clean && !/^\d+(\.\d{0,2})?$/.test(clean)) return setError("Enter an hourly rate like 18 or 18.50");
-    const pct = prompt(`Commission on the services ${m.display_name ?? m.email} does, in % (leave empty for none)`, m.commission_percent == null ? "" : String(m.commission_percent));
+    const pct = (await ask(`Commission on the services ${m.display_name ?? m.email} does, in % (leave empty for none)`, { value: m.commission_percent == null ? "" : String(m.commission_percent) }));
     if (pct === null) return;
     const cleanPct = pct.replace(/[%\s]/g, "");
     if (cleanPct && (!/^\d+(\.\d{0,2})?$/.test(cleanPct) || parseFloat(cleanPct) > 100)) return setError("Enter a commission like 40 or 12.5 (up to 100)");

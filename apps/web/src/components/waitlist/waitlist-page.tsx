@@ -12,6 +12,7 @@ import { useCustomerEmail } from "@/lib/session";
 import { shopApi } from "@/lib/shop-api";
 import type { Booking, TicketOrder } from "@/lib/types";
 import { dayIn, timeIn } from "@/lib/when";
+import { confirmAction } from "@/lib/dialog";
 
 /** A waitlist spot from its private link: place in line, or claim the spot being held. */
 export function WaitlistPage({ host, base, token, taxPercent, packsOn }: { host: string; base: string; token: string; taxPercent: number; packsOn: boolean }) {
@@ -24,7 +25,7 @@ export function WaitlistPage({ host, base, token, taxPercent, packsOn }: { host:
   }, [host, token]);
 
   async function leave() {
-    if (!confirm(spot?.status === "offered" ? "Pass this spot to the next person?" : "Leave the waitlist?")) return;
+    if (!(await confirmAction(spot?.status === "offered" ? "Pass this spot to the next person?" : "Leave the waitlist?"))) return;
     shopApi<WaitlistSpot>(host, `/waitlist/${encodeURIComponent(token)}/leave`, { method: "POST" }).then(setSpot, (e: Error) => setError(e.message));
   }
 

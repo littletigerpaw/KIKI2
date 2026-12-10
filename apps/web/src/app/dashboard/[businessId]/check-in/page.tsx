@@ -6,6 +6,7 @@ import { ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { timeIn } from "@/lib/when";
+import { confirmAction } from "@/lib/dialog";
 
 interface MemberState {
   id: string; number: number; name: string; email: string; plan: string; status: string; ok: boolean; problem: string | null;
@@ -100,7 +101,7 @@ export default function CheckInPage() {
               {m.ok ? (
                 <button onClick={() => checkIn(m, false)} className="rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white hover:bg-emerald-500">Check in</button>
               ) : (
-                <button onClick={() => { if (confirm(`${m.name}: ${m.problem}. Let them in anyway?`)) checkIn(m, true); }}
+                <button onClick={async () => { if ((await confirmAction(`${m.name}: ${m.problem}. Let them in anyway?`))) checkIn(m, true); }}
                   className="rounded-xl px-5 py-3 font-semibold text-rose-700 ring-2 ring-rose-300 hover:bg-rose-50">Let in anyway</button>
               )}
             </li>

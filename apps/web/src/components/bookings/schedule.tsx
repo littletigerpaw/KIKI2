@@ -10,6 +10,7 @@ import { money } from "@/lib/money";
 import type { Booking } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { calendarDay, timeIn } from "@/lib/when";
+import { confirmAction } from "@/lib/dialog";
 
 const STATUS: Record<Booking["status"], [string, string]> = {
   confirmed: ["Booked", "bg-blue-50 text-blue-700"],
@@ -47,7 +48,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
   }
   const replace = (updated: Booking) => setData(bookings!.map((x) => (x.id === updated.id ? updated : x)));
   async function undoCheckout(b: Booking) {
-    if (!confirm("Clear this checkout? Use this if it was entered by mistake.")) return;
+    if (!(await confirmAction("Clear this checkout? Use this if it was entered by mistake."))) return;
     try {
       replace(await api<Booking>(`/businesses/${businessId}/bookings/${b.id}/checkout`, { method: "DELETE" }));
     } catch (e) {
@@ -62,7 +63,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
   const today = todayIn(timeZone);
 
   async function setStatus(b: Booking, status: Booking["status"]) {
-    if (status === "cancelled" && !confirm(`Cancel ${b.name}'s ${b.service_name}? They'll get an email.`)) return;
+    if (status === "cancelled" && !(await confirmAction(`Cancel ${b.name}'s ${b.service_name}? They'll get an email.`))) return;
     setActionError(undefined);
     try {
       const updated = await api<Booking>(`/businesses/${businessId}/bookings/${b.id}`, { method: "PATCH", body: JSON.stringify({ status }) });
@@ -203,7 +204,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                   <div className="mt-3 flex w-full flex-wrap items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm ring-1 ring-rose-200">
                     <span className="font-medium text-rose-900">Cancel {b.name.split(" ")[0]}&apos;s repeating booking:</span>
                     <button onClick={() => { setCancelling(undefined); setStatus(b, "cancelled"); }} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-rose-700 ring-1 ring-rose-300 hover:bg-rose-100">Just this one</button>
-                    <button onClick={() => { if (confirm(`Cancel this and every later booking in ${b.name}'s series? They'll get one email.`)) cancelFollowing(b); }} className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700">This and all following</button>
+                    <button onClick={async () => { if ((await confirmAction(`Cancel this and every later booking in ${b.name}'s series? They'll get one email.`))) cancelFollowing(b); }} className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700">This and all following</button>
                     <button onClick={() => setCancelling(undefined)} className="px-2 text-slate-500 hover:text-slate-800">Keep</button>
                   </div>
                 )}

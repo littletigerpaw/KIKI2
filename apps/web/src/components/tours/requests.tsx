@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import type { TicketOrder } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { ask } from "@/lib/dialog";
 
 interface Request extends TicketOrder {
   operator_name: string | null;
@@ -32,7 +33,7 @@ export function Requests({ businessId }: { businessId: string }) {
     setActionError(undefined);
     let reason: string | null = null;
     if (!confirm) {
-      reason = prompt(`Why can't ${r.name}'s request be confirmed? (they'll see this)`, "Not available on that date");
+      reason = (await ask(`Why can't ${r.name}'s request be confirmed? (they'll see this)`, { value: "Not available on that date" }));
       if (reason === null) return;
     }
     try {

@@ -7,6 +7,7 @@ import { money, toCents, toDollars } from "@/lib/money";
 import type { ClubMember, MemberPlan } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { day, memberStatus, per } from "./status";
+import { confirmAction } from "@/lib/dialog";
 
 export function MembershipsManager({ businessId, manager }: { businessId: string; manager: boolean }) {
   const plans = useApi<MemberPlan[]>(`/businesses/${businessId}/member-plans`);
@@ -163,7 +164,7 @@ function PlanForm({ businessId, plan, onDone }: { businessId: string; plan?: Mem
   }
 
   async function remove() {
-    if (!plan || !confirm(`Delete ${plan.name}?`)) return;
+    if (!plan || !(await confirmAction(`Delete ${plan.name}?`))) return;
     try {
       await api(`/businesses/${businessId}/member-plans/${plan.id}`, { method: "DELETE" });
       onDone();

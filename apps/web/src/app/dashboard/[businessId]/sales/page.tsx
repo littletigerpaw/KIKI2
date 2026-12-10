@@ -6,6 +6,7 @@ import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Product, Sale } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 // <input type="datetime-local"> works in local time without a zone; the API wants ISO times.
 const toInput = (iso: string | null) => {
@@ -49,7 +50,7 @@ export default function SalesPage() {
   }
 
   async function remove(sale: Sale) {
-    if (!confirm(`Delete "${sale.name}"?`)) return;
+    if (!(await confirmAction(`Delete "${sale.name}"?`))) return;
     try {
       await api(`${path}/${sale.id}`, { method: "DELETE" });
       setData(sales!.filter((s) => s.id !== sale.id));

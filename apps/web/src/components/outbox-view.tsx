@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, ErrorNote, Loading } from "@/components/ui";
 import { API_URL } from "@/lib/config";
+import { confirmAction } from "@/lib/dialog";
 
 interface OutboxEmail {
   id: string;
@@ -43,7 +44,7 @@ export function OutboxView() {
   }, [load]);
 
   async function clear() {
-    if (!confirm("Delete every email in the test inbox?")) return;
+    if (!(await confirmAction("Delete every email in the test inbox?"))) return;
     await fetch(`${API_URL}/dev/outbox`, { method: "DELETE" });
     setOpenId(undefined);
     load();

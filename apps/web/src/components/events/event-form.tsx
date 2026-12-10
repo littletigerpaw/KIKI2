@@ -6,6 +6,7 @@ import { Button, Card, ErrorNote, inputClass } from "@/components/ui";
 import { api, uploadPhoto } from "@/lib/api";
 import { toCents, toDollars } from "@/lib/money";
 import type { EventCategory, EventItem } from "@/lib/types";
+import { confirmAction } from "@/lib/dialog";
 
 export const CATEGORIES: [EventCategory, string][] = [
   ["music", "Music & concerts"], ["class", "Class"], ["workshop", "Workshop"], ["food", "Food & drink"], ["sports", "Sports & fitness"],
@@ -73,7 +74,7 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
   }
 
   async function remove() {
-    if (!e0 || !confirm(`Delete ${e0.name}?`)) return;
+    if (!e0 || !(await confirmAction(`Delete ${e0.name}?`))) return;
     try {
       await api(`/businesses/${businessId}/events/${e0.id}`, { method: "DELETE" });
       onDone();

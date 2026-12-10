@@ -7,6 +7,7 @@ import { Button, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 interface AdminOrder extends DesignOrder { assigned_to: string | null; internal_notes: string | null; late: boolean }
 
@@ -131,7 +132,7 @@ function OrderPanel({ order: o, onChange }: { order: AdminOrder; onChange: () =>
           <Button variant="secondary" disabled={busy} onClick={() => save(message.trim() ? { message: message.trim() } : {})}>{message.trim() ? "Save and send" : "Save"}</Button>
           {next && <Button disabled={busy} onClick={() => save({ status: next[0], message: message.trim() || null })}>{next[1]}</Button>}
           {o.status !== "delivered" && o.status !== "cancelled" && (
-            <button disabled={busy} onClick={() => { if (confirm("Cancel this design order? Refund the payment in Stripe separately.")) save({ status: "cancelled" }); }}
+            <button disabled={busy} onClick={async () => { if ((await confirmAction("Cancel this design order? Refund the payment in Stripe separately."))) save({ status: "cancelled" }); }}
               className="text-xs text-slate-400 hover:text-rose-600">Cancel order</button>
           )}
         </div>

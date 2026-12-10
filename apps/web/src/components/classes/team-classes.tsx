@@ -7,6 +7,7 @@ import { Card, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { timeIn } from "@/lib/when";
+import { ask, confirmAction } from "@/lib/dialog";
 
 /** The team's class timetable for a week: who's booked and checked in, the roster, cancel a session. */
 export function TeamClasses({ businessId, timeZone, manager }: { businessId: string; timeZone: string; manager: boolean }) {
@@ -18,17 +19,15 @@ export function TeamClasses({ businessId, timeZone, manager }: { businessId: str
   const [open, setOpen] = useState<string>();
 
   async function cancel(serviceId: string, name: string, startsAt: string, booked: number) {
-    const reason = prompt(
-      `Cancel ${name} at ${timeIn(startsAt, timeZone)} on ${dayTitle(localDay(new Date(startsAt), timeZone))}?` +
+    const reason = (await ask(`Cancel ${name} at ${timeIn(startsAt, timeZone)} on ${dayTitle(localDay(new Date(startsAt), timeZone))}?` +
         `${booked ? `\n\n${booked} ${booked === 1 ? "person is" : "people are"} booked: they'll be emailed and class pack credits go back.` : ""}` +
-        "\n\nReason (optional, included in the email):",
-    );
+        "\n\nReason (optional, included in the email):"));
     if (reason === null) return;
     await run(() => api(`/businesses/${businessId}/classes/cancel`, { method: "POST", body: JSON.stringify({ service_id: serviceId, starts_at: startsAt, reason: reason || null }) }));
   }
 
   async function restore(serviceId: string, startsAt: string) {
-    if (!confirm("Put this class back on the schedule? People who were booked need to book again.")) return;
+    if (!(await confirmAction("Put this class back on the schedule? People who were booked need to book again."))) return;
     await run(() => api(`/businesses/${businessId}/classes/cancel?service_id=${serviceId}&starts_at=${encodeURIComponent(startsAt)}`, { method: "DELETE" }));
   }
 

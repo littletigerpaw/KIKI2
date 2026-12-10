@@ -8,6 +8,7 @@ import type { Member } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { duration } from "@/lib/when";
 import type { ClassTime, Service } from "./types";
+import { confirmAction } from "@/lib/dialog";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hhmm = (t: string) => t.slice(0, 5);
@@ -27,7 +28,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
   const names = new Map(team.map((m) => [m.user_id, m.display_name ?? m.email]));
 
   async function remove(s: Service) {
-    if (!confirm(`Delete ${s.name}? Existing bookings stay on the schedule.`)) return;
+    if (!(await confirmAction(`Delete ${s.name}? Existing bookings stay on the schedule.`))) return;
     await api(`${path}/${s.id}`, { method: "DELETE" });
     reload();
   }

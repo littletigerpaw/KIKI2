@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { money } from "@/lib/money";
 import type { Departure, EventItem, TicketOrder, Tour } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { ask, confirmAction } from "@/lib/dialog";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -23,9 +24,9 @@ export function Departures({ businessId, tour, event, manager }: { businessId: s
   const isLive = tour?.booking_mode === "live";
 
   async function edit(d: Departure) {
-    const seats = prompt(`${w.Seats} for this ${w.one}`, String(d.capacity));
+    const seats = (await ask(`${w.Seats} for this ${w.one}`, { value: String(d.capacity) }));
     if (seats === null) return;
-    const note = prompt("Note for the team (e.g. Guide: Sam)", d.note ?? "");
+    const note = (await ask("Note for the team (e.g. Guide: Sam)", { value: d.note ?? "" }));
     try {
       await api(`/businesses/${businessId}/${event ? "event-dates" : "departures"}/${d.id}`, { method: "PATCH", body: JSON.stringify({ capacity: Number(seats), note: note || null }) });
       reload();
@@ -35,7 +36,7 @@ export function Departures({ businessId, tour, event, manager }: { businessId: s
   }
 
   async function cancel(d: Departure) {
-    if (!confirm(`Cancel the ${when(d.starts_at)} ${w.one}? ${d.sold} booked ${d.sold === 1 ? "person is" : "people are"} cancelled and emailed.`)) return;
+    if (!(await confirmAction(`Cancel the ${when(d.starts_at)} ${w.one}? ${d.sold} booked ${d.sold === 1 ? "person is" : "people are"} cancelled and emailed.`))) return;
     try {
       await api(`/businesses/${businessId}/sessions/${d.id}/cancel`, { method: "POST" });
       reload();
@@ -193,7 +194,7 @@ export function Manifest({ businessId, sessionId }: { businessId: string; sessio
   }
 
   async function cancelOrder(o: TicketOrder) {
-    if (!confirm(`Cancel ${o.name}'s booking (${o.quantity} tickets)? They'll be emailed.`)) return;
+    if (!(await confirmAction(`Cancel ${o.name}'s booking (${o.quantity} tickets)? They'll be emailed.`))) return;
     await api(`/businesses/${businessId}/ticket-orders/${o.id}/cancel`, { method: "POST" });
     reload();
   }

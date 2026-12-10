@@ -8,6 +8,7 @@ import { money, toCents, toDollars } from "@/lib/money";
 import type { Rental, RentalItem } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { plural, rate } from "./rate";
+import { ask, confirmAction } from "@/lib/dialog";
 
 const STATUS: Record<Rental["status"], [string, string]> = {
   confirmed: ["Booked", "bg-indigo-50 text-indigo-700"], out: ["Out", "bg-amber-50 text-amber-800"],
@@ -43,12 +44,12 @@ function Bookings({ businessId, view, timeZone, manager }: { businessId: string;
     }
   }
 
-  function damage(r: Rental) {
+  async function damage(r: Rental) {
     const left = r.deposit_cents - r.damage_cents;
-    const raw = prompt(`Charge for damage (up to ${money(left)} left of the deposit). Amount in $:`);
+    const raw = (await ask(`Charge for damage (up to ${money(left)} left of the deposit). Amount in $:`));
     const cents = raw ? toCents(raw) : null;
     if (!cents) return;
-    const note = prompt("What was damaged? (shown on the customer's receipt)");
+    const note = (await ask("What was damaged? (shown on the customer's receipt)"));
     if (note && note.trim().length >= 3) act(r, "damage", { amount_cents: cents, note });
   }
 
@@ -74,7 +75,7 @@ function Bookings({ businessId, view, timeZone, manager }: { businessId: string;
                   {r.status === "confirmed" && <button onClick={() => act(r, "status", { status: "out" })} className="text-indigo-600">Picked up</button>}
                   {r.status === "out" && <button onClick={() => act(r, "status", { status: "returned" })} className="text-indigo-600">Returned</button>}
                   {manager && ["out", "returned"].includes(r.status) && r.deposit_cents > r.damage_cents && r.card_on_file && <button onClick={() => damage(r)} className="text-slate-500 hover:text-red-600">Charge damage</button>}
-                  {manager && r.status === "confirmed" && <button onClick={() => confirm(`Cancel #${r.number}? ${r.name} is refunded.`) && act(r, "status", { status: "cancelled" })} className="text-slate-400 hover:text-red-600">Cancel</button>}
+                  {manager && r.status === "confirmed" && <button onClick={async () => (await confirmAction(`Cancel #${r.number}? ${r.name} is refunded.`)) && act(r, "status", { status: "cancelled" })} className="text-slate-400 hover:text-red-600">Cancel</button>}
                 </span>
               </li>
             );

@@ -7,6 +7,7 @@ import { hours, timeOfDay, timeZone } from "@/lib/clock";
 import { money } from "@/lib/money";
 import type { Member, TimeEntry, Timesheet } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 type Period = "this-week" | "last-week" | "this-month" | "last-month" | "custom";
 const PERIODS: [Period, string][] = [
@@ -105,7 +106,7 @@ export function Timesheets({ businessId, manager }: { businessId: string; manage
   }
 
   async function remove(entry: TimeEntry) {
-    if (!confirm(`Delete ${entry.name}'s shift on ${dayLabel(entry.clock_in)}?`)) return;
+    if (!(await confirmAction(`Delete ${entry.name}'s shift on ${dayLabel(entry.clock_in)}?`))) return;
     await api(`/businesses/${businessId}/timeclock/entries/${entry.id}`, { method: "DELETE" });
     reload();
   }

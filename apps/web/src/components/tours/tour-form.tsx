@@ -7,6 +7,7 @@ import { api, uploadPhoto } from "@/lib/api";
 import { toCents, toDollars } from "@/lib/money";
 import type { Tour } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { confirmAction } from "@/lib/dialog";
 
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
@@ -88,7 +89,7 @@ export function TourForm({ businessId, tour, onDone }: { businessId: string; tou
   }
 
   async function remove() {
-    if (!t || !confirm(`Delete ${t.name}?`)) return;
+    if (!t || !(await confirmAction(`Delete ${t.name}?`))) return;
     try {
       await api(`/businesses/${businessId}/tours/${t.id}`, { method: "DELETE" });
       onDone();

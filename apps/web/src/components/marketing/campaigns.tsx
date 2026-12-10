@@ -7,6 +7,7 @@ import { money, toCents, toDollars } from "@/lib/money";
 import { useApi } from "@/lib/use-api";
 import { CopyButton } from "./copy-button";
 import type { Campaign, CampaignReport, Platform } from "./types";
+import { confirmAction } from "@/lib/dialog";
 
 const PLATFORMS: [Platform, string][] = [
   ["instagram", "Instagram"],
@@ -29,7 +30,7 @@ export function Campaigns({ businessId }: { businessId: string }) {
   const [editing, setEditing] = useState<Campaign | "new" | null>(null);
 
   async function remove(c: Campaign) {
-    if (!confirm(`Delete "${c.name}"? Its link keeps counting under "Other sources".`)) return;
+    if (!(await confirmAction(`Delete "${c.name}"? Its link keeps counting under "Other sources".`))) return;
     await api(`${path}/${c.id}`, { method: "DELETE" });
     reload();
   }
