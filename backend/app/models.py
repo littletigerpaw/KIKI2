@@ -40,6 +40,8 @@ class User(Base):
     firebase_uid: Mapped[str | None] = mapped_column(String(128), unique=True)
     display_name: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = _created()
+    kiki_news: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)  # wants KIKI's news emails (service notices always go)
+    news_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # for the unsubscribe link
 
 
 class Business(Base):
@@ -1698,3 +1700,19 @@ class SupportMessage(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Announcement(Base):
+    """An email KIKI sent to business owners (app/api/announcements.py)."""
+
+    __tablename__ = "announcements"
+
+    id: Mapped[uuid.UUID] = _id()
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)  # service | news
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    audience: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    businesses: Mapped[int] = mapped_column(Integer, nullable=False)
+    recipients: Mapped[int] = mapped_column(Integer, nullable=False)
+    sent_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

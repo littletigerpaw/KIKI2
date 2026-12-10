@@ -965,3 +965,15 @@ def kiki_message(store: str, to: list[str], subject: str, text: str) -> Email:
     body = _paragraphs(text)
     return Email(to=to, subject=subject, html=_layout("KIKI", subject, body, get_settings().dashboard_url, "Open your dashboard"),
                  text=f"{text}\n\n{get_settings().dashboard_url}", kind="kiki_message", business=store)
+
+
+def kiki_announcement(to: str, subject: str, text: str, unsubscribe_url: str | None) -> Email:
+    """KIKI to business owners. News has an unsubscribe link; service notices don't need one."""
+    html = _layout("KIKI", subject, _paragraphs(text), get_settings().dashboard_url, "Open your dashboard")
+    plain = f"{text}\n\n{get_settings().dashboard_url}"
+    if unsubscribe_url:
+        footer = (f'<p style="margin:20px 0 0;color:#94a3b8;font-size:12px">You get KIKI news because you run a business on KIKI. '
+                  f'<a href="{escape(unsubscribe_url)}" style="color:#64748b">Unsubscribe from news</a> (notices about your account still arrive).</p>')
+        html = html.replace("</div></body></html>", f"{footer}</div></body></html>")
+        plain += f"\n\nUnsubscribe from KIKI news: {unsubscribe_url}"
+    return Email(to=[to], subject=subject, html=html, text=plain, kind="kiki_news" if unsubscribe_url else "kiki_notice", business="KIKI")

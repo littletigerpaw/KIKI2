@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AnnouncementsTab } from "@/components/admin/announcements-tab";
 import { BotTab } from "@/components/admin/bot-tab";
 import { BusinessesTab } from "@/components/admin/businesses-tab";
 import { DesignsTab } from "@/components/admin/designs-tab";
@@ -18,6 +19,7 @@ const TABS = [
   ["businesses", "Businesses"],
   ["growth", "Growth"],
   ["support", "Support"],
+  ["announcements", "Announcements"],
   ["designs", "Designs"],
   ["errors", "Errors"],
   ["bot", "Bot"],
@@ -63,6 +65,7 @@ export default function AdminPage() {
       {tab === "businesses" && <BusinessesTab />}
       {tab === "growth" && <GrowthTab />}
       {tab === "support" && <SupportTab />}
+      {tab === "announcements" && <AnnouncementsTab />}
       {tab === "designs" && <DesignsTab />}
       {tab === "errors" && <ErrorsTab />}
       {tab === "bot" && <BotTab />}
