@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DesignOrderPanel } from "@/components/billing/design-order";
 import { useBusiness } from "@/components/business-context";
 import { Button, Card, ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -272,11 +273,7 @@ function CurrentPlan({ billing, catalog, businessId }: { billing: Billing; catal
             </div>
           </div>
         ) : (
-          <p className="text-sm text-slate-600">
-            {billing.design_status === "paid" && `Your ${catalog.designs.find((d) => d.key === billing.design_choice)?.name.toLowerCase()} is paid for. Our design team will email you within one business day to collect your logo, photos and ideas.`}
-            {billing.design_status === "in_progress" && "Our designers are working on your site. You'll get a preview to review before anything goes live."}
-            {billing.design_status === "delivered" && "Your new design is live. You can keep adjusting it in KIKI Studio anytime."}
-          </p>
+          <DesignOrderPanel businessId={businessId} owner={billing.can_manage} />
         )}
       </Card>
       <ErrorNote>{error}</ErrorNote>

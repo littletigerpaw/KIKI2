@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, emails, memberships, stripe_pay
+from app import billing, design_orders, emails, memberships, stripe_pay
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session, use_tenant
@@ -109,6 +109,7 @@ def get_billing(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, 
         try:
             if checkout and checkout.startswith("cs_"):
                 billing.finish_checkout(business, checkout)
+                design_orders.ensure_order(session, business)
             else:
                 billing.sync(business)
         except stripe_pay.PaymentError as e:
@@ -184,6 +185,7 @@ async def webhook(request: Request, session: SessionDep, background: BackgroundT
         billing.apply(business, obj)
     elif event["type"] == "checkout.session.completed":
         billing.finish_checkout(business, obj["id"])
+        design_orders.ensure_order(session, business)
     session.commit()
 
 

@@ -1604,3 +1604,37 @@ class FirewallEvent(Base):
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class DesignOrder(Base):
+    """A design package KIKI's designers deliver (see app/design_orders.py)."""
+
+    __tablename__ = "design_orders"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False)
+    business_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="paid")
+    paid_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    brief: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    brief_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    assigned_to: Mapped[str | None] = mapped_column(String(320))
+    due_on: Mapped[date | None] = mapped_column(Date)
+    preview_url: Mapped[str | None] = mapped_column(String(500))
+    revisions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    internal_notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DesignMessage(Base):
+    __tablename__ = "design_messages"
+
+    id: Mapped[uuid.UUID] = _id()
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("design_orders.id", ondelete="CASCADE"), nullable=False)
+    side: Mapped[str] = mapped_column(String(6), nullable=False)  # owner | kiki
+    author: Mapped[str] = mapped_column(String(320), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
