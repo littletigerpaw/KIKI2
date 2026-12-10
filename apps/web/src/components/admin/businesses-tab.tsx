@@ -179,9 +179,14 @@ function Details({ b, onChange }: { b: AdminBusiness; onChange: (b: AdminBusines
           <div key={k} className="flex gap-2"><dt className="w-28 shrink-0 text-slate-500">{k}</dt><dd className="capitalize text-slate-900">{v}</dd></div>
         ))}
       </dl>
-      <div className="flex flex-wrap gap-4">
-        <a href={siteUrl(b.address)} target="_blank" rel="noreferrer" className="font-medium text-indigo-600 hover:underline">Open their store ↗</a>
-        <button onClick={support} disabled={busy} className="font-medium text-indigo-600 hover:underline">Open their dashboard (read-only)</button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button onClick={support} disabled={busy}
+          className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
+          🔍 See their dashboard (support view)
+        </button>
+        <a href={siteUrl(b.address)} target="_blank" rel="noreferrer" className="rounded-lg bg-white px-3 py-1.5 font-medium text-slate-700 ring-1 ring-slate-300 hover:ring-slate-400">
+          🛍️ See their store (what shoppers see) ↗
+        </a>
       </div>
       {b.status === "suspended" ? (
         <div className="rounded-lg bg-rose-50 p-3 ring-1 ring-rose-200">
