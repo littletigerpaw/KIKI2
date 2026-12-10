@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api import admin, agency, announcements, bot, design_orders, security, support, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, loyalty, shipping_settings, cart_reminders, checkin, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
+from app.api import admin, agency, announcements, bot, design_orders, protection, security, support, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, loyalty, shipping_settings, cart_reminders, checkin, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
 from app import firewall, ops
 from app.auth import REQUEST_METHOD
 from app.config import get_settings
@@ -48,6 +48,14 @@ async def kiki_firewall(request: Request, call_next):  # noqa: ANN001, ANN201
             await run_in_threadpool(firewall.record, ip, rule.name, request.url.path)
             return JSONResponse({"detail": "Too many requests. Please wait a moment and try again."}, status_code=429,
                                 headers={"Retry-After": str(firewall.retry_after(rule))})
+        stop = await run_in_threadpool(firewall.store_check, request, ip)  # the store's own rules (Advanced protection)
+        if stop is not None:
+            code, rule_name, store = stop
+            await run_in_threadpool(firewall.record, ip, rule_name, request.url.path, store)
+            if code == 429:
+                return JSONResponse({"detail": "Too many tries. Please wait a few minutes and try again."}, status_code=429,
+                                    headers={"Retry-After": str(firewall.retry_after(firewall.STRICT_CHECKOUT))})
+            return JSONResponse({"detail": "This store isn't available from your network or location."}, status_code=403)
         response = await call_next(request)
         if response.status_code == 401:
             firewall.failed_sign_in(ip)
@@ -124,6 +132,7 @@ app.include_router(support.router)
 app.include_router(support.admin_router)
 app.include_router(announcements.router)
 app.include_router(announcements.public_router)
+app.include_router(protection.router)
 app.include_router(pos.router)
 app.include_router(displays.router)
 app.include_router(taxes.router)

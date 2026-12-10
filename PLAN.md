@@ -113,6 +113,11 @@ modules that each business switches on.
      list run from KIKI admin (IPs and ranges, with a reason and an end date), automatic short
      blocks for IPs that keep hitting the limits, and a Security tab showing what was blocked.
      *Later:* shared limits across servers (Redis) when the API runs on more than one machine.
+   - ✅ **Advanced protection (Pro and Premium only)**: each store's owner adds their own rules on top
+     of KIKI's firewall (block IPs and ranges, block countries or allow only some, strict checkout
+     limits against card testing) and sees what was stopped. Every plan keeps KIKI's basic firewall.
+     Country rules start working once KIKI runs behind Cloudflare (it tells us the visitor's country).
+     *Later:* pass the visitor's IP from the web server so a store's IP rules also cover page views.
    - **Security headers** on the API, dashboards and stores (no framing of the dashboard, no
      content-type sniffing, strict referrer policy, HSTS in production); a Content Security
      Policy once Stripe, ad pixels and Studio scripts are final; CORS locked to KIKI's domains.

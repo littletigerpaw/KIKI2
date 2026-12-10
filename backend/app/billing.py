@@ -51,7 +51,7 @@ PLANS: dict[str, Plan] = {p.key: p for p in [
     Plan("growth", "Growth", 7900, 75800, 1.0, "For businesses ready to grow",
          ["Everything in Starter", "24/7 AI support assistant", "Marketing and ad tracking tools", "1% KIKI fee on online sales"]),
     Plan("pro", "Pro", 14900, 143000, 0.5, "More tools for busy teams",
-         ["Everything in Growth", "Sell in store: KIKI Register, card readers, barcode scanning, customer screen", "Advanced reports", "Priority support", "0.5% KIKI fee on online sales"]),
+         ["Everything in Growth", "Sell in store: KIKI Register, card readers, barcode scanning, customer screen", "Advanced reports", "Advanced protection: block countries and IPs, stricter fraud limits at checkout", "Priority support", "0.5% KIKI fee on online sales"]),
     Plan("premium", "Premium", 29900, 287000, 0.0, "Done for you, no KIKI fees",
          ["Everything in Pro (including selling in store)", f"Custom design by KIKI included ({_usd(CUSTOM_CENTS)} value)",
           f"KIKI Studio included ({_usd(STUDIO_CENTS)} value)", "Dedicated account manager", "No KIKI fee on online sales"]),
@@ -90,6 +90,11 @@ def has_studio(business: Business) -> bool:
 
 
 IN_STORE_PLANS = ("pro", "premium")
+
+
+def protection_allowed(business: Business) -> bool:
+    """Advanced protection (a store's own firewall rules) comes with Pro and Premium, like selling in store."""
+    return in_store_allowed(business)
 
 
 def in_store_allowed(business: Business) -> bool:

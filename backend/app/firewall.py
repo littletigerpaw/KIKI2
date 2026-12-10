@@ -22,8 +22,8 @@ from fastapi import Request
 from sqlalchemy import func, select
 
 from app.config import get_settings
-from app.db import SessionLocal
-from app.models import FirewallBlock, FirewallEvent, PlatformSetting
+from app.db import SessionLocal, use_tenant
+from app.models import Business, Domain, FirewallBlock, FirewallEvent, PlatformSetting, StoreProtection
 
 FORCE_IN_TESTS = False  # the firewall stays out of the way in tests, except its own (tests/test_firewall.py)
 
@@ -45,7 +45,10 @@ RULES = [
     Rule("everything", "All requests", None, None, 1200, 60),
 ]
 FAILED_SIGN_IN = Rule("failed_sign_in", "Failed sign-ins", None, None, 30, 600)  # counted from 401 answers
-LABELS = {r.name: r.label for r in [*RULES, FAILED_SIGN_IN]} | {"blocked": "Blocked network"}
+STRICT_CHECKOUT = Rule("store_strict", "Store's strict checkout limit", "POST", re.compile(r"^/shop/"), 10, 600)  # Advanced protection
+LABELS = {r.name: r.label for r in [*RULES, FAILED_SIGN_IN]} | {
+    "blocked": "Blocked network", "store_ip": "Blocked by the store (IP)", "store_country": "Blocked by the store (country)",
+    "store_strict": "Store's strict checkout limit"}
 EXEMPT = re.compile(r"^/(health$|cron/)")  # hosting health checks and the scheduled jobs (secret-protected)
 DEFAULTS = {"enabled": True, "auto_block": True, "auto_block_after": 20, "auto_block_minutes": 60}
 
@@ -81,6 +84,8 @@ def reset() -> None:
         _counts.clear()
         _pending.clear()
         _loaded_at = 0.0
+        _hosts.clear()
+        _stores.clear()
 
 
 def _reload() -> None:
@@ -175,10 +180,10 @@ def retry_after(rule: Rule) -> int:
     return rule.seconds - int(time.time() % rule.seconds)
 
 
-def record(ip: str, rule: str, path: str) -> None:
+def record(ip: str, rule: str, path: str, business_id: str | None = None) -> None:
     """Logs a limited or blocked request (grouped; saved at most every SAVE_EVERY seconds per IP and
     rule), and blocks IPs that keep coming back. Runs in a worker thread; never raises."""
-    key = (rule, ip)
+    key = (f"{rule}:{business_id or ''}", ip)
     with _lock:
         entry = _pending.setdefault(key, [0, 0.0, path])
         entry[0] += 1
@@ -189,16 +194,17 @@ def record(ip: str, rule: str, path: str) -> None:
     now = datetime.now(UTC)
     try:
         with SessionLocal() as s:
-            row = s.scalar(select(FirewallEvent).where(FirewallEvent.ip == ip, FirewallEvent.rule == rule,
+            row = s.scalar(select(FirewallEvent).where(FirewallEvent.ip == ip, FirewallEvent.rule == rule, FirewallEvent.business_id == business_id,
                                                        FirewallEvent.last_at > now - timedelta(hours=1)).order_by(FirewallEvent.last_at.desc()).limit(1))
             if row:
                 row.count, row.last_at, row.path = row.count + hits, now, path[:300]
             else:
-                s.add(FirewallEvent(ip=ip, rule=rule, path=path[:300], count=hits, first_at=now, last_at=now))
+                s.add(FirewallEvent(ip=ip, rule=rule, path=path[:300], count=hits, first_at=now, last_at=now, business_id=business_id))
             s.flush()
-            if rule != "blocked" and _settings.get("auto_block", True) and not _local(ip):  # never lock out your own network
+            if rule != "blocked" and not rule.startswith("store_") and _settings.get("auto_block", True) and not _local(ip):  # never lock out your own network
                 recent = s.scalar(select(func.coalesce(func.sum(FirewallEvent.count), 0)).where(
-                    FirewallEvent.ip == ip, FirewallEvent.rule != "blocked", FirewallEvent.last_at > now - timedelta(hours=1))) or 0
+                    FirewallEvent.ip == ip, FirewallEvent.rule != "blocked", ~FirewallEvent.rule.startswith("store_"),
+                    FirewallEvent.last_at > now - timedelta(hours=1))) or 0
                 already = s.scalar(select(FirewallBlock.id).where(
                     FirewallBlock.network == ip, FirewallBlock.removed_at.is_(None),
                     (FirewallBlock.expires_at.is_(None)) | (FirewallBlock.expires_at > now)).limit(1))
@@ -218,3 +224,102 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Frame-Options": "DENY",  # the API is never shown inside another page
 }
+
+
+# ---------- Advanced protection: a store's own rules (Pro and Premium) ----------
+
+@dataclass(frozen=True)
+class StoreRules:
+    business_id: str
+    networks: tuple
+    countries_mode: str
+    countries: frozenset[str]
+    strict_checkout: bool
+
+
+_hosts: dict[str, tuple[str | None, float]] = {}  # store address -> (business id, when looked up)
+_stores: dict[str, tuple[StoreRules | None, float]] = {}  # business id -> (its rules if they apply, when loaded)
+STORE_CACHE_SECONDS = 30
+
+
+def forget_store(business_id: str) -> None:
+    """After an owner changes their rules: use the new ones right away."""
+    _stores.pop(str(business_id), None)
+
+
+def _store_id(host: str) -> str | None:
+    host = host.lower().split(":")[0].rstrip(".")
+    hit = _hosts.get(host)
+    if hit and time.monotonic() - hit[1] < 300:
+        return hit[0]
+    try:
+        with SessionLocal() as s:
+            bid = s.scalar(select(Domain.business_id).where(Domain.hostname == host, Domain.verified))
+    except Exception:  # noqa: BLE001
+        return None
+    _hosts[host] = (str(bid) if bid else None, time.monotonic())
+    if len(_hosts) > 50_000:
+        _hosts.clear()
+    return str(bid) if bid else None
+
+
+def _rules(business_id: str) -> StoreRules | None:
+    hit = _stores.get(business_id)
+    if hit and time.monotonic() - hit[1] < STORE_CACHE_SECONDS:
+        return hit[0]
+    from app import billing  # here, to keep the firewall's imports light
+
+    rules = None
+    try:
+        with SessionLocal() as s:
+            row = s.get(StoreProtection, business_id)
+            if row is not None and row.enabled:
+                use_tenant(s, business_id=business_id)
+                business = s.get(Business, business_id)
+                if business is not None and billing.protection_allowed(business):
+                    nets = []
+                    for n in row.blocked_ips:
+                        try:
+                            nets.append(ipaddress.ip_network(n, strict=False))
+                        except ValueError:
+                            pass
+                    rules = StoreRules(business_id, tuple(nets), row.countries_mode, frozenset(c.upper() for c in row.countries), row.strict_checkout)
+    except Exception:  # noqa: BLE001 - never break a store because its rules couldn't load
+        return None
+    _stores[business_id] = (rules, time.monotonic())
+    return rules
+
+
+def visitor_country(request: Request) -> str | None:
+    """Two-letter country, from Cloudflare (only trusted when KIKI runs behind it). None when unknown."""
+    if get_settings().firewall_trust != "cloudflare":
+        return None
+    c = (request.headers.get("cf-ipcountry") or "").upper()
+    return c if len(c) == 2 and c not in ("XX", "T1") else None
+
+
+def store_check(request: Request, ip: str) -> tuple[int, str, str] | None:
+    """A store's own rules, for requests to that store (its pages' data, checkout, forms).
+    Returns (status, rule, store id) when the request is stopped. Runs in a worker thread."""
+    path = request.url.path
+    host = request.query_params.get("host")
+    if not host or not (path.startswith("/shop/") or path.startswith("/public/")):
+        return None
+    bid = _store_id(host)
+    rules = _rules(bid) if bid else None
+    if rules is None:
+        return None
+    try:
+        addr = ipaddress.ip_address(ip)
+        if any(addr in n for n in rules.networks):
+            return 403, "store_ip", bid
+    except ValueError:
+        pass
+    country = visitor_country(request)
+    if country and rules.countries_mode != "off" and rules.countries:
+        if (rules.countries_mode == "block" and country in rules.countries) or (rules.countries_mode == "allow_only" and country not in rules.countries):
+            return 403, "store_country", bid
+    if rules.strict_checkout and request.method == "POST" and STRICT_CHECKOUT.path.match(path):
+        if _bump(Rule(STRICT_CHECKOUT.name, "", None, None, STRICT_CHECKOUT.limit, STRICT_CHECKOUT.seconds), f"{bid}:{ip}") > STRICT_CHECKOUT.limit:
+            return 429, "store_strict", bid
+    return None

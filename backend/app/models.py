@@ -1603,6 +1603,7 @@ class FirewallEvent(Base):
     ip: Mapped[str] = mapped_column(INET, nullable=False)
     rule: Mapped[str] = mapped_column(String(40), nullable=False)
     path: Mapped[str] = mapped_column(String(300), nullable=False)
+    business_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # a store's own rule (Advanced protection)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -1716,3 +1717,18 @@ class Announcement(Base):
     recipients: Mapped[int] = mapped_column(Integer, nullable=False)
     sent_by: Mapped[str] = mapped_column(String(320), nullable=False)
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class StoreProtection(Base):
+    """A store's Advanced protection rules (Pro and Premium), read by app/firewall.py."""
+
+    __tablename__ = "store_protection"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    blocked_ips: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    countries_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="off")
+    countries: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    strict_checkout: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_by: Mapped[str | None] = mapped_column(String(320))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
