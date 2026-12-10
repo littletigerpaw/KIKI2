@@ -12,9 +12,9 @@ import { timeIn } from "@/lib/when";
 const HEADLINES: Record<FoodStatus, (o: FoodOrder) => string> = {
   new: () => "Order received",
   preparing: () => "Being prepared",
-  ready: (o) => (o.kind === "pickup" ? "Ready for pickup!" : "Packed and about to leave"),
+  ready: (o) => (o.kind === "pickup" ? "Ready for pickup!" : o.kind === "table" ? "On its way to your table" : "Packed and about to leave"),
   out_for_delivery: () => "On its way!",
-  completed: (o) => (o.kind === "pickup" ? "Picked up. Enjoy!" : "Delivered. Enjoy!"),
+  completed: (o) => (o.kind === "pickup" ? "Picked up. Enjoy!" : o.kind === "table" ? "Served. Enjoy!" : "Delivered. Enjoy!"),
   cancelled: () => "Order cancelled",
 };
 

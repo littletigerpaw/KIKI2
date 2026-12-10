@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { StoreContext } from "@/components/store-shell";
 import { ErrorNote, Loading } from "@/components/ui";
 import { TAG_LABELS, addToBag, setBagQuantity, useBag } from "@/lib/bag";
 import { money } from "@/lib/money";
 import { shopApi } from "@/lib/shop-api";
+import { rememberTable, useTable } from "@/lib/table";
 import type { MenuItem, PublicMenu } from "@/lib/types";
 
 export function MenuView({ business, host, base }: StoreContext) {
@@ -14,16 +16,24 @@ export function MenuView({ business, host, base }: StoreContext) {
   const [error, setError] = useState<string>();
   const [open, setOpen] = useState<MenuItem>();
   const bag = useBag(host);
+  const scanned = useSearchParams().get("table");
+  const table = useTable(host);
 
   useEffect(() => {
     shopApi<PublicMenu>(host, "/menu").then(setMenu, (e: Error) => setError(e.message));
   }, [host]);
 
+  // Arrived from the QR code on a table: remember which one (for checkout).
+  useEffect(() => {
+    if (scanned && menu?.ordering.tables?.includes(scanned)) rememberTable(host, scanned);
+  }, [host, scanned, menu]);
+
   if (error) return <div className="mx-auto max-w-xl px-6 py-24"><ErrorNote>{error}</ErrorNote></div>;
   if (!menu) return <Loading />;
 
   const o = menu.ordering;
-  const canOrder = !o.paused && (o.pickup || o.delivery) && (o.open_now || o.later_times.length > 0);
+  const atTable = !!table && !!o.tables?.includes(table);
+  const canOrder = !o.paused && (atTable ? o.open_now : (o.pickup || o.delivery) && (o.open_now || o.later_times.length > 0));
   const prices = new Map(menu.sections.flatMap((s) => s.items).map((i) => [i.id, i]));
   const count = bag?.reduce((n, l) => n + l.quantity, 0) ?? 0;
   const estimate = bag?.reduce((sum, l) => {
@@ -36,6 +46,9 @@ export function MenuView({ business, host, base }: StoreContext) {
   return (
     <div className="mx-auto grid max-w-6xl gap-10 px-6 py-10 lg:grid-cols-[1fr_320px]">
       <div>
+        {atTable && (
+          <p className="mb-4 rounded-xl bg-[var(--store)] px-4 py-3 font-semibold text-white">🍽️ You&apos;re ordering for table {table}. We&apos;ll bring it over.</p>
+        )}
         <h1 className="text-3xl font-bold text-slate-900">Menu</h1>
         <p className="mt-2 text-sm text-slate-600">
           {o.paused

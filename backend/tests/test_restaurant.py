@@ -159,3 +159,27 @@ def test_table_reservations(client: TestClient, osteria: dict) -> None:
     schedule = client.get(f"{url}/bookings", params={"start": day.isoformat()}, headers=COOK).json()
     assert [(b["service_name"], b["party_size"]) for b in schedule] == [("Table reservation", 6), ("Table reservation", 4)]
     assert client.get(f"{url}/services", headers=OWNER).json() == []  # the table isn't listed as a service
+
+
+def test_ordering_at_the_table(client: TestClient, osteria: dict) -> None:
+    url = osteria["url"]
+    assert client.put(f"{url}/table-ordering", json={"on": True, "tables": []}, headers=OWNER).status_code == 422
+    assert client.put(f"{url}/table-ordering", json={"on": True, "tables": ["1", "2", " Patio  2 ", "patio 2", ""]}, headers=COOK).status_code == 403
+    saved = client.put(f"{url}/table-ordering", json={"on": True, "tables": ["1", "2", " Patio  2 ", "patio 2", ""]}, headers=OWNER).json()
+    assert saved["tables"] == ["1", "2", "Patio 2"]
+    assert client.get("/shop/menu", params=HOST).json()["ordering"]["tables"] == ["1", "2", "Patio 2"]
+
+    body = {"lines": [large_pizza(osteria)], "kind": "table", "table": "Patio 2", "name": "Kim", "email": "kim@mail.com", "tip_cents": 300}
+    res = client.post("/shop/food-orders", params=HOST, json=body)
+    assert res.status_code == 201, res.text
+    placed = res.json()["order"]
+    assert (placed["kind"], placed["table_label"], placed["phone"]) == ("table", "Patio 2", "")
+    kitchen = client.get(f"{url}/food-orders", headers=COOK).json()
+    assert any(o["table_label"] == "Patio 2" for o in kitchen)
+
+    assert client.post("/shop/food-orders", params=HOST, json={**body, "table": "99"}).status_code == 409  # not one of theirs
+    later = client.post("/shop/food-orders", params=HOST, json={**body, "scheduled_for": "2030-01-01T12:00:00-06:00"})
+    assert later.status_code == 422
+    assert client.post("/shop/food-orders", params=HOST, json={**body, "kind": "pickup", "table": None}).status_code == 422  # pickup needs a phone
+    client.put(f"{url}/table-ordering", json={"on": False, "tables": ["1"]}, headers=OWNER)
+    assert client.post("/shop/food-orders", params=HOST, json={**body, "table": "1"}).status_code == 409

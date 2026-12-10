@@ -658,10 +658,11 @@ class FoodOrder(Base):
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     access_key: Mapped[str] = mapped_column(String(40), nullable=False)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("customers.id", ondelete="SET NULL"))
-    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # pickup | delivery | table
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     phone: Mapped[str] = mapped_column(String(40), nullable=False)
+    table_label: Mapped[str | None] = mapped_column(String(20))  # ordered from this table's QR code
     address: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     notes: Mapped[str | None] = mapped_column(String(500))
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

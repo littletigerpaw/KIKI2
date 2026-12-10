@@ -106,7 +106,7 @@ export function Kitchen({ businessId }: { businessId: string }) {
                   <li key={o.id} className="rounded-lg bg-white p-3 text-sm shadow-sm ring-1 ring-slate-200">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-semibold text-slate-900">
-                        #{o.number} · {o.kind === "pickup" ? "Pickup" : "Delivery"}
+                        #{o.number} · {o.kind === "table" ? `🍽️ Table ${o.table_label}` : o.kind === "pickup" ? "Pickup" : "Delivery"}
                         {o.source !== "online" && (
                           <span className="ml-1.5 rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">
                             {o.source === "uber_eats" ? "Uber Eats" : "DoorDash"}
@@ -148,8 +148,8 @@ export function Kitchen({ businessId }: { businessId: string }) {
                         <button onClick={() => courier(o, false)} className="text-xs text-slate-500 hover:text-red-600">Cancel courier</button>
                       )}
                       {o.status === "ready" && o.kind === "delivery" && !activeCourier(o) && <Action onClick={() => move(o, "out_for_delivery")}>Out for delivery</Action>}
-                      {(o.status === "out_for_delivery" || (o.status === "ready" && o.kind === "pickup")) && (
-                        <Action onClick={() => move(o, "completed")}>{o.kind === "pickup" ? "Picked up" : "Delivered"}</Action>
+                      {(o.status === "out_for_delivery" || (o.status === "ready" && (o.kind === "pickup" || o.kind === "table"))) && (
+                        <Action onClick={() => move(o, "completed")}>{o.kind === "pickup" ? "Picked up" : o.kind === "table" ? "Served" : "Delivered"}</Action>
                       )}
                       <button onClick={() => move(o, "cancelled")} className="ml-auto text-xs text-slate-400 hover:text-red-600">Cancel</button>
                     </div>

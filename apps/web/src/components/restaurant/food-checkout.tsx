@@ -11,6 +11,7 @@ import { clearBag, useBag } from "@/lib/bag";
 import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
 import { shopApi } from "@/lib/shop-api";
+import { rememberTable, useTable } from "@/lib/table";
 import type { BagQuote, Customer, FoodOrder, PublicMenu } from "@/lib/types";
 import { dayIn, timeIn } from "@/lib/when";
 
@@ -21,7 +22,10 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
   const bag = useBag(host);
   const customer = useCustomerEmail(host);
   const [menu, setMenu] = useState<PublicMenu>();
-  const [kind, setKind] = useState<"pickup" | "delivery">("pickup");
+  const [chosenKind, setKind] = useState<"pickup" | "delivery">("pickup");
+  const table = useTable(host);
+  const atTable = !!table && !!menu?.ordering.tables?.includes(table);
+  const kind: "pickup" | "delivery" | "table" = atTable ? "table" : chosenKind;
   const [when, setWhen] = useState<string>("asap");
   const [tipPercent, setTipPercent] = useState(15);
   const [quote, setQuote] = useState<BagQuote>();
@@ -74,7 +78,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
   useEffect(() => {
     if (!lines?.length) return;
     let cancelled = false;
-    shopApi<BagQuote>(host, "/menu/quote", { method: "POST", body: JSON.stringify({ lines, kind, tip_cents: tip }) }).then(
+    shopApi<BagQuote>(host, "/menu/quote", { method: "POST", body: JSON.stringify({ lines, kind, table: atTable ? table : null, tip_cents: tip }) }).then(
       (q) => {
         if (cancelled) return;
         setQuote(q);
@@ -87,7 +91,7 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
     };
     // `lines` is rebuilt every render; its JSON is what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host, linesKey, kind, tip]);
+  }, [host, linesKey, kind, table, atTable, tip]);
 
   if (bag === undefined || !menu) return error ? <div className="mx-auto max-w-xl px-6 py-24"><ErrorNote>{error}</ErrorNote></div> : <Loading />;
   if (bag.length === 0) {
@@ -104,12 +108,13 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
     return JSON.stringify({
       lines,
       kind,
+      table: atTable ? table : null,
       tip_cents: tip,
       name,
       email,
-      phone,
+      phone: phone.trim() || null,
       notes: notes.trim() || null,
-      scheduled_for: when === "asap" ? null : when,
+      scheduled_for: atTable || when === "asap" ? null : when,
       address: kind === "delivery" ? { ...address, line2: address.line2 || null, region: address.region || null } : null,
       payment_intent_id: paymentIntentId,
       gift_code: gift?.code ?? null,
@@ -147,7 +152,16 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
     <form onSubmit={place} className="mx-auto grid max-w-5xl gap-10 px-6 py-12 md:grid-cols-[1fr_340px]">
       <fieldset disabled={!!payment} className="space-y-8">
         <h1 className="text-3xl font-bold text-slate-900">Checkout</h1>
-        <section className="space-y-3">
+        {atTable ? (
+          <section className="flex items-center gap-4 rounded-xl bg-[var(--store)] p-5 text-white">
+            <span className="text-3xl" aria-hidden>🍽️</span>
+            <div className="flex-1">
+              <p className="text-lg font-bold">Table {table}</p>
+              <p className="text-sm opacity-90">Order and pay here. We&apos;ll bring it to your table.</p>
+            </div>
+            <button type="button" onClick={() => rememberTable(host, null)} className="text-xs font-semibold underline opacity-90">Not at a table?</button>
+          </section>
+        ) : <section className="space-y-3">
           <h2 className="font-semibold text-slate-900">How would you like it?</h2>
           <div className="flex gap-3">
             {o.pickup && <button type="button" onClick={() => setKind("pickup")} className={option(kind === "pickup")}>Pickup</button>}
@@ -169,13 +183,13 @@ export function FoodCheckout({ business, host, base }: StoreContext) {
               ))}
             </select>
           </label>
-        </section>
+        </section>}
 
         <section className="space-y-3">
           <h2 className="font-semibold text-slate-900">Your details</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium text-slate-700">Name<input required maxLength={120} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
-            <label className="block text-sm font-medium text-slate-700">Phone<input required type="tel" autoComplete="tel" pattern="[0-9+()\-. ]{5,40}" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
+            <label className="block text-sm font-medium text-slate-700">Phone{atTable && <span className="font-normal text-slate-400"> (optional)</span>}<input required={!atTable} type="tel" autoComplete="tel" pattern="[0-9+()\-. ]{5,40}" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
             <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Email<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${inputClass}`} /></label>
           </div>
         </section>

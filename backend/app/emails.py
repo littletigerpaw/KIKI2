@@ -393,10 +393,11 @@ def _food_when(order: "FoodOrderOut") -> str:
 
 def food_received(store: str, url: str, order: "FoodOrderOut", key: str) -> Email:
     link = f"{url}/order/{order.id}?key={key}"
-    kind = "pickup" if order.kind == "pickup" else "delivery"
+    kind = {"pickup": "pickup", "delivery": "delivery"}.get(order.kind, "")
+    got = (f"We got your order #{order.number} for table {order.table_label}. We'll bring it over as soon as it's ready."
+           if order.kind == "table" else f"We got your {kind} order #{order.number}, {_food_when(order)}. Follow it live with the button below.")
     body = (
-        f'<p style="margin:0 0 16px;color:#475569">Thanks, {escape(order.name.split(" ")[0])}! '
-        f"We got your {kind} order #{order.number}, {escape(_food_when(order))}. Follow it live with the button below.</p>"
+        f'<p style="margin:0 0 16px;color:#475569">Thanks, {escape(order.name.split(" ")[0])}! {escape(got)}</p>'
         f"{_food_lines(order)}"
     )
     return Email(
@@ -411,12 +412,12 @@ def food_received(store: str, url: str, order: "FoodOrderOut", key: str) -> Emai
 
 def new_food_order_alert(store: str, order: "FoodOrderOut", to: list[str]) -> Email:
     body = (
-        f'<p style="margin:0 0 16px;color:#475569">{escape(order.kind.title())} order from {escape(order.name)} '
-        f"({escape(order.phone)}), {escape(_food_when(order))}.</p>{_food_lines(order)}"
+        f'<p style="margin:0 0 16px;color:#475569">{escape(f"Table {order.table_label}" if order.kind == "table" else order.kind.title())} order from {escape(order.name)}'
+        f"{escape(f' ({order.phone})' if order.phone else '')}, {escape(_food_when(order))}.</p>{_food_lines(order)}"
     )
     return Email(
         to=to,
-        subject=f"New {order.kind} order #{order.number} · {_money(order.total_cents)}",
+        subject=f"New {f'table {order.table_label}' if order.kind == 'table' else order.kind} order #{order.number} · {_money(order.total_cents)}",
         html=_layout(store, f"New order #{order.number}", body, f"{get_settings().dashboard_url}/dashboard", "Open kitchen"),
         text=f"New {order.kind} order #{order.number} from {order.name}",
         kind="new_food_order",
@@ -427,7 +428,8 @@ def new_food_order_alert(store: str, order: "FoodOrderOut", to: list[str]) -> Em
 def food_status_email(store: str, url: str, order: "FoodOrderOut", key: str) -> Email | None:
     """Tells the customer when their order is ready, on its way, or cancelled."""
     messages = {
-        "ready": ("Your order is ready!", "Come pick it up whenever you're ready." if order.kind == "pickup" else "It's packed and about to head out."),
+        "ready": ("Your order is ready!", "Come pick it up whenever you're ready." if order.kind == "pickup"
+                  else "It's on its way to your table." if order.kind == "table" else "It's packed and about to head out."),
         "out_for_delivery": ("Your order is on its way!", "Your food has left the kitchen."),
         "cancelled": ("Your order was cancelled", "Sorry, we couldn't make this order. If you were charged, you'll be refunded."),
     }

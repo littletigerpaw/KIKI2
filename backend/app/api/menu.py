@@ -20,7 +20,7 @@ from app import couriers, emails, giftcards, payments
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Business, FoodOrder, FoodOrderItem, MenuItem, MenuSection
-from app.restaurant import NEXT_STATUS, ChoiceGroup
+from app.restaurant import NEXT_STATUS, ChoiceGroup, save_table_settings, table_settings
 from app.schemas import URL_PATTERN
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["restaurant"])
@@ -82,6 +82,7 @@ class FoodOrderOut(BaseModel):
     id: uuid.UUID
     number: int
     kind: str
+    table_label: str | None = None  # ordered at this table
     name: str
     email: str
     phone: str
@@ -470,3 +471,42 @@ def move_order(
     if courier_note:
         out.notice = f"No courier was booked: {courier_note}. Try Request courier, or deliver it yourself."
     return out
+
+
+# ---------- Ordering at the table (QR codes) ----------
+
+class TableOrdering(BaseModel):
+    on: bool
+    tables: list[str] = Field(default=[], max_length=200)  # table names: "1", "12", "Patio 2", "Bar"
+
+    @field_validator("tables")
+    @classmethod
+    def _clean(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        for t in v:
+            t = " ".join(t.split())
+            if not t:
+                continue
+            if len(t) > 20:
+                raise ValueError("Keep table names to 20 characters")
+            if t.lower() not in (x.lower() for x in out):
+                out.append(t)
+        return out
+
+
+@router.get("/table-ordering", response_model=TableOrdering)
+def get_table_ordering(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> TableOrdering:
+    require_member(session, user, business_id)
+    return TableOrdering(**table_settings(_business(session, business_id)))
+
+
+@router.put("/table-ordering", response_model=TableOrdering)
+def save_table_ordering(business_id: uuid.UUID, data: TableOrdering, user: CurrentUser, session: SessionDep) -> TableOrdering:
+    """Guests scan the code on their table to order and pay from their phone. Owners and admins."""
+    require_member(session, user, business_id, minimum_role="admin")
+    if data.on and not data.tables:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add your tables first")
+    business = _business(session, business_id)
+    save_table_settings(business, data.on, data.tables)
+    session.commit()
+    return TableOrdering(**table_settings(business))

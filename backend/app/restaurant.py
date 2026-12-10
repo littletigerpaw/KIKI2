@@ -64,7 +64,8 @@ class BagLine(BaseModel):
 
 class BagIn(BaseModel):
     lines: list[BagLine] = Field(min_length=1, max_length=60)
-    kind: Literal["pickup", "delivery"]
+    kind: Literal["pickup", "delivery", "table"]
+    table: str | None = Field(default=None, max_length=20)  # ordering at the table (from its QR code)
     tip_cents: int = Field(default=0, ge=0, le=100_000)
 
 
@@ -141,6 +142,12 @@ def price_bag(session: Session, business: Business, bag: BagIn) -> BagQuote:
         problems.append("Delivery isn't available right now")
     if bag.kind == "pickup" and not business.pickup_enabled:
         problems.append("Pickup isn't available right now")
+    if bag.kind == "table":
+        t = table_settings(business)
+        if not t["on"]:
+            problems.append("Ordering at the table isn't available right now")
+        elif (bag.table or "").strip() not in t["tables"]:
+            problems.append("We don't recognize that table. Please scan the code on your table again.")
     if bag.kind == "delivery" and lines and subtotal < business.delivery_min_cents:
         problems.append(f"Delivery orders need at least ${business.delivery_min_cents / 100:,.2f} of food")
     tax_cents = tax.of(subtotal, tax.rate(business, "food"))
@@ -148,6 +155,18 @@ def price_bag(session: Session, business: Business, bag: BagIn) -> BagQuote:
         lines=lines, subtotal_cents=subtotal, delivery_fee_cents=fee, tip_cents=bag.tip_cents, tax_cents=tax_cents, tax_label=business.tax_label,
         total_cents=subtotal + tax_cents + fee + bag.tip_cents, problems=problems,
     )
+
+
+# ---------- Ordering at the table ----------
+
+def table_settings(business: Business) -> dict:
+    """QR-code ordering at the table: on or off, and the restaurant's table names."""
+    raw = (business.module_rules or {}).get("table_ordering") or {}
+    return {"on": bool(raw.get("on", False)), "tables": [str(t) for t in raw.get("tables", [])]}
+
+
+def save_table_settings(business: Business, on: bool, tables: list[str]) -> None:
+    business.module_rules = {**(business.module_rules or {}), "table_ordering": {"on": on, "tables": tables}}
 
 
 # ---------- When orders can be placed ----------
@@ -198,7 +217,7 @@ def later_times(session: Session, business: Business, now: datetime | None = Non
 class FoodCheckout(BagIn):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    phone: str = Field(pattern=r"^[0-9+()\-. ]{5,40}$")
+    phone: str | None = Field(default=None, pattern=r"^[0-9+()\-. ]{5,40}$")  # not needed at the table
     address: Address | None = None
     notes: str | None = Field(default=None, max_length=500)
     scheduled_for: datetime | None = Field(default=None, description="Empty = as soon as possible")
@@ -209,6 +228,10 @@ class FoodCheckout(BagIn):
     def _address(self) -> "FoodCheckout":
         if self.kind == "delivery" and self.address is None:
             raise ValueError("Delivery orders need an address")
+        if self.kind != "table" and not self.phone:
+            raise ValueError("Please add a phone number")
+        if self.kind == "table" and self.scheduled_for is not None:
+            raise ValueError("Orders at the table go to the kitchen right away")
         if self.scheduled_for and self.scheduled_for.tzinfo is None:
             raise ValueError("The time needs a time zone")
         return self
@@ -219,7 +242,7 @@ FOOD = "food"
 
 def food_match(data: FoodCheckout) -> str:
     """What a card payment for a food order must match: the same bag, kind and tip."""
-    return payments.match_key(data.model_dump(mode="json", include={"lines", "kind", "tip_cents"}))
+    return payments.match_key(data.model_dump(mode="json", include={"lines", "kind", "table", "tip_cents"}))
 
 
 def check_open(session: Session, business: Business, data: FoodCheckout) -> None:
@@ -254,7 +277,8 @@ def place(session: Session, business: Business, data: FoodCheckout, customer_id:
         kind=data.kind,
         name=data.name.strip(),
         email=str(data.email).lower(),
-        phone=data.phone,
+        phone=data.phone or "",
+        table_label=(data.table or "").strip() or None if data.kind == "table" else None,
         address=data.address.model_dump() if data.address and data.kind == "delivery" else None,
         notes=data.notes,
         scheduled_for=data.scheduled_for,

@@ -16,7 +16,7 @@ from app.auth import CustomerEmail, MaybeCustomerEmail
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Business, Customer, FoodOrder
-from app.restaurant import FOOD, BagIn, BagQuote, FoodCheckout, check_open, food_match, later_times, open_now, place, price_bag
+from app.restaurant import FOOD, BagIn, BagQuote, FoodCheckout, check_open, food_match, later_times, open_now, place, price_bag, table_settings
 
 router = APIRouter(prefix="/shop", tags=["restaurant (store)"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -34,6 +34,7 @@ class OrderingInfo(BaseModel):
     prep_minutes: int
     timezone: str
     later_times: list[datetime]
+    tables: list[str] = []  # ordering at the table is on, for these tables
 
 
 class PublicMenu(BaseModel):
@@ -74,6 +75,7 @@ def menu(session: SessionDep, host: HostQuery) -> PublicMenu:
             prep_minutes=business.prep_minutes,
             timezone=business.timezone,
             later_times=later_times(session, business),
+            tables=table_settings(business)["tables"] if table_settings(business)["on"] else [],
         ),
     )
 

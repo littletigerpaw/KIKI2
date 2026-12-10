@@ -439,6 +439,7 @@ export interface OrderingInfo {
   prep_minutes: number;
   timezone: string;
   later_times: string[];
+  tables?: string[]; // ordering at the table is on, for these tables
 }
 
 export interface PublicMenu {
@@ -462,7 +463,8 @@ export type FoodStatus = "new" | "preparing" | "ready" | "out_for_delivery" | "c
 export interface FoodOrder {
   id: string;
   number: number;
-  kind: "pickup" | "delivery";
+  kind: "pickup" | "delivery" | "table";
+  table_label?: string | null; // ordered at this table (QR code)
   name: string;
   email: string;
   phone: string;
