@@ -366,6 +366,7 @@ class CartLine(BaseModel):
 class CartIn(BaseModel):
     items: list[CartLine] = Field(min_length=1, max_length=50)
     code: str | None = Field(default=None, max_length=40)
+    delivery: Literal["ship", "pickup"] = "ship"  # shipped, or picked up in store (app/shipping.py)
 
 
 class QuoteLine(BaseModel):
@@ -388,6 +389,9 @@ class Quote(BaseModel):
     code_error: str | None
     tax_cents: int = 0  # sales tax, included in the total
     tax_label: str = "Sales tax"
+    shipping_cents: int = 0  # included in the total
+    delivery_options: list[dict[str, Any]] = []  # [{kind: ship | pickup, label, cents}]
+    pickup_note: str = ""
     total_cents: int
     problems: list[str] = Field(description="Items that can't be bought as asked (sold out, removed...)")
 
@@ -415,10 +419,16 @@ class Attribution(BaseModel):
 class CheckoutIn(CartIn):
     email: EmailStr
     name: str = Field(min_length=1, max_length=120)
-    shipping_address: Address
+    shipping_address: Address | None = None  # needed when shipping
     attribution: Attribution | None = None
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/checkout/pay (card stores)
     gift_code: str | None = Field(default=None, max_length=30)  # a gift card paying all or part of it
+
+    @model_validator(mode="after")
+    def _address(self) -> "CheckoutIn":
+        if self.delivery == "ship" and self.shipping_address is None:
+            raise ValueError("Please enter where to ship your order")
+        return self
 
 
 class OrderItemOut(BaseModel):
@@ -442,6 +452,8 @@ class OrderOut(BaseModel):
     email: str
     name: str
     shipping_address: dict[str, Any]
+    delivery: str = "ship"  # ship | pickup
+    shipping_cents: int = 0
     subtotal_cents: int
     discount_cents: int
     total_cents: int

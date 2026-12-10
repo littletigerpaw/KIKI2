@@ -6,10 +6,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import giftcards, payments
-from app.models import Order, OrderItem, Product, ProductVariant
+from app import giftcards, payments, shipping
+from app.models import Business, Order, OrderItem, Product, ProductVariant
 from app.pricing import quote
-from app.schemas import CartIn, CheckoutIn, OrderItemOut, OrderOut
+from app.schemas import CartIn, CheckoutIn, OrderItemOut, OrderOut, Quote
 from app.tracking import carrier_name, tracking_url
 
 FIRST_ORDER_NUMBER = 1001
@@ -39,8 +39,22 @@ SHOP = "shop"
 
 
 def shop_match(data: CartIn) -> str:
-    """What a card payment for a store order must match: the same items and discount code."""
-    return payments.match_key({"items": [i.model_dump(mode="json") for i in data.items], "code": data.code})
+    """What a card payment for a store order must match: the same items, discount code and delivery."""
+    return payments.match_key({"items": [i.model_dump(mode="json") for i in data.items], "code": data.code, "delivery": data.delivery})
+
+
+def shop_quote(session: Session, business: Business, data: CartIn, strict: bool = True) -> Quote:
+    """The online store's price for a cart: items, discounts and tax, plus shipping (or free pickup).
+    Not `strict` (previews like the cart page): a choice the store doesn't offer falls back to one it does."""
+    q = quote(session, business.id, data.items, data.code)
+    merchandise = q.subtotal_cents - q.discount_cents
+    offered = shipping.options(business, merchandise)
+    q.delivery_options = [vars(o) for o in offered]
+    q.pickup_note = shipping.settings(business).pickup_note
+    delivery = data.delivery if strict or any(o.kind == data.delivery for o in offered) else (offered[0].kind if offered else data.delivery)
+    q.shipping_cents = shipping.cost(business, delivery, merchandise)
+    q.total_cents += q.shipping_cents
+    return q
 
 
 def place_order(
@@ -64,7 +78,9 @@ def place_order(
             .with_for_update()
         )
     }
-    priced = quote(session, business_id, data.items, data.code)
+    business = session.get(Business, business_id)
+    assert business is not None
+    priced = shop_quote(session, business, data)
     if priced.problems:
         raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
     if data.code and priced.code_error:
@@ -87,7 +103,9 @@ def place_order(
         customer_id=customer_id,
         email=str(data.email).lower(),
         name=data.name.strip(),
-        shipping_address=data.shipping_address.model_dump(),
+        shipping_address=data.shipping_address.model_dump() if data.delivery == "ship" and data.shipping_address else {},
+        delivery=data.delivery,
+        shipping_cents=priced.shipping_cents,
         status="paid",
         subtotal_cents=priced.subtotal_cents,
         discount_cents=priced.discount_cents,

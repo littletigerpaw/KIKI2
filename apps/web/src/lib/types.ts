@@ -234,6 +234,9 @@ export interface Quote {
   tax_cents?: number;
   tax_label?: string;
   code_error: string | null;
+  shipping_cents?: number;
+  delivery_options?: { kind: "ship" | "pickup"; label: string; cents: number }[];
+  pickup_note?: string;
   total_cents: number;
   problems: string[];
 }
@@ -264,6 +267,8 @@ export interface Order {
   shipping_address: Address;
   subtotal_cents: number;
   discount_cents: number;
+  delivery?: "ship" | "pickup";
+  shipping_cents?: number;
   total_cents: number;
   gift_cents?: number; // paid with a gift card
   discount_code: string | null;

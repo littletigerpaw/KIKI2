@@ -113,7 +113,7 @@ export default function OrdersPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-slate-800">{o.name}</span>
                     <span className="block text-xs text-slate-500">
-                      {when(o.created_at)} · {o.items.reduce((n, i) => n + i.quantity, 0)} items
+                      {when(o.created_at)} · {o.items.reduce((n, i) => n + i.quantity, 0)} items{o.delivery === "pickup" ? " · 🛍️ pickup" : ""}
                     </span>
                   </span>
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${look}`}>{label}</span>
@@ -144,23 +144,32 @@ export default function OrdersPage() {
                         <span>Total</span>
                         <span>{money(o.total_cents)}</span>
                       </p>
-                      <p className="mt-5 font-semibold text-slate-900">Ship to</p>
-                      <p className="mt-2 leading-relaxed text-slate-600">
-                        {o.name}
-                        <br />
-                        {a.line1}
-                        {a.line2 && (
-                          <>
+                      {o.delivery === "pickup" ? (
+                        <>
+                          <p className="mt-5 font-semibold text-slate-900">🛍️ Pickup in store</p>
+                          <p className="mt-2 text-slate-600">{o.name} will pick it up. Mark it shipped/ready when it&apos;s packed so they get an email.</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="mt-5 font-semibold text-slate-900">Ship to{o.shipping_cents ? <span className="font-normal text-slate-500"> · paid {money(o.shipping_cents)} shipping</span> : null}</p>
+                          <p className="mt-2 leading-relaxed text-slate-600">
+                            {o.name}
                             <br />
-                            {a.line2}
-                          </>
-                        )}
-                        <br />
-                        {a.city}
-                        {a.region && `, ${a.region}`} {a.postal_code}
-                        <br />
-                        {a.country}
-                      </p>
+                            {a.line1}
+                            {a.line2 && (
+                              <>
+                                <br />
+                                {a.line2}
+                              </>
+                            )}
+                            <br />
+                            {a.city}
+                            {a.region && `, ${a.region}`} {a.postal_code}
+                            <br />
+                            {a.country}
+                          </p>
+                        </>
+                      )}
                       <a href={`mailto:${o.email}`} className="mt-2 block text-indigo-600">
                         {o.email}
                       </a>

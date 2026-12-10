@@ -21,7 +21,11 @@ const EMPTY_ADDRESS = { line1: "", line2: "", city: "", region: "", postal_code:
 export function CheckoutView({ business, host, base }: StoreContext) {
   const cart = useCart(host);
   const customer = useCustomerEmail(host);
-  const { quote, error: quoteError, empty } = useQuote(host, cart);
+  const [delivery, setDelivery] = useState<"ship" | "pickup">("ship");
+  const { quote, error: quoteError, empty } = useQuote(host, cart, delivery);
+  const offered = quote?.delivery_options ?? [{ kind: "ship" as const, label: "Shipping", cents: 0 }];
+  // A store that only does pickup: switch to it once we know.
+  if (quote && !offered.some((o) => o.kind === delivery) && offered[0]) setDelivery(offered[0].kind);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [address, setAddress] = useState(EMPTY_ADDRESS);
@@ -80,7 +84,8 @@ export function CheckoutView({ business, host, base }: StoreContext) {
       code: quote!.discount_code,
       email,
       name,
-      shipping_address: { ...address, line2: address.line2 || null, region: address.region || null },
+      delivery,
+      shipping_address: delivery === "ship" ? { ...address, line2: address.line2 || null, region: address.region || null } : null,
       attribution: getAttribution(host),
       payment_intent_id: paymentIntentId,
       gift_code: gift?.code ?? null,
@@ -158,7 +163,29 @@ export function CheckoutView({ business, host, base }: StoreContext) {
             </label>
           </div>
         </section>
-        <section className="space-y-4">
+        {offered.length > 1 && (
+          <section className="space-y-3">
+            <h2 className="font-semibold text-slate-900">How do you want it?</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {offered.map((o) => (
+                <label key={o.kind} className={`flex cursor-pointer items-center justify-between rounded-xl p-4 ring-2 ${delivery === o.kind ? "ring-[var(--store)]" : "ring-slate-200"}`}>
+                  <span className="flex items-center gap-3">
+                    <input type="radio" name="delivery" checked={delivery === o.kind} onChange={() => setDelivery(o.kind)} />
+                    <span className="font-medium text-slate-900">{o.kind === "pickup" ? "Pick up in store" : o.label}</span>
+                  </span>
+                  <span className="text-sm font-semibold text-slate-700">{o.cents ? money(o.cents) : "Free"}</span>
+                </label>
+              ))}
+            </div>
+            {delivery === "pickup" && (
+              <p className="text-sm text-slate-600">
+                {quote?.pickup_note || "We'll email you when it's ready."}
+                {business.contact.address && ` Pick up at ${business.contact.address.line1}, ${business.contact.address.city}.`}
+              </p>
+            )}
+          </section>
+        )}
+        {delivery === "ship" && <section className="space-y-4">
           <h2 className="font-semibold text-slate-900">Shipping address</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {field("line1", "Address", { auto: "address-line1", span: true })}
@@ -168,7 +195,7 @@ export function CheckoutView({ business, host, base }: StoreContext) {
             {field("postal_code", "ZIP / postal code", { auto: "postal-code" })}
             {field("country", "Country", { auto: "country" })}
           </div>
-        </section>
+        </section>}
       </fieldset>
 
       <aside className="h-fit space-y-5 rounded-xl bg-slate-50 p-6">

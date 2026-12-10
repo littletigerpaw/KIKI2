@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useBusiness } from "@/components/business-context";
 import { Button, Card, ErrorNote, inputClass, Loading } from "@/components/ui";
+import { ShippingCard } from "@/components/shop/shipping-card";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { calendarDay } from "@/lib/when";
@@ -49,8 +50,9 @@ export function HoursAndRules({ businessId, modules, manager, onSaved }: { busin
   return (
     <div className="space-y-6">
       {!manager && <p className="text-sm text-slate-500">Only owners and admins can change hours and rules.</p>}
+      {modules.includes("products") && <ShippingCard businessId={businessId} manager={manager} />}
       {mine.map((m) => <ModuleCard key={m.module} businessId={businessId} m={m} manager={manager} onSaved={saved} />)}
-      {mine.length === 0 && (
+      {mine.length === 0 && !modules.includes("products") && (
         <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
           This doesn&apos;t depend on opening times. Below are your business hours, shared by every part of your business and shown to customers.
         </p>

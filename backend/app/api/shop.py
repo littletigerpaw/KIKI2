@@ -20,7 +20,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Customer, Order, Product
-from app.orders import SHOP, order_out, place_order, shop_match
+from app.orders import SHOP, order_out, place_order, shop_match, shop_quote
 from app.pricing import public_product, quote, running_sales, variants_by_product
 from app.schemas import CartIn, CheckoutIn, CustomerOut, CustomerSignup, OrderOut, PublicProduct, Quote
 
@@ -97,7 +97,7 @@ def price_cart(data: CartIn, session: SessionDep, host: HostQuery) -> Quote:
     """Prices a cart (for the cart and checkout pages). Nothing is saved."""
     business, _ = business_for_host(session, host)
     require_module(session, business, "products")
-    return quote(session, business.id, data.items, data.code)
+    return shop_quote(session, business, data, strict=False)
 
 
 @router.post("/checkout/pay", response_model=payments.PaymentStart)
@@ -106,7 +106,7 @@ def start_payment(data: CheckoutIn, session: SessionDep, host: HostQuery) -> pay
     own Stripe account. Nothing is charged until the order is placed with the items secured."""
     business, _ = business_for_host(session, host)
     require_module(session, business, "products")
-    priced = quote(session, business.id, data.items, data.code)
+    priced = shop_quote(session, business, data)
     if priced.problems:
         raise HTTPException(status.HTTP_409_CONFLICT, priced.problems[0])
     if data.code and priced.code_error:
@@ -126,7 +126,7 @@ def checkout(
     require_module(session, business, "products")
     customer = _customer(session, business.id, email)
     try:
-        total = quote(session, business.id, data.items, data.code).total_cents
+        total = shop_quote(session, business, data).total_cents
         card = payments.verify(business, data.payment_intent_id, total - giftcards.preview(session, business.id, data.gift_code, total), SHOP, shop_match(data))
         if card and session.scalar(select(Order.id).where(Order.business_id == business.id, Order.payment_ref == card.intent_id)) is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, payments.ALREADY_USED)

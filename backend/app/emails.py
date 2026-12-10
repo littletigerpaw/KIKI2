@@ -155,6 +155,11 @@ def _items_table(order: OrderOut) -> tuple[str, str]:
     if order.tax_cents:
         rows.append(f'<tr><td style="padding:6px 0">Sales tax</td><td style="padding:6px 0;text-align:right">{_money(order.tax_cents)}</td></tr>')
         lines.append(f"Sales tax  {_money(order.tax_cents)}")
+    if order.source != "pos":
+        label = "Pickup in store" if order.delivery == "pickup" else "Shipping"
+        cost = _money(order.shipping_cents) if order.shipping_cents else "Free"
+        rows.append(f'<tr><td style="padding:6px 0">{label}</td><td style="padding:6px 0;text-align:right">{cost}</td></tr>')
+        lines.append(f"{label}  {cost}")
     rows.append(
         '<tr><td style="padding:10px 0;border-top:1px solid #e5e7eb;font-weight:600">Total</td>'
         f'<td style="padding:10px 0;border-top:1px solid #e5e7eb;text-align:right;font-weight:600">{_money(order.total_cents)}</td></tr>'
@@ -220,9 +225,12 @@ def order_confirmation(store: str, url: str, order: OrderOut) -> Email:
     first = order.name.split(" ")[0]
     body = (
         f'<p style="margin:0 0 20px;color:#475569">Thanks, {escape(first)}! We\'ve received order #{order.number} '
-        "and will let you know when it ships.</p>"
-        f'{table}<p style="margin:20px 0 4px;font-weight:600;font-size:14px">Shipping to</p>'
-        f'<p style="margin:0;color:#475569;font-size:14px">{_address(order)}</p>'
+        f"and will let you know when it {'is ready to pick up' if order.delivery == 'pickup' else 'ships'}.</p>"
+        + (f'{table}<p style="margin:20px 0 4px;font-weight:600;font-size:14px">Pick up in store</p>'
+           f'<p style="margin:0;color:#475569;font-size:14px">We\'ll let you know when it\'s ready. Bring your order number (#{order.number}).</p>'
+           if order.delivery == "pickup" else
+           f'{table}<p style="margin:20px 0 4px;font-weight:600;font-size:14px">Shipping to</p>'
+           f'<p style="margin:0;color:#475569;font-size:14px">{_address(order)}</p>')
     )
     return Email(
         to=[order.email],
@@ -250,11 +258,15 @@ def new_order_alert(store: str, dashboard_url: str, order: OrderOut, to: list[st
 def order_status_email(store: str, url: str, order: OrderOut) -> Email | None:
     """Tells the customer their order shipped (with tracking), was delivered, or was cancelled."""
     tracking = ""
-    if order.status == "fulfilled":
+    pickup = order.delivery == "pickup"
+    if order.status == "fulfilled" and pickup:
+        heading, line = f"Order #{order.number} is ready to pick up", f"Your order is ready. Bring your order number (#{order.number}) when you come in."
+    elif order.status == "fulfilled":
         heading, line = f"Order #{order.number} is on its way", "Good news: your order has shipped."
         tracking = _tracking_html(order)
     elif order.status == "delivered":
-        heading, line = f"Order #{order.number} was delivered", "Your order has been delivered. We hope you love it!"
+        heading, line = (f"Order #{order.number} was picked up", "Thanks for picking up your order. We hope you love it!") if pickup else \
+            (f"Order #{order.number} was delivered", "Your order has been delivered. We hope you love it!")
     elif order.status == "cancelled":
         heading, line = f"Order #{order.number} was cancelled", "Your order has been cancelled. If you have questions, reply to this email."
     else:

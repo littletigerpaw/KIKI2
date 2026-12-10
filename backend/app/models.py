@@ -273,6 +273,8 @@ class Order(Base):
     gift_card_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gift_cards.id", ondelete="SET NULL"))
     gift_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # paid with a gift card
     source: Mapped[str] = mapped_column(String(6), nullable=False, default="online")  # online | pos
+    delivery: Mapped[str] = mapped_column(String(6), nullable=False, default="ship")  # ship | pickup (online orders)
+    shipping_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     pay_method: Mapped[str | None] = mapped_column(String(8))  # card | reader | phone | cash | gift
     tip_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     sold_by: Mapped[str | None] = mapped_column(String(320))

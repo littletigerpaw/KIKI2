@@ -14,6 +14,12 @@ export function Summary({ quote }: { quote: Quote }) {
           <dd>−{money(quote.discount_cents)}</dd>
         </div>
       )}
+      {quote.delivery_options && quote.delivery_options.length > 0 && quote.shipping_cents !== undefined && (
+        <div className="flex justify-between">
+          <dt className="text-slate-600">{quote.shipping_cents > 0 ? "Shipping" : "Shipping / pickup"}</dt>
+          <dd className="font-medium">{quote.shipping_cents > 0 ? money(quote.shipping_cents) : "Free"}</dd>
+        </div>
+      )}
       {(quote.tax_cents ?? 0) > 0 && (
         <div className="flex justify-between">
           <dt className="text-slate-600">{quote.tax_label ?? "Sales tax"}</dt>
