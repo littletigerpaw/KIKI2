@@ -39,13 +39,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
         router.replace("/dashboard/new");
       } else {
         const me = await api<Me>("/me", as);
-        if (!me.display_name && me.businesses.length === 0) {
+        if (!me.display_name && me.businesses.length === 0 && !me.kiki_admin) {
           setNotFound(true);
           setBusy(false);
           return;
         }
         signIn(address);
-        router.replace("/dashboard");
+        router.replace(me.kiki_admin && me.businesses.length === 0 ? "/dashboard/admin" : "/dashboard");
       }
     } catch (err) {
       setError((err as Error).message);
