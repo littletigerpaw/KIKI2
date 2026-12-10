@@ -9,6 +9,18 @@ export default function DashboardHome() {
   const { me } = useMe();
   if (!me) return <Loading />;
 
+  if (me.businesses.length === 0 && me.kiki_admin) {
+    return (
+      <div className="mx-auto max-w-md py-16 text-center">
+        <h1 className="text-2xl font-semibold text-slate-900">You&apos;re signed in as a KIKI admin</h1>
+        <Link href="/dashboard/admin" className="mt-6 inline-block rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">
+          Open the KIKI admin
+        </Link>
+        <p className="mt-6 text-sm text-slate-500"><Link href="/dashboard/new" className="text-indigo-600 hover:underline">Or create a business</Link></p>
+      </div>
+    );
+  }
+
   if (me.businesses.length === 0) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">

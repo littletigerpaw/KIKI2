@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import carts, loyalty, payments, reminders, reviews, stock_alerts, waitlist
+from app import carts, loyalty, ops, payments, reminders, reviews, stock_alerts, waitlist
 from app.api import documents
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
@@ -124,9 +124,18 @@ def cron_all(session: SessionDep, x_cron_secret: Annotated[str | None, Header()]
     """Everything that's due: reminders, review requests, releasing abandoned card holds and waitlist offers.
     Schedule this every 15 minutes."""
     _check(x_cron_secret)
-    return {"reminders": _each(session, "reminders", reminders.sweep)[1], "review_requests": _each(session, "reviews", reviews.sweep)[1],
-            "released_payments": _release_abandoned(session), "waitlist_offers": _each(session, "waitlist", waitlist.sweep)[1],
-            "loyalty_rewards": _each(session, "loyalty", loyalty.sweep)[1], "cart_reminders": _each(session, "products", carts.sweep)[1],
-            "back_in_stock": _each(session, "products", stock_alerts.sweep)[1],
-            "repeat_invoices": _each(session, "invoices", documents.send_repeats)[1]}
+    return ops.run_jobs(session, JOBS, "schedule").results
+
+
+# Every scheduled job: name -> run it for every business that uses it (returns how many things it did).
+JOBS: dict[str, Callable[[Session], int]] = {
+    "reminders": lambda s: _each(s, "reminders", reminders.sweep)[1],
+    "review_requests": lambda s: _each(s, "reviews", reviews.sweep)[1],
+    "released_payments": _release_abandoned,
+    "waitlist_offers": lambda s: _each(s, "waitlist", waitlist.sweep)[1],
+    "loyalty_rewards": lambda s: _each(s, "loyalty", loyalty.sweep)[1],
+    "cart_reminders": lambda s: _each(s, "products", carts.sweep)[1],
+    "back_in_stock": lambda s: _each(s, "products", stock_alerts.sweep)[1],
+    "repeat_invoices": lambda s: _each(s, "invoices", documents.send_repeats)[1],
+}
 

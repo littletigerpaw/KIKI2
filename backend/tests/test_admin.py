@@ -50,3 +50,71 @@ def test_suspend_takes_the_store_offline_and_restore_brings_it_back(client: Test
     assert client.get("/public/business", params=HOST).status_code == 200
     assert any(e["kind"] == "business_restored" for e in read_outbox())
     assert client.post(f"/admin/businesses/{bid}/restore", headers=ADMIN).status_code == 409
+
+
+def test_unexpected_errors_are_caught_grouped_and_resolved(client: TestClient) -> None:
+    for _ in range(2):
+        res = client.post("/admin/errors/test", headers=ADMIN)
+        assert res.status_code == 500 and "Something went wrong" in res.json()["detail"] and res.json()["error_id"]
+    data = client.get("/admin/errors", headers=ADMIN).json()
+    assert data["open"] == 1
+    err = data["errors"][0]
+    assert (err["kind"], err["count"], err["source"], err["user_email"]) == ("RuntimeError", 2, "api", "admin@kiki.dev")
+    assert err["where"] == "POST /admin/errors/test"
+    detail = client.get(f"/admin/errors/{err['id']}", headers=ADMIN).json()
+    assert "Traceback" in detail["traceback"] and "admin.py" in detail["traceback"]
+
+    res = client.post(f"/admin/errors/{err['id']}/resolve", json={"note": "Just a test"}, headers=ADMIN).json()
+    assert res["resolved_by"] == "admin@kiki.dev" and res["note"] == "Just a test"
+    assert client.get("/admin/errors", headers=ADMIN).json()["open"] == 0
+    client.post("/admin/errors/test", headers=ADMIN)  # happens again: a new open error
+    assert client.get("/admin/errors", headers=ADMIN).json()["open"] == 1
+    assert len(client.get("/admin/errors", params={"state": "all"}, headers=ADMIN).json()["errors"]) == 2
+    assert client.get("/admin/activity", headers=ADMIN).json()[0]["action"] == "error.resolve"
+
+
+def test_browsers_report_errors_without_personal_query_strings(client: TestClient) -> None:
+    body = {"kind": "TypeError", "message": "Cannot read properties of undefined (reading 'name')", "stack": "at Foo (page.js:1:2)",
+            "url": "http://localhost:3000/dashboard/0b6f7a3e-1111-4222-8333-444455556666/orders?token=secret"}
+    assert client.post("/errors", json=body).status_code == 204
+    assert client.post("/errors", json={**body, "url": body["url"].replace("0b6f7a3e", "9c6f7a3e")}).status_code == 204
+    errs = client.get("/admin/errors", params={"source": "web"}, headers=ADMIN).json()["errors"]
+    assert len(errs) == 1 and errs[0]["count"] == 2 and "token" not in errs[0]["where"]
+
+
+def test_jobs_run_from_the_admin_and_are_logged(client: TestClient) -> None:
+    run = client.post("/admin/jobs/run", json={"only": ["reminders", "repeat_invoices"]}, headers=ADMIN).json()
+    assert run["trigger"] == "admin" and set(run["results"]) == {"reminders", "repeat_invoices"} and run["failed"] == {}
+    assert client.post("/admin/jobs/run", json={"only": ["nope"]}, headers=ADMIN).status_code == 422
+    jobs = client.get("/admin/jobs", headers=ADMIN).json()
+    assert "back_in_stock" in jobs["jobs"] and jobs["runs"][0]["id"] == run["id"]
+
+
+def test_health(client: TestClient) -> None:
+    h = client.get("/admin/health", headers=ADMIN).json()
+    assert h["env"] == "test" and h["migration"] == "0063" and h["database_ms"] >= 0
+    states = {c["key"]: c["state"] for c in h["checks"]}
+    assert states["payments"] == "warn" and states["cron_running"] == "warn"  # not production: warnings, not failures
+
+
+def test_bot_keys(client: TestClient, studio: dict) -> None:  # noqa: F811
+    assert client.post("/admin/keys", json={"name": "Owner's key"}, headers=OWNER).status_code == 404
+    reader = client.post("/admin/keys", json={"name": "Watcher", "scope": "read"}, headers=ADMIN).json()
+    writer = client.post("/admin/keys", json={"name": "Fixer bot", "scope": "write"}, headers=ADMIN).json()
+    assert reader["key"].startswith("kiki_adm_") and reader["prefix"] == reader["key"][:13]
+    R, W = {"Authorization": f"Bearer {reader['key']}"}, {"Authorization": f"Bearer {writer['key']}"}
+
+    assert client.get("/admin/whoami", headers=R).json() == {"who": "key: Watcher", "via_key": True}
+    assert client.get("/admin/health", headers=R).status_code == 200
+    assert client.post("/admin/jobs/run", json={}, headers=R).status_code == 403  # read-only
+    assert client.post("/admin/jobs/run", json={"only": ["reminders"]}, headers=W).status_code == 200
+    assert client.post(f"/admin/businesses/{studio['id']}/suspend", json={"reason": "Bot test"}, headers=W).status_code == 200
+    assert client.post("/admin/keys", json={"name": "More"}, headers=W).status_code == 403  # keys can't make keys
+    assert client.get("/admin/keys", headers=W).status_code == 403
+
+    keys = client.get("/admin/keys", headers=ADMIN).json()
+    assert all("key" not in k and "key_hash" not in k for k in keys) and next(k for k in keys if k["name"] == "Watcher")["last_used_at"]
+    assert client.delete(f"/admin/keys/{writer['id']}", headers=ADMIN).status_code == 204
+    assert client.get("/admin/whoami", headers=W).status_code == 401  # revoked
+    actions = [(a["who"], a["action"]) for a in client.get("/admin/activity", headers=ADMIN).json()]
+    assert ("key: Fixer bot", "business.suspend") in actions and ("admin@kiki.dev", "key.revoke") in actions

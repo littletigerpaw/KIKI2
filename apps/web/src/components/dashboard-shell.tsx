@@ -66,6 +66,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </select>
           )}
           <div className="ml-auto flex items-center gap-4 text-sm">
+            {!storeHost && me?.kiki_admin && (
+              <Link href="/dashboard/admin" className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-700">
+                KIKI admin
+              </Link>
+            )}
             {storeHost && (
               <Link href="/" className="hidden text-slate-500 hover:text-slate-800 sm:inline">
                 View store ↗

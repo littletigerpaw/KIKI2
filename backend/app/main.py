@@ -1,11 +1,14 @@
 """KIKI Platforms API. Run locally with:  uv run uvicorn app.main:app --reload"""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.api import admin, agency, billing, booking_shop, displays, documents, domains, pos, taxes, reminders, rentals, waivers, events, gift_cards, packs, waitlist, classes, hours, overview, my_shop, profile, reports, people, newsletters, availability, loyalty, shipping_settings, cart_reminders, checkin, reviews, members, members_shop, bookings, businesses, customers, dev, listings, listings_shop, marketing, me, menu, menu_shop, orders, payments, products, public, sales, shop, sites, staff_profiles, stats, team, timeclock, tickets, tours, tours_shop, uploads
+from app import ops
 from app.config import get_settings
 from app.db import SessionLocal
 
@@ -14,6 +17,20 @@ app = FastAPI(
     version="0.1.0",
     description="The multi-tenant core: businesses, team members, customers, products, sales, orders, sites and domains.",
 )
+
+
+@app.middleware("http")
+async def catch_unexpected_errors(request: Request, call_next):  # noqa: ANN001, ANN201
+    """Anything that wasn't handled is saved for the KIKI admin (Errors) and the person gets a plain message.
+    Added before CORS so the answer still reaches the browser."""
+    try:
+        return await call_next(request)
+    except Exception as exc:  # noqa: BLE001
+        error_id = await run_in_threadpool(ops.record_exception, exc, ops.route_of(request), request)
+        ref = str(error_id)[:8] if error_id else None
+        return JSONResponse({"detail": f"Something went wrong on our side. We've been told{f' (ref {ref})' if ref else ''}.",
+                             "error_id": ref}, status_code=500)
+
 
 if get_settings().app_env != "production":
     # The local web app (Next.js) runs on a different port and calls this API from the browser.
@@ -69,6 +86,7 @@ app.include_router(waivers.router)
 app.include_router(rentals.router)
 app.include_router(reminders.router)
 app.include_router(admin.router)
+app.include_router(admin.public_router)
 app.include_router(pos.router)
 app.include_router(displays.router)
 app.include_router(taxes.router)
@@ -98,3 +116,4 @@ def health() -> dict[str, str]:
     with SessionLocal() as session:
         session.execute(text("SELECT 1"))
     return {"status": "ok"}
+

@@ -1458,3 +1458,70 @@ class StripeAccount(Base):
 
     account_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False, unique=True)
+
+
+# ---------- KIKI's own operations (platform-wide, no row-level security; only read through /admin) ----------
+
+class PlatformError(Base):
+    """An error the API hit or a browser reported, grouped by fingerprint while it's open."""
+
+    __tablename__ = "platform_errors"
+
+    id: Mapped[uuid.UUID] = _id()
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    source: Mapped[str] = mapped_column(String(8), nullable=False)  # api | web
+    kind: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    where: Mapped[str] = mapped_column(String(300), nullable=False)
+    traceback: Mapped[str | None] = mapped_column(Text)
+    business_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    user_email: Mapped[str | None] = mapped_column(String(320))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[str | None] = mapped_column(String(320))
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+class JobRun(Base):
+    """One run of the scheduled jobs (/cron/run, or "Run now" in the admin)."""
+
+    __tablename__ = "job_runs"
+
+    id: Mapped[uuid.UUID] = _id()
+    trigger: Mapped[str] = mapped_column(String(10), nullable=False)  # schedule | admin
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    results: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    failed: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+
+
+class AdminKey(Base):
+    """An API key for KIKI's own tools (e.g. a maintenance bot) to use the /admin API."""
+
+    __tablename__ = "admin_keys"
+
+    id: Mapped[uuid.UUID] = _id()
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    prefix: Mapped[str] = mapped_column(String(16), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    scope: Mapped[str] = mapped_column(String(8), nullable=False)  # read | write
+    created_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AdminAction(Base):
+    """What a KIKI admin (or one of KIKI's tools with an admin key) changed."""
+
+    __tablename__ = "admin_actions"
+
+    id: Mapped[uuid.UUID] = _id()
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    who: Mapped[str] = mapped_column(String(320), nullable=False)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    target: Mapped[str | None] = mapped_column(String(200))
+    detail: Mapped[str | None] = mapped_column(Text)
