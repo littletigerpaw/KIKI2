@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import emails
+from app import admins, emails
 from app.api.admin import AdminUser, log
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
@@ -78,9 +78,9 @@ def _admin_link(t: SupportTicket) -> str:
     return f"{get_settings().dashboard_url}/dashboard/admin#support"
 
 
-def _to_kiki(t: SupportTicket, heading: str, text: str) -> emails.Email:
+def _to_kiki(session: Session, t: SupportTicket, heading: str, text: str) -> emails.Email:
     body = f'<p style="margin:0;color:#475569;white-space:pre-wrap">{escape(text)}</p>'
-    return emails.Email(to=sorted(get_settings().admin_emails()), subject=f"[Support #{t.number}] {t.subject} – {t.business_name}",
+    return emails.Email(to=admins.emails_for(session, "support"), subject=f"[Support #{t.number}] {t.subject} – {t.business_name}",
                         html=emails._layout("KIKI", heading, body, _admin_link(t), "Open Support"), text=f"{text}\n\n{_admin_link(t)}",
                         kind="support_kiki", business=t.business_name)
 
@@ -141,7 +141,7 @@ def ask_for_help(business_id: uuid.UUID, data: TicketIn, user: CurrentUser, sess
     session.flush()
     session.add(SupportMessage(ticket_id=t.id, side="business", author=user.email, body=data.body.strip()))
     session.commit()
-    background.add_task(emails.deliver, _to_kiki(t, f"New request: {TOPICS[t.topic]}", f"{user.email}:\n\n{data.body.strip()}"
+    background.add_task(emails.deliver, _to_kiki(session, t, f"New request: {TOPICS[t.topic]}", f"{user.email}:\n\n{data.body.strip()}"
                                                  + (f"\n\nPage: {t.page}" if t.page else "")))
     return _out(session, t)
 
@@ -158,7 +158,7 @@ def business_reply(business_id: uuid.UUID, ticket_id: uuid.UUID, data: ReplyIn, 
     session.add(SupportMessage(ticket_id=t.id, side="business", author=user.email, body=data.body.strip()))
     t.status, t.closed_at, t.updated_at = "open", None, datetime.now(UTC)
     session.commit()
-    background.add_task(emails.deliver, _to_kiki(t, "They replied", f"{user.email}:\n\n{data.body.strip()}"))
+    background.add_task(emails.deliver, _to_kiki(session, t, "They replied", f"{user.email}:\n\n{data.body.strip()}"))
     return _out(session, t)
 
 

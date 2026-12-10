@@ -108,7 +108,10 @@ def require_member(session: Session, user: User, business_id: UUID, minimum_role
 def _support_view(session: Session, user: User, business_id: UUID) -> Membership | None:
     """A KIKI admin with an open support grant sees the dashboard as the owner does, read-only.
     The membership returned isn't saved; `support_until` marks it."""
-    if user.email.lower() not in get_settings().admin_emails():
+    from app import admins  # here: admins imports nothing from auth, but keep auth's imports light
+
+    role = admins.role_of(session, user.email)
+    if role is None or not admins.can(role, "support"):
         return None
     now = datetime.now(UTC)
     grant = session.scalar(select(SupportGrant).where(

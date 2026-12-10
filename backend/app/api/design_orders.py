@@ -125,7 +125,7 @@ def send_brief(business_id: uuid.UUID, data: BriefIn, user: CurrentUser, session
     order.brief = {k: v.strip() for k, v in data.model_dump().items()}
     order.brief_at, order.updated_at = datetime.now(UTC), datetime.now(UTC)
     session.commit()
-    background.add_task(emails.deliver, orders.team_alert(order, "Brief received" if first else "Brief updated",
+    background.add_task(emails.deliver, orders.team_alert(session, order, "Brief received" if first else "Brief updated",
                                                           f"{order.business_name} {'sent' if first else 'updated'} their design brief."))
     return _out(session, order)
 
@@ -140,7 +140,7 @@ def owner_message(business_id: uuid.UUID, data: MessageIn, user: CurrentUser, se
     session.add(DesignMessage(order_id=order.id, side="owner", author=user.email, body=data.body.strip()))
     order.updated_at = datetime.now(UTC)
     session.commit()
-    background.add_task(emails.deliver, orders.team_alert(order, "New message", f"{user.email}: {data.body.strip()[:500]}"))
+    background.add_task(emails.deliver, orders.team_alert(session, order, "New message", f"{user.email}: {data.body.strip()[:500]}"))
     return _out(session, order)
 
 
@@ -154,7 +154,7 @@ def approve(business_id: uuid.UUID, user: CurrentUser, session: SessionDep, back
     orders.set_status(session, order, business, "delivered")  # type: ignore[arg-type]
     session.add(DesignMessage(order_id=order.id, side="owner", author=user.email, body="Approved the design ✓"))
     session.commit()
-    background.add_task(emails.deliver, orders.team_alert(order, "Design approved", f"{order.business_name} approved their design. Put it live."))
+    background.add_task(emails.deliver, orders.team_alert(session, order, "Design approved", f"{order.business_name} approved their design. Put it live."))
     return _out(session, order)
 
 
@@ -169,7 +169,7 @@ def ask_changes(business_id: uuid.UUID, data: MessageIn, user: CurrentUser, sess
     order.revisions += 1
     session.add(DesignMessage(order_id=order.id, side="owner", author=user.email, body=f"Changes requested: {data.body.strip()}"))
     session.commit()
-    background.add_task(emails.deliver, orders.team_alert(order, "Changes requested", f"{user.email}: {data.body.strip()[:500]}"))
+    background.add_task(emails.deliver, orders.team_alert(session, order, "Changes requested", f"{user.email}: {data.body.strip()[:500]}"))
     return _out(session, order)
 
 

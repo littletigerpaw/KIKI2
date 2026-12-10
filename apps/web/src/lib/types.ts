@@ -20,6 +20,7 @@ export interface Me {
   display_name: string | null;
   businesses: MyBusiness[];
   kiki_admin?: boolean; // can open the KIKI platform admin
+  kiki_role?: "super" | "support" | "designer" | "viewer" | null;
 }
 
 export interface ModuleState {

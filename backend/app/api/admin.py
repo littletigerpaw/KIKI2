@@ -19,13 +19,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import billing, emails, ops, stripe_pay
+from app import admins, billing, emails, ops, stripe_pay
 from app.api.reminders import JOBS
 from app.platform_stats import AdminBusiness, AdminOverview, _row, overview
 from app.auth import get_current_user, optional_customer_email
 from app.config import get_settings
 from app.db import get_session, use_tenant
-from app.models import AdminAction, AdminKey, BusinessNote, DesignOrder, PlatformSnapshot, SupportGrant, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
+from app.models import AdminAction, AdminKey, AdminMember, BusinessNote, DesignOrder, PlatformSnapshot, SupportGrant, Business, BusinessModule, Domain, JobRun, Membership, PlatformError, User
 
 router = APIRouter(prefix="/admin", tags=["platform admin"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -37,6 +37,7 @@ KEY_PREFIX = "kiki_adm_"
 class Admin(BaseModel):
     who: str  # the admin's email, or "key: <name>" for a tool using an admin key
     via_key: bool
+    role: str = "super"  # super | support | designer | viewer, or key:write / key:read (app/admins.py)
 
 
 def _hash(key: str) -> str:
@@ -44,23 +45,29 @@ def _hash(key: str) -> str:
 
 
 def require_admin(request: Request, session: SessionDep, authorization: Annotated[str | None, Header()] = None) -> Admin:
-    """A KIKI admin signed in (settings.kiki_admins), or a tool using an admin key. Read-only keys
-    can only look (GET). Everyone else gets 404, so nobody learns this exists."""
+    """A KIKI admin signed in (KIKI_ADMINS, or on the Team tab), or a tool using an admin key, allowed to do
+    this by their role (app/admins.py). Everyone else gets 404, so nobody learns this exists."""
+    route = getattr(request.scope.get("route"), "path", request.url.path)
+    need = admins.need_for(request.method, route)
     if authorization and authorization.startswith(f"Bearer {KEY_PREFIX}"):
         key = session.scalar(select(AdminKey).where(AdminKey.key_hash == _hash(authorization.removeprefix("Bearer ").strip()),
                                                     AdminKey.revoked_at.is_(None)))
         if key is None:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That admin key isn't valid (or was revoked)")
-        if key.scope == "read" and request.method != "GET":
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "This key can only read")
+        role = f"key:{key.scope}"
+        if not admins.can(role, need):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This key can only read" if key.scope == "read" else "Admin keys can't do this")
         key.last_used_at = datetime.now(UTC)
         name = key.name
         session.commit()
-        return Admin(who=f"key: {name}", via_key=True)
+        return Admin(who=f"key: {name}", via_key=True, role=role)
     user = get_current_user(session, authorization)
-    if user.email.lower() not in get_settings().admin_emails():
+    role = admins.role_of(session, user.email)
+    if role is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
-    return Admin(who=user.email.lower(), via_key=False)
+    if not admins.can(role, need):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Your KIKI role ({admins.ROLES[role]}) can't do this")
+    return Admin(who=user.email.lower(), via_key=False, role=role)
 
 
 AdminUser = Annotated[Admin, Depends(require_admin)]
@@ -701,3 +708,62 @@ def growth(_: AdminUser, session: SessionDep, weeks: int = 26) -> Growth:
         out.append(Week(start=start, signups=signups.get(start, 0), businesses=last.businesses if last else None,
                         paying=last.paying if last else None, trialing=last.trialing if last else None, mrr_cents=last.mrr_cents if last else None))
     return Growth(weeks=out, tracking_since=first)
+
+
+# ---------- KIKI's own team (super admins only) ----------
+
+class TeamMember(BaseModel):
+    email: str
+    role: str
+    role_name: str
+    locked: bool  # set in KIKI_ADMINS (change it there, not here)
+    added_by: str | None
+    created_at: datetime | None
+
+
+class TeamOut(BaseModel):
+    members: list[TeamMember]
+    roles: dict[str, str]  # role -> name
+    describe: dict[str, str]  # role -> what it can do
+
+
+@router.get("/team", response_model=TeamOut)
+def team(_: AdminUser, session: SessionDep) -> TeamOut:
+    members = [TeamMember(email=e, role="super", role_name=admins.ROLES["super"], locked=True, added_by=None, created_at=None)
+               for e in sorted(get_settings().admin_emails())]
+    for m in session.scalars(select(AdminMember).order_by(AdminMember.email)):
+        if m.email not in get_settings().admin_emails():
+            members.append(TeamMember(email=m.email, role=m.role, role_name=admins.ROLES[m.role], locked=False, added_by=m.added_by, created_at=m.created_at))
+    return TeamOut(members=members, roles=admins.ROLES, describe=admins.DESCRIBE)
+
+
+class TeamIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    role: Literal["super", "support", "designer", "viewer"]
+
+
+@router.put("/team", response_model=TeamOut)
+def set_member(data: TeamIn, admin: PersonAdmin, session: SessionDep) -> TeamOut:
+    """Adds someone to KIKI's team, or changes their role. They sign in with that email."""
+    email = data.email.strip().lower()
+    if email in get_settings().admin_emails():
+        raise HTTPException(status.HTTP_409_CONFLICT, "That person is set in KIKI_ADMINS; change it there")
+    row = session.get(AdminMember, email)
+    if row is None:
+        session.add(AdminMember(email=email, role=data.role, added_by=admin.who))
+    else:
+        row.role = data.role
+    log(session, admin, "team.set", email, admins.ROLES[data.role])
+    session.commit()
+    return team(admin, session)
+
+
+@router.delete("/team/{email}", response_model=TeamOut)
+def remove_member(email: str, admin: PersonAdmin, session: SessionDep) -> TeamOut:
+    row = session.get(AdminMember, email.strip().lower())
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not on the team (people in KIKI_ADMINS are removed there)")
+    session.delete(row)
+    log(session, admin, "team.remove", row.email)
+    session.commit()
+    return team(admin, session)

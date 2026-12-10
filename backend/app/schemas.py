@@ -52,6 +52,7 @@ class MeOut(BaseModel):
     display_name: str | None
     businesses: list[MyBusiness]
     kiki_admin: bool = False  # can open the KIKI platform admin
+    kiki_role: str | None = None  # super | support | designer | viewer
 
 
 class MeUpdate(BaseModel):

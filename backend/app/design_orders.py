@@ -10,7 +10,7 @@ from html import escape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, emails
+from app import admins, billing, emails
 from app.config import get_settings
 from app.models import Business, DesignOrder
 
@@ -40,7 +40,7 @@ def ensure_order(session: Session, business: Business) -> DesignOrder | None:
                         paid_cents=billing.design_cost(business.plan, business.design_choice, business))
     session.add(order)
     session.flush()
-    emails.deliver(team_alert(order, f"New {NAMES[order.kind].lower()} order", f"{order.business_name} bought a {NAMES[order.kind].lower()}. "
+    emails.deliver(team_alert(session, order, f"New {NAMES[order.kind].lower()} order", f"{order.business_name} bought a {NAMES[order.kind].lower()}. "
                               "Waiting for their brief."))
     return order
 
@@ -64,11 +64,11 @@ def _dashboard(order: DesignOrder) -> str:
     return f"{get_settings().dashboard_url}/dashboard/{order.business_id}/billing"
 
 
-def team_alert(order: DesignOrder, subject: str, text: str) -> emails.Email:
-    """To KIKI's team (KIKI_ADMINS)."""
+def team_alert(session: Session, order: DesignOrder, subject: str, text: str) -> emails.Email:
+    """To KIKI's team members who work on designs."""
     link = f"{get_settings().dashboard_url}/dashboard/admin#designs"
     body = f'<p style="margin:0;color:#475569">{escape(text)}</p>'
-    return emails.Email(to=sorted(get_settings().admin_emails()), subject=f"[Designs] {subject} – {order.business_name}",
+    return emails.Email(to=admins.emails_for(session, "designs"), subject=f"[Designs] {subject} – {order.business_name}",
                         html=emails._layout("KIKI", subject, body, link, "Open Designs"), text=f"{text}\n{link}",
                         kind="design_team", business=order.business_name)
 

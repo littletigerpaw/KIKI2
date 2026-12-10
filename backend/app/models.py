@@ -1732,3 +1732,14 @@ class StoreProtection(Base):
     strict_checkout: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_by: Mapped[str | None] = mapped_column(String(320))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class AdminMember(Base):
+    """Someone on KIKI's own team and their role (app/admins.py). KIKI_ADMINS are super admins without a row."""
+
+    __tablename__ = "admin_members"
+
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)
+    role: Mapped[str] = mapped_column(String(10), nullable=False)
+    added_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

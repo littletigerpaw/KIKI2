@@ -104,7 +104,7 @@ def test_bot_keys(client: TestClient, studio: dict) -> None:  # noqa: F811
     assert reader["key"].startswith("kiki_adm_") and reader["prefix"] == reader["key"][:13]
     R, W = {"Authorization": f"Bearer {reader['key']}"}, {"Authorization": f"Bearer {writer['key']}"}
 
-    assert client.get("/admin/whoami", headers=R).json() == {"who": "key: Watcher", "via_key": True}
+    assert client.get("/admin/whoami", headers=R).json() == {"who": "key: Watcher", "via_key": True, "role": "key:read"}
     assert client.get("/admin/health", headers=R).status_code == 200
     assert client.post("/admin/jobs/run", json={}, headers=R).status_code == 403  # read-only
     assert client.post("/admin/jobs/run", json={"only": ["reminders"]}, headers=W).status_code == 200
