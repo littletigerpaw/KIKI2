@@ -26,7 +26,7 @@ const addDays = (ymd: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-export function Schedule({ businessId, timeZone }: { businessId: string; timeZone: string }) {
+export function Schedule({ businessId, timeZone, inStore = false }: { businessId: string; timeZone: string; inStore?: boolean }) {
   const [day, setDay] = useState(() => todayIn(timeZone));
   const { data: bookings, error, setData } = useApi<Booking[]>(`/businesses/${businessId}/bookings?start=${day}`);
   const [actionError, setActionError] = useState<string>();
@@ -187,7 +187,7 @@ export function Schedule({ businessId, timeZone }: { businessId: string; timeZon
                   )}
                 </div>
                 {checking === b.id && (
-                  <CheckOut businessId={businessId} booking={b} onCancel={() => setChecking(undefined)}
+                  <CheckOut businessId={businessId} booking={b} register={inStore} onCancel={() => setChecking(undefined)}
                     onDone={(updated) => { replace(updated); setChecking(undefined); }} />
                 )}
                 {moving === b.id && (

@@ -55,7 +55,7 @@ export default function BookingsPage() {
           .
         </p>
       )}
-      {view === "schedule" && <Schedule businessId={business.id} timeZone={settings.timezone} />}
+      {view === "schedule" && <Schedule businessId={business.id} timeZone={settings.timezone} inStore={business.in_store} />}
       {view === "classes" && <TeamClasses businessId={business.id} timeZone={settings.timezone} manager={manager} />}
       {view === "services" && <Services businessId={business.id} manager={manager} />}
       {view === "team" && (

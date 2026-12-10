@@ -595,6 +595,8 @@ def undo_check_out(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentU
     b = session.scalar(select(Booking).where(Booking.id == booking_id, Booking.business_id == business_id))
     if b is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+    if b.settled_order_id is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This was paid at the Register. Refund or cancel that sale instead.")
     b.visit_paid_cents = b.tip_cents = 0
     b.visit_method = b.visit_ref = b.checked_out_at = b.checked_out_by = None
     session.commit()

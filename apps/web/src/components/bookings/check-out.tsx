@@ -7,7 +7,7 @@ import { money, toCents, toDollars } from "@/lib/money";
 import type { Booking } from "@/lib/types";
 
 /** Check out a booking at the visit: what's left to pay, a tip, how they paid, a receipt. */
-export function CheckOut({ businessId, booking, onDone, onCancel }: { businessId: string; booking: Booking; onDone: (b: Booking) => void; onCancel: () => void }) {
+export function CheckOut({ businessId, booking, onDone, onCancel, register = false }: { businessId: string; booking: Booking; onDone: (b: Booking) => void; onCancel: () => void; register?: boolean }) {
   const onlineKept = booking.paid_cents - booking.refunded_cents;
   const due = booking.pack_credits ? 0 : Math.max(booking.price_cents - onlineKept, 0);
   const [amount, setAmount] = useState(toDollars(due));
@@ -79,6 +79,11 @@ export function CheckOut({ businessId, booking, onDone, onCancel }: { businessId
           {busy ? "Saving…" : `Paid ${money((amountCents ?? 0) + (tipCents ?? 0))}`}
         </button>
         <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 font-semibold text-slate-600 ring-1 ring-slate-300 hover:bg-white">Cancel</button>
+        {register && (
+          <a href={`/register/${businessId}?booking=${booking.id}`} className="ml-auto self-center text-sm font-semibold text-indigo-600 hover:underline">
+            Check out at the Register (with products, card reader) →
+          </a>
+        )}
       </div>
     </div>
   );

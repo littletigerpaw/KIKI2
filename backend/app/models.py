@@ -306,6 +306,7 @@ class OrderItem(Base):
     variant_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("product_variants.id", ondelete="SET NULL")
     )
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bookings.id", ondelete="SET NULL"))  # a Register sale paying for a booking
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     variant_label: Mapped[str | None] = mapped_column(String(200))  # "M / Blue"
     unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -536,6 +537,7 @@ class Booking(Base):
     visit_ref: Mapped[str | None] = mapped_column(String(60))
     checked_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     checked_out_by: Mapped[str | None] = mapped_column(String(320))
+    settled_order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))  # checked out at the Register
     created_at: Mapped[datetime] = _created()
 
 

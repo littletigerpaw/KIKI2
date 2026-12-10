@@ -25,7 +25,7 @@ from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host
-from app.models import Business, Order, OrderItem, Product, ProductVariant
+from app.models import Booking, Business, Order, OrderItem, Product, ProductVariant
 from app.orders import FIRST_ORDER_NUMBER, order_out
 from app.pricing import quote
 from app.schemas import CartLine, OrderOut
@@ -44,6 +44,7 @@ class CustomLine(BaseModel):
 class SaleIn(BaseModel):
     items: list[CartLine] = Field(default=[], max_length=100)
     custom: list[CustomLine] = Field(default=[], max_length=50)
+    bookings: list[uuid.UUID] = Field(default=[], max_length=10)  # appointments/classes being paid for (what's left on each)
     code: str | None = Field(default=None, max_length=40)
     tip_cents: int = Field(default=0, ge=0, le=1_000_000)
     gift_code: str | None = Field(default=None, max_length=30)
@@ -113,9 +114,32 @@ def _business(session: Session, business_id: uuid.UUID) -> Business:
     return business
 
 
+def _booking_lines(session: Session, business_id: uuid.UUID, ids: list[uuid.UUID], lock: bool = False) -> list[tuple[Booking, int]]:
+    """Bookings being checked out here, with what's left to pay on each (nothing for class packs)."""
+    if not ids:
+        return []
+    q = select(Booking).where(Booking.business_id == business_id, Booking.id.in_(ids))
+    found = {b.id: b for b in session.scalars(q.with_for_update() if lock else q)}
+    out = []
+    for i in dict.fromkeys(ids):
+        b = found.get(i)
+        if b is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+        if b.status == "cancelled" or b.checked_out_at is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"{b.name}'s {b.service_name} is {'cancelled' if b.status == 'cancelled' else 'already checked out'}")
+        out.append((b, 0 if b.pack_credits else max(b.price_cents - (b.paid_cents - b.refunded_cents), 0)))
+    return out
+
+
+def _booking_name(b: Booking) -> str:
+    return f"{b.service_name} · {b.name.split(' ')[0]}"[:200]
+
+
 def _totals(session: Session, business_id: uuid.UUID, data: SaleIn) -> Totals:
-    if not data.items and not data.custom:
+    if not data.items and not data.custom and not data.bookings:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add something to the sale")
+    booked = _booking_lines(session, business_id, data.bookings)
+    booked_total = sum(due for _, due in booked)
     q = quote(session, business_id, data.items, data.code, channel="in_store") if data.items else None
     custom_total = sum(c.price_cents * c.quantity for c in data.custom)
     business = session.get(Business, business_id)
@@ -123,10 +147,12 @@ def _totals(session: Session, business_id: uuid.UUID, data: SaleIn) -> Totals:
     tax_cents = (q.tax_cents if q else 0) + custom_tax
     lines = ([line.model_dump(mode="json") for line in q.lines] if q else []) + [
         {"name": c.name, "quantity": c.quantity, "unit_price_cents": c.price_cents, "line_total_cents": c.price_cents * c.quantity, "custom": True} for c in data.custom
+    ] + [
+        {"name": _booking_name(b), "quantity": 1, "unit_price_cents": due, "line_total_cents": due, "custom": True, "booking_id": str(b.id)} for b, due in booked
     ]
-    total = (q.total_cents if q else 0) + custom_total + custom_tax + data.tip_cents  # tips aren't taxed
+    total = (q.total_cents if q else 0) + custom_total + custom_tax + booked_total + data.tip_cents  # tips and services aren't taxed
     gift = giftcards.preview(session, business_id, data.gift_code, total) if data.gift_code else 0
-    return Totals(lines=lines, subtotal_cents=(q.subtotal_cents if q else 0) + custom_total, discount_cents=q.discount_cents if q else 0, tip_cents=data.tip_cents,
+    return Totals(lines=lines, subtotal_cents=(q.subtotal_cents if q else 0) + custom_total + booked_total, discount_cents=q.discount_cents if q else 0, tip_cents=data.tip_cents,
                   tax_cents=tax_cents, tax_label=business.tax_label if business else "Sales tax",
                   total_cents=total, gift_cents=gift, due_cents=total - gift, problems=q.problems if q else [], code_error=q.code_error if q and data.code else None)
 
@@ -140,11 +166,28 @@ def _sale(session: Session, business: Business, order: Order, change: int = 0, r
 
 def _finish(session: Session, business: Business, order: Order, ref: str | None, background: BackgroundTasks) -> None:
     order.status, order.payment_ref, order.delivered_at = "delivered", ref or order.payment_ref, datetime.now(UTC)
+    _settle_bookings(session, order)
     session.commit()
     if order.email:
         background.add_task(emails.deliver, emails.pos_receipt(business.name, order.email, order.number, order.total_cents, order.tip_cents,
                                                                [(i.name, i.quantity, i.unit_price_cents) for i in session.scalars(select(OrderItem).where(OrderItem.order_id == order.id))],
                                                                order.tax_cents, business.tax_label))
+
+
+def _settle_bookings(session: Session, order: Order) -> None:
+    """The sale is paid: its bookings are checked out (done, paid at the Register). With one
+    booking, the tip goes to whoever did it."""
+    lines = list(session.scalars(select(OrderItem).where(OrderItem.order_id == order.id, OrderItem.booking_id.is_not(None))))
+    method = {"cash": "cash", "reader": "card", "phone": "card"}.get(order.pay_method or "", "other")
+    for line in lines:
+        b = session.get(Booking, line.booking_id)
+        if b is None or b.checked_out_at is not None:
+            continue
+        b.visit_paid_cents, b.visit_method, b.visit_ref = line.unit_price_cents, method, f"Register #{order.number}"
+        b.checked_out_at, b.checked_out_by, b.settled_order_id = datetime.now(UTC), order.sold_by, order.id
+        b.tip_cents = order.tip_cents if len(lines) == 1 else 0
+        if b.status == "confirmed":
+            b.status = "completed"
 
 
 @router.post("/businesses/{business_id}/pos/quote", response_model=Totals)
@@ -199,6 +242,8 @@ def ring_up(business_id: uuid.UUID, data: SaleIn, user: CurrentUser, session: Se
                               variant_label=line.variant_label, unit_price_cents=line.unit_price_cents, quantity=line.quantity) for line in (q.lines if q else []))
     session.add_all(OrderItem(business_id=business_id, order_id=order.id, product_id=None, variant_id=None, name=c.name, variant_label=None,
                               unit_price_cents=c.price_cents, quantity=c.quantity) for c in data.custom)
+    session.add_all(OrderItem(business_id=business_id, order_id=order.id, product_id=None, variant_id=None, name=_booking_name(b), variant_label=None,
+                              unit_price_cents=due, quantity=1, booking_id=b.id) for b, due in _booking_lines(session, business_id, data.bookings, lock=True))
     if data.tip_cents:
         session.add(OrderItem(business_id=business_id, order_id=order.id, product_id=None, variant_id=None, name="Tip", variant_label=None,
                               unit_price_cents=data.tip_cents, quantity=1))

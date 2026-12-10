@@ -1,17 +1,20 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useBusiness } from "@/components/business-context";
 import { ProductImage } from "@/components/shop/price";
 import { Button, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money, toCents } from "@/lib/money";
-import type { Order, Product } from "@/lib/types";
+import type { Booking, Order, Product } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
+import { timeIn } from "@/lib/when";
 import { ScanBar, type ScannedItem } from "./scan-bar";
 import { useCustomerScreen } from "./use-customer-screen";
 
-interface Line { key: string; product_id?: string; variant_id?: string | null; name: string; price_cents: number; quantity: number }
+interface Line { key: string; product_id?: string; variant_id?: string | null; booking_id?: string; name: string; price_cents: number; quantity: number }
 interface Totals { subtotal_cents: number; discount_cents: number; tax_cents?: number; tax_label?: string; tip_cents: number; total_cents: number; gift_cents: number; due_cents: number; problems: string[]; code_error: string | null }
 interface Sale { order: Order; status: "paid" | "waiting" | "failed" | "cancelled"; method: string | null; due_cents: number; change_cents: number; pay_url: string | null; reason: string | null }
 interface Reader { id: string; label: string | null; status: string | null; device_type: string | null }
@@ -20,7 +23,10 @@ const TIPS = [0, 10, 15, 20];
 
 /** The counter: tap products (or type an amount), then take cash, a card on the reader, or a QR code. */
 export function PosScreen({ businessId, manager }: { businessId: string; manager: boolean }) {
+  const { business } = useBusiness();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: business.timezone });
   const { data: products } = useApi<Product[]>(`/businesses/${businessId}/products`);
+  const { data: todays } = useApi<Booking[]>(`/businesses/${businessId}/bookings?start=${today}`);
   const readers = useApi<Reader[]>(`/businesses/${businessId}/pos/readers`);
   const [lines, setLines] = useState<Line[]>([]);
   const [search, setSearch] = useState("");
@@ -50,7 +56,8 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
     const subtotal = lines.reduce((s, l) => s + l.price_cents * l.quantity, 0);
     return {
       items: lines.filter((l) => l.product_id).map((l) => ({ product_id: l.product_id, variant_id: l.variant_id ?? null, quantity: l.quantity })),
-      custom: lines.filter((l) => !l.product_id).map((l) => ({ name: l.name, price_cents: l.price_cents, quantity: l.quantity })),
+      custom: lines.filter((l) => !l.product_id && !l.booking_id).map((l) => ({ name: l.name, price_cents: l.price_cents, quantity: l.quantity })),
+      bookings: lines.filter((l) => l.booking_id).map((l) => l.booking_id),
       tip_cents: tipCents ?? Math.round((subtotal * tipPct) / 100), gift_code: gift.trim() || null, email: email.trim() || null, ...extra,
     };
   }, [lines, tipPct, tipCents, gift, email]);
@@ -89,6 +96,23 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
     setLines((cur) => cur.some((l) => l.key === k) ? cur.map((l) => (l.key === k ? { ...l, quantity: l.quantity + 1 } : l))
       : [...cur, { key: k, product_id: item.product_id, variant_id: item.variant_id, name: item.name, price_cents: item.price_cents, quantity: 1 }]);
   }, []);
+
+  const addBooking = useCallback((b: Booking) => {
+    const due = b.pack_credits ? 0 : Math.max(b.price_cents - (b.paid_cents - b.refunded_cents), 0);
+    setLines((cur) => cur.some((l) => l.booking_id === b.id) ? cur
+      : [...cur, { key: `b${b.id}`, booking_id: b.id, name: `${b.service_name} · ${b.name.split(" ")[0]}`, price_cents: due, quantity: 1 }]);
+  }, []);
+
+  // Opened from the schedule's Check out (?booking=...): start the sale with that booking.
+  const params = useSearchParams();
+  const wanted = params.get("booking");
+  const [added, setAdded] = useState<string | null>(null);
+  const toAdd = wanted && wanted !== added ? todays?.find((b) => b.id === wanted) : undefined;
+  if (toAdd) {
+    setAdded(wanted);
+    addBooking(toAdd);
+  }
+  const unpaid = (todays ?? []).filter((b) => (b.status === "confirmed" || b.status === "completed") && !b.checked_out_at && !lines.some((l) => l.booking_id === b.id));
 
   function addCustom(e: FormEvent) {
     e.preventDefault();
@@ -190,6 +214,19 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <div className="space-y-4">
+        {unpaid.length > 0 && (
+          <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+            <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">Today&apos;s appointments</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {unpaid.map((b) => (
+                <button key={b.id} onClick={() => addBooking(b)} className="rounded-lg bg-indigo-50 px-3 py-2 text-left text-sm ring-1 ring-indigo-200 hover:bg-indigo-100">
+                  <span className="block font-semibold text-indigo-900">{timeIn(b.starts_at, business.timezone)} · {b.name}</span>
+                  <span className="block text-xs text-indigo-700">{b.service_name}{b.pack_credits ? " · class pack" : b.paid_cents - b.refunded_cents > 0 ? ` · ${money(b.paid_cents - b.refunded_cents)} paid online` : ""}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <ScanBar businessId={businessId} onItem={addScanned} />
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products" aria-label="Search products" className={inputClass} />
         {!products ? <Loading /> : (
@@ -250,9 +287,15 @@ export function PosScreen({ businessId, manager }: { businessId: string; manager
             {lines.map((l) => (
               <li key={l.key} className="flex items-center gap-2 py-2">
                 <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                <button onClick={() => setLines(lines.flatMap((x) => (x.key === l.key ? (x.quantity > 1 ? [{ ...x, quantity: x.quantity - 1 }] : []) : [x])))} className="size-7 rounded ring-1 ring-slate-300" aria-label={`One less ${l.name}`}>−</button>
-                <span className="w-5 text-center">{l.quantity}</span>
-                <button onClick={() => setLines(lines.map((x) => (x.key === l.key ? { ...x, quantity: x.quantity + 1 } : x)))} className="size-7 rounded ring-1 ring-slate-300" aria-label={`One more ${l.name}`}>+</button>
+                {l.booking_id ? (
+                  <button onClick={() => setLines(lines.filter((x) => x.key !== l.key))} className="text-xs text-slate-400 hover:text-rose-600" aria-label={`Remove ${l.name}`}>Remove</button>
+                ) : (
+                  <>
+                    <button onClick={() => setLines(lines.flatMap((x) => (x.key === l.key ? (x.quantity > 1 ? [{ ...x, quantity: x.quantity - 1 }] : []) : [x])))} className="size-7 rounded ring-1 ring-slate-300" aria-label={`One less ${l.name}`}>−</button>
+                    <span className="w-5 text-center">{l.quantity}</span>
+                    <button onClick={() => setLines(lines.map((x) => (x.key === l.key ? { ...x, quantity: x.quantity + 1 } : x)))} className="size-7 rounded ring-1 ring-slate-300" aria-label={`One more ${l.name}`}>+</button>
+                  </>
+                )}
                 <span className="w-16 text-right font-medium">{money(l.price_cents * l.quantity)}</span>
               </li>
             ))}

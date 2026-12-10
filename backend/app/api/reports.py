@@ -102,7 +102,9 @@ def _sales(session: Session, business_id: uuid.UUID, since: datetime, until: dat
          .where(Rental.business_id == business_id, Rental.status != "cancelled", Rental.created_at >= since, Rental.created_at < until), "rentals"),
         # Checked out at the visit: what was actually taken (online + at the visit + tip). Otherwise visits
         # that happened (or will) count at their price, and no-shows / cancellations what was kept online.
+        # Paid at the Register: that sale counts the visit (and tip); only what was paid online counts here.
         (select(Booking.starts_at, case(
+            (Booking.settled_order_id.is_not(None), Booking.paid_cents - Booking.refunded_cents),
             (Booking.checked_out_at.is_not(None), Booking.paid_cents - Booking.refunded_cents + Booking.visit_paid_cents + Booking.tip_cents),
             (Booking.status.in_(["confirmed", "completed"]) & (Booking.pack_credits == 0), Booking.price_cents),
             else_=Booking.paid_cents - Booking.refunded_cents), Booking.email)
@@ -290,13 +292,21 @@ def team_report(business_id: uuid.UUID, user: CurrentUser, session: SessionDep,
         else:
             r["service"] += max(kept, 0)
     by_email = {u.email.lower(): m.user_id for m, u in members}
-    for who, total, tip in session.execute(select(Order.sold_by, Order.total_cents, Order.tip_cents).where(
+    # Bookings checked out at the Register count for whoever did them (above), not whoever rang them up.
+    booking_lines: dict[uuid.UUID, int] = {}
+    for oid, cents in session.execute(select(OrderItem.order_id, func.sum(OrderItem.unit_price_cents * OrderItem.quantity))
+                                      .where(OrderItem.business_id == business_id, OrderItem.booking_id.is_not(None)).group_by(OrderItem.order_id)):
+        booking_lines[oid] = int(cents)
+    tip_to_booking = set(session.scalars(select(Booking.settled_order_id).where(Booking.business_id == business_id,
+                                                                                Booking.settled_order_id.is_not(None), Booking.tip_cents > 0)))
+    for oid, who, total, tip in session.execute(select(Order.id, Order.sold_by, Order.total_cents, Order.tip_cents).where(
             Order.business_id == business_id, Order.source == "pos", Order.status.not_in(["cancelled", "pending"]),
             Order.created_at >= since, Order.created_at < until)):
         uid = by_email.get((who or "").lower())
         if uid in rows:
-            rows[uid]["in_store"] += total - (tip or 0)
-            rows[uid]["tips"] += tip or 0
+            rows[uid]["in_store"] += total - (tip or 0) - booking_lines.get(oid, 0)
+            if oid not in tip_to_booking:
+                rows[uid]["tips"] += tip or 0
     now = datetime.now(UTC)
     for t in session.scalars(select(TimeEntry).where(TimeEntry.business_id == business_id, TimeEntry.clock_in < until,
                                                      (TimeEntry.clock_out.is_(None)) | (TimeEntry.clock_out > since))):
