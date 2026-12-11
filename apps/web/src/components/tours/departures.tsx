@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useBusiness } from "@/components/business-context";
+import { GuestLists } from "@/components/events/guest-lists";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
@@ -20,6 +22,9 @@ export function Departures({ businessId, tour, event, manager }: { businessId: s
   const { data: list, error, reload } = useApi<Departure[]>(`${path}?past=${past}`);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string>();
+  const [guestsId, setGuestsId] = useState<string>();
+  const { business } = useBusiness();
+  const address = business.domains.find((d) => d.is_primary)?.hostname ?? business.domains[0]?.hostname ?? "";
   const [actionError, setActionError] = useState<string>();
   const isLive = tour?.booking_mode === "live";
 
@@ -86,12 +91,14 @@ export function Departures({ businessId, tour, event, manager }: { businessId: s
                 ) : (
                   <span className="flex gap-3 text-sm font-medium">
                     <button onClick={() => setOpenId(openId === d.id ? undefined : d.id)} className="text-indigo-600">{openId === d.id ? "Hide list" : w.list}</button>
+                    {event && <button onClick={() => setGuestsId(guestsId === d.id ? undefined : d.id)} className="text-indigo-600">{guestsId === d.id ? "Hide guest lists" : "Guest lists"}</button>}
                     {manager && !isLive && <button onClick={() => edit(d)} className="text-slate-500 hover:text-slate-800">{w.Seats}</button>}
                     {manager && !isLive && <button onClick={() => cancel(d)} className="text-slate-400 hover:text-red-600">Cancel</button>}
                   </span>
                 )}
               </div>
               {openId === d.id && <Manifest businessId={businessId} sessionId={d.id} />}
+              {guestsId === d.id && <GuestLists businessId={businessId} sessionId={d.id} storeAddress={address} manager={manager} />}
             </li>
           ))}
         </ul>
@@ -102,7 +109,7 @@ export function Departures({ businessId, tour, event, manager }: { businessId: s
 }
 
 const TOUR_WORDS = { one: "departure", many: "departures", Many: "Departures", Seats: "Seats", list: "Passenger list", note: "Guide: Sam" };
-const EVENT_WORDS = { one: "date", many: "dates", Many: "Dates", Seats: "Tickets", list: "Guest list", note: "Doors: Alex" };
+const EVENT_WORDS = { one: "date", many: "dates", Many: "Dates", Seats: "Tickets", list: "Ticket list", note: "Doors: Alex" };
 
 function AddDepartures({ path, words: w, onDone }: { path: string; words: typeof TOUR_WORDS; onDone: () => void }) {
   const [mode, setMode] = useState<"one" | "repeat">("repeat");

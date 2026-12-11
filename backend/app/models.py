@@ -1743,3 +1743,42 @@ class AdminMember(Base):
     role: Mapped[str] = mapped_column(String(10), nullable=False)
     added_by: Mapped[str] = mapped_column(String(320), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class GuestList(Base):
+    """A guest list for one event date (app/api/guest_lists.py)."""
+
+    __tablename__ = "guest_lists"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    promoter: Mapped[str | None] = mapped_column(String(120))
+    perk: Mapped[str | None] = mapped_column(String(200))
+    capacity: Mapped[int | None] = mapped_column(Integer)
+    max_plus: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    closes_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    share_token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class GuestEntry(Base):
+    """Someone on a guest list (and their plus-ones)."""
+
+    __tablename__ = "guest_entries"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    list_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("guest_lists.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    plus: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    added_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="on_list")
+    arrived: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    created_at: Mapped[datetime] = _created()

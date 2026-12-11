@@ -72,6 +72,7 @@ export function useNav(workspace: Workspace): NavGroup[] {
         items: [
           ...(on("bookings") || on("reservations") ? [{ href: `${root}/bookings`, label: on("bookings") ? "Bookings" : "Reservations" }] : []),
           ...(on("menu") ? [{ href: `${root}/kitchen`, label: "Kitchen" }] : []),
+          ...(on("events") ? [{ href: `${root}/door`, label: "Door" }] : []),
           ...(on("rentals") ? [{ href: `${root}/rentals`, label: "Rentals" }] : []),
           ...(on("waitlist") ? [{ href: `${root}/waitlist`, label: "Waitlists" }] : []),
         ],
@@ -95,6 +96,7 @@ export function useNav(workspace: Workspace): NavGroup[] {
         ...(on("bookings") || on("reservations") ? [{ href: `${root}/bookings`, label: on("bookings") ? "Bookings" : "Reservations" }] : []),
         ...(on("tours") ? [{ href: `${root}/tours`, label: "Tours" }] : []),
         ...(on("events") ? [{ href: `${root}/events`, label: "Events" }] : []),
+        ...(on("events") ? [{ href: `${root}/door`, label: "Door" }] : []),
         ...(on("rentals") ? [{ href: `${root}/rentals`, label: "Rentals" }] : []),
         ...(on("memberships") ? [{ href: `${root}/memberships`, label: "Memberships" }] : []),
         ...(on("packs") ? [{ href: `${root}/packs`, label: "Class packs" }] : []),

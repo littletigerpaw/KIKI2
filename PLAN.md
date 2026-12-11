@@ -103,6 +103,20 @@ modules that each business switches on.
 6. **Custom domains & apps**: connect your own domain (Cloudflare), download your app.
 7. **Real logins**: Firebase Authentication with passwords (needs a Firebase project).
 8. **Subscriptions & launch**: KIKI plans with Stripe Billing, security testing, beta merchants.
+7b. **Finish the newer industries** (before launch; reviewed 2026-12-10). They have starter content
+   and share the core tools, but each needs a few tools of its own:
+   - **Clubs, bars & venues**: guest lists (sign-ups, promoters' lists, door check-in), a door screen for
+     tickets and guest lists, VIP tables / bottle service with minimum spend, venue hire requests.
+   - **Spa & wellness**: service add-ons, treatment rooms, couples bookings, health intake per service.
+   - **Shared profiles** (pets, vehicles, children, students) on a customer, for pet care, auto, kids and tutoring.
+   - **Hotels, B&Bs & rentals**: rooms and units with nightly prices by date, minimum stays, cleaning fees, lodging tax.
+   - **Pet care**: price by pet size, vaccination dates, boarding stays.
+   - **Auto**: work orders with status updates ("ready for pickup").
+   - **Home services**: visits at the customer's address, service area, job photos.
+   - **Kids activities**: party packages (headcount, add-ons).
+   - **Lessons & tutoring**: term courses, progress notes.
+   - **Photography & creative**: client galleries and proofing, contracts.
+   - **Tattoo & piercing**: design requests with reference photos, consultation → deposit → session.
 8b. **Security & firewall** (before launch; layers, outside in)
    - **Edge firewall (Cloudflare)** in front of the API, dashboards and every store: managed WAF
      rules (SQL injection, XSS, known exploits), DDoS protection, bot fight mode, rate-limiting

@@ -977,3 +977,16 @@ def kiki_announcement(to: str, subject: str, text: str, unsubscribe_url: str | N
         html = html.replace("</div></body></html>", f"{footer}</div></body></html>")
         plain += f"\n\nUnsubscribe from KIKI news: {unsubscribe_url}"
     return Email(to=[to], subject=subject, html=html, text=plain, kind="kiki_news" if unsubscribe_url else "kiki_notice", business="KIKI")
+
+
+def guest_list_confirmation(store: str, url: str, my_url: str, to: str, name: str, event: str, starts_at: datetime, tz: str,
+                            list_name: str, perk: str | None, plus: int) -> Email:
+    """You're on the guest list (from the store or a promoter's link)."""
+    party = "you" if plus == 0 else f"you + {plus}"
+    body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, {party} {"are" if plus else "are"} on the '
+            f'<strong>{escape(list_name)}</strong> for <strong>{escape(event)}</strong>, {_at(starts_at, tz)}.</p>'
+            + (f'<p style="margin:0 0 12px;color:#475569">🎟️ {escape(perk)}</p>' if perk else "")
+            + '<p style="margin:0;color:#64748b;font-size:14px">Give your name at the door. Bring ID; the door team decides entry. '
+              "Can't make it? Use the button below to come off the list.</p>")
+    return Email(to=[to], subject=f"You're on the list: {event}", html=_layout(store, "You're on the list", body, my_url, "See or cancel your spot"),
+                 text=f"You're on the {list_name} for {event}, {_at(starts_at, tz)}. {perk or ''}\n{my_url}", kind="guest_list", business=store)

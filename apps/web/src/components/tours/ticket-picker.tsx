@@ -1,6 +1,7 @@
 "use client";
 
 import { SmsOptIn } from "@/components/reminders/sms-opt-in";
+import { GuestListJoin } from "@/components/events/guest-lists";
 import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -214,6 +215,7 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
         }}
         waitlist={waitlist}
       />
+      {event && departure && <GuestListJoin key={`gl${departure.id}`} host={host} sessionId={departure.id} />}
       {waitlist && departure && departure.left === 0 ? (
         <JoinWaitlist key={departure.id} host={host} target={{ sessionId: departure.id }} maxParty={tour.max_per_order}
           what={`${tour.name}, ${dayIn(departure.starts_at, timeZone)} at ${timeIn(departure.starts_at, timeZone)},`} />

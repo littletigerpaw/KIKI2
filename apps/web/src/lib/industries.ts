@@ -43,5 +43,6 @@ export function slugify(name: string) {
 /** The link to a business's live site, on the same port the dashboard uses. */
 export function siteUrl(address: string) {
   const port = typeof window !== "undefined" && window.location.port ? `:${window.location.port}` : "";
-  return `http://${address}${port}`;
+  const protocol = typeof window !== "undefined" ? window.location.protocol : "https:"; // https once live
+  return `${protocol}//${address}${port}`;
 }
