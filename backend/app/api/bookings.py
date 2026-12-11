@@ -20,6 +20,7 @@ from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Booking, Business, Closure, Customer, Membership, OpeningHours, ReminderLog, Room, Service, User
 from app.api.rooms import check_rooms
+from app.waivers import booking_counts as waiver_counts
 from app.scheduling import add_on_minutes, book, day_slots, move
 from app.staff import cards
 
@@ -167,6 +168,8 @@ class BookingOut(BaseModel):
     room_id: uuid.UUID | None = None
     room_name: str | None = None  # the room it's in (services that need one)
     extra_staff_names: list[str] = []  # side by side: the others working on it
+    forms_needed: int = 0  # people who must sign the waiver / intake form for it (0 = none required)
+    forms_signed: int = 0
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online
@@ -206,12 +209,14 @@ def booking_out(session: Session, bookings: list[Booking], tz: str, full_names: 
     zone = ZoneInfo(tz)
     room_ids = list({b.room_id for b in bookings if b.room_id})
     room_names = dict(session.execute(select(Room.id, Room.name).where(Room.id.in_(room_ids))).all()) if room_ids else {}
+    forms = waiver_counts(session, [b.id for b in bookings])
     return [
         BookingOut(
-            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at", "waiver_url", "room_name", "extra_staff_names")},
+            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at", "waiver_url", "room_name", "extra_staff_names", "forms_needed", "forms_signed")},
             staff_name=staff(b.staff_user_id),
             room_name=room_names.get(b.room_id) if b.room_id else None,
             extra_staff_names=[n for n in (staff(u) for u in b.extra_staff_ids or []) if n],
+            forms_needed=forms.get(b.id, (0, 0))[0], forms_signed=forms.get(b.id, (0, 0))[1],
             starts_at=b.starts_at.astimezone(zone),
             ends_at=b.ends_at.astimezone(zone),
         )

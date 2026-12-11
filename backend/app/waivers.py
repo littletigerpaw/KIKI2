@@ -61,3 +61,16 @@ def offer(
         if background is not None:
             background.add_task(emails.deliver, emails.waiver_request(business.name, link.email, link.name, link.label, url(session, business, link), link.needed))
     return link
+
+
+def booking_counts(session: Session, booking_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
+    """booking id -> (people who must sign, people who have), for bookings that need forms."""
+    if not booking_ids:
+        return {}
+    links = {link_id: (source_id, needed) for link_id, source_id, needed in session.execute(
+        select(WaiverLink.id, WaiverLink.source_id, WaiverLink.needed).where(WaiverLink.source_kind == "booking", WaiverLink.source_id.in_(booking_ids)))}
+    if not links:
+        return {}
+    signed = dict(session.execute(select(WaiverSignature.link_id, func.count(func.distinct(WaiverSignature.person_id)))
+                                  .where(WaiverSignature.link_id.in_(links)).group_by(WaiverSignature.link_id)).all())
+    return {source_id: (needed, signed.get(link_id, 0)) for link_id, (source_id, needed) in links.items()}

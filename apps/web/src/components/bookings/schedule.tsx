@@ -169,6 +169,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                   )}
                   {(b.add_ons?.length ?? 0) > 0 && <p className="mt-1 text-xs font-medium text-indigo-700">+ {b.add_ons!.map((a) => a.name).join(", ")}</p>}
                   {b.room_name && <p className="mt-1 text-xs text-slate-500">🚪 {b.room_name}</p>}
+                  {(b.forms_needed ?? 0) > 0 && <BookingForms businessId={businessId} booking={b} />}
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">
@@ -230,5 +231,43 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
         </ul>
       )}
     </section>
+  );
+}
+
+
+interface FormsOut {
+  needed: number; signed: number; sign_url: string | null;
+  forms: { id: string; template_name: string; participant_name: string; signed_at: string; answers: { label: string; answer: unknown }[] }[];
+}
+
+/** Forms signed for a booking (waivers, health intake), with every answer for the team before the visit. */
+function BookingForms({ businessId, booking: b }: { businessId: string; booking: Booking }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const { data } = useApi<FormsOut>(open ? `/businesses/${businessId}/bookings/${b.id}/forms` : null);
+  const done = (b.forms_signed ?? 0) >= (b.forms_needed ?? 0);
+  const show = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : v == null || v === "" ? "–" : String(v));
+  return (
+    <div className="mt-1 text-xs">
+      <span className={`font-semibold ${done ? "text-emerald-700" : "text-amber-700"}`}>📝 Forms {b.forms_signed}/{b.forms_needed} signed</span>
+      <button onClick={() => setOpen(!open)} className="ml-2 font-medium text-indigo-600">{open ? "Hide" : done ? "View answers" : "Details"}</button>
+      {open && (!data ? <p className="mt-1 text-slate-500">Loading…</p> : (
+        <div className="mt-2 space-y-2 rounded-lg bg-slate-50 p-2">
+          {data.forms.map((f) => (
+            <div key={f.id}>
+              <p className="font-semibold text-slate-800">{f.template_name} · {f.participant_name}</p>
+              <dl className="mt-0.5 space-y-0.5">
+                {f.answers.map((a, i) => <div key={i} className="flex gap-2"><dt className="text-slate-500">{a.label}:</dt><dd className="font-medium text-slate-900">{show(a.answer)}</dd></div>)}
+              </dl>
+            </div>
+          ))}
+          {!done && data.sign_url && (
+            <button onClick={async () => { await navigator.clipboard.writeText(data.sign_url!); setCopied(true); }} className="font-medium text-indigo-600">
+              {copied ? "Link copied ✓" : "Copy the signing link to send them"}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

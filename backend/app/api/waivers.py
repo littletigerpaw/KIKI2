@@ -351,3 +351,24 @@ def sign_walk_in(template_id: uuid.UUID, data: SignIn, request: Request, session
     _sign(session, business, [t], None, data, request)
     return {"signed": True}
 
+
+
+
+class BookingForms(BaseModel):
+    needed: int
+    signed: int
+    sign_url: str | None  # the link to send someone who hasn't signed yet
+    forms: list[SignatureDetail]
+
+
+@router.get("/businesses/{business_id}/bookings/{booking_id}/forms", response_model=BookingForms)
+def booking_forms(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> BookingForms:
+    """The waivers and intake forms signed for one booking, with every answer (for the team before the visit)."""
+    require_member(session, user, business_id)
+    link = waivers.link_for(session, business_id, "booking", booking_id)
+    if link is None:
+        return BookingForms(needed=0, signed=0, sign_url=None, forms=[])
+    business = session.get(Business, business_id)
+    found = list(session.scalars(select(WaiverSignature).where(WaiverSignature.link_id == link.id).order_by(WaiverSignature.signed_at)))
+    return BookingForms(needed=link.needed, signed=waivers.signed_count(session, link), sign_url=waivers.url(session, business, link),
+                        forms=[signature(business_id, s.id, user, session) for s in found])
