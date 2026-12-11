@@ -27,6 +27,16 @@ export interface Service {
   pay_mode: "visit" | "deposit" | "full";
   deposit_cents: number;
   add_ons: AddOn[];
+  room_ids: string[] | null; // needs any one of these rooms
+}
+
+/** A treatment room, studio or bay. */
+export interface Room {
+  id: string;
+  name: string;
+  active: boolean;
+  position: number;
+  services: number;
 }
 
 /** An extra chosen when booking an appointment: adds to the price and (minutes) the length. */

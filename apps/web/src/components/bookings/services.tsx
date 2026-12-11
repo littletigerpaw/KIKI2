@@ -7,8 +7,8 @@ import { money, toCents, toDollars } from "@/lib/money";
 import type { Member } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { duration } from "@/lib/when";
-import type { ClassTime, Service } from "./types";
-import { confirmAction } from "@/lib/dialog";
+import type { ClassTime, Room, Service } from "./types";
+import { ask, confirmAction } from "@/lib/dialog";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hhmm = (t: string) => t.slice(0, 5);
@@ -21,11 +21,13 @@ export function Services({ businessId, manager }: { businessId: string; manager:
   const path = `/businesses/${businessId}/services`;
   const { data: services, error, reload } = useApi<Service[]>(path);
   const { data: team } = useApi<Member[]>(`/businesses/${businessId}/members`);
+  const { data: rooms, reload: reloadRooms } = useApi<Room[]>(`/businesses/${businessId}/rooms`);
   const [editing, setEditing] = useState<Service | "new" | null>(null);
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
-  if (!services || !team) return <Loading />;
+  if (!services || !team || !rooms) return <Loading />;
   const names = new Map(team.map((m) => [m.user_id, m.display_name ?? m.email]));
+  const roomNames = new Map(rooms.map((r) => [r.id, r.name]));
 
   async function remove(s: Service) {
     if (!(await confirmAction(`Delete ${s.name}? Existing bookings stay on the schedule.`))) return;
@@ -34,6 +36,8 @@ export function Services({ businessId, manager }: { businessId: string; manager:
   }
 
   return (
+    <div className="space-y-6">
+    {manager && <RoomsCard businessId={businessId} rooms={rooms} onChange={() => { reloadRooms(); reload(); }} />}
     <Card
       title="Services"
       description="What customers can book. Appointments are one person at a time; tours and classes have seats."
@@ -45,6 +49,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
           path={path}
           service={editing === "new" ? undefined : editing}
           team={team}
+          rooms={rooms}
           onDone={() => {
             setEditing(null);
             reload();
@@ -67,6 +72,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
                   {s.buffer_minutes > 0 && ` + ${s.buffer_minutes} min cleanup`} · {s.price_cents ? money(s.price_cents) : "Free"}
                   {s.pay_mode === "full" ? " · paid online" : s.pay_mode === "deposit" ? ` · ${money(s.deposit_cents)} deposit online` : ""}
                   {s.capacity > 1 ? ` · ${s.capacity} seats` : s.staff_ids ? ` · ${s.staff_ids.map((id) => names.get(id) ?? "former member").join(", ")}` : " · anyone"}
+                  {s.capacity === 1 && s.room_ids?.length ? ` · ${s.room_ids.map((id) => roomNames.get(id) ?? "room").join(" or ")}` : ""}
                 </p>
                 {s.class_times.length > 0 && (
                   <p className="text-xs text-slate-500">
@@ -89,10 +95,12 @@ export function Services({ businessId, manager }: { businessId: string; manager:
         </ul>
       )}
     </Card>
+    </div>
   );
 }
 
-function ServiceForm({ path, service, team, onDone }: { path: string; service?: Service; team: Member[]; onDone: () => void }) {
+function ServiceForm({ path, service, team, rooms, onDone }: { path: string; service?: Service; team: Member[]; rooms: Room[]; onDone: () => void }) {
+  const [roomIds, setRoomIds] = useState<string[]>(service?.room_ids ?? []);
   const [name, setName] = useState(service?.name ?? "");
   const [description, setDescription] = useState(service?.description ?? "");
   const [length, setLength] = useState(String(service?.duration_minutes ?? 60));
@@ -136,6 +144,7 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
       price_cents: cents,
       capacity: group ? Number(seats) : 1,
       staff_ids: group || staff.length === 0 ? null : staff,
+      room_ids: group || roomIds.length === 0 ? null : roomIds,
       active,
       class_times: group && timetable ? times : [],
     };
@@ -199,6 +208,19 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
         Description
         <textarea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's included" className={`mt-1 ${inputClass}`} />
       </label>
+      {!group && rooms.length > 0 && (
+        <div className="space-y-1">
+          <p className={label}>Needs a room <span className="font-normal text-slate-500">(any one of the ticked rooms must be free; leave all unticked if it doesn&apos;t need one)</span></p>
+          <div className="flex flex-wrap gap-3 text-sm">
+            {rooms.map((r) => (
+              <label key={r.id} className={`flex items-center gap-1.5 ${r.active ? "" : "text-slate-400"}`}>
+                <input type="checkbox" checked={roomIds.includes(r.id)} onChange={(e) => setRoomIds(e.target.checked ? [...roomIds, r.id] : roomIds.filter((x) => x !== r.id))} />
+                {r.name}{r.active ? "" : " (closed)"}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
       {!group && (
         <div className="space-y-2">
           <p className={label}>Add-ons <span className="font-normal text-slate-500">(optional extras customers can pick, e.g. Hot stones +$20, +15 min)</span></p>
@@ -293,5 +315,62 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The business's rooms (treatment rooms, studios, bays) that appointment services can need. */
+function RoomsCard({ businessId, rooms, onChange }: { businessId: string; rooms: Room[]; onChange: () => void }) {
+  const path = `/businesses/${businessId}/rooms`;
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string>();
+
+  async function call(url: string, init: RequestInit) {
+    setError(undefined);
+    try {
+      await api(url, init);
+      onChange();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    }
+  }
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (await call(path, { method: "POST", body: JSON.stringify({ name: name.trim() }) })) setName("");
+  }
+  async function rename(r: Room) {
+    const next = await ask("Room name", { value: r.name });
+    if (next && next.trim() !== r.name) await call(`${path}/${r.id}`, { method: "PUT", body: JSON.stringify({ name: next.trim(), active: r.active }) });
+  }
+  async function remove(r: Room) {
+    if (await confirmAction(`Delete ${r.name}? Services stop using it; past bookings keep their times.`, { danger: true, okLabel: "Delete" })) {
+      await call(`${path}/${r.id}`, { method: "DELETE" });
+    }
+  }
+
+  return (
+    <Card title="Rooms" description="Treatment rooms, studios or bays. A service that needs a room can only be booked when one of its rooms is free, even if a team member is.">
+      {rooms.length > 0 && (
+        <ul className="mb-3 divide-y divide-slate-100 text-sm">
+          {rooms.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 py-2">
+              <span className={`flex-1 font-medium ${r.active ? "text-slate-900" : "text-slate-400 line-through"}`}>{r.name}</span>
+              <span className="text-xs text-slate-500">{r.services} {r.services === 1 ? "service" : "services"}</span>
+              <button onClick={() => call(`${path}/${r.id}`, { method: "PUT", body: JSON.stringify({ name: r.name, active: !r.active }) })} className="text-xs font-medium text-slate-500 hover:text-slate-800">
+                {r.active ? "Close" : "Reopen"}
+              </button>
+              <button onClick={() => rename(r)} className="text-xs font-medium text-indigo-600">Rename</button>
+              <button onClick={() => remove(r)} className="text-xs text-slate-400 hover:text-rose-600">Delete</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add} className="flex gap-2">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Massage room 1" aria-label="Room name" maxLength={60} className={inputClass} />
+        <Button type="submit" variant="secondary" disabled={!name.trim()}>Add room</Button>
+      </form>
+      <ErrorNote>{error}</ErrorNote>
+    </Card>
   );
 }

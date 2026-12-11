@@ -392,6 +392,7 @@ class Service(Base):
     pay_mode: Mapped[str] = mapped_column(String(8), nullable=False, default="visit")  # visit | deposit | full (online; app/booking_pay.py)
     deposit_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # per person, for "deposit"
     add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{name, price_cents, minutes}] (app/scheduling.py)
+    room_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))  # needs any one of these rooms; None = no room
     created_at: Mapped[datetime] = _created()
 
 
@@ -596,6 +597,7 @@ class Booking(Base):
     blocked_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # chosen add-ons (in the price and the length)
+    room_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
@@ -1808,4 +1810,17 @@ class VenueRequest(Base):
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="new")
     quote_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
     notes: Mapped[str | None] = mapped_column(String(3000))
+    created_at: Mapped[datetime] = _created()
+
+
+class Room(Base):
+    """A treatment room, studio or bay that services can need (app/scheduling.py)."""
+
+    __tablename__ = "rooms"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = _created()

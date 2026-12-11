@@ -370,6 +370,7 @@ export interface Booking {
   service_id: string | null;
   service_name: string;
   add_ons?: { name: string; price_cents: number; minutes: number }[]; // chosen extras
+  room_name?: string | null; // the room it's in
   staff_user_id: string | null;
   staff_name: string | null;
   customer_id: string | null;

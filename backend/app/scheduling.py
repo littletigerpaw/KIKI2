@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import hours as module_hours
 from app import waitlist
-from app.models import Booking, Business, ClassCancellation, Closure, Membership, Service, StaffHours, StaffTimeOff
+from app.models import Booking, Business, ClassCancellation, Closure, Membership, Room, Service, StaffHours, StaffTimeOff
 from app.staff import hidden_ids
 
 def module_of(service: Service) -> str:
@@ -36,6 +36,7 @@ class Slot:
     start: datetime  # in the business's time zone
     staff: list[uuid.UUID] = field(default_factory=list)  # free team members (appointments with staff)
     seats_left: int | None = None  # groups only
+    rooms: list[uuid.UUID] = field(default_factory=list)  # free rooms, for services that need one
 
 
 def cancelled_starts(session: Session, service_id: uuid.UUID, start: datetime, end: datetime) -> set[datetime]:
@@ -168,6 +169,13 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
     resources = bookable_staff(session, business.id, service)
     if not resources:
         return []
+    # A service that needs a room: one of its (active) rooms must be free too.
+    rooms: list[uuid.UUID] = []
+    if service.room_ids:
+        active = set(session.scalars(select(Room.id).where(Room.business_id == business.id, Room.id.in_(service.room_ids), Room.active)))
+        rooms = [r for r in service.room_ids if r in active]  # in the service's order of preference
+        if not rooms:
+            return []
     people = [r for r in resources if r is not None]
     working = staff_windows(session, business.id, people, day, tz)
     away = time_off(session, business.id, people, datetime.combine(day, time.min, tzinfo=tz) - timedelta(days=1),
@@ -181,8 +189,12 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
             and (r is None or r not in working or any(p0 <= start and start + length <= p1 for p0, p1 in working[r]))
             and not any(who == r and a0 < end and a1 > start for who, a0, a1 in away)
         ]
-        if free:
-            slots.append(Slot(start=start, staff=[r for r in free if r is not None]))
+        if not free:
+            continue
+        open_rooms = [room for room in rooms if not any(b.room_id == room and b.starts_at < end and b.blocked_until > start for b in booked)]
+        if rooms and not open_rooms:
+            continue
+        slots.append(Slot(start=start, staff=[r for r in free if r is not None], rooms=open_rooms))
     return slots
 
 
@@ -276,6 +288,7 @@ def book(
         blocked_until=local_start + length + timedelta(minutes=service.buffer_minutes),
         price_cents=(service.price_cents + add_on_cents(add_ons)) * party_size,
         add_ons=add_ons,
+        room_id=slot.rooms[0] if slot.rooms else None,  # the first free room, in the service's order
         status="confirmed",
     )
     session.add(booking)
@@ -312,6 +325,10 @@ def move(session: Session, business: Business, booking: Booking, service: Servic
     else:
         chosen = booking.staff_user_id if booking.staff_user_id in slot.staff else (slot.staff[0] if slot.staff else None)
     length = timedelta(minutes=service.duration_minutes + extra)
+    if slot.rooms:  # keep the same room if it's free then, otherwise the first free one
+        booking.room_id = booking.room_id if booking.room_id in slot.rooms else slot.rooms[0]
+    elif not service.room_ids:
+        booking.room_id = None
     booking.starts_at, booking.ends_at = local, local + length
     booking.blocked_until = local + length + timedelta(minutes=service.buffer_minutes)
     booking.staff_user_id, booking.status = chosen, status_was

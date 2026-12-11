@@ -18,7 +18,8 @@ from app import booking_pay, emails, packs, waitlist, waivers
 from app import hours as module_hours
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Booking, Business, Closure, Customer, Membership, OpeningHours, ReminderLog, Service, User
+from app.models import Booking, Business, Closure, Customer, Membership, OpeningHours, ReminderLog, Room, Service, User
+from app.api.rooms import check_rooms
 from app.scheduling import add_on_minutes, book, day_slots, move
 from app.staff import cards
 
@@ -53,6 +54,7 @@ class ServiceIn(BaseModel):
     pay_mode: Literal["visit", "deposit", "full"] = "visit"  # pay at the visit, a deposit online, or in full online
     deposit_cents: int = Field(default=0, ge=0, le=10_000_000, description="Per person, for a deposit")
     add_ons: list[AddOn] = Field(default=[], max_length=20, description="Extras chosen when booking an appointment")
+    room_ids: list[uuid.UUID] | None = Field(default=None, max_length=50, description="Appointments: needs any one of these rooms (first free is used)")
 
     @field_validator("add_ons")
     @classmethod
@@ -61,7 +63,7 @@ class ServiceIn(BaseModel):
             raise ValueError("Two add-ons have the same name")
         return [AddOn(name=a.name.strip(), price_cents=a.price_cents, minutes=a.minutes) for a in v]
 
-    @field_validator("staff_ids")
+    @field_validator("staff_ids", "room_ids")
     @classmethod
     def _empty_is_none(cls, v: list[uuid.UUID] | None) -> list[uuid.UUID] | None:
         return list(dict.fromkeys(v)) or None if v else None
@@ -153,6 +155,8 @@ class BookingOut(BaseModel):
     ends_at: datetime
     price_cents: int
     add_ons: list[dict] = []  # chosen extras: [{name, price_cents, minutes}] (in the price and the length)
+    room_id: uuid.UUID | None = None
+    room_name: str | None = None  # the room it's in (services that need one)
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online
@@ -190,10 +194,13 @@ def booking_out(session: Session, bookings: list[Booking], tz: str, full_names: 
         return (user.display_name or user.email) if user else None
 
     zone = ZoneInfo(tz)
+    room_ids = list({b.room_id for b in bookings if b.room_id})
+    room_names = dict(session.execute(select(Room.id, Room.name).where(Room.id.in_(room_ids))).all()) if room_ids else {}
     return [
         BookingOut(
-            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at", "waiver_url")},
+            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at", "waiver_url", "room_name")},
             staff_name=staff(b.staff_user_id),
+            room_name=room_names.get(b.room_id) if b.room_id else None,
             starts_at=b.starts_at.astimezone(zone),
             ends_at=b.ends_at.astimezone(zone),
         )
@@ -238,6 +245,7 @@ def list_services(business_id: uuid.UUID, user: CurrentUser, session: SessionDep
 @router.post("/services", status_code=status.HTTP_201_CREATED, response_model=ServiceOut)
 def create_service(business_id: uuid.UUID, data: ServiceIn, user: CurrentUser, session: SessionDep) -> Service:
     require_member(session, user, business_id, minimum_role="admin")
+    check_rooms(session, business_id, data.room_ids)
     _check_staff(session, business_id, data.staff_ids)
     _check_staff(session, business_id, [c.instructor_id for c in data.class_times if c.instructor_id] or None)
     service = Service(business_id=business_id, **data.stored())
@@ -250,6 +258,7 @@ def create_service(business_id: uuid.UUID, data: ServiceIn, user: CurrentUser, s
 def update_service(business_id: uuid.UUID, service_id: uuid.UUID, data: ServiceIn, user: CurrentUser, session: SessionDep) -> Service:
     """Changes apply to new bookings; existing bookings keep their time and price."""
     require_member(session, user, business_id, minimum_role="admin")
+    check_rooms(session, business_id, data.room_ids)
     _check_staff(session, business_id, data.staff_ids)
     _check_staff(session, business_id, [c.instructor_id for c in data.class_times if c.instructor_id] or None)
     service = _service(session, business_id, service_id)

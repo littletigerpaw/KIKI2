@@ -168,6 +168,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                     </p>
                   )}
                   {(b.add_ons?.length ?? 0) > 0 && <p className="mt-1 text-xs font-medium text-indigo-700">+ {b.add_ons!.map((a) => a.name).join(", ")}</p>}
+                  {b.room_name && <p className="mt-1 text-xs text-slate-500">🚪 {b.room_name}</p>}
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">
