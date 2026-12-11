@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useBusiness } from "@/components/business-context";
 import { ProfileSettingsCard } from "@/components/profiles/team-profiles";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -17,6 +18,9 @@ function clock(t: string) {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
 }
+
+// The pet sizes customers choose from (the pet profile in the API).
+const PET_SIZES = ["Small (under 20 lb)", "Medium (20–50 lb)", "Large (50–90 lb)", "Extra large (90+ lb)"];
 
 export function Services({ businessId, manager }: { businessId: string; manager: boolean }) {
   const path = `/businesses/${businessId}/services`;
@@ -104,6 +108,12 @@ export function Services({ businessId, manager }: { businessId: string; manager:
 function ServiceForm({ path, service, team, rooms, onDone }: { path: string; service?: Service; team: Member[]; rooms: Room[]; onDone: () => void }) {
   const [roomIds, setRoomIds] = useState<string[]>(service?.room_ids ?? []);
   const [together, setTogether] = useState(service?.staff_needed ?? 1);
+  const { business } = useBusiness();
+  const [sizes, setSizes] = useState<Record<string, { price: string; minutes: string }>>(
+    Object.fromEntries((service?.size_options ?? []).map((o) => [o.size, { price: toDollars(o.price_cents), minutes: o.minutes ? String(o.minutes) : "" }])),
+  );
+  const bySize = Object.values(sizes).some((v) => v.price.trim());
+  const showSizes = business.industry === "pets" || (service?.size_options?.length ?? 0) > 0;
   const [name, setName] = useState(service?.name ?? "");
   const [description, setDescription] = useState(service?.description ?? "");
   const [length, setLength] = useState(String(service?.duration_minutes ?? 60));
@@ -134,6 +144,13 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
       if (c === null) return setError(`Check the price of the add-on ${a.name}`);
       extras.push({ name: a.name.trim(), price_cents: c, minutes: Number(a.minutes) || 0 });
     }
+    const sizeOptions = [];
+    for (const [size, v] of Object.entries(sizes)) {
+      if (!v.price.trim()) continue;
+      const c = toCents(v.price);
+      if (c === null) return setError(`Check the price for ${size}`);
+      sizeOptions.push({ size, price_cents: c, minutes: v.minutes ? Number(v.minutes) : null });
+    }
     setBusy(true);
     setError(undefined);
     const body = {
@@ -149,6 +166,7 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
       staff_ids: group || staff.length === 0 ? null : staff,
       room_ids: group || roomIds.length === 0 ? null : roomIds,
       staff_needed: group ? 1 : together,
+      size_options: group ? [] : sizeOptions,
       active,
       class_times: group && timetable ? times : [],
     };
@@ -223,6 +241,23 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
           </select>
           {together > 1 && <span className="text-xs text-slate-500">Booked for {together} people together; the price above is per person. Give it a room that fits {together}.</span>}
         </label>
+      )}
+      {!group && showSizes && (
+        <div className="space-y-1">
+          <p className={label}>Price by pet size <span className="font-normal text-slate-500">(optional: leave empty to use the price above for every size)</span></p>
+          {PET_SIZES.map((size) => (
+            <div key={size} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="w-44 text-slate-700">{size}</span>
+              <span className="text-slate-400">$</span>
+              <input inputMode="decimal" value={sizes[size]?.price ?? ""} onChange={(e) => setSizes({ ...sizes, [size]: { minutes: sizes[size]?.minutes ?? "", price: e.target.value } })}
+                placeholder={price || "0"} aria-label={`Price for ${size}`} className="w-24 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+              <input type="number" min={5} step={5} value={sizes[size]?.minutes ?? ""} onChange={(e) => setSizes({ ...sizes, [size]: { price: sizes[size]?.price ?? "", minutes: e.target.value } })}
+                placeholder={length} aria-label={`Minutes for ${size}`} className="w-20 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+              <span className="text-slate-400">min</span>
+            </div>
+          ))}
+          {bySize && <p className="text-xs text-slate-500">Customers pick their pet first, then see times long enough for its size.</p>}
+        </div>
       )}
       {!group && rooms.length > 0 && (
         <div className="space-y-1">

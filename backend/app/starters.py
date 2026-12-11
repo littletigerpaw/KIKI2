@@ -19,6 +19,7 @@ from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from app.profiles import KINDS as PROFILE_KINDS
 from app.models import MemberPlan, OpeningHours, PackPlan, Service, WaiverTemplate
 
 FitnessStyle = Literal["gym", "yoga", "boxing", "pilates", "dance", "martial_arts", "cycling"]
@@ -177,6 +178,9 @@ I confirm I am able to take part, and I will follow the staff's directions. I ac
 
 _EMERGENCY = {"id": "emergency", "label": "Emergency contact (name and phone)", "type": "text", "required": True, "options": []}
 
+# Pet sizes, from the pet profile (services price by them).
+SIZES: list[str] = next(f[3] for f in PROFILE_KINDS["pet"]["fields"] if f[0] == "size")
+
 TEMPLATES: dict[str, dict[str, dict]] = {
     "nightlife": {
         "nightclub": {
@@ -233,8 +237,10 @@ TEMPLATES: dict[str, dict[str, dict]] = {
     "pets": {
         "": {
             "hours": "shop",
-            "services": [("Bath & brush", "Shampoo, blow-dry, brush-out, ears and nails.", 60, 4500, 1, None),
-                         ("Full groom", "Bath plus a full haircut in the style you choose.", 120, 8500, 1, None),
+            "services": [("Bath & brush", "Shampoo, blow-dry, brush-out, ears and nails.", 60, 4500, 1, None,
+                          {"size_options": [(SIZES[0], 4500, 45), (SIZES[1], 5500, 60), (SIZES[2], 6500, 75), (SIZES[3], 8000, 90)]}),
+                         ("Full groom", "Bath plus a full haircut in the style you choose.", 120, 8500, 1, None,
+                          {"size_options": [(SIZES[0], 7500, 90), (SIZES[1], 8500, 120), (SIZES[2], 10500, 150), (SIZES[3], 12500, 180)]}),
                          ("Nail trim", "Quick nail trim and file. Walk-ins welcome too.", 15, 1500, 1, None),
                          ("Doggy daycare (full day)", "Supervised play in small groups, with rest time.", 540, 3800, 15, None)],
             "packs": [("10 days of daycare", 10, 34000, 180, "Ten full days of daycare, use within 6 months."),
@@ -431,7 +437,8 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
         options = svc[6] if len(svc) > 6 else {}  # e.g. {"staff_needed": 2} for a couples treatment
         low = name.lower()
         needs = [r.id for r, word, not_word in rooms if word in low and not (not_word and not_word in low)] if spots == 1 else []
-        session.add(Service(room_ids=needs or None, staff_needed=options.get("staff_needed", 1), business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
+        sizes = [{"size": z, "price_cents": p, "minutes": m} for z, p, m in options.get("size_options", [])]
+        session.add(Service(room_ids=needs or None, staff_needed=options.get("staff_needed", 1), size_options=sizes, business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
                             capacity=spots, buffer_minutes=10 if spots == 1 else 0,
                             class_times=[{"weekday": d, "start": s, "instructor_id": None} for d, s in times or []],
                             add_ons=[{"name": n, "price_cents": p, "minutes": m} for n, p, m in extras] if spots == 1 else []))

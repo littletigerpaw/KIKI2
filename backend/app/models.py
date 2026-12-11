@@ -394,6 +394,7 @@ class Service(Base):
     add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{name, price_cents, minutes}] (app/scheduling.py)
     room_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))  # needs any one of these rooms; None = no room
     staff_needed: Mapped[int] = mapped_column(Integer, nullable=False, default=1)  # 2 = side by side (a couples massage), for 2 people
+    size_options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{size, price_cents, minutes}] by pet size
     created_at: Mapped[datetime] = _created()
 
 
@@ -601,6 +602,7 @@ class Booking(Base):
     room_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="SET NULL"))
     extra_staff_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), nullable=False, default=list)  # side by side: the others working
     profile_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"))  # the pet, vehicle, child...
+    size: Mapped[str | None] = mapped_column(String(40))  # the pet size it was priced for
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))

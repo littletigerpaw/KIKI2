@@ -29,6 +29,7 @@ export interface Service {
   add_ons: AddOn[];
   room_ids: string[] | null; // needs any one of these rooms
   staff_needed: number; // 2 = side by side (a couples treatment), for 2 people
+  size_options: { size: string; price_cents: number; minutes: number | null }[]; // price (and length) by pet size
 }
 
 /** A treatment room, studio or bay. */

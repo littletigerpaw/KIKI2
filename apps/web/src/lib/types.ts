@@ -345,6 +345,7 @@ export interface PublicService {
   deposit_cents: number; // per person, for a deposit
   add_ons?: { name: string; price_cents: number; minutes: number }[]; // extras for appointments
   staff_needed?: number; // 2 = side by side (a couples massage): booked for 2, priced per person
+  size_options?: { size: string; price_cents: number; minutes: number | null }[]; // price (and length) by pet size
 }
 
 export interface StaffOption {

@@ -81,6 +81,15 @@ def pick_add_ons(service: Service, names: list[str]) -> list[dict]:
     return [a for a in service.add_ons if a["name"] in wanted]
 
 
+def by_size(service: Service, size: str | None) -> tuple[int, int]:
+    """(price, extra minutes) for a pet of this size, when the service prices by size; else its own."""
+    rule = next((o for o in service.size_options or [] if size and o.get("size") == size), None)
+    if rule is None:
+        return service.price_cents, 0
+    minutes = rule.get("minutes") or service.duration_minutes
+    return int(rule.get("price_cents", service.price_cents)), int(minutes) - service.duration_minutes
+
+
 def add_on_minutes(add_ons: list[dict]) -> int:
     return sum(int(a.get("minutes") or 0) for a in add_ons)
 
@@ -242,13 +251,15 @@ def book(
     except_hold: uuid.UUID | None = None,
     walk_in: bool = False,
     add_ons: list[dict] | None = None,
+    size: str | None = None,
 ) -> Booking:
     """Books the time if it's still free. Raises 409 if someone just took it."""
     # One booking at a time per business, so the check below can't race another booking.
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"bookings:{business.id}"})
     local_start = start.astimezone(zone(business))
     add_ons = add_ons or []
-    extra = add_on_minutes(add_ons)
+    base_price, size_extra = by_size(service, size)
+    extra = add_on_minutes(add_ons) + size_extra
     slot = next((s for s in day_slots(session, business, service, local_start.date(), except_hold=except_hold, walk_in=walk_in, extra_minutes=extra)
                  if s.start == local_start), None)
     if slot is None:
@@ -293,7 +304,8 @@ def book(
         starts_at=local_start,
         ends_at=local_start + length,
         blocked_until=local_start + length + timedelta(minutes=service.buffer_minutes),
-        price_cents=(service.price_cents + add_on_cents(add_ons)) * party_size,
+        price_cents=(base_price + add_on_cents(add_ons)) * party_size,
+        size=size if service.size_options else None,
         add_ons=add_ons,
         room_id=slot.rooms[0] if slot.rooms else None,  # the first free room, in the service's order
         extra_staff_ids=others if not is_group(service) else [],
@@ -318,7 +330,7 @@ def move(session: Session, business: Business, booking: Booking, service: Servic
         session.rollback()
         return HTTPException(status.HTTP_409_CONFLICT, message)
 
-    extra = add_on_minutes(booking.add_ons or [])  # moved with the same add-ons
+    extra = add_on_minutes(booking.add_ons or []) + by_size(service, booking.size)[1]  # moved with the same add-ons and size
     slot = next((s for s in day_slots(session, business, service, local.date(), walk_in=walk_in, extra_minutes=extra) if s.start == local), None)
     if slot is None:
         raise fail("That time isn't available. Please pick another.")

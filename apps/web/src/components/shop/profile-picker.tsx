@@ -39,7 +39,7 @@ export function ProfileFields({ config, value, onChange }: { config: ProfileConf
 }
 
 /** In the store's booking flow: "Which pet is this for?" Signed-in customers pick a saved one or add one. */
-export function ProfilePicker({ host, customer, onChange }: { host: string; customer: string | null | undefined; onChange: (c: ProfileChoice, ok: boolean) => void }) {
+export function ProfilePicker({ host, customer, onChange }: { host: string; customer: string | null | undefined; onChange: (c: ProfileChoice, ok: boolean, size: string | null) => void }) {
   const [config, setConfig] = useState<ProfileConfig | null>();
   const [saved, setSaved] = useState<Profile[]>([]);
   const [picked, setPicked] = useState<string>("new");
@@ -58,13 +58,13 @@ export function ProfilePicker({ host, customer, onChange }: { host: string; cust
 
   // Tell the booking form what's chosen, and whether it's enough to book.
   useEffect(() => {
-    if (!config?.kind) return onChange(null, true);
-    if (picked !== "new") return onChange({ profile_id: picked }, true);
+    if (!config?.kind) return onChange(null, true, null);
+    if (picked !== "new") return onChange({ profile_id: picked }, true, String(saved.find((p) => p.id === picked)?.details.size ?? "") || null);
     const filled = draft.name.trim() !== "" || (config.kind === "vehicle" && Object.values(draft.details).some((v) => v));
-    onChange(filled ? { new_profile: draft } : null, filled || !config.required);
+    onChange(filled ? { new_profile: draft } : null, filled || !config.required, draft.details.size || null);
     // onChange is the parent's setter; only re-run when the choice changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, picked, draft]);
+  }, [config, picked, draft, saved]);
 
   if (!config?.kind) return null;
   const word = config.label!.toLowerCase();

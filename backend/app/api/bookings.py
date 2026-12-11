@@ -22,7 +22,7 @@ from app.models import Booking, Business, Closure, Customer, Membership, Opening
 from app.api.rooms import check_rooms
 from app.waivers import booking_counts as waiver_counts
 from app.profiles import summary as profile_summary
-from app.scheduling import add_on_minutes, book, day_slots, move
+from app.scheduling import add_on_minutes, book, by_size, day_slots, move
 from app.staff import cards
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["bookings"])
@@ -43,6 +43,12 @@ class AddOn(BaseModel):
     minutes: int = Field(default=0, ge=0, le=480)  # how much longer the appointment gets
 
 
+class SizeOption(BaseModel):
+    size: str = Field(min_length=1, max_length=40)  # one of the pet sizes (app/profiles.py)
+    price_cents: int = Field(ge=0, le=10_000_000)
+    minutes: int | None = Field(default=None, ge=5, le=1440)  # how long for this size (None = the service's length)
+
+
 class ServiceIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
@@ -58,6 +64,7 @@ class ServiceIn(BaseModel):
     add_ons: list[AddOn] = Field(default=[], max_length=20, description="Extras chosen when booking an appointment")
     room_ids: list[uuid.UUID] | None = Field(default=None, max_length=50, description="Appointments: needs any one of these rooms (first free is used)")
     staff_needed: int = Field(default=1, ge=1, le=4, description="Appointments: team members at once (2 = a couples treatment, for 2 people)")
+    size_options: list[SizeOption] = Field(default=[], max_length=10, description="Price (and length) by pet size")
 
     @field_validator("add_ons")
     @classmethod
@@ -172,7 +179,8 @@ class BookingOut(BaseModel):
     forms_needed: int = 0  # people who must sign the waiver / intake form for it (0 = none required)
     forms_signed: int = 0
     profile_id: uuid.UUID | None = None
-    profile_summary: str | None = None  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
+    profile_summary: str | None = None
+    size: str | None = None  # the pet size it was priced for  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online
@@ -504,7 +512,7 @@ def free_times(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentUser,
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
     booking.status = "cancelled"  # looked at as if it weren't there; never saved
     session.flush()
-    extra = add_on_minutes(booking.add_ons or [])  # the same add-ons, so the same length
+    extra = add_on_minutes(booking.add_ons or []) + by_size(service, booking.size)[1]  # the same add-ons and size, so the same length
     slots = [FreeTime(start=s.start, staff_ids=[i for i in s.staff if i]) for s in day_slots(session, business, service, day, walk_in=True, extra_minutes=extra)
              if s.seats_left is None or s.seats_left >= booking.party_size]
     session.rollback()

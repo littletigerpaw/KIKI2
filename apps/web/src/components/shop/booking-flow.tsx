@@ -61,8 +61,9 @@ export function BookingFlow({
   const [payment, setPayment] = useState<PaymentStart>();
   const [discount, setDiscount] = useState<AppliedCode | null>(null);
   const [addOns, setAddOns] = useState<string[]>([]); // chosen extras: longer and pricier, so times are re-checked
-  const [profile, setProfile] = useState<{ choice: ProfileChoice; ok: boolean }>({ choice: null, ok: true }); // the pet, vehicle, child...
-  const extras = addOns.map((n) => `&add_ons=${encodeURIComponent(n)}`).join("");
+  const [profile, setProfile] = useState<{ choice: ProfileChoice; ok: boolean; size: string | null }>({ choice: null, ok: true, size: null }); // the pet, vehicle, child...
+  const sizeRule = (service.size_options ?? []).find((o) => o.size === profile.size); // priced by the pet's size
+  const extras = addOns.map((n) => `&add_ons=${encodeURIComponent(n)}`).join("") + (sizeRule ? `&size=${encodeURIComponent(sizeRule.size)}` : "");
   const chosenAddOns = (service.add_ons ?? []).filter((a) => addOns.includes(a.name));
 
   useEffect(() => {
@@ -137,7 +138,7 @@ export function BookingFlow({
 
   const together = !group && (service.staff_needed ?? 1) > 1; // a couples treatment: booked for that many people at once
   const people = group ? party : together ? service.staff_needed! : 1;
-  const listPrice = (service.price_cents + chosenAddOns.reduce((n, a) => n + a.price_cents, 0)) * people;
+  const listPrice = ((sizeRule?.price_cents ?? service.price_cents) + chosenAddOns.reduce((n, a) => n + a.price_cents, 0)) * people;
   const off = packId ? 0 : codeOff(listPrice, discount);
   const fullPrice = listPrice - off;
   const payNow = packId || service.pay_mode === "visit" ? 0 : service.pay_mode === "full" ? fullPrice : Math.min(service.deposit_cents * people, fullPrice);
@@ -257,7 +258,13 @@ export function BookingFlow({
           </section>
         )}
 
-        <ProfilePicker host={host} customer={customer} onChange={(choice, ok) => setProfile({ choice, ok })} />
+        <ProfilePicker host={host} customer={customer} onChange={(choice, ok, size) => setProfile({ choice, ok, size })} />
+        {(service.size_options?.length ?? 0) > 0 && (
+          <p className="-mt-4 text-sm text-slate-600">
+            {sizeRule ? `For a ${sizeRule.size.split(" (")[0].toLowerCase()} pet: ${money(sizeRule.price_cents)}${sizeRule.minutes ? `, about ${sizeRule.minutes} min` : ""}.`
+              : `Price by size: ${service.size_options!.map((o) => `${o.size.split(" (")[0]} ${money(o.price_cents)}`).join(" · ")}. Pick your pet's size above.`}
+          </p>
+        )}
 
         {service.staff.length > 0 && (
           <section>
