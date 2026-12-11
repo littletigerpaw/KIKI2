@@ -215,10 +215,11 @@ TEMPLATES: dict[str, dict[str, dict]] = {
             "services": [("Swedish massage (60 min)", "Relaxing full-body massage with light to medium pressure.", 60, 9500, 1, None),
                          ("Deep tissue massage (60 min)", "Firm pressure to release knots and tension.", 60, 11000, 1, None),
                          ("Massage (90 min)", "Our longest massage, your choice of pressure.", 90, 14500, 1, None),
+                         ("Couples massage (60 min)", "Side by side in our couples suite, two therapists. Price per person.", 60, 9500, 1, None, {"staff_needed": 2}),
                          ("Signature facial", "Cleanse, exfoliate, mask and massage, matched to your skin.", 60, 10500, 1, None),
                          ("Restorative yoga & sound bath", "Slow stretching followed by a gong sound bath.", 75, 3500, 12, [(2, "19:00"), (6, "10:00")])],
             "add_ons": [("Hot stones", 2000, 15), ("Aromatherapy", 1000, 0), ("Scalp massage", 1500, 15)],
-            "rooms": [("Massage room 1", "massage"), ("Massage room 2", "massage"), ("Facial room", "facial")],
+            "rooms": [("Massage room 1", "massage", "couples"), ("Massage room 2", "massage", "couples"), ("Couples suite", "couples"), ("Facial room", "facial")],
             "packs": [("3 massages", 3, 27000, 180, "Three 60-minute massages, use within 6 months."),
                       ("5 visits", 5, 45000, 365, "Five 60-minute treatments, use within a year.")],
             "plans": [("Monthly massage membership", 7900, "month", "One 60-minute massage every month.", ["One massage a month", "15% off extra visits", "10% off products"])],
@@ -419,13 +420,18 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
         for d in days:
             session.add(OpeningHours(business_id=business_id, weekday=d, opens=_time(opens), closes=_time(closes)))
     extras = t.get("add_ons", [])  # offered with every one-to-one appointment of this template
-    # Rooms: (name, a word in the names of the services that use it), e.g. ("Facial room", "facial").
-    rooms = [(Room(business_id=business_id, name=n, position=i), word) for i, (n, word) in enumerate(t.get("rooms", []))]
-    session.add_all(r for r, _ in rooms)
+    # Rooms: (name, a word in the names of the services that use it, a word that rules a service out),
+    # e.g. ("Massage room 1", "massage", "couples"): single massages, but not the couples one.
+    rooms = [(Room(business_id=business_id, name=spec[0], position=i), spec[1], spec[2] if len(spec) > 2 else None)
+             for i, spec in enumerate(t.get("rooms", []))]
+    session.add_all(r for r, _, _ in rooms)
     session.flush()
-    for name, description, minutes, price, spots, times in t.get("services", []):
-        needs = [r.id for r, word in rooms if word in name.lower()] if spots == 1 else []
-        session.add(Service(room_ids=needs or None, business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
+    for svc in t.get("services", []):
+        name, description, minutes, price, spots, times = svc[:6]
+        options = svc[6] if len(svc) > 6 else {}  # e.g. {"staff_needed": 2} for a couples treatment
+        low = name.lower()
+        needs = [r.id for r, word, not_word in rooms if word in low and not (not_word and not_word in low)] if spots == 1 else []
+        session.add(Service(room_ids=needs or None, staff_needed=options.get("staff_needed", 1), business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
                             capacity=spots, buffer_minutes=10 if spots == 1 else 0,
                             class_times=[{"weekday": d, "start": s, "instructor_id": None} for d, s in times or []],
                             add_ons=[{"name": n, "price_cents": p, "minutes": m} for n, p, m in extras] if spots == 1 else []))

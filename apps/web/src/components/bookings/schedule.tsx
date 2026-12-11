@@ -150,7 +150,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                     )}
                   </p>
                   <p className="text-slate-500">
-                    {b.staff_name ? `With ${b.staff_name}` : "Any team member"}
+                    {b.staff_name ? `With ${[b.staff_name, ...(b.extra_staff_names ?? [])].join(" & ")}` : "Any team member"}
                     {b.pack_credits > 0
                       ? ` · class pack`
                       : b.paid_cents >= b.price_cents && b.paid_cents > 0

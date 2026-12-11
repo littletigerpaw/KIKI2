@@ -344,6 +344,7 @@ export interface PublicService {
   pay_mode: "visit" | "deposit" | "full"; // what's paid online when booking
   deposit_cents: number; // per person, for a deposit
   add_ons?: { name: string; price_cents: number; minutes: number }[]; // extras for appointments
+  staff_needed?: number; // 2 = side by side (a couples massage): booked for 2, priced per person
 }
 
 export interface StaffOption {
@@ -371,6 +372,7 @@ export interface Booking {
   service_name: string;
   add_ons?: { name: string; price_cents: number; minutes: number }[]; // chosen extras
   room_name?: string | null; // the room it's in
+  extra_staff_names?: string[]; // side by side: the others working on it
   staff_user_id: string | null;
   staff_name: string | null;
   customer_id: string | null;

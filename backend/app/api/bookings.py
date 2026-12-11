@@ -55,6 +55,7 @@ class ServiceIn(BaseModel):
     deposit_cents: int = Field(default=0, ge=0, le=10_000_000, description="Per person, for a deposit")
     add_ons: list[AddOn] = Field(default=[], max_length=20, description="Extras chosen when booking an appointment")
     room_ids: list[uuid.UUID] | None = Field(default=None, max_length=50, description="Appointments: needs any one of these rooms (first free is used)")
+    staff_needed: int = Field(default=1, ge=1, le=4, description="Appointments: team members at once (2 = a couples treatment, for 2 people)")
 
     @field_validator("add_ons")
     @classmethod
@@ -67,6 +68,14 @@ class ServiceIn(BaseModel):
     @classmethod
     def _empty_is_none(cls, v: list[uuid.UUID] | None) -> list[uuid.UUID] | None:
         return list(dict.fromkeys(v)) or None if v else None
+
+    @model_validator(mode="after")
+    def _side_by_side(self) -> "ServiceIn":
+        if self.staff_needed > 1 and self.capacity > 1:
+            raise ValueError("Side-by-side appointments are for appointments, not classes")
+        if self.staff_needed > 1 and self.staff_ids and len(self.staff_ids) < self.staff_needed:
+            raise ValueError(f"Choose at least {self.staff_needed} team members who can do it")
+        return self
 
     @model_validator(mode="after")
     def _deposit(self) -> "ServiceIn":
@@ -157,6 +166,7 @@ class BookingOut(BaseModel):
     add_ons: list[dict] = []  # chosen extras: [{name, price_cents, minutes}] (in the price and the length)
     room_id: uuid.UUID | None = None
     room_name: str | None = None  # the room it's in (services that need one)
+    extra_staff_names: list[str] = []  # side by side: the others working on it
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online
@@ -181,7 +191,7 @@ class BookingStatusUpdate(BaseModel):
 
 def booking_out(session: Session, bookings: list[Booking], tz: str, full_names: bool = True) -> list[BookingOut]:
     """`full_names` is for the team; customers see the public name (never an email)."""
-    ids = list({b.staff_user_id for b in bookings if b.staff_user_id})
+    ids = list({b.staff_user_id for b in bookings if b.staff_user_id} | {u for b in bookings for u in (b.extra_staff_ids or [])})
     users = {u.id: u for u in session.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
     public = cards(session, bookings[0].business_id, ids) if bookings and not full_names else {}
 
@@ -198,9 +208,10 @@ def booking_out(session: Session, bookings: list[Booking], tz: str, full_names: 
     room_names = dict(session.execute(select(Room.id, Room.name).where(Room.id.in_(room_ids))).all()) if room_ids else {}
     return [
         BookingOut(
-            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at", "waiver_url", "room_name")},
+            **{f: getattr(b, f) for f in BookingOut.model_fields if f not in ("staff_name", "starts_at", "ends_at", "waiver_url", "room_name", "extra_staff_names")},
             staff_name=staff(b.staff_user_id),
             room_name=room_names.get(b.room_id) if b.room_id else None,
+            extra_staff_names=[n for n in (staff(u) for u in b.extra_staff_ids or []) if n],
             starts_at=b.starts_at.astimezone(zone),
             ends_at=b.ends_at.astimezone(zone),
         )

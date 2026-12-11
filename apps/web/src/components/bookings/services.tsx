@@ -101,6 +101,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
 
 function ServiceForm({ path, service, team, rooms, onDone }: { path: string; service?: Service; team: Member[]; rooms: Room[]; onDone: () => void }) {
   const [roomIds, setRoomIds] = useState<string[]>(service?.room_ids ?? []);
+  const [together, setTogether] = useState(service?.staff_needed ?? 1);
   const [name, setName] = useState(service?.name ?? "");
   const [description, setDescription] = useState(service?.description ?? "");
   const [length, setLength] = useState(String(service?.duration_minutes ?? 60));
@@ -145,6 +146,7 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
       capacity: group ? Number(seats) : 1,
       staff_ids: group || staff.length === 0 ? null : staff,
       room_ids: group || roomIds.length === 0 ? null : roomIds,
+      staff_needed: group ? 1 : together,
       active,
       class_times: group && timetable ? times : [],
     };
@@ -208,6 +210,18 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
         Description
         <textarea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's included" className={`mt-1 ${inputClass}`} />
       </label>
+      {!group && (
+        <label className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+          Team members at once
+          <select value={together} onChange={(e) => setTogether(Number(e.target.value))} className="w-auto rounded-md border-0 px-2 py-1 ring-1 ring-slate-300">
+            <option value={1}>1 (a normal appointment)</option>
+            <option value={2}>2 (side by side, e.g. a couples massage)</option>
+            <option value={3}>3 (side by side)</option>
+            <option value={4}>4 (side by side)</option>
+          </select>
+          {together > 1 && <span className="text-xs text-slate-500">Booked for {together} people together; the price above is per person. Give it a room that fits {together}.</span>}
+        </label>
+      )}
       {!group && rooms.length > 0 && (
         <div className="space-y-1">
           <p className={label}>Needs a room <span className="font-normal text-slate-500">(any one of the ticked rooms must be free; leave all unticked if it doesn&apos;t need one)</span></p>

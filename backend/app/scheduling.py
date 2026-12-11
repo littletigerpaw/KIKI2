@@ -185,12 +185,15 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
         end = start + blocked_for
         free = [
             r for r in resources
-            if not any(b.staff_user_id == r and b.starts_at < end and b.blocked_until > start for b in blocking)
+            if not any((b.staff_user_id == r or r in (b.extra_staff_ids or [])) and b.starts_at < end and b.blocked_until > start for b in blocking)
             and (r is None or r not in working or any(p0 <= start and start + length <= p1 for p0, p1 in working[r]))
             and not any(who == r and a0 < end and a1 > start for who, a0, a1 in away)
         ]
         if not free:
             continue
+        named = [r for r in free if r is not None]
+        if service.staff_needed > 1 and None not in free and len(named) < service.staff_needed:
+            continue  # side by side: enough people free at the same time
         open_rooms = [room for room in rooms if not any(b.room_id == room and b.starts_at < end and b.blocked_until > start for b in booked)]
         if rooms and not open_rooms:
             continue
@@ -252,6 +255,7 @@ def book(
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
 
     chosen: uuid.UUID | None = None
+    others: list[uuid.UUID] = []  # side by side: the other team members on it
     if service.max_party and party_size > service.max_party:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"For groups over {service.max_party}, please contact us directly"
@@ -262,14 +266,17 @@ def book(
             raise HTTPException(status.HTTP_409_CONFLICT, f"Only {left} {'spot' if left == 1 else 'spots'} left at that time")
         chosen = slot.staff[0] if slot.staff else None  # the class's instructor
     else:
-        if party_size != 1:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This service is for one person per booking")
+        needed = service.staff_needed or 1
+        if party_size != needed:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                "This service is for one person per booking" if needed == 1 else f"This is booked for {needed} people together")
         if staff_id is not None:
             if staff_id not in slot.staff:
                 raise HTTPException(status.HTTP_409_CONFLICT, "That team member isn't free then. Please pick another time.")
             chosen = staff_id
         elif slot.staff:
             chosen = slot.staff[0]
+        others = [p for p in slot.staff if p != chosen][: needed - 1] if needed > 1 else []
 
     length = timedelta(minutes=service.duration_minutes + extra)
     booking = Booking(
@@ -289,6 +296,7 @@ def book(
         price_cents=(service.price_cents + add_on_cents(add_ons)) * party_size,
         add_ons=add_ons,
         room_id=slot.rooms[0] if slot.rooms else None,  # the first free room, in the service's order
+        extra_staff_ids=others if not is_group(service) else [],
         status="confirmed",
     )
     session.add(booking)
@@ -324,6 +332,10 @@ def move(session: Session, business: Business, booking: Booking, service: Servic
         chosen = staff_id
     else:
         chosen = booking.staff_user_id if booking.staff_user_id in slot.staff else (slot.staff[0] if slot.staff else None)
+    if not is_group(service) and (service.staff_needed or 1) > 1:  # side by side: keep the same partners where they're free
+        rest = [p for p in slot.staff if p != chosen]
+        keep = [p for p in booking.extra_staff_ids if p in rest]
+        booking.extra_staff_ids = (keep + [p for p in rest if p not in keep])[: service.staff_needed - 1]
     length = timedelta(minutes=service.duration_minutes + extra)
     if slot.rooms:  # keep the same room if it's free then, otherwise the first free one
         booking.room_id = booking.room_id if booking.room_id in slot.rooms else slot.rooms[0]

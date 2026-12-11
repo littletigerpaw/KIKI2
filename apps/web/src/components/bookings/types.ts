@@ -28,6 +28,7 @@ export interface Service {
   deposit_cents: number;
   add_ons: AddOn[];
   room_ids: string[] | null; // needs any one of these rooms
+  staff_needed: number; // 2 = side by side (a couples treatment), for 2 people
 }
 
 /** A treatment room, studio or bay. */

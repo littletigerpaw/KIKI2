@@ -49,8 +49,10 @@ def test_new_spas_start_with_rooms(client: TestClient) -> None:
     spa = auth("owner@calm.com")
     bid = client.post("/businesses", json={"name": "Calm Spa", "slug": "calmspa", "industry": "wellness"}, headers=spa).json()["id"]
     rooms = {r["name"]: r for r in client.get(f"/businesses/{bid}/rooms", headers=spa).json()}
-    assert set(rooms) == {"Massage room 1", "Massage room 2", "Facial room"}
+    assert set(rooms) == {"Massage room 1", "Massage room 2", "Couples suite", "Facial room"}
     services = {s["name"]: s for s in client.get(f"/businesses/{bid}/services", headers=spa).json()}
     assert set(services["Swedish massage (60 min)"]["room_ids"]) == {rooms["Massage room 1"]["id"], rooms["Massage room 2"]["id"]}
     assert services["Signature facial"]["room_ids"] == [rooms["Facial room"]["id"]]
+    couples = services["Couples massage (60 min)"]
+    assert couples["room_ids"] == [rooms["Couples suite"]["id"]] and couples["staff_needed"] == 2
     assert services["Restorative yoga & sound bath"]["room_ids"] is None  # a class

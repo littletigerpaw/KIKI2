@@ -133,7 +133,8 @@ export function BookingFlow({
     [slots, staff],
   );
 
-  const people = group ? party : 1;
+  const together = !group && (service.staff_needed ?? 1) > 1; // a couples treatment: booked for that many people at once
+  const people = group ? party : together ? service.staff_needed! : 1;
   const listPrice = (service.price_cents + chosenAddOns.reduce((n, a) => n + a.price_cents, 0)) * people;
   const off = packId ? 0 : codeOff(listPrice, discount);
   const fullPrice = listPrice - off;
@@ -230,7 +231,7 @@ export function BookingFlow({
           <h1 className="mt-2 text-3xl font-bold text-slate-900">{service.name}</h1>
           <p className="mt-1 text-slate-500">
             {duration(service.duration_minutes)} · {service.price_cents ? money(service.price_cents) : "Free"}
-            {group && " per person"}
+            {(group || together) && " per person"}{together && ` · for ${service.staff_needed} people side by side`}
           </p>
           {service.description && <p className="mt-3 text-slate-600">{service.description}</p>}
         </div>

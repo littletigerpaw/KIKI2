@@ -393,6 +393,7 @@ class Service(Base):
     deposit_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # per person, for "deposit"
     add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{name, price_cents, minutes}] (app/scheduling.py)
     room_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))  # needs any one of these rooms; None = no room
+    staff_needed: Mapped[int] = mapped_column(Integer, nullable=False, default=1)  # 2 = side by side (a couples massage), for 2 people
     created_at: Mapped[datetime] = _created()
 
 
@@ -598,6 +599,7 @@ class Booking(Base):
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # chosen add-ons (in the price and the length)
     room_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="SET NULL"))
+    extra_staff_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), nullable=False, default=list)  # side by side: the others working
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))

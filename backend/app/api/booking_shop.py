@@ -44,6 +44,7 @@ class PublicService(BaseModel):
     pay_mode: str = "visit"  # visit | deposit | full: what's paid online when booking
     deposit_cents: int = 0  # per person, for a deposit
     add_ons: list[dict] = []  # extras to choose: [{name, price_cents, minutes}]
+    staff_needed: int = 1  # 2 = side by side (a couples massage): booked for 2 people, priced per person
 
 
 class SlotOut(BaseModel):
@@ -119,7 +120,7 @@ def services(session: SessionDep, host: HostQuery) -> list[PublicService]:
         out.append(
             PublicService(
                 id=s.id, name=s.name, description=s.description, duration_minutes=s.duration_minutes,
-                price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents, add_ons=s.add_ons or [],
+                price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents, add_ons=s.add_ons or [], staff_needed=s.staff_needed,
                 staff=[StaffOption(**vars(found[i])) for i in staff if i in found],
             )
         )
