@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     vercel_team_id: str = ""
     vercel_project: str = ""  # the KIKI web app's project id or name
     dashboard_url: str = "http://localhost:3000"
+    # Other addresses of KIKI's own web app allowed to call the API from a browser (comma-separated origins,
+    # e.g. https://kiki.com,https://www.kiki.com). Store addresses and connected domains are allowed automatically.
+    app_origins: str = ""
 
     # Text messages. "outbox" = saved next to the email outbox (local); "twilio" = really sent.
     sms_mode: Literal["outbox", "twilio"] = "outbox"

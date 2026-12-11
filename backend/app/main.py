@@ -3,7 +3,6 @@
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
@@ -11,6 +10,7 @@ from app.api import admin, agency, announcements, bot, design_orders, protection
 from app import firewall, ops
 from app.auth import REQUEST_METHOD
 from app.config import get_settings
+from app.cors import KikiCORS
 from app.db import SessionLocal
 
 app = FastAPI(
@@ -68,14 +68,9 @@ async def kiki_firewall(request: Request, call_next):  # noqa: ANN001, ANN201
     return response
 
 
-if get_settings().app_env != "production":
-    # The local web app (Next.js) runs on a different port and calls this API from the browser.
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origin_regex=r"^http://([a-z0-9-]+\.)*localhost(:\d+)?$",
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+# Which web pages may call the API from a browser: KIKI's app, every store's address and connected
+# domains (app/cors.py). Added last, so it wraps everything (its answers carry the CORS headers).
+app.add_middleware(KikiCORS, allow_methods=["*"], allow_headers=["*"], max_age=3600)
 
 app.include_router(me.router)
 app.include_router(businesses.router)
