@@ -33,7 +33,10 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
     active: e0?.active ?? true,
   });
   const [types, setTypes] = useState(
-    (e0?.ticket_types ?? [{ name: "General admission", price_cents: 0, capacity: null }]).map((x) => ({ name: x.name, price: x.price_cents ? toDollars(x.price_cents) : "", capacity: x.capacity?.toString() ?? "" })),
+    (e0?.ticket_types ?? [{ name: "General admission", price_cents: 0, capacity: null }]).map((x) => ({
+      name: x.name, price: x.price_cents ? toDollars(x.price_cents) : "", capacity: x.capacity?.toString() ?? "",
+      table: !!x.guests, guests: x.guests?.toString() ?? "6", minSpend: x.min_spend_cents ? toDollars(x.min_spend_cents) : "", description: x.description ?? "",
+    })),
   );
   const [images, setImages] = useState<string[]>(e0?.images ?? []);
   const [error, setError] = useState<string>();
@@ -48,7 +51,13 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
     for (const x of types.filter((x) => x.name.trim())) {
       const cents = x.price.trim() ? toCents(x.price) : 0;
       if (cents === null) return setError(`Check the price for ${x.name}`);
-      ticket_types.push({ name: x.name.trim(), price_cents: cents, capacity: x.capacity.trim() ? Number(x.capacity) : null });
+      const minSpend = x.table && x.minSpend.trim() ? toCents(x.minSpend) : null;
+      if (x.table && x.minSpend.trim() && minSpend === null) return setError(`Check the minimum spend for ${x.name}`);
+      ticket_types.push({
+        name: x.name.trim(), price_cents: cents, capacity: x.capacity.trim() ? Number(x.capacity) : null,
+        guests: x.table ? Math.max(2, Number(x.guests) || 2) : null, min_spend_cents: x.table ? minSpend : null,
+        description: x.table ? x.description.trim() || null : null,
+      });
     }
     setBusy(true);
     setError(undefined);
@@ -123,7 +132,7 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
               </label>
             )}
           </Card>
-          <Card title="Tickets" description="For example General, VIP, Student. A limit caps that type per date (e.g. 10 VIP tables).">
+          <Card title="Tickets" description="For example General, VIP, Student. A limit caps that type per date (e.g. 6 VIP tables). Tick “Table” for bottle service or group packages.">
             <div className="space-y-2">
               {types.map((x, i) => (
                 <div key={i} className="flex flex-wrap items-center gap-2">
@@ -131,10 +140,21 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
                   <span className="text-sm text-slate-400">$</span>
                   <input inputMode="decimal" value={x.price} onChange={(e) => setTypes(types.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} placeholder="0" aria-label="Price" className="w-24 rounded-md border-0 px-2 py-1.5 text-sm ring-1 ring-slate-300" />
                   <input type="number" min={1} value={x.capacity} onChange={(e) => setTypes(types.map((y, j) => (j === i ? { ...y, capacity: e.target.value } : y)))} placeholder="No limit" aria-label="Limit per date" className="w-28 rounded-md border-0 px-2 py-1.5 text-sm ring-1 ring-slate-300" />
+                  <label className="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" checked={x.table} onChange={(e) => setTypes(types.map((y, j) => (j === i ? { ...y, table: e.target.checked } : y)))} /> Table</label>
                   {types.length > 1 && <button type="button" onClick={() => setTypes(types.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-600" aria-label="Remove ticket type">✕</button>}
+                  {x.table && (
+                    <div className="flex w-full flex-wrap items-center gap-2 rounded-md bg-slate-50 p-2 text-xs text-slate-600">
+                      <span>Seats</span>
+                      <input type="number" min={2} max={100} value={x.guests} onChange={(e) => setTypes(types.map((y, j) => (j === i ? { ...y, guests: e.target.value } : y)))} aria-label="Guests per table" className="w-16 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                      <span>Minimum spend $</span>
+                      <input inputMode="decimal" value={x.minSpend} onChange={(e) => setTypes(types.map((y, j) => (j === i ? { ...y, minSpend: e.target.value } : y)))} placeholder="none" aria-label="Minimum spend" className="w-24 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                      <input value={x.description} maxLength={200} onChange={(e) => setTypes(types.map((y, j) => (j === i ? { ...y, description: e.target.value } : y)))} placeholder="e.g. Booth by the DJ, 1 bottle included" aria-label="Table description" className="min-w-40 flex-1 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                      <span className="w-full text-slate-500">The price above is the deposit paid online; it counts toward the minimum spend. One code at the door admits the whole table, and it uses that many places of the night.</span>
+                    </div>
+                  )}
                 </div>
               ))}
-              <button type="button" onClick={() => setTypes([...types, { name: "", price: "", capacity: "" }])} className="text-sm font-semibold text-indigo-600">+ Add ticket type</button>
+              <button type="button" onClick={() => setTypes([...types, { name: "", price: "", capacity: "", table: false, guests: "6", minSpend: "", description: "" }])} className="text-sm font-semibold text-indigo-600">+ Add ticket type</button>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <label className={label}>Most tickets per order<input type="number" min={1} value={v.max_per_order} onChange={set("max_per_order")} className={input} /></label>

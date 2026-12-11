@@ -228,7 +228,12 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
         {tour.ticket_types.map((t) => (
           <div key={t.name} className="flex items-center justify-between gap-3 text-sm">
             <span>
-              {t.name} <span className="text-slate-500">{t.price_cents ? money(t.price_cents) : "Free"}</span>
+              {t.name} <span className="text-slate-500">{t.price_cents ? money(t.price_cents) : "Free"}{t.guests ? " deposit" : ""}</span>
+              {t.guests && (
+                <span className="block text-xs text-slate-500">
+                  Table for up to {t.guests}{t.min_spend_cents ? ` · ${money(t.min_spend_cents)} minimum spend (your deposit counts)` : ""}{t.description ? ` · ${t.description}` : ""}
+                </span>
+              )}
             </span>
             <span className="flex items-center rounded-lg ring-1 ring-slate-300">
               <button type="button" aria-label={`Fewer ${t.name}`} onClick={() => setCounts({ ...chosen, [t.name]: Math.max(0, (chosen[t.name] ?? 0) - 1) })} className="size-8">−</button>

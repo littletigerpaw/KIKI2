@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import emails, stripe_pay, ticket_payments, waitlist, waivers
 from app.auth import CurrentUser, require_member
 from app.db import get_session
-from app.models import Business, Ticket, TicketOrder, TicketSession, Tour, WaiverLink
+from app.models import Business, Event, Ticket, TicketOrder, TicketSession, Tour, WaiverLink
 from app.live import cancel_live
 from app.ticketing import overdue_requests
 
@@ -26,6 +26,24 @@ class TicketOut(BaseModel):
     type_name: str
     code: str
     checked_in_at: datetime | None
+    guests: int = 1  # a VIP table or package: how many people this one code admits
+    min_spend_cents: int | None = None  # a table's minimum spend on the night (its deposit counts toward it)
+
+
+def _types(session: Session, kind: str, parent_id: uuid.UUID) -> dict[str, dict]:
+    """Ticket type name -> its guests and minimum spend (for VIP tables)."""
+    parent = session.get(Tour if kind == "tour" else Event, parent_id)
+    out = {}
+    for t in (parent.ticket_types if parent else []):
+        t = t if isinstance(t, dict) else t.model_dump()
+        out[t["name"]] = {"guests": t.get("guests") or 1, "min_spend_cents": t.get("min_spend_cents")}
+    return out
+
+
+def _ticket(t: Ticket, types: dict[str, dict]) -> TicketOut:
+    extra = types.get(t.type_name, {})
+    return TicketOut(id=t.id, type_name=t.type_name, code=t.code, checked_in_at=t.checked_in_at,
+                     guests=extra.get("guests", 1), min_spend_cents=extra.get("min_spend_cents"))
 
 
 class OrderOut(BaseModel):
@@ -61,9 +79,14 @@ class OrderOut(BaseModel):
 
 def orders_out(session: Session, orders: list[TicketOrder]) -> list[OrderOut]:
     tickets: dict[uuid.UUID, list[TicketOut]] = {o.id: [] for o in orders}
+    by_order = {o.id: o for o in orders}
+    types: dict[uuid.UUID, dict] = {}
     if orders:
         for t in session.scalars(select(Ticket).where(Ticket.order_id.in_(tickets)).order_by(Ticket.type_name, Ticket.code)):
-            tickets[t.order_id].append(TicketOut(id=t.id, type_name=t.type_name, code=t.code, checked_in_at=t.checked_in_at))
+            o = by_order[t.order_id]
+            if o.parent_id not in types:
+                types[o.parent_id] = _types(session, o.kind, o.parent_id)
+            tickets[t.order_id].append(_ticket(t, types[o.parent_id]))
     return [
         OrderOut(**{f: getattr(o, f) for f in OrderOut.model_fields if f not in ("tickets", "waivers_needed", "waivers_signed")}, tickets=tickets[o.id])
         for o in orders
@@ -153,7 +176,7 @@ def check_in(business_id: uuid.UUID, data: CheckIn, user: CurrentUser, session: 
     missing = max(link.needed - waivers.signed_count(session, link), 0) if link else 0
     return CheckInResult(
         waivers_missing=missing,
-        ticket=TicketOut(id=ticket.id, type_name=ticket.type_name, code=ticket.code, checked_in_at=ticket.checked_in_at),
+        ticket=_ticket(ticket, _types(session, order.kind, order.parent_id)),
         order_number=order.number, name=order.name, parent_name=order.parent_name, starts_at=order.starts_at, already=already and not data.undo,
     )
 

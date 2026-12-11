@@ -28,8 +28,17 @@ CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L: easy to rea
 
 class TicketType(BaseModel):
     name: str = Field(min_length=1, max_length=60)
-    price_cents: int = Field(ge=0, le=100_000_000)
+    price_cents: int = Field(ge=0, le=100_000_000)  # for a table: the deposit paid online
     capacity: int | None = Field(default=None, ge=1, le=100_000, description="Optional limit for this type")
+    # A VIP table or package: one booking (one code at the door) for this many people, who take up
+    # that many places of the date's capacity.
+    guests: int | None = Field(default=None, ge=2, le=100)
+    min_spend_cents: int | None = Field(default=None, ge=0, le=100_000_000)  # spent at the venue on the night (deposit counts)
+    description: str | None = Field(default=None, max_length=200)  # "Booth by the DJ booth, includes 1 bottle"
+
+    @property
+    def places(self) -> int:
+        return self.guests or 1
 
 
 def check_types(types: list[TicketType]) -> list[TicketType]:
@@ -107,10 +116,15 @@ def sold(session: Session, session_ids: list[uuid.UUID], except_hold: uuid.UUID 
 
 
 def seats_left(sess: TicketSession, types: list[TicketType], counts: dict[str, int]) -> tuple[int, dict[str, int]]:
-    total_left = max(sess.capacity - counts.get("", 0), 0)
-    per_type = {
-        t.name: min(total_left, max(t.capacity - counts.get(t.name, 0), 0)) if t.capacity else total_left for t in types
-    }
+    """(places left on the date, how many of each type can still be sold). A table for 6 takes 6 places."""
+    weight = {t.name: t.places for t in types}
+    used = counts.get("", 0) if not types else counts.get("held", 0) + sum(
+        n * weight.get(name, 1) for name, n in counts.items() if name not in ("", "held"))
+    total_left = max(sess.capacity - used, 0)
+    per_type = {}
+    for t in types:
+        fits = total_left // t.places
+        per_type[t.name] = min(fits, max(t.capacity - counts.get(t.name, 0), 0)) if t.capacity else fits
     return total_left, per_type
 
 
@@ -166,7 +180,8 @@ def buy(
     total_left, per_type = seats_left(sess, parent.ticket_types, sold(session, [sess.id], except_hold=hold.id if hold else None)[sess.id])
     if total_left == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another.")
-    if quantity > total_left:
+    people = sum(line.quantity * prices[line.type].places for line in data.lines)
+    if people > total_left:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Only {total_left} {'spot' if total_left == 1 else 'spots'} left on this date")
     for line in data.lines:
         if line.quantity > per_type[line.type]:

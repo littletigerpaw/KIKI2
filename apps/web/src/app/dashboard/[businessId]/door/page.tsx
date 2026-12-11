@@ -6,6 +6,7 @@ import { type GuestList, GuestRow } from "@/components/events/guest-lists";
 import { CheckInBox } from "@/components/tours/departures";
 import { ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
+import { money } from "@/lib/money";
 import type { TicketOrder } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 import { timeIn } from "@/lib/when";
@@ -64,7 +65,8 @@ function Door({ businessId, date }: { businessId: string; date: DoorDate }) {
   const allTickets = orders.filter((o) => o.status === "confirmed").flatMap((o) => o.tickets);
   const guestPeople = lists.reduce((n, l) => n + l.people, 0);
   const guestIn = lists.reduce((n, l) => n + l.arrived, 0);
-  const ticketsIn = allTickets.filter((t) => t.checked_in_at).length;
+  const ticketsIn = allTickets.filter((t) => t.checked_in_at).reduce((n, t) => n + (t.guests ?? 1), 0); // a table counts its whole group
+  const ticketPeople = allTickets.reduce((n, t) => n + (t.guests ?? 1), 0);
 
   async function arrive(entryId: string, n: number) {
     setErr(undefined);
@@ -89,7 +91,7 @@ function Door({ businessId, date }: { businessId: string; date: DoorDate }) {
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3 text-center">
         <Count label="Inside" value={ticketsIn + guestIn} />
-        <Count label="Tickets" value={`${ticketsIn}/${allTickets.length}`} />
+        <Count label="Ticket holders" value={`${ticketsIn}/${ticketPeople}`} />
         <Count label="Guest lists" value={`${guestIn}/${guestPeople}`} />
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name, email, phone or ticket code…" aria-label="Search"
@@ -111,11 +113,15 @@ function Door({ businessId, date }: { businessId: string; date: DoorDate }) {
           <ul className="mt-1 divide-y divide-slate-100 rounded-xl bg-white px-4 text-sm ring-1 ring-slate-200">
             {ticketOrders.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="min-w-0 flex-1 font-medium text-slate-900">{o.name} <span className="font-normal text-slate-500">#{o.number}</span></span>
+                <span className="min-w-0 flex-1 font-medium text-slate-900">{o.name} <span className="font-normal text-slate-500">#{o.number}</span>
+                  {o.tickets.filter((t) => t.min_spend_cents).map((t) => (
+                    <span key={t.id} className="block text-xs font-normal text-amber-700">{t.type_name}: {money(t.min_spend_cents!)} minimum spend (deposit {money(o.lines.find((l) => l.type === t.type_name)?.unit_price_cents ?? 0)} counts)</span>
+                  ))}
+                </span>
                 {o.tickets.map((t) => (
                   <button key={t.id} onClick={() => ticket(t.code, !!t.checked_in_at)} title={t.checked_in_at ? "Checked in. Tap to undo." : "Tap to check in"}
                     className={`rounded-md px-2 py-1 text-xs font-semibold ring-1 ${t.checked_in_at ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-white text-slate-700 ring-slate-300"}`}>
-                    {t.checked_in_at ? "✓ " : ""}{t.type_name}
+                    {t.checked_in_at ? "✓ " : ""}{t.type_name}{t.guests && t.guests > 1 ? ` ×${t.guests}` : ""}
                   </button>
                 ))}
               </li>

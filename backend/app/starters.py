@@ -182,9 +182,9 @@ TEMPLATES: dict[str, dict[str, dict]] = {
         "nightclub": {
             "hours": "evenings",
             "events": [("Friday Night", "Resident DJs all night. Dress to impress.", "nightlife", 300, 21,
-                        [("General admission", 2000, None), ("VIP table (up to 6)", 30000, 6)], 4, "22:00", 300),
+                        [("General admission", 2000, None), ("VIP table", 10000, 6, {"guests": 6, "min_spend_cents": 30000, "description": "Bottle service, reserved all night"})], 4, "22:00", 300),
                        ("Saturday Sessions", "Guest DJ, full production, late finish.", "nightlife", 300, 21,
-                        [("Early bird", 1500, 100), ("General admission", 2500, None), ("VIP table (up to 6)", 40000, 6)], 5, "22:00", 300)],
+                        [("Early bird", 1500, 100), ("General admission", 2500, None), ("VIP table", 10000, 6, {"guests": 6, "min_spend_cents": 40000, "description": "Bottle service, reserved all night"})], 5, "22:00", 300)],
             "plans": [("VIP membership", 4900, "month", "Skip the line every night and bring a friend free once a month.",
                        ["Skip the line", "Free entry before midnight", "+1 free once a month", "10% off tables"])],
         },
@@ -433,7 +433,8 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
     today = datetime.now(UTC).astimezone(zone).date()
     for name, summary, category, minutes, min_age, types, weekday, at, capacity in t.get("events", []):
         event = Event(business_id=business_id, name=name, summary=summary, category=category, duration_minutes=minutes, venue_name=business_name,
-                      min_age=min_age, ticket_types=[{"name": n, "price_cents": p, "capacity": c} for n, p, c in types], max_per_order=10)
+                      min_age=min_age, ticket_types=[{"name": x[0], "price_cents": x[1], "capacity": x[2], **(x[3] if len(x) > 3 else {})} for x in types],
+                      max_per_order=10)
         session.add(event)
         session.flush()
         first = today + timedelta(days=(weekday - today.weekday()) % 7 or 7)

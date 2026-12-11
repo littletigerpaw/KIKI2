@@ -555,8 +555,11 @@ export interface Inquiry {
 
 export interface TicketType {
   name: string;
-  price_cents: number;
+  price_cents: number; // for a table: the deposit paid online
   capacity: number | null;
+  guests?: number | null; // a VIP table or package: people one booking admits
+  min_spend_cents?: number | null; // spent at the venue on the night (the deposit counts)
+  description?: string | null;
 }
 
 export interface TourFields {
@@ -638,7 +641,7 @@ export interface TicketOrder {
   supplier_confirmation: string | null;
   decline_reason: string | null;
   created_at: string;
-  tickets: { id: string; type_name: string; code: string; checked_in_at: string | null }[];
+  tickets: { id: string; type_name: string; code: string; checked_in_at: string | null; guests?: number; min_spend_cents?: number | null }[];
   waivers_needed?: number | null;
   waivers_signed?: number | null;
 }
