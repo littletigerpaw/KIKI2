@@ -61,8 +61,35 @@ def check(item: RentalItem, length: int, starts: datetime) -> None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a time in the future")
 
 
-def price(item: RentalItem, length: int, quantity: int) -> int:
-    return item.price_cents * length * quantity
+def _in_season(day: date, start: str, end: str) -> bool:
+    """`start`/`end` are "MM-DD"; a season can wrap the new year (Dec 15 – Jan 5)."""
+    md = day.strftime("%m-%d")
+    return start <= md <= end if start <= end else (md >= start or md <= end)
+
+
+def nightly(item: RentalItem, night: date) -> tuple[int, str]:
+    """(price, why) for one night or day: a season's price, else the weekend price (Fri/Sat nights), else the normal one."""
+    for s in item.seasons or []:
+        if _in_season(night, s["start"], s["end"]):
+            return int(s["price_cents"]), s.get("name") or "Season"
+    if item.rate_unit == "night" and item.weekend_price_cents is not None and night.weekday() in (4, 5):
+        return item.weekend_price_cents, "Weekend"
+    return item.price_cents, ""
+
+
+def breakdown(item: RentalItem, length: int, quantity: int, start: date | None = None) -> tuple[list[tuple[date, int, str]], int]:
+    """(each night/day with its price and why, the cleaning fee) for a stay starting `start`."""
+    if item.rate_unit == "hour" or start is None:
+        return [], item.cleaning_fee_cents * quantity
+    return [(start + timedelta(days=i), *nightly(item, start + timedelta(days=i))) for i in range(length)], item.cleaning_fee_cents * quantity
+
+
+def price(item: RentalItem, length: int, quantity: int, start: date | None = None) -> int:
+    """The rental's price before tax: night by night (seasons, weekends) plus the cleaning fee."""
+    nights, fee = breakdown(item, length, quantity, start)
+    if not nights:
+        return item.price_cents * length * quantity + fee
+    return sum(p for _, p, _ in nights) * quantity + fee
 
 
 @dataclass

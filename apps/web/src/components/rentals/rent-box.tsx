@@ -17,6 +17,8 @@ import { words, clock, per, plural } from "./rate";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** Choose when, how long and how many; see what's free; pay. */
+interface Quote { nights: { date: string; price_cents: number; label: string }[]; cleaning_fee_cents: number; subtotal_cents: number; tax_cents: number; total_cents: number }
+
 export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 }: { item: RentalItem; host: string; base: string; timeZone: string; giftCards: boolean; taxPercent?: number }) {
   const router = useRouter();
   const customer = useCustomerEmail(host);
@@ -68,16 +70,27 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
   const ready = hourly ? !!start : !!day;
   const w = words(item.kind, item.rate_unit);
   const [pet, setPet] = useState<{ choice: ProfileChoice; ok: boolean }>({ choice: null, ok: true }); // boarding: which pet is staying
-  const listPrice = item.price_cents * length * quantity;
+  // Stays: priced night by night (weekends, seasons) plus a cleaning fee, by the API.
+  const priced = !hourly && (item.weekend_price_cents != null || (item.seasons?.length ?? 0) > 0 || (item.cleaning_fee_cents ?? 0) > 0 || item.tax_percent != null);
+  const [quote, setQuote] = useState<Quote>();
+  useEffect(() => {
+    if (!priced || !day) return;
+    let stale = false;
+    shopApi<Quote>(host, `/rentals/${item.id}/quote?start_date=${day}&length=${length}&quantity=${quantity}`).then((q) => { if (!stale) setQuote(q); }, () => {});
+    return () => { stale = true; };
+  }, [priced, day, length, quantity, host, item.id]);
+  const [guests, setGuests] = useState(1);
+  const listPrice = priced && quote ? quote.subtotal_cents : item.price_cents * length * quantity;
   const off = codeOff(listPrice, discount);
   const before = listPrice - off;
-  const taxCents = Math.round((before * taxPercent) / 100);
+  const taxCents = priced && quote && quote.subtotal_cents > 0 ? Math.round((before * quote.tax_cents) / quote.subtotal_cents) : Math.round((before * taxPercent) / 100);
   const total = before + taxCents;
   const due = total - (gift ? Math.min(gift.balance_cents, total) : 0);
 
   function details(paymentIntentId: string | null = null) {
     return JSON.stringify({
       item_id: item.id, start_date: hourly ? null : day, start: hourly ? start : null, length, quantity, ...(pet.choice ?? {}),
+      guests: item.max_guests ? guests : null,
       name: v.name, email: v.email, phone: v.phone || null, notes: v.notes || null, gift_code: gift?.code ?? null, discount_code: discount?.code ?? null, payment_intent_id: paymentIntentId, sms_ok: smsOk,
     });
   }
@@ -171,6 +184,22 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
       )}
 
       {ready && freeOn !== undefined && freeOn < quantity && <p className="text-sm text-amber-700">Only {freeOn} left then.</p>}
+      {ready && item.max_guests && (
+        <label className="flex items-center justify-between text-sm text-slate-700">Guests
+          <select value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="rounded-md border-0 px-2 py-1 ring-1 ring-slate-300">
+            {Array.from({ length: item.max_guests * quantity }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+          </select>
+        </label>
+      )}
+      {ready && priced && quote && (
+        <dl className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
+          {quote.nights.map((n) => (
+            <div key={n.date} className="flex justify-between"><dt className="text-slate-600">{new Date(`${n.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}{n.label ? ` · ${n.label}` : ""}{quantity > 1 ? ` × ${quantity}` : ""}</dt><dd className="text-slate-900">{money(n.price_cents * quantity)}</dd></div>
+          ))}
+          {quote.cleaning_fee_cents > 0 && <div className="flex justify-between"><dt className="text-slate-600">Cleaning fee</dt><dd className="text-slate-900">{money(quote.cleaning_fee_cents)}</dd></div>}
+          {quote.tax_cents > 0 && <div className="flex justify-between"><dt className="text-slate-600">Taxes</dt><dd className="text-slate-900">{money(taxCents)}</dd></div>}
+        </dl>
+      )}
       {ready && (
         <div className="space-y-3 border-t border-slate-100 pt-4">
           {item.kind === "boarding" && <ProfilePicker host={host} customer={customer} onChange={(choice, ok) => setPet({ choice, ok })} />}

@@ -119,6 +119,11 @@ function ItemForm({ businessId, item, onDone }: { businessId: string; item?: Ren
     buffer: String(item?.buffer_minutes ?? 0), location: item?.location ?? "", cancel_hours: String(item?.cancel_hours ?? 48), active: item?.active ?? true,
   });
   const [images, setImages] = useState<string[]>(item?.images ?? []);
+  const [stay, setStay] = useState({
+    weekend: item?.weekend_price_cents != null ? toDollars(item.weekend_price_cents) : "", cleaning: item?.cleaning_fee_cents ? toDollars(item.cleaning_fee_cents) : "",
+    tax: item?.tax_percent != null ? String(Number(item.tax_percent)) : "", guests: item?.max_guests ? String(item.max_guests) : "",
+  });
+  const [seasons, setSeasons] = useState((item?.seasons ?? []).map((x) => ({ name: x.name, start: x.start, end: x.end, price: toDollars(x.price_cents) })));
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -130,9 +135,20 @@ function ItemForm({ businessId, item, onDone }: { businessId: string; item?: Ren
     e.preventDefault();
     const price = toCents(v.price);
     if (price === null) return setError("Enter a price");
+    const weekend = stay.weekend.trim() ? toCents(stay.weekend) : null;
+    const cleaning = stay.cleaning.trim() ? toCents(stay.cleaning) : 0;
+    if ((stay.weekend.trim() && weekend === null) || cleaning === null) return setError("Check the weekend price and cleaning fee");
+    const seasonList = [];
+    for (const x of seasons.filter((x) => x.start && x.end && x.price.trim())) {
+      const c = toCents(x.price);
+      if (c === null || !/^\d\d-\d\d$/.test(x.start) || !/^\d\d-\d\d$/.test(x.end)) return setError(`Check the season ${x.name || ""} (dates as MM-DD, e.g. 06-01)`);
+      seasonList.push({ name: x.name.trim(), start: x.start, end: x.end, price_cents: c });
+    }
     setBusy(true);
     setError(undefined);
     const body = {
+      weekend_price_cents: night ? weekend : null, cleaning_fee_cents: cleaning, seasons: v.rate_unit === "hour" ? [] : seasonList,
+      tax_percent: stay.tax.trim() ? stay.tax.trim() : null, max_guests: stay.guests ? Number(stay.guests) : null,
       name: v.name, category: v.category || null, description: v.description, images, rate_unit: v.rate_unit, kind: v.kind, price_cents: price, units: Number(v.units),
       min_length: Number(v.min_length), max_length: Number(v.max_length), deposit_cents: toCents(v.deposit) ?? 0, pickup_time: v.pickup_time, return_time: v.return_time,
       buffer_minutes: Number(v.buffer), location: v.location || null, cancel_hours: Number(v.cancel_hours), active: v.active,
@@ -165,6 +181,33 @@ function ItemForm({ businessId, item, onDone }: { businessId: string; item?: Ren
           <label className={label}>Damage deposit ($, charged only if needed)<input inputMode="decimal" value={v.deposit} onChange={set("deposit")} placeholder="0" className={input} /></label>
           <label className={label}>Shortest rental ({unit})<input type="number" min={1} value={v.min_length} onChange={set("min_length")} className={input} /></label>
           <label className={label}>Longest rental ({unit})<input type="number" min={1} value={v.max_length} onChange={set("max_length")} className={input} /></label>
+          {v.rate_unit !== "hour" && (
+            <div className="space-y-3 rounded-lg bg-slate-50 p-3 sm:col-span-2">
+              <p className="text-sm font-semibold text-slate-800">Prices and fees for stays (optional)</p>
+              <div className="grid gap-3 sm:grid-cols-4">
+                {night && <label className={label}>Fri & Sat night ($)<input inputMode="decimal" value={stay.weekend} onChange={(e) => setStay({ ...stay, weekend: e.target.value })} placeholder="same" className={input} /></label>}
+                <label className={label}>Cleaning fee ($)<input inputMode="decimal" value={stay.cleaning} onChange={(e) => setStay({ ...stay, cleaning: e.target.value })} placeholder="0" className={input} /></label>
+                <label className={label}>Own tax rate (%)<input inputMode="decimal" value={stay.tax} onChange={(e) => setStay({ ...stay, tax: e.target.value })} placeholder="usual" className={input} /></label>
+                <label className={label}>Most guests<input type="number" min={1} value={stay.guests} onChange={(e) => setStay({ ...stay, guests: e.target.value })} placeholder="any" className={input} /></label>
+              </div>
+              <p className="text-xs text-slate-500">Own tax rate: for lodging or occupancy tax when it differs from your sales tax (Settings → Taxes).</p>
+              <div className="space-y-2">
+                <p className="text-sm text-slate-700">Seasons <span className="text-slate-500">(their price wins over weekends; dates as MM-DD, can cross New Year)</span></p>
+                {seasons.map((x, i) => (
+                  <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+                    <input value={x.name} onChange={(e) => setSeasons(seasons.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} placeholder="Summer" aria-label="Season name" className="w-28 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                    <input value={x.start} onChange={(e) => setSeasons(seasons.map((y, j) => (j === i ? { ...y, start: e.target.value } : y)))} placeholder="06-01" aria-label="From" className="w-20 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                    <span>to</span>
+                    <input value={x.end} onChange={(e) => setSeasons(seasons.map((y, j) => (j === i ? { ...y, end: e.target.value } : y)))} placeholder="08-31" aria-label="To" className="w-20 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                    <span>$</span>
+                    <input inputMode="decimal" value={x.price} onChange={(e) => setSeasons(seasons.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} placeholder="189" aria-label="Price" className="w-24 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+                    <button type="button" onClick={() => setSeasons(seasons.filter((_, j) => j !== i))} className="text-slate-400 hover:text-rose-600" aria-label="Remove season">✕</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => setSeasons([...seasons, { name: "", start: "", end: "", price: "" }])} className="text-sm font-semibold text-indigo-600">+ Season</button>
+              </div>
+            </div>
+          )}
           <label className={label}>Kind
             <select value={v.kind} onChange={set("kind")} className={input}>
               <option value="equipment">Equipment (pick up / return)</option><option value="boarding">Pet boarding (drop off / pick up, which pet)</option>

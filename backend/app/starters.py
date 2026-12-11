@@ -335,9 +335,12 @@ TEMPLATES: dict[str, dict[str, dict]] = {
     "stays": {
         "": {
             "hours": "daily",
-            "rentals": [("Queen room", "Rooms", "Cozy room with a queen bed, private bathroom and breakfast.", "night", 12900, 4, 1, 14, 0, "15:00", "11:00", 48),
-                        ("King suite", "Rooms", "Spacious suite with a king bed, sitting area and garden view.", "night", 18900, 2, 1, 14, 0, "15:00", "11:00", 72),
-                        ("Garden cottage", "Cottages", "Private cottage for up to 4 with a kitchen and patio.", "night", 24900, 1, 2, 14, 20000, "16:00", "10:00", 168)],
+            "rentals": [("Queen room", "Rooms", "Cozy room with a queen bed, private bathroom and breakfast.", "night", 12900, 4, 1, 14, 0, "15:00", "11:00", 48, "lodging",
+                         {"weekend_price_cents": 14900, "seasons": [{"name": "Summer", "start": "06-01", "end": "08-31", "price_cents": 15900}], "max_guests": 2}),
+                        ("King suite", "Rooms", "Spacious suite with a king bed, sitting area and garden view.", "night", 18900, 2, 1, 14, 0, "15:00", "11:00", 72, "lodging",
+                         {"weekend_price_cents": 21900, "seasons": [{"name": "Summer", "start": "06-01", "end": "08-31", "price_cents": 22900}], "max_guests": 2}),
+                        ("Garden cottage", "Cottages", "Private cottage for up to 4 with a kitchen and patio.", "night", 24900, 1, 2, 14, 20000, "16:00", "10:00", 168, "lodging",
+                         {"weekend_price_cents": 27900, "cleaning_fee_cents": 7500, "max_guests": 4})],
             "waiver": ("House rules", "waiver",
                        "I agree to the house rules of {business}: no smoking indoors, quiet hours from 10pm to 8am, no parties, and pets only where allowed. I am responsible for any damage during my stay.",
                        [{"id": "arrival", "label": "Expected arrival time", "type": "text", "required": False, "options": []},
@@ -471,4 +474,4 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
         name, category, description, unit, price, units, lo, hi, deposit, pickup, back, cancel = spec[:12]
         session.add(RentalItem(business_id=business_id, name=name, category=category, description=description, rate_unit=unit, price_cents=price,
                                units=units, min_length=lo, max_length=hi, deposit_cents=deposit, pickup_time=_time(pickup), return_time=_time(back),
-                               cancel_hours=cancel, kind=spec[12] if len(spec) > 12 else "equipment"))
+                               cancel_hours=cancel, kind=spec[12] if len(spec) > 12 else "equipment", **(spec[13] if len(spec) > 13 else {})))

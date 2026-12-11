@@ -901,6 +901,11 @@ export interface RentalItem {
   description: string;
   images: string[];
   kind?: "equipment" | "boarding" | "lodging"; // the words on the store (boarding: drop off / pick up, and which pet)
+  weekend_price_cents?: number | null; // nightly: Friday and Saturday nights
+  seasons?: { name: string; start: string; end: string; price_cents: number }[]; // "MM-DD" ranges
+  cleaning_fee_cents?: number; // once per stay
+  tax_percent?: string | number | null; // its own rate (lodging tax)
+  max_guests?: number | null;
   rate_unit: "hour" | "day" | "night";
   price_cents: number;
   units: number;
@@ -935,6 +940,7 @@ export interface Rental {
   damage_cents: number;
   damage_note: string | null;
   profile_summary?: string | null; // boarding: the pet staying
+  guests?: number | null;
   card_on_file: boolean;
   status: "confirmed" | "out" | "returned" | "cancelled";
   picked_up_at: string | null;

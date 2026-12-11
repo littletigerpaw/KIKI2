@@ -1341,6 +1341,11 @@ class RentalItem(Base):
     kind: Mapped[str] = mapped_column(String(10), nullable=False, default="equipment")  # equipment | boarding | lodging (words on the store)
     rate_unit: Mapped[str] = mapped_column(String(5), nullable=False)  # hour | day | night
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    weekend_price_cents: Mapped[int | None] = mapped_column(Integer)  # nightly items: Friday and Saturday nights
+    seasons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{name, start "MM-DD", end "MM-DD", price_cents}]
+    cleaning_fee_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # once per stay, per unit
+    tax_percent: Mapped[Decimal | None] = mapped_column(Numeric(6, 3))  # its own tax rate (lodging tax); None = the business's
+    max_guests: Mapped[int | None] = mapped_column(Integer)  # per unit
     units: Mapped[int] = mapped_column(Integer, nullable=False)
     min_length: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     max_length: Mapped[int] = mapped_column(Integer, nullable=False, default=14)
@@ -1392,6 +1397,7 @@ class Rental(Base):
     picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     profile_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"))  # the pet boarding
+    guests: Mapped[int | None] = mapped_column(Integer)  # stays: how many people
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
     tax_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # sales tax charged (included in the total)

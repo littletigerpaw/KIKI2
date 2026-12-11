@@ -3,6 +3,7 @@ see what's free, book and pay, cancel)."""
 
 import secrets
 import uuid
+from decimal import Decimal
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
@@ -27,6 +28,13 @@ HostQuery = Annotated[str, Query(max_length=253)]
 KIND = "rental"
 
 
+class Season(BaseModel):
+    name: str = Field(default="", max_length=40)  # "Summer", "Holidays"
+    start: str = Field(pattern=r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")  # "MM-DD"
+    end: str = Field(pattern=r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+    price_cents: int = Field(ge=0, le=10_000_000)
+
+
 class ItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     category: str | None = Field(default=None, max_length=60)
@@ -34,6 +42,11 @@ class ItemIn(BaseModel):
     images: list[Annotated[str, Field(max_length=2000, pattern=URL_PATTERN)]] = Field(default=[], max_length=30)
     rate_unit: Literal["hour", "day", "night"]
     kind: Literal["equipment", "boarding", "lodging"] = "equipment"  # boarding: "drop off / pick up" and which pet; lodging: "check in / out"
+    weekend_price_cents: int | None = Field(default=None, ge=0, le=10_000_000)  # nightly: Friday and Saturday nights
+    seasons: list[Season] = Field(default=[], max_length=24)
+    cleaning_fee_cents: int = Field(default=0, ge=0, le=10_000_000)
+    tax_percent: Decimal | None = Field(default=None, ge=0, le=50, decimal_places=3)  # its own rate (lodging tax)
+    max_guests: int | None = Field(default=None, ge=1, le=1000)
     price_cents: int = Field(ge=0, le=10_000_000)
     units: int = Field(ge=1, le=10_000)
     min_length: int = Field(default=1, ge=1, le=365)
@@ -81,6 +94,7 @@ class RentalOut(BaseModel):
     returned_at: datetime | None
     created_at: datetime
     profile_summary: str | None = None  # boarding: the pet staying
+    guests: int | None = None
 
 
 class RentalIn(BaseModel):
@@ -97,6 +111,7 @@ class RentalIn(BaseModel):
     discount_code: str | None = Field(default=None, max_length=40)
     payment_intent_id: str | None = Field(default=None, max_length=64)
     sms_ok: bool = False  # agreed to text reminders
+    guests: int | None = Field(default=None, ge=1, le=1000)  # stays: how many people
     profile_id: uuid.UUID | None = None  # boarding: one of their pets
     new_profile: profile_api.ProfileIn | None = None  # or a new one, saved for next time
 
@@ -267,6 +282,10 @@ class PublicItem(BaseModel):
     images: list[str]
     rate_unit: str
     kind: str = "equipment"
+    weekend_price_cents: int | None = None
+    seasons: list[dict] = []
+    cleaning_fee_cents: int = 0
+    max_guests: int | None = None
     price_cents: int
     units: int
     min_length: int
@@ -379,19 +398,29 @@ def _priced(session: Session, business: Business, it: RentalItem, data: RentalIn
     free = rentals.left(session, it, starts, ends)
     if data.quantity > free:
         raise HTTPException(status.HTTP_409_CONFLICT, "None left for those dates. Please pick others." if free == 0 else f"Only {free} left for those dates")
-    base = rentals.price(it, data.length, data.quantity)
+    base = rentals.price(it, data.length, data.quantity, _start_day(it, data, business))
     base -= _discount(session, business, it, data)[1]
-    return starts, ends, base + _tax(business, base)
+    if it.max_guests and data.guests and data.guests > it.max_guests * data.quantity:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {it.max_guests * data.quantity} guests")
+    return starts, ends, base + _tax(business, base, it)
 
 
 def _discount(session: Session, business: Business, it: RentalItem, data: RentalIn) -> tuple[str | None, int]:
     """(the discount code, what it takes off before tax)."""
     sale = pricing.find_code(session, business.id, data.discount_code, "rentals")
-    return (sale.code, pricing.code_off(rentals.price(it, data.length, data.quantity), sale)) if sale else (None, 0)
+    return (sale.code, pricing.code_off(rentals.price(it, data.length, data.quantity, _start_day(it, data, business)), sale)) if sale else (None, 0)
 
 
-def _tax(business: Business, base: int) -> int:
-    return tax.of(base, tax.rate(business, "rentals"))
+def _tax(business: Business, base: int, it: RentalItem | None = None) -> int:
+    """Sales tax, or the room type's own rate (e.g. lodging tax) when it has one."""
+    rate = it.tax_percent if it is not None and it.tax_percent is not None else tax.rate(business, "rentals")
+    return tax.of(base, rate)
+
+
+def _start_day(it: RentalItem, data: "RentalIn", business: Business) -> date | None:
+    if it.rate_unit == "hour":
+        return None
+    return data.start_date
 
 
 def _match(data: RentalIn) -> str:
@@ -431,7 +460,7 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
             business_id=business.id, number=number, access_key=secrets.token_urlsafe(18), item_id=it.id, item_name=it.name, rate_unit=it.rate_unit,
             quantity=data.quantity, length=data.length, starts_at=starts, ends_at=ends, blocked_until=ends + timedelta(minutes=it.buffer_minutes),
             customer_id=customer.id if customer else None, name=data.name.strip(), email=str(data.email).lower(), phone=data.phone, notes=data.notes,
-            total_cents=total, tax_cents=_tax(business, rentals.price(it, data.length, data.quantity) - off), discount_code=code, discount_cents=off, deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
+            total_cents=total, tax_cents=_tax(business, rentals.price(it, data.length, data.quantity, _start_day(it, data, business)) - off, it), guests=data.guests, discount_code=code, discount_cents=off, deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
             payment_ref=card.intent_id if card else (payments.charge(business_id=business.id, amount_cents=due, email=str(data.email)) if due else None),
             card_customer=card.customer if card else None, card_method=card.payment_method if card else None,
             sms_ok=data.sms_ok and bool(data.phone), profile_id=guest.id if guest else None,
@@ -489,3 +518,31 @@ def customer_cancel(rental_id: uuid.UUID, session: SessionDep, host: HostQuery, 
     _cancel(session, business, r)
     session.commit()
     return _page(session, business, r)
+
+
+class NightOut(BaseModel):
+    date: date
+    price_cents: int
+    label: str  # "Weekend", a season's name, or ""
+
+
+class Quote(BaseModel):
+    nights: list[NightOut]  # nightly and daily items (hourly: empty)
+    cleaning_fee_cents: int
+    subtotal_cents: int
+    tax_cents: int
+    total_cents: int
+
+
+@router.get("/shop/rentals/{item_id}/quote", response_model=Quote)
+def quote(item_id: uuid.UUID, session: SessionDep, host: HostQuery, start_date: date | None = None,
+          length: Annotated[int, Query(ge=1, le=365)] = 1, quantity: Annotated[int, Query(ge=1, le=100)] = 1) -> Quote:
+    """What a stay costs, night by night (seasons and weekends), with the cleaning fee and tax."""
+    business = _store(session, host)
+    it = _public(session, business, item_id)
+    start = start_date if it.rate_unit != "hour" else None
+    nights, fee = rentals.breakdown(it, length, quantity, start)
+    subtotal = rentals.price(it, length, quantity, start)
+    t = _tax(business, subtotal, it)
+    return Quote(nights=[NightOut(date=d, price_cents=p, label=why) for d, p, why in nights], cleaning_fee_cents=fee,
+                 subtotal_cents=subtotal, tax_cents=t, total_cents=subtotal + t)
