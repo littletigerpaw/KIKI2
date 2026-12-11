@@ -27,7 +27,8 @@ export function InvoicesManager({ businessId, businessName, manager }: { busines
   const [kind, setKind] = useState<"" | "quote" | "invoice">("");
   const { data, error, reload } = useApi<Summary>(`/businesses/${businessId}/documents${kind ? `?kind=${kind}` : ""}`);
   const [editing, setEditing] = useState<Doc | "quote" | "invoice" | null>(null);
-  const [open, setOpen] = useState<string>();
+  // ?open=<id> opens that quote or invoice (e.g. from a venue hire request).
+  const [open, setOpen] = useState<string | undefined>(() => (typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("open") ?? undefined));
 
   if (editing) {
     return <DocForm businessId={businessId} doc={typeof editing === "string" ? undefined : editing} kind={typeof editing === "string" ? editing : editing.kind}

@@ -1782,3 +1782,28 @@ class GuestEntry(Base):
     arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
     created_at: Mapped[datetime] = _created()
+
+
+class VenueRequest(Base):
+    """Someone asking to hire the venue for a private event (app/api/venue_hire.py)."""
+
+    __tablename__ = "venue_requests"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    company: Mapped[str | None] = mapped_column(String(120))
+    occasion: Mapped[str] = mapped_column(String(20), nullable=False)
+    event_date: Mapped[date] = mapped_column(Date, nullable=False)
+    start_time: Mapped[time | None] = mapped_column(Time)
+    hours: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    guests: Mapped[int] = mapped_column(Integer, nullable=False)
+    budget_cents: Mapped[int | None] = mapped_column(Integer)
+    message: Mapped[str] = mapped_column(String(3000), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="new")
+    quote_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+    notes: Mapped[str | None] = mapped_column(String(3000))
+    created_at: Mapped[datetime] = _created()

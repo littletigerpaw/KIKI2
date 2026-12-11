@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { EventCard } from "@/components/events/event-card";
+import { VenueHireBanner } from "@/components/events/venue-hire";
 import { StoreShell, storeTitle } from "@/components/store-shell";
 import { loadEvents } from "@/lib/store";
 
@@ -18,11 +19,12 @@ async function Content({ params }: Props) {
         const events = (await loadEvents(host)) ?? [];
         return (
           <div className="mx-auto max-w-6xl px-6 py-12">
-            <h1 className="text-3xl font-bold text-slate-900">Upcoming events</h1>
+            <h1 className="mb-6 text-3xl font-bold text-slate-900">Upcoming events</h1>
+            <VenueHireBanner host={host} base={base} />
             {events.length === 0 ? (
               <p className="py-16 text-center text-slate-500">New events are coming soon.</p>
             ) : (
-              <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="mt-2 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {events.map((e) => <li key={e.id}><EventCard e={e} base={base} timeZone={business.timezone} /></li>)}
               </ul>
             )}

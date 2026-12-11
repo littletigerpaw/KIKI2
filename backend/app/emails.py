@@ -11,7 +11,7 @@ import re
 import uuid
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from html import escape
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -990,3 +990,21 @@ def guest_list_confirmation(store: str, url: str, my_url: str, to: str, name: st
               "Can't make it? Use the button below to come off the list.</p>")
     return Email(to=[to], subject=f"You're on the list: {event}", html=_layout(store, "You're on the list", body, my_url, "See or cancel your spot"),
                  text=f"You're on the {list_name} for {event}, {_at(starts_at, tz)}. {perk or ''}\n{my_url}", kind="guest_list", business=store)
+
+
+def venue_request_received(store: str, url: str, to: str, name: str, occasion: str, day: date, guests: int) -> Email:
+    """To the person asking to hire the venue."""
+    body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, thanks for asking about your {escape(occasion.lower())} on '
+            f'<strong>{day:%A, %B %-d}</strong> for {guests} guests.</p>'
+            '<p style="margin:0;color:#475569">We\'ll check the date and get back to you with a quote, usually within a day or two.</p>')
+    return Email(to=[to], subject=f"We got your request – {store}", html=_layout(store, "We got your request", body, url, f"Visit {store}"),
+                 text=f"Thanks for asking about your {occasion.lower()} on {day:%A, %B %-d} for {guests} guests. We'll reply with a quote soon.",
+                 kind="venue_request", business=store)
+
+
+def venue_request_alert(store: str, to: list[str], number: int, name: str, occasion: str, day: date, guests: int) -> Email:
+    """To the team: a new private event request."""
+    body = f'<p style="margin:0;color:#475569"><strong>{escape(name)}</strong> asked about a {escape(occasion.lower())} on {day:%A, %B %-d} for {guests} guests.</p>'
+    link = get_settings().dashboard_url
+    return Email(to=to, subject=f"New private event request #{number}: {day:%b %-d}, {guests} guests", html=_layout(store, "New private event request", body, link, "Open the request"),
+                 text=f"{name} asked about a {occasion.lower()} on {day:%A, %B %-d} for {guests} guests.", kind="venue_request_alert", business=store)
