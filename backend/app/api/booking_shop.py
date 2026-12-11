@@ -18,6 +18,8 @@ from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Booking, Business, Customer, Membership, Sale, Service
 from app.models import StaffProfile
+from app import profiles
+from app.api import profiles as profile_api
 from app.scheduling import add_on_cents, add_on_minutes, book, bookable_staff, day_slots, module_of, pick_add_ons, zone
 from app.staff import cards
 
@@ -79,6 +81,8 @@ class BookingIn(BaseModel):
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/bookings/pay, when the service is paid online
     discount_code: str | None = Field(default=None, max_length=40)
     add_ons: list[str] = Field(default=[], max_length=20)  # names of the service's add-ons
+    profile_id: uuid.UUID | None = None  # the pet, vehicle, child or student it's for (one of theirs)
+    new_profile: profile_api.ProfileIn | None = None  # or a new one, saved for next time
 
 
 def _store(session: Session, host: str, module: str | None = "bookings") -> Business:
@@ -209,6 +213,20 @@ def _priced(session: Session, business: Business, service: Service, data: Bookin
     return full - pricing.code_off(full, sale), sale
 
 
+def _profile(session: Session, business: Business, data: BookingIn, signed_in: str | None):
+    """The profile the booking is for: one of theirs, or a new one (saved under their email). Required
+    when the business says so (e.g. a groomer needs to know which pet)."""
+    owner = (signed_in or str(data.email)).lower()
+    if data.profile_id is not None:
+        return profile_api.owned(session, business.id, data.profile_id, owner)
+    if data.new_profile is not None:
+        return profile_api.create(session, business, owner, data.new_profile)
+    cfg = profiles.settings(business)
+    if cfg["required"]:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Tell us which {profiles.KINDS[cfg['kind']]['label'].lower()} this booking is for")
+    return None
+
+
 @router.post("/bookings/pay", response_model=payments.PaymentStart)
 def start_payment(data: BookingIn, session: SessionDep, host: HostQuery) -> payments.PaymentStart:
     """Step 1 for services paid online (a deposit or in full): checks the time is free, then starts
@@ -246,6 +264,7 @@ def create_booking(
         # Spent in the same transaction as the booking: if the time is taken, nothing is spent.
         _, entry = packs.use(session, business.id, customer.id, data.pack_id, "service", service.id, data.party_size, f"{service.name}, {when}")
     total, sale = _priced(session, business, service, data)
+    profile = _profile(session, business, data, email)
     due = booking_pay.due_online(service, data.party_size, with_pack=entry is not None, total=total)
     card = booking_pay.check(session, business, service, data.start.astimezone(ZoneInfo(business.timezone)), data.party_size, data.staff_id,
                              data.payment_intent_id, due)
@@ -260,6 +279,8 @@ def create_booking(
         if card is not None:
             payments.release(business, card.intent_id)  # someone took the time: drop the hold on their card
         raise
+    if profile is not None:
+        booking.profile_id = profile.id
     if entry is not None:
         booking.pack_id, booking.pack_credits, entry.ref = data.pack_id, data.party_size, f"booking:{booking.id}"
     elif sale is not None:

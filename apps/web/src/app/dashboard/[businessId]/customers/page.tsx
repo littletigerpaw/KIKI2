@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonProfiles } from "@/components/profiles/team-profiles";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -144,6 +145,7 @@ function PersonPanel({ businessId, email, owner, onClose, onSaved }: { businessI
       {data.pack_credits > 0 && data.no_shows > 0 && <p className="text-sm text-rose-700">{data.no_shows} no-show{data.no_shows === 1 ? "" : "s"}</p>}
 
       <NotesBox businessId={businessId} email={email} detail={data} onSaved={(d) => { setData(d); onSaved(); }} />
+      <PersonProfiles businessId={businessId} email={email} />
 
       <div>
         <h3 className="text-sm font-semibold text-slate-900">History</h3>

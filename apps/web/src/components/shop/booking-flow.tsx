@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/bookings/team-profiles";
 import { PackChoice, useUsablePacks } from "@/components/packs/store-packs";
+import { type ProfileChoice, ProfilePicker } from "@/components/shop/profile-picker";
 import { CardStep, resumedPayment, type PaymentStart } from "@/components/payments/card-step";
 import { DiscountCode, codeOff, type AppliedCode } from "@/components/shop/discount-code";
 import { JoinWaitlist } from "@/components/waitlist/join-waitlist";
@@ -60,6 +61,7 @@ export function BookingFlow({
   const [payment, setPayment] = useState<PaymentStart>();
   const [discount, setDiscount] = useState<AppliedCode | null>(null);
   const [addOns, setAddOns] = useState<string[]>([]); // chosen extras: longer and pricier, so times are re-checked
+  const [profile, setProfile] = useState<{ choice: ProfileChoice; ok: boolean }>({ choice: null, ok: true }); // the pet, vehicle, child...
   const extras = addOns.map((n) => `&add_ons=${encodeURIComponent(n)}`).join("");
   const chosenAddOns = (service.add_ons ?? []).filter((a) => addOns.includes(a.name));
 
@@ -145,6 +147,7 @@ export function BookingFlow({
       service_id: service.id, start: slot?.start, staff_id: staff === "anyone" ? null : staff, party_size: people, name, email,
       phone: phone.trim() || null, sms_ok: smsOk, notes: notes.trim() || null, pack_id: packId, payment_intent_id: paymentIntentId, discount_code: packId ? null : discount?.code ?? null,
       add_ons: addOns,
+      ...(profile.choice ?? {}),
     });
   }
 
@@ -253,6 +256,8 @@ export function BookingFlow({
             </div>
           </section>
         )}
+
+        <ProfilePicker host={host} customer={customer} onChange={(choice, ok) => setProfile({ choice, ok })} />
 
         {service.staff.length > 0 && (
           <section>
@@ -394,7 +399,7 @@ export function BookingFlow({
               onBack={() => setPayment(undefined)} resume={details()} />
           </div>
         ) : (
-          <form onSubmit={confirm} className="space-y-4">
+          <form onSubmit={(e) => { if (!profile.ok) { e.preventDefault(); setError("Please tell us who or what this booking is for (above)."); return; } confirm(e); }} className="space-y-4">
             <div>
               <p className="text-sm text-slate-500">{storeName}</p>
               <p className="font-semibold text-slate-900">{service.name}</p>

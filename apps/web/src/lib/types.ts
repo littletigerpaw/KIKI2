@@ -373,6 +373,7 @@ export interface Booking {
   add_ons?: { name: string; price_cents: number; minutes: number }[]; // chosen extras
   room_name?: string | null; // the room it's in
   extra_staff_names?: string[]; // side by side: the others working on it
+  profile_summary?: string | null; // the pet, vehicle, child or student it's for
   forms_needed?: number; // people who must sign the waiver / intake form (0 = none)
   forms_signed?: number;
   staff_user_id: string | null;

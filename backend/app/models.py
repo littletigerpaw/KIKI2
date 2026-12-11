@@ -600,6 +600,7 @@ class Booking(Base):
     add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # chosen add-ons (in the price and the length)
     room_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("rooms.id", ondelete="SET NULL"))
     extra_staff_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), nullable=False, default=list)  # side by side: the others working
+    profile_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"))  # the pet, vehicle, child...
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
@@ -1826,3 +1827,19 @@ class Room(Base):
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = _created()
+
+
+class Profile(Base):
+    """A customer's pet, vehicle, child or student, chosen when booking (app/profiles.py)."""
+
+    __tablename__ = "profiles"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { ProfileSettingsCard } from "@/components/profiles/team-profiles";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money, toCents, toDollars } from "@/lib/money";
@@ -37,6 +38,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
 
   return (
     <div className="space-y-6">
+    {manager && <ProfileSettingsCard businessId={businessId} />}
     {manager && <RoomsCard businessId={businessId} rooms={rooms} onChange={() => { reloadRooms(); reload(); }} />}
     <Card
       title="Services"

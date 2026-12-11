@@ -168,6 +168,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                     </p>
                   )}
                   {(b.add_ons?.length ?? 0) > 0 && <p className="mt-1 text-xs font-medium text-indigo-700">+ {b.add_ons!.map((a) => a.name).join(", ")}</p>}
+                  {b.profile_summary && <p className="mt-1 text-xs font-medium text-slate-700">🏷️ {b.profile_summary}</p>}
                   {b.room_name && <p className="mt-1 text-xs text-slate-500">🚪 {b.room_name}</p>}
                   {(b.forms_needed ?? 0) > 0 && <BookingForms businessId={businessId} booking={b} />}
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
