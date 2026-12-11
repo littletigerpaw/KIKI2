@@ -603,6 +603,8 @@ class Booking(Base):
     extra_staff_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), nullable=False, default=list)  # side by side: the others working
     profile_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"))  # the pet, vehicle, child...
     size: Mapped[str | None] = mapped_column(String(40))  # the pet size it was priced for
+    job_status: Mapped[str | None] = mapped_column(String(40))  # job tracking: the step it's at (app/jobs.py)
+    track_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # the customer's tracking link
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
@@ -1847,3 +1849,18 @@ class Profile(Base):
     archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class JobUpdate(Base):
+    """A step in a tracked job (a car moving to "Ready for pickup"), shown to the customer (app/jobs.py)."""
+
+    __tablename__ = "job_updates"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    booking_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False)
+    status: Mapped[str] = mapped_column(String(40), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(1000))
+    by_email: Mapped[str | None] = mapped_column(String(320))
+    notified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = _created()

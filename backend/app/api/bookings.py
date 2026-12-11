@@ -180,7 +180,8 @@ class BookingOut(BaseModel):
     forms_signed: int = 0
     profile_id: uuid.UUID | None = None
     profile_summary: str | None = None
-    size: str | None = None  # the pet size it was priced for  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
+    size: str | None = None  # the pet size it was priced for
+    job_status: str | None = None  # job tracking: the step it's at  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online

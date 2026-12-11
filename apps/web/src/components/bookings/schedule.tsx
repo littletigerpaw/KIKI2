@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { CheckOut } from "@/components/bookings/check-out";
 import { MoveBooking } from "@/components/bookings/move-booking";
+import { type JobSettings, JobTracker } from "@/components/jobs/jobs";
 import { NewBooking } from "@/components/bookings/new-booking";
 import { ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -30,6 +31,7 @@ const addDays = (ymd: string, n: number) => {
 export function Schedule({ businessId, timeZone, inStore = false }: { businessId: string; timeZone: string; inStore?: boolean }) {
   const [day, setDay] = useState(() => todayIn(timeZone));
   const { data: bookings, error, setData } = useApi<Booking[]>(`/businesses/${businessId}/bookings?start=${day}`);
+  const { data: jobs } = useApi<JobSettings>(`/businesses/${businessId}/job-tracking`);
   const [actionError, setActionError] = useState<string>();
   const [moving, setMoving] = useState<string>();
   const [adding, setAdding] = useState(false);
@@ -171,6 +173,12 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                   {b.profile_summary && <p className="mt-1 text-xs font-medium text-slate-700">🏷️ {b.profile_summary}</p>}
                   {b.room_name && <p className="mt-1 text-xs text-slate-500">🚪 {b.room_name}</p>}
                   {(b.forms_needed ?? 0) > 0 && <BookingForms businessId={businessId} booking={b} />}
+                  {jobs?.on && b.status !== "cancelled" && (
+                    <>
+                      {b.job_status && <p className="mt-1 text-xs font-semibold text-emerald-700">🔧 {b.job_status}</p>}
+                      <JobTracker businessId={businessId} bookingId={b.id} settings={jobs} />
+                    </>
+                  )}
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
+import { JobTrackingCard } from "@/components/jobs/jobs";
 import { ProfileSettingsCard } from "@/components/profiles/team-profiles";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -43,6 +44,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
   return (
     <div className="space-y-6">
     {manager && <ProfileSettingsCard businessId={businessId} />}
+    {manager && <JobTrackingCard businessId={businessId} />}
     {manager && <RoomsCard businessId={businessId} rooms={rooms} onChange={() => { reloadRooms(); reload(); }} />}
     <Card
       title="Services"

@@ -1012,3 +1012,11 @@ def venue_request_alert(store: str, to: list[str], number: int, name: str, occas
     link = get_settings().dashboard_url
     return Email(to=to, subject=f"New private event request #{number}: {day:%b %-d}, {guests} guests", html=_layout(store, "New private event request", body, link, "Open the request"),
                  text=f"{name} asked about a {occasion.lower()} on {day:%A, %B %-d} for {guests} guests.", kind="venue_request_alert", business=store)
+
+
+def job_update(store: str, to: str, name: str, what: str, step: str, note: str | None, link: str | None) -> Email:
+    """A tracked job moved to a new step (e.g. a car is ready for pickup)."""
+    body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, {escape(what[0].lower() + what[1:])} is now: <strong>{escape(step)}</strong>.</p>'
+            + (_paragraphs(note) if note else ""))
+    return Email(to=[to], subject=f"{what}: {step} – {store}", html=_layout(store, step, body, link or "", "Track it"),
+                 text=f"{what} is now: {step}. {note or ''}\n{link or ''}", kind="job_update", business=store)
