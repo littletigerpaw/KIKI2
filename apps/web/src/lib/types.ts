@@ -899,6 +899,7 @@ export interface RentalItem {
   category: string | null;
   description: string;
   images: string[];
+  kind?: "equipment" | "boarding" | "lodging"; // the words on the store (boarding: drop off / pick up, and which pet)
   rate_unit: "hour" | "day" | "night";
   price_cents: number;
   units: number;
@@ -932,6 +933,7 @@ export interface Rental {
   deposit_cents: number;
   damage_cents: number;
   damage_note: string | null;
+  profile_summary?: string | null; // boarding: the pet staying
   card_on_file: boolean;
   status: "confirmed" | "out" | "returned" | "cancelled";
   picked_up_at: string | null;

@@ -68,12 +68,13 @@ function Bookings({ businessId, view, timeZone, manager }: { businessId: string;
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium text-slate-900">#{r.number} {r.name} · {r.quantity > 1 ? `${r.quantity} × ` : ""}{r.item_name}</span>
                   <span className="block text-slate-500">{at(r.starts_at)} → {at(r.ends_at)} · {plural(r.rate_unit, r.length)} · {money(r.total_cents)}{r.phone ? ` · ${r.phone}` : ""}</span>
+                  {r.profile_summary && <span className="block text-xs font-medium text-slate-700">🏷️ {r.profile_summary}</span>}
                   {r.damage_cents > 0 && <span className="block text-red-600">Damage charged: {money(r.damage_cents)} ({r.damage_note})</span>}
                 </span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${look}`}>{label}</span>
                 <span className="flex gap-3 font-medium">
-                  {r.status === "confirmed" && <button onClick={() => act(r, "status", { status: "out" })} className="text-indigo-600">Picked up</button>}
-                  {r.status === "out" && <button onClick={() => act(r, "status", { status: "returned" })} className="text-indigo-600">Returned</button>}
+                  {r.status === "confirmed" && <button onClick={() => act(r, "status", { status: "out" })} className="text-indigo-600">{r.profile_summary ? "Dropped off" : "Picked up"}</button>}
+                  {r.status === "out" && <button onClick={() => act(r, "status", { status: "returned" })} className="text-indigo-600">{r.profile_summary ? "Picked up" : "Returned"}</button>}
                   {manager && ["out", "returned"].includes(r.status) && r.deposit_cents > r.damage_cents && r.card_on_file && <button onClick={() => damage(r)} className="text-slate-500 hover:text-red-600">Charge damage</button>}
                   {manager && r.status === "confirmed" && <button onClick={async () => (await confirmAction(`Cancel #${r.number}? ${r.name} is refunded.`)) && act(r, "status", { status: "cancelled" })} className="text-slate-400 hover:text-red-600">Cancel</button>}
                 </span>
@@ -112,7 +113,7 @@ function Items({ businessId, manager }: { businessId: string; manager: boolean }
 
 function ItemForm({ businessId, item, onDone }: { businessId: string; item?: RentalItem; onDone: () => void }) {
   const [v, setV] = useState({
-    name: item?.name ?? "", category: item?.category ?? "", description: item?.description ?? "", rate_unit: item?.rate_unit ?? "hour",
+    name: item?.name ?? "", category: item?.category ?? "", description: item?.description ?? "", rate_unit: item?.rate_unit ?? "hour", kind: item?.kind ?? "equipment",
     price: item ? toDollars(item.price_cents) : "", units: String(item?.units ?? 1), min_length: String(item?.min_length ?? 1), max_length: String(item?.max_length ?? 8),
     deposit: item?.deposit_cents ? toDollars(item.deposit_cents) : "", pickup_time: item?.pickup_time.slice(0, 5) ?? "09:00", return_time: item?.return_time.slice(0, 5) ?? "17:00",
     buffer: String(item?.buffer_minutes ?? 0), location: item?.location ?? "", cancel_hours: String(item?.cancel_hours ?? 48), active: item?.active ?? true,
@@ -132,7 +133,7 @@ function ItemForm({ businessId, item, onDone }: { businessId: string; item?: Ren
     setBusy(true);
     setError(undefined);
     const body = {
-      name: v.name, category: v.category || null, description: v.description, images, rate_unit: v.rate_unit, price_cents: price, units: Number(v.units),
+      name: v.name, category: v.category || null, description: v.description, images, rate_unit: v.rate_unit, kind: v.kind, price_cents: price, units: Number(v.units),
       min_length: Number(v.min_length), max_length: Number(v.max_length), deposit_cents: toCents(v.deposit) ?? 0, pickup_time: v.pickup_time, return_time: v.return_time,
       buffer_minutes: Number(v.buffer), location: v.location || null, cancel_hours: Number(v.cancel_hours), active: v.active,
     };
@@ -164,8 +165,15 @@ function ItemForm({ businessId, item, onDone }: { businessId: string; item?: Ren
           <label className={label}>Damage deposit ($, charged only if needed)<input inputMode="decimal" value={v.deposit} onChange={set("deposit")} placeholder="0" className={input} /></label>
           <label className={label}>Shortest rental ({unit})<input type="number" min={1} value={v.min_length} onChange={set("min_length")} className={input} /></label>
           <label className={label}>Longest rental ({unit})<input type="number" min={1} value={v.max_length} onChange={set("max_length")} className={input} /></label>
-          <label className={label}>{night ? "Check-in time" : v.rate_unit === "hour" ? "Earliest start" : "Pickup time"}<input type="time" value={v.pickup_time} onChange={set("pickup_time")} className={input} /></label>
-          <label className={label}>{night ? "Check-out time" : v.rate_unit === "hour" ? "Must be back by" : "Return time"}<input type="time" value={v.return_time} onChange={set("return_time")} className={input} /></label>
+          <label className={label}>Kind
+            <select value={v.kind} onChange={set("kind")} className={input}>
+              <option value="equipment">Equipment (pick up / return)</option><option value="boarding">Pet boarding (drop off / pick up, which pet)</option>
+              <option value="lodging">Room or stay (check in / check out)</option>
+            </select>
+          </label>
+          <div />
+          <label className={label}>{v.kind === "boarding" ? "Drop-off time" : night ? "Check-in time" : v.rate_unit === "hour" ? "Earliest start" : "Pickup time"}<input type="time" value={v.pickup_time} onChange={set("pickup_time")} className={input} /></label>
+          <label className={label}>{v.kind === "boarding" ? "Pick-up time" : night ? "Check-out time" : v.rate_unit === "hour" ? "Must be back by" : "Return time"}<input type="time" value={v.return_time} onChange={set("return_time")} className={input} /></label>
           <label className={label}>Turnover between rentals (minutes)<input type="number" min={0} value={v.buffer} onChange={set("buffer")} className={input} /></label>
           <label className={label}>Free cancellation up to (hours before)<input type="number" min={0} value={v.cancel_hours} onChange={set("cancel_hours")} className={input} /></label>
           <label className={`${label} sm:col-span-2`}>Pickup location<input maxLength={300} value={v.location} onChange={set("location")} placeholder="Dock 3, Lady Bird Lake" className={input} /></label>

@@ -58,7 +58,7 @@ DEFAULT_MODULES: dict[str, list[str]] = {
     "restaurant": ["menu", "reservations", "gift_cards", "reviews", "reminders", "loyalty"],
     "nightlife": ["events", "reservations", "memberships", "gift_cards", "reviews", "waitlist", "reminders", "invoices"],  # invoices: quotes for venue hire
     "wellness": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders"],
-    "pets": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders", "waitlist"],
+    "pets": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders", "waitlist", "rentals"],  # rentals: boarding
     "home_services": ["bookings", "packs", "memberships", "invoices", "reviews", "reminders", "gift_cards"],
     "education": ["bookings", "packs", "invoices", "waivers", "reminders", "waitlist", "gift_cards"],
     "auto": ["bookings", "packs", "memberships", "invoices", "reviews", "reminders", "gift_cards", "loyalty"],

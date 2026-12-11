@@ -1336,6 +1336,7 @@ class RentalItem(Base):
     category: Mapped[str | None] = mapped_column(String(60))
     description: Mapped[str] = mapped_column(String(8000), nullable=False, default="")
     images: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="equipment")  # equipment | boarding | lodging (words on the store)
     rate_unit: Mapped[str] = mapped_column(String(5), nullable=False)  # hour | day | night
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     units: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -1388,6 +1389,7 @@ class Rental(Base):
     damage_note: Mapped[str | None] = mapped_column(String(500))
     picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    profile_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"))  # the pet boarding
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     card_label: Mapped[str | None] = mapped_column(String(40))  # which card paid, e.g. "Visa •••• 4242"
     tax_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # sales tax charged (included in the total)

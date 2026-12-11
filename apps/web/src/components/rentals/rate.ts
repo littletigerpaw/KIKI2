@@ -9,3 +9,14 @@ export const clock = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 };
+
+export type RentalKind = "equipment" | "boarding" | "lodging";
+
+/** The words for a rental, by its kind: gear is picked up and returned; a pet is dropped off and picked up; a room is checked into. */
+export function words(kind: RentalKind | undefined, unit: "hour" | "day" | "night") {
+  if (kind === "boarding") return { start: "Drop off", end: "Pick up", startDay: "drop-off", out: "Dropped off", back: "Picked up", startTime: "Drop-off from", endTime: "Pick up by" };
+  if (kind === "lodging" || (kind !== "equipment" && unit === "night") || (kind === undefined && unit === "night")) {
+    return { start: "Check in", end: "Check out", startDay: "check-in", out: "Checked in", back: "Checked out", startTime: "Check in from", endTime: "Check out by" };
+  }
+  return { start: "Pick up", end: "Return by", startDay: "pickup", out: "Picked up", back: "Returned", startTime: "Pick up from", endTime: "Return by" };
+}

@@ -243,6 +243,9 @@ TEMPLATES: dict[str, dict[str, dict]] = {
                           {"size_options": [(SIZES[0], 7500, 90), (SIZES[1], 8500, 120), (SIZES[2], 10500, 150), (SIZES[3], 12500, 180)]}),
                          ("Nail trim", "Quick nail trim and file. Walk-ins welcome too.", 15, 1500, 1, None),
                          ("Doggy daycare (full day)", "Supervised play in small groups, with rest time.", 540, 3800, 15, None)],
+            "rentals": [("Dog boarding (standard suite)", "Boarding", "A private suite, two walks a day, playtime and lots of love. Bring their food.",
+                         "night", 5500, 8, 1, 30, 0, "08:00", "17:00", 72, "boarding"),
+                        ("Cat boarding (condo)", "Boarding", "A quiet multi-level condo away from the dogs.", "night", 3500, 4, 1, 30, 0, "08:00", "17:00", 72, "boarding")],
             "packs": [("10 days of daycare", 10, 34000, 180, "Ten full days of daycare, use within 6 months."),
                       ("5 baths", 5, 20000, 365, "Five bath & brush visits, use within a year.")],
             "plans": [("Grooming club", 6900, "month", "A bath every month and a full groom every quarter.", ["Monthly bath & brush", "Free nail trims", "10% off products"])],
@@ -464,7 +467,8 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
             starts = datetime.combine(first + timedelta(weeks=week), _time(at), tzinfo=zone)
             session.add(TicketSession(business_id=business_id, kind="event", parent_id=event.id, starts_at=starts,
                                       ends_at=starts + timedelta(minutes=minutes), capacity=capacity))
-    for name, category, description, unit, price, units, lo, hi, deposit, pickup, back, cancel in t.get("rentals", []):
+    for spec in t.get("rentals", []):
+        name, category, description, unit, price, units, lo, hi, deposit, pickup, back, cancel = spec[:12]
         session.add(RentalItem(business_id=business_id, name=name, category=category, description=description, rate_unit=unit, price_cents=price,
                                units=units, min_length=lo, max_length=hi, deposit_cents=deposit, pickup_time=_time(pickup), return_time=_time(back),
-                               cancel_hours=cancel))
+                               cancel_hours=cancel, kind=spec[12] if len(spec) > 12 else "equipment"))

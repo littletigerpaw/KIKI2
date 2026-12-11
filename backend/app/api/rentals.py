@@ -12,12 +12,13 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import billing, emails, giftcards, payments, pricing, rentals, stripe_pay, tax, waivers
+from app import billing, emails, giftcards, payments, pricing, profiles, rentals, stripe_pay, tax, waivers
 from app import hours as module_hours
+from app.api import profiles as profile_api
 from app.auth import CurrentUser, MaybeCustomerEmail, require_member
 from app.db import get_session
 from app.hosts import business_for_host, require_module
-from app.models import Business, Customer, Rental, RentalItem
+from app.models import Business, Customer, Profile, Rental, RentalItem
 from app.schemas import URL_PATTERN
 
 router = APIRouter(tags=["rentals"])
@@ -32,6 +33,7 @@ class ItemIn(BaseModel):
     description: str = Field(default="", max_length=8000)
     images: list[Annotated[str, Field(max_length=2000, pattern=URL_PATTERN)]] = Field(default=[], max_length=30)
     rate_unit: Literal["hour", "day", "night"]
+    kind: Literal["equipment", "boarding", "lodging"] = "equipment"  # boarding: "drop off / pick up" and which pet; lodging: "check in / out"
     price_cents: int = Field(ge=0, le=10_000_000)
     units: int = Field(ge=1, le=10_000)
     min_length: int = Field(default=1, ge=1, le=365)
@@ -78,6 +80,7 @@ class RentalOut(BaseModel):
     picked_up_at: datetime | None
     returned_at: datetime | None
     created_at: datetime
+    profile_summary: str | None = None  # boarding: the pet staying
 
 
 class RentalIn(BaseModel):
@@ -94,6 +97,8 @@ class RentalIn(BaseModel):
     discount_code: str | None = Field(default=None, max_length=40)
     payment_intent_id: str | None = Field(default=None, max_length=64)
     sms_ok: bool = False  # agreed to text reminders
+    profile_id: uuid.UUID | None = None  # boarding: one of their pets
+    new_profile: profile_api.ProfileIn | None = None  # or a new one, saved for next time
 
 
 class StatusIn(BaseModel):
@@ -105,10 +110,28 @@ class DamageIn(BaseModel):
     note: str = Field(min_length=3, max_length=500)
 
 
-def _out(r: Rental) -> RentalOut:
+def _out(r: Rental, session: Session | None = None) -> RentalOut:
     out = RentalOut.model_validate(r)
     out.card_on_file = bool(r.card_method) or (r.payment_ref or "").startswith("test_")
+    if session is not None and r.profile_id:
+        p = session.get(Profile, r.profile_id)
+        out.profile_summary = profiles.summary(p.kind, p.name, p.details) if p else None
     return out
+
+
+def _stay_profile(session: Session, business: Business, it: RentalItem, data: RentalIn, signed_in: str | None) -> Profile | None:
+    """Boarding: which pet is staying (one of theirs, or a new one). Required when the business requires profiles."""
+    if it.kind != "boarding":
+        return None
+    owner = (signed_in or str(data.email)).lower()
+    if data.profile_id is not None:
+        return profile_api.owned(session, business.id, data.profile_id, owner)
+    if data.new_profile is not None:
+        return profile_api.create(session, business, owner, data.new_profile)
+    cfg = profiles.settings(business)
+    if cfg["required"]:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Tell us which {profiles.KINDS[cfg['kind']]['label'].lower()} is staying")
+    return None
 
 
 # ---------- Dashboard ----------
@@ -168,7 +191,7 @@ def list_rentals(business_id: uuid.UUID, user: CurrentUser, session: SessionDep,
         q = q.where(Rental.status.in_(rentals.ACTIVE)).order_by(Rental.starts_at)
     else:
         q = q.where(Rental.status.in_(["returned", "cancelled"])).order_by(Rental.starts_at.desc())
-    return [_out(r) for r in session.scalars(q.limit(500))]
+    return [_out(r, session) for r in session.scalars(q.limit(500))]
 
 
 def _rental(session: Session, business_id: uuid.UUID, rental_id: uuid.UUID) -> Rental:
@@ -204,7 +227,7 @@ def set_status(business_id: uuid.UUID, rental_id: uuid.UUID, data: StatusIn, use
     else:
         _cancel(session, business, r)
     session.commit()
-    return _out(r)
+    return _out(r, session)
 
 
 @router.post("/businesses/{business_id}/rentals/{rental_id}/damage", response_model=RentalOut)
@@ -231,7 +254,7 @@ def charge_damage(business_id: uuid.UUID, rental_id: uuid.UUID, data: DamageIn, 
     r.damage_cents += data.amount_cents
     r.damage_note = "; ".join(x for x in (r.damage_note, data.note.strip()) if x)[:500]
     session.commit()
-    return _out(r)
+    return _out(r, session)
 
 
 # ---------- Store ----------
@@ -243,6 +266,7 @@ class PublicItem(BaseModel):
     description: str
     images: list[str]
     rate_unit: str
+    kind: str = "equipment"
     price_cents: int
     units: int
     min_length: int
@@ -271,6 +295,7 @@ class Placed(BaseModel):
 
 class RentalPage(BaseModel):
     rental: RentalOut
+    kind: str = "equipment"
     location: str | None
     can_cancel: bool
     cancel_hours: int
@@ -391,6 +416,7 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
     customer = session.scalar(select(Customer).where(Customer.business_id == business.id, Customer.email == email)) if email else None
     try:
         it = _public(session, business, data.item_id, lock=True)
+        guest = _stay_profile(session, business, it, data, email)
         starts, ends, total = _priced(session, business, it, data)
         card = payments.verify(business, data.payment_intent_id, total - giftcards.preview(session, business.id, data.gift_code, total), KIND, _match(data))
         if card and session.scalar(select(Rental.id).where(Rental.business_id == business.id, Rental.payment_ref == card.intent_id)):
@@ -408,7 +434,7 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
             total_cents=total, tax_cents=_tax(business, rentals.price(it, data.length, data.quantity) - off), discount_code=code, discount_cents=off, deposit_cents=it.deposit_cents, gift_card_id=gift_card.id if gift_card else None, gift_cents=gift,
             payment_ref=card.intent_id if card else (payments.charge(business_id=business.id, amount_cents=due, email=str(data.email)) if due else None),
             card_customer=card.customer if card else None, card_method=card.payment_method if card else None,
-            sms_ok=data.sms_ok and bool(data.phone),
+            sms_ok=data.sms_ok and bool(data.phone), profile_id=guest.id if guest else None,
         )
         session.add(r)
         session.flush()
@@ -425,7 +451,7 @@ def book(data: RentalIn, session: SessionDep, host: HostQuery, background: Backg
     background.add_task(emails.deliver, emails.rental_confirmed(business.name, r.email, r.name, label, when, link, r.deposit_cents, it.location))
     waivers.offer(session, business, background, source_kind="rental", source_id=r.id, subject_kind="rental", subject_id=it.id,
                   label=f"{label}, {r.starts_at.astimezone(zone):%a %b %-d}", starts_at=r.starts_at, needed=r.quantity, name=r.name, email=r.email)
-    return Placed(rental=_out(r), access_key=r.access_key)
+    return Placed(rental=_out(r, session), access_key=r.access_key)
 
 
 def _by_key(session: Session, business: Business, rental_id: uuid.UUID, key: str) -> Rental:
@@ -441,7 +467,7 @@ def _page(session: Session, business: Business, r: Rental) -> RentalPage:
     link = waivers.link_for(session, business.id, "rental", r.id)
     unsigned = link is not None and waivers.signed_count(session, link) < link.needed
     return RentalPage(
-        rental=_out(r), location=it.location if it else None, cancel_hours=hours, timezone=business.timezone,
+        rental=_out(r, session), location=it.location if it else None, cancel_hours=hours, timezone=business.timezone, kind=it.kind if it else "equipment",
         can_cancel=r.status == "confirmed" and r.starts_at - timedelta(hours=hours) > datetime.now(UTC),
         waiver_url=waivers.url(session, business, link) if link and unsigned and r.status in rentals.ACTIVE else None,
     )

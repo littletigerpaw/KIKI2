@@ -5,10 +5,10 @@ import { ErrorNote, Loading } from "@/components/ui";
 import { money } from "@/lib/money";
 import { shopApi } from "@/lib/shop-api";
 import type { Rental } from "@/lib/types";
-import { plural } from "./rate";
+import { plural, type RentalKind, words } from "./rate";
 import { confirmAction } from "@/lib/dialog";
 
-interface Page { rental: Rental; location: string | null; can_cancel: boolean; cancel_hours: number; waiver_url: string | null; timezone: string }
+interface Page { rental: Rental; location: string | null; can_cancel: boolean; cancel_hours: number; waiver_url: string | null; timezone: string; kind?: RentalKind }
 const STATUS = { confirmed: "Booked", out: "Picked up", returned: "Returned", cancelled: "Cancelled" };
 
 /** The customer's rental: when and where, sign forms, cancel. */
@@ -32,10 +32,12 @@ export function RentalPage({ host, rentalId, accessKey }: { host: string; rental
 
   if (!page) return error ? <div className="mx-auto max-w-xl px-6 py-24"><ErrorNote>{error}</ErrorNote></div> : <Loading />;
   const r = page.rental;
+  const w = words(page.kind, r.rate_unit);
+  const status = { ...STATUS, out: w.out, returned: w.back };
   const at = (iso: string) => new Date(iso).toLocaleString(undefined, { timeZone: page.timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   return (
     <div className="mx-auto max-w-xl px-6 py-12">
-      <p className="text-sm text-slate-500">Rental #{r.number} · {STATUS[r.status]}</p>
+      <p className="text-sm text-slate-500">Rental #{r.number} · {status[r.status]}</p>
       <h1 className="mt-1 text-3xl font-bold text-slate-900">{r.quantity > 1 ? `${r.quantity} × ` : ""}{r.item_name}</h1>
       {page.waiver_url && (
         <a href={page.waiver_url} className="mt-6 block rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
@@ -44,8 +46,9 @@ export function RentalPage({ host, rentalId, accessKey }: { host: string; rental
         </a>
       )}
       <dl className="mt-6 space-y-3 rounded-2xl bg-slate-50 p-5 text-sm">
-        <div className="flex justify-between gap-4"><dt className="text-slate-500">{r.rate_unit === "night" ? "Check in" : "Pick up"}</dt><dd className="font-semibold text-slate-900">{at(r.starts_at)}</dd></div>
-        <div className="flex justify-between gap-4"><dt className="text-slate-500">{r.rate_unit === "night" ? "Check out" : "Return by"}</dt><dd className="font-semibold text-slate-900">{at(r.ends_at)}</dd></div>
+        {r.profile_summary && <div className="flex justify-between gap-4"><dt className="text-slate-500">Staying</dt><dd className="font-semibold text-slate-900">{r.profile_summary}</dd></div>}
+        <div className="flex justify-between gap-4"><dt className="text-slate-500">{w.start}</dt><dd className="font-semibold text-slate-900">{at(r.starts_at)}</dd></div>
+        <div className="flex justify-between gap-4"><dt className="text-slate-500">{w.end}</dt><dd className="font-semibold text-slate-900">{at(r.ends_at)}</dd></div>
         {page.location && <div className="flex justify-between gap-4"><dt className="text-slate-500">Where</dt><dd className="text-right font-semibold text-slate-900">{page.location}</dd></div>}
         <div className="flex justify-between gap-4"><dt className="text-slate-500">Length</dt><dd>{plural(r.rate_unit, r.length)}</dd></div>
         <div className="flex justify-between gap-4 border-t border-slate-200 pt-3"><dt className="text-slate-500">Paid</dt><dd className="font-semibold">{money(r.total_cents)}{r.gift_cents ? ` (${money(r.gift_cents)} by gift card)` : ""}</dd></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { type ProfileChoice, ProfilePicker } from "@/components/shop/profile-picker";
 import { SmsOptIn } from "@/components/reminders/sms-opt-in";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,7 +12,7 @@ import { money } from "@/lib/money";
 import { useCustomerEmail } from "@/lib/session";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Rental, RentalItem } from "@/lib/types";
-import { clock, per, plural } from "./rate";
+import { words, clock, per, plural } from "./rate";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -65,6 +66,8 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
 
   const freeOn = hourly ? slots?.find((s) => s.start === start)?.left : days?.find((d) => d.date === day)?.left;
   const ready = hourly ? !!start : !!day;
+  const w = words(item.kind, item.rate_unit);
+  const [pet, setPet] = useState<{ choice: ProfileChoice; ok: boolean }>({ choice: null, ok: true }); // boarding: which pet is staying
   const listPrice = item.price_cents * length * quantity;
   const off = codeOff(listPrice, discount);
   const before = listPrice - off;
@@ -74,7 +77,7 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
 
   function details(paymentIntentId: string | null = null) {
     return JSON.stringify({
-      item_id: item.id, start_date: hourly ? null : day, start: hourly ? start : null, length, quantity,
+      item_id: item.id, start_date: hourly ? null : day, start: hourly ? start : null, length, quantity, ...(pet.choice ?? {}),
       name: v.name, email: v.email, phone: v.phone || null, notes: v.notes || null, gift_code: gift?.code ?? null, discount_code: discount?.code ?? null, payment_intent_id: paymentIntentId, sms_ok: smsOk,
     });
   }
@@ -162,7 +165,7 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
             ))}
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            {item.rate_unit === "night" ? `Check in from ${clock(item.pickup_time)}, check out by ${clock(item.return_time)}.` : `Pick up from ${clock(item.pickup_time)}, return by ${clock(item.return_time)}.`} Pick the {item.rate_unit === "night" ? "check-in" : "pickup"} day.
+            {`${w.startTime} ${clock(item.pickup_time)}, ${w.endTime.toLowerCase()} ${clock(item.return_time)}.`} Pick the {w.startDay} day.
           </p>
         </div>
       )}
@@ -170,9 +173,10 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
       {ready && freeOn !== undefined && freeOn < quantity && <p className="text-sm text-amber-700">Only {freeOn} left then.</p>}
       {ready && (
         <div className="space-y-3 border-t border-slate-100 pt-4">
+          {item.kind === "boarding" && <ProfilePicker host={host} customer={customer} onChange={(choice, ok) => setPet({ choice, ok })} />}
           <input required maxLength={120} autoComplete="name" placeholder="Your name" aria-label="Name" value={v.name} onChange={set("name")} className={inputClass} />
           <input required type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={v.email} onChange={set("email")} className={inputClass} />
-          <input type="tel" pattern="[0-9+()\-. ]{5,40}" autoComplete="tel" placeholder="Phone (for pickup)" aria-label="Phone" value={v.phone} onChange={set("phone")} className={inputClass} />
+          <input type="tel" pattern="[0-9+()\-. ]{5,40}" autoComplete="tel" placeholder={`Phone (for ${w.startDay})`} aria-label="Phone" value={v.phone} onChange={set("phone")} className={inputClass} />
           <SmsOptIn phone={v.phone} checked={smsOk} onChange={setSmsOk} />
           {listPrice > 0 && <DiscountCode host={host} kind="rentals" value={discount} onChange={setDiscount} />}
           {off > 0 && <p className="text-sm text-emerald-700">{discount?.code}: -{money(off)}</p>}
@@ -180,7 +184,7 @@ export function RentBox({ item, host, base, timeZone, giftCards, taxPercent = 0 
         </div>
       )}
       <ErrorNote>{error}</ErrorNote>
-      <button type="submit" disabled={!ready || busy} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
+      <button type="submit" disabled={!ready || busy || !pet.ok} className="w-full rounded-lg bg-[var(--store)] py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
         {busy ? "One moment…" : ready ? `Continue · ${money(due)}${taxCents ? " incl. tax" : ""}` : `Choose a ${hourly ? "time" : "date"}`}
       </button>
       <p className="text-center text-xs text-slate-400">
