@@ -343,6 +343,7 @@ export interface PublicService {
   staff: StaffOption[];
   pay_mode: "visit" | "deposit" | "full"; // what's paid online when booking
   deposit_cents: number; // per person, for a deposit
+  add_ons?: { name: string; price_cents: number; minutes: number }[]; // extras for appointments
 }
 
 export interface StaffOption {
@@ -368,6 +369,7 @@ export interface Booking {
   id: string;
   service_id: string | null;
   service_name: string;
+  add_ons?: { name: string; price_cents: number; minutes: number }[]; // chosen extras
   staff_user_id: string | null;
   staff_name: string | null;
   customer_id: string | null;

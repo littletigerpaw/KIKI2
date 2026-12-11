@@ -217,6 +217,7 @@ TEMPLATES: dict[str, dict[str, dict]] = {
                          ("Massage (90 min)", "Our longest massage, your choice of pressure.", 90, 14500, 1, None),
                          ("Signature facial", "Cleanse, exfoliate, mask and massage, matched to your skin.", 60, 10500, 1, None),
                          ("Restorative yoga & sound bath", "Slow stretching followed by a gong sound bath.", 75, 3500, 12, [(2, "19:00"), (6, "10:00")])],
+            "add_ons": [("Hot stones", 2000, 15), ("Aromatherapy", 1000, 0), ("Scalp massage", 1500, 15)],
             "packs": [("3 massages", 3, 27000, 180, "Three 60-minute massages, use within 6 months."),
                       ("5 visits", 5, 45000, 365, "Five 60-minute treatments, use within a year.")],
             "plans": [("Monthly massage membership", 7900, "month", "One 60-minute massage every month.", ["One massage a month", "15% off extra visits", "10% off products"])],
@@ -416,10 +417,12 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
     for days, opens, closes in HOURS.get(t.get("hours", ""), []):
         for d in days:
             session.add(OpeningHours(business_id=business_id, weekday=d, opens=_time(opens), closes=_time(closes)))
+    extras = t.get("add_ons", [])  # offered with every one-to-one appointment of this template
     for name, description, minutes, price, spots, times in t.get("services", []):
         session.add(Service(business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
                             capacity=spots, buffer_minutes=10 if spots == 1 else 0,
-                            class_times=[{"weekday": d, "start": s, "instructor_id": None} for d, s in times or []]))
+                            class_times=[{"weekday": d, "start": s, "instructor_id": None} for d, s in times or []],
+                            add_ons=[{"name": n, "price_cents": p, "minutes": m} for n, p, m in extras] if spots == 1 else []))
     for i, (name, credits, price, days, description) in enumerate(t.get("packs", [])):
         session.add(PackPlan(business_id=business_id, name=name, position=i, credits=credits, price_cents=price, expires_days=days,
                              applies_to=ANY_SERVICE, description=description))

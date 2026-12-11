@@ -18,7 +18,7 @@ from app.db import get_session
 from app.hosts import business_for_host, require_module
 from app.models import Booking, Business, Customer, Membership, Sale, Service
 from app.models import StaffProfile
-from app.scheduling import book, bookable_staff, day_slots, module_of, zone
+from app.scheduling import add_on_cents, add_on_minutes, book, bookable_staff, day_slots, module_of, pick_add_ons, zone
 from app.staff import cards
 
 router = APIRouter(prefix="/shop", tags=["bookings (store)"])
@@ -43,6 +43,7 @@ class PublicService(BaseModel):
     staff: list[StaffOption]  # empty = no choice of team member
     pay_mode: str = "visit"  # visit | deposit | full: what's paid online when booking
     deposit_cents: int = 0  # per person, for a deposit
+    add_ons: list[dict] = []  # extras to choose: [{name, price_cents, minutes}]
 
 
 class SlotOut(BaseModel):
@@ -76,6 +77,7 @@ class BookingIn(BaseModel):
     pack_id: uuid.UUID | None = None  # pay with the signed-in customer's class pack (one credit per person)
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/bookings/pay, when the service is paid online
     discount_code: str | None = Field(default=None, max_length=40)
+    add_ons: list[str] = Field(default=[], max_length=20)  # names of the service's add-ons
 
 
 def _store(session: Session, host: str, module: str | None = "bookings") -> Business:
@@ -117,7 +119,7 @@ def services(session: SessionDep, host: HostQuery) -> list[PublicService]:
         out.append(
             PublicService(
                 id=s.id, name=s.name, description=s.description, duration_minutes=s.duration_minutes,
-                price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents,
+                price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents, add_ons=s.add_ons or [],
                 staff=[StaffOption(**vars(found[i])) for i in staff if i in found],
             )
         )
@@ -163,16 +165,17 @@ def team(session: SessionDep, host: HostQuery) -> list[TeamMember]:
 
 
 @router.get("/services/{service_id}/days", response_model=OpenDays)
-def open_days(service_id: uuid.UUID, session: SessionDep, host: HostQuery) -> OpenDays:
-    """The days that still have a free time, for the date picker."""
+def open_days(service_id: uuid.UUID, session: SessionDep, host: HostQuery, add_ons: Annotated[list[str], Query(max_length=20)] = []) -> OpenDays:  # noqa: B006
+    """The days that still have a free time, for the date picker (long enough for any chosen add-ons)."""
     business = _store(session, host, module=None)
     service = _active_service(session, business, service_id)
+    extra = add_on_minutes(pick_add_ons(service, add_ons))
     today = datetime.now(UTC).astimezone(zone(business)).date()
     waiting = waitlist.module_on(session, business.id)
 
     def worth_showing(d: date) -> bool:
         full: list[datetime] = []
-        return bool(day_slots(session, business, service, d, full=full if waiting else None)) or bool(full)
+        return bool(day_slots(session, business, service, d, full=full if waiting else None, extra_minutes=extra)) or bool(full)
 
     days = [d for d in (today + timedelta(days=i) for i in range(module_hours.rule(business, module_of(service), "max_days_ahead") + 1)) if worth_showing(d)]
     return OpenDays(timezone=business.timezone, days=days)
@@ -180,12 +183,13 @@ def open_days(service_id: uuid.UUID, session: SessionDep, host: HostQuery) -> Op
 
 @router.get("/services/{service_id}/availability", response_model=DayAvailability)
 def availability(
-    service_id: uuid.UUID, session: SessionDep, host: HostQuery, day: Annotated[date, Query(alias="date")]
+    service_id: uuid.UUID, session: SessionDep, host: HostQuery, day: Annotated[date, Query(alias="date")],
+    add_ons: Annotated[list[str], Query(max_length=20)] = [],  # noqa: B006
 ) -> DayAvailability:
     business = _store(session, host, module=None)
     service = _active_service(session, business, service_id)
     full: list[datetime] = []
-    slots = day_slots(session, business, service, day, full=full)
+    slots = day_slots(session, business, service, day, full=full, extra_minutes=add_on_minutes(pick_add_ons(service, add_ons)))
     now = datetime.now(UTC)
     return DayAvailability(
         date=day,
@@ -197,7 +201,7 @@ def availability(
 
 def _priced(session: Session, business: Business, service: Service, data: BookingIn) -> tuple[int, Sale | None]:
     """(price after any discount code, the code). Class pack bookings don't use codes."""
-    full = service.price_cents * data.party_size
+    full = (service.price_cents + add_on_cents(pick_add_ons(service, data.add_ons))) * data.party_size
     if data.pack_id is not None or not data.discount_code:
         return full, None
     sale = pricing.find_code(session, business.id, data.discount_code, "bookings")
@@ -215,7 +219,8 @@ def start_payment(data: BookingIn, session: SessionDep, host: HostQuery) -> paym
     total, _ = _priced(session, business, service, data)
     due = booking_pay.due_online(service, data.party_size, with_pack=data.pack_id is not None, total=total)
     local = data.start.astimezone(ZoneInfo(business.timezone))
-    if due and not any(s.start == local for s in day_slots(session, business, service, local.date())):
+    extra = add_on_minutes(pick_add_ons(service, data.add_ons))
+    if due and not any(s.start == local for s in day_slots(session, business, service, local.date(), extra_minutes=extra)):
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
     return payments.start(session, business, due, str(data.email), f"{business.name} · {service.name}", booking_pay.KIND,
                           booking_pay.match(service.id, local, data.party_size, data.staff_id))
@@ -248,6 +253,7 @@ def create_booking(
             session, business, service, data.start,
             staff_id=data.staff_id, party_size=data.party_size, name=data.name, email=str(data.email),
             phone=data.phone, notes=data.notes, customer_id=customer.id if customer else None,
+            add_ons=pick_add_ons(service, data.add_ons),
         )
     except HTTPException:
         if card is not None:

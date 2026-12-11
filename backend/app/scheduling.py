@@ -66,8 +66,31 @@ def bookable_staff(session: Session, business_id: uuid.UUID, service: Service) -
     return [s for s in on_team if s not in hidden]
 
 
+def pick_add_ons(service: Service, names: list[str]) -> list[dict]:
+    """The service's add-ons with these names (in the service's order). 422 for one it doesn't offer."""
+    if not names:
+        return []
+    if is_group(service):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add-ons are for appointments")
+    offered = {a["name"]: a for a in service.add_ons or []}
+    missing = [n for n in names if n not in offered]
+    if missing:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{missing[0]} isn't offered with {service.name} anymore")
+    wanted = set(names)
+    return [a for a in service.add_ons if a["name"] in wanted]
+
+
+def add_on_minutes(add_ons: list[dict]) -> int:
+    return sum(int(a.get("minutes") or 0) for a in add_ons)
+
+
+def add_on_cents(add_ons: list[dict]) -> int:
+    return sum(int(a.get("price_cents") or 0) for a in add_ons)
+
+
 def day_slots(session: Session, business: Business, service: Service, day: date, now: datetime | None = None,
-              except_hold: uuid.UUID | None = None, full: list[datetime] | None = None, walk_in: bool = False) -> list[Slot]:
+              except_hold: uuid.UUID | None = None, full: list[datetime] | None = None, walk_in: bool = False,
+              extra_minutes: int = 0) -> list[Slot]:
     """Free start times. Group classes leave out seats held for waitlist offers (except
     `except_hold`, the offer being booked); their full times are added to `full` if given.
     `walk_in` (the team adding or moving someone) ignores the notice period (any time that hasn't
@@ -83,7 +106,7 @@ def day_slots(session: Session, business: Business, service: Service, day: date,
         return []
     # Includes the night before if it runs past midnight; only starts on this day are kept below.
     periods = module_hours.periods_around(session, business, module, day, tz)
-    length = timedelta(minutes=service.duration_minutes)
+    length = timedelta(minutes=service.duration_minutes + extra_minutes)  # add-ons make an appointment longer
     earliest = now - length + timedelta(seconds=1) if walk_in else now + timedelta(minutes=rules["min_notice_minutes"])
     blocked_for = length + timedelta(minutes=service.buffer_minutes)
     step = timedelta(minutes=business.slot_minutes)
@@ -203,12 +226,16 @@ def book(
     customer_id: uuid.UUID | None,
     except_hold: uuid.UUID | None = None,
     walk_in: bool = False,
+    add_ons: list[dict] | None = None,
 ) -> Booking:
     """Books the time if it's still free. Raises 409 if someone just took it."""
     # One booking at a time per business, so the check below can't race another booking.
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"bookings:{business.id}"})
     local_start = start.astimezone(zone(business))
-    slot = next((s for s in day_slots(session, business, service, local_start.date(), except_hold=except_hold, walk_in=walk_in) if s.start == local_start), None)
+    add_ons = add_ons or []
+    extra = add_on_minutes(add_ons)
+    slot = next((s for s in day_slots(session, business, service, local_start.date(), except_hold=except_hold, walk_in=walk_in, extra_minutes=extra)
+                 if s.start == local_start), None)
     if slot is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That time isn't available anymore. Please pick another.")
 
@@ -232,7 +259,7 @@ def book(
         elif slot.staff:
             chosen = slot.staff[0]
 
-    length = timedelta(minutes=service.duration_minutes)
+    length = timedelta(minutes=service.duration_minutes + extra)
     booking = Booking(
         business_id=business.id,
         service_id=service.id,
@@ -247,7 +274,8 @@ def book(
         starts_at=local_start,
         ends_at=local_start + length,
         blocked_until=local_start + length + timedelta(minutes=service.buffer_minutes),
-        price_cents=service.price_cents * party_size,
+        price_cents=(service.price_cents + add_on_cents(add_ons)) * party_size,
+        add_ons=add_ons,
         status="confirmed",
     )
     session.add(booking)
@@ -269,7 +297,8 @@ def move(session: Session, business: Business, booking: Booking, service: Servic
         session.rollback()
         return HTTPException(status.HTTP_409_CONFLICT, message)
 
-    slot = next((s for s in day_slots(session, business, service, local.date(), walk_in=walk_in) if s.start == local), None)
+    extra = add_on_minutes(booking.add_ons or [])  # moved with the same add-ons
+    slot = next((s for s in day_slots(session, business, service, local.date(), walk_in=walk_in, extra_minutes=extra) if s.start == local), None)
     if slot is None:
         raise fail("That time isn't available. Please pick another.")
     if is_group(service):
@@ -282,7 +311,7 @@ def move(session: Session, business: Business, booking: Booking, service: Servic
         chosen = staff_id
     else:
         chosen = booking.staff_user_id if booking.staff_user_id in slot.staff else (slot.staff[0] if slot.staff else None)
-    length = timedelta(minutes=service.duration_minutes)
+    length = timedelta(minutes=service.duration_minutes + extra)
     booking.starts_at, booking.ends_at = local, local + length
     booking.blocked_until = local + length + timedelta(minutes=service.buffer_minutes)
     booking.staff_user_id, booking.status = chosen, status_was

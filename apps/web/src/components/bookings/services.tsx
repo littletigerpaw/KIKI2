@@ -106,6 +106,7 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
   const [active, setActive] = useState(service?.active ?? true);
   const [timetable, setTimetable] = useState(service ? service.class_times.length > 0 : false);
   const [times, setTimes] = useState<ClassTime[]>(service?.class_times.map((c) => ({ ...c, start: hhmm(c.start) })) ?? []);
+  const [addOns, setAddOns] = useState((service?.add_ons ?? []).map((a) => ({ name: a.name, price: a.price_cents ? toDollars(a.price_cents) : "", minutes: String(a.minutes || "") })));
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -116,9 +117,16 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
     const depositCents = payMode === "deposit" ? toCents(deposit) : 0;
     if (payMode === "deposit" && (!depositCents || depositCents > cents)) return setError("Enter a deposit that's more than $0 and no more than the price");
     if (payMode !== "visit" && cents === 0) return setError("Free services are booked without paying. Choose “At the visit”.");
+    const extras = [];
+    for (const a of group ? [] : addOns.filter((x) => x.name.trim())) {
+      const c = a.price.trim() ? toCents(a.price) : 0;
+      if (c === null) return setError(`Check the price of the add-on ${a.name}`);
+      extras.push({ name: a.name.trim(), price_cents: c, minutes: Number(a.minutes) || 0 });
+    }
     setBusy(true);
     setError(undefined);
     const body = {
+      add_ons: extras,
       pay_mode: payMode,
       deposit_cents: depositCents ?? 0,
       name,
@@ -191,6 +199,23 @@ function ServiceForm({ path, service, team, onDone }: { path: string; service?: 
         Description
         <textarea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's included" className={`mt-1 ${inputClass}`} />
       </label>
+      {!group && (
+        <div className="space-y-2">
+          <p className={label}>Add-ons <span className="font-normal text-slate-500">(optional extras customers can pick, e.g. Hot stones +$20, +15 min)</span></p>
+          {addOns.map((a, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+              <input value={a.name} onChange={(e) => setAddOns(addOns.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Add-on name" aria-label="Add-on name" className={`flex-1 ${inputClass}`} />
+              <span className="text-slate-400">+$</span>
+              <input inputMode="decimal" value={a.price} onChange={(e) => setAddOns(addOns.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} placeholder="0" aria-label="Add-on price" className={`w-20 ${inputClass}`} />
+              <span className="text-slate-400">+</span>
+              <input type="number" min={0} max={480} step={5} value={a.minutes} onChange={(e) => setAddOns(addOns.map((x, j) => (j === i ? { ...x, minutes: e.target.value } : x)))} placeholder="0" aria-label="Extra minutes" className={`w-20 ${inputClass}`} />
+              <span className="text-slate-400">min</span>
+              <button type="button" onClick={() => setAddOns(addOns.filter((_, j) => j !== i))} className="text-slate-400 hover:text-rose-600" aria-label="Remove add-on">✕</button>
+            </div>
+          ))}
+          <button type="button" onClick={() => setAddOns([...addOns, { name: "", price: "", minutes: "" }])} className="text-sm font-semibold text-indigo-600">+ Add-on</button>
+        </div>
+      )}
       <div className="space-y-2">
         <p className={label}>Type</p>
         <label className="flex items-center gap-2 text-sm">

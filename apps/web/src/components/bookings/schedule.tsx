@@ -167,6 +167,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                       <button onClick={() => undoCheckout(b)} className="text-xs text-slate-400 hover:text-slate-700 hover:underline">Undo</button>
                     </p>
                   )}
+                  {(b.add_ons?.length ?? 0) > 0 && <p className="mt-1 text-xs font-medium text-indigo-700">+ {b.add_ons!.map((a) => a.name).join(", ")}</p>}
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">

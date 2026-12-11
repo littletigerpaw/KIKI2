@@ -59,6 +59,9 @@ export function BookingFlow({
   const [booked, setBooked] = useState<Booking>();
   const [payment, setPayment] = useState<PaymentStart>();
   const [discount, setDiscount] = useState<AppliedCode | null>(null);
+  const [addOns, setAddOns] = useState<string[]>([]); // chosen extras: longer and pricier, so times are re-checked
+  const extras = addOns.map((n) => `&add_ons=${encodeURIComponent(n)}`).join("");
+  const chosenAddOns = (service.add_ons ?? []).filter((a) => addOns.includes(a.name));
 
   useEffect(() => {
     // Back from a bank's approval page: finish the booking that was being paid for.
@@ -72,7 +75,7 @@ export function BookingFlow({
   }, []);
 
   useEffect(() => {
-    shopApi<{ timezone: string; days: string[] }>(host, `/services/${service.id}/days`).then(
+    shopApi<{ timezone: string; days: string[] }>(host, `/services/${service.id}/days?_=1${extras}`).then(
       (r) => {
         setTimeZone(r.timezone);
         setDays(r.days);
@@ -84,14 +87,14 @@ export function BookingFlow({
       },
       (e: Error) => setError(e.message),
     );
-    // Only when the service changes; initialStart is read once on arrival.
+    // Only when the service (or its add-ons) changes; initialStart is read once on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host, service.id]);
+  }, [host, service.id, extras]);
 
   useEffect(() => {
     if (!day) return;
     let cancelled = false;
-    shopApi<{ slots: Slot[]; full?: string[] }>(host, `/services/${service.id}/availability?date=${day}`).then(
+    shopApi<{ slots: Slot[]; full?: string[] }>(host, `/services/${service.id}/availability?date=${day}${extras}`).then(
       (r) => {
         if (cancelled) return;
         setSlots(r.slots);
@@ -111,7 +114,7 @@ export function BookingFlow({
     return () => {
       cancelled = true;
     };
-  }, [host, service.id, day, initialStart]);
+  }, [host, service.id, day, initialStart, extras]);
 
   // Signed-in customers: fill in their details.
   useEffect(() => {
@@ -131,7 +134,7 @@ export function BookingFlow({
   );
 
   const people = group ? party : 1;
-  const listPrice = service.price_cents * people;
+  const listPrice = (service.price_cents + chosenAddOns.reduce((n, a) => n + a.price_cents, 0)) * people;
   const off = packId ? 0 : codeOff(listPrice, discount);
   const fullPrice = listPrice - off;
   const payNow = packId || service.pay_mode === "visit" ? 0 : service.pay_mode === "full" ? fullPrice : Math.min(service.deposit_cents * people, fullPrice);
@@ -140,6 +143,7 @@ export function BookingFlow({
     return JSON.stringify({
       service_id: service.id, start: slot?.start, staff_id: staff === "anyone" ? null : staff, party_size: people, name, email,
       phone: phone.trim() || null, sms_ok: smsOk, notes: notes.trim() || null, pack_id: packId, payment_intent_id: paymentIntentId, discount_code: packId ? null : discount?.code ?? null,
+      add_ons: addOns,
     });
   }
 
@@ -167,7 +171,7 @@ export function BookingFlow({
       setBusy(false);
       // Someone may have just taken that time: refresh the times.
       setSlot(undefined);
-      if (day) shopApi<{ slots: Slot[] }>(host, `/services/${service.id}/availability?date=${day}`).then((r) => setSlots(r.slots), () => {});
+      if (day) shopApi<{ slots: Slot[] }>(host, `/services/${service.id}/availability?date=${day}${extras}`).then((r) => setSlots(r.slots), () => {});
     }
   }
 
@@ -230,6 +234,24 @@ export function BookingFlow({
           </p>
           {service.description && <p className="mt-3 text-slate-600">{service.description}</p>}
         </div>
+
+        {!group && (service.add_ons?.length ?? 0) > 0 && (
+          <section>
+            <h2 className="font-semibold text-slate-900">Add something extra?</h2>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {service.add_ons!.map((a) => {
+                const on = addOns.includes(a.name);
+                return (
+                  <label key={a.name} className={`flex cursor-pointer items-center gap-3 rounded-lg p-3 text-sm ring-1 ${on ? "ring-2 ring-[var(--store)]" : "ring-slate-200 hover:ring-slate-300"}`}>
+                    <input type="checkbox" checked={on} onChange={() => { setAddOns(on ? addOns.filter((n) => n !== a.name) : [...addOns, a.name]); setSlot(undefined); }} />
+                    <span className="flex-1 font-medium text-slate-900">{a.name}</span>
+                    <span className="text-slate-500">{a.price_cents ? `+${money(a.price_cents)}` : "Free"}{a.minutes ? ` · +${a.minutes} min` : ""}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {service.staff.length > 0 && (
           <section>

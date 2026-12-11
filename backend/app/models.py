@@ -391,6 +391,7 @@ class Service(Base):
     class_times: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     pay_mode: Mapped[str] = mapped_column(String(8), nullable=False, default="visit")  # visit | deposit | full (online; app/booking_pay.py)
     deposit_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # per person, for "deposit"
+    add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{name, price_cents, minutes}] (app/scheduling.py)
     created_at: Mapped[datetime] = _created()
 
 
@@ -594,6 +595,7 @@ class Booking(Base):
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     blocked_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    add_ons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # chosen add-ons (in the price and the length)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))

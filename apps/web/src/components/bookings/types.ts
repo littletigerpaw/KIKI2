@@ -26,6 +26,14 @@ export interface Service {
   class_times: ClassTime[];
   pay_mode: "visit" | "deposit" | "full";
   deposit_cents: number;
+  add_ons: AddOn[];
+}
+
+/** An extra chosen when booking an appointment: adds to the price and (minutes) the length. */
+export interface AddOn {
+  name: string;
+  price_cents: number;
+  minutes: number;
 }
 
 /** A weekly time a class runs (weekday 0 = Monday, start "18:00"). */

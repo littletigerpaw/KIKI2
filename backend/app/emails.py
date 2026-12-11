@@ -291,6 +291,8 @@ def _when(b: "BookingOut") -> str:
 
 def _booking_details(b: "BookingOut") -> str:
     rows = [("When", _when(b)), ("Service", b.service_name)]
+    if b.add_ons:
+        rows.append(("Add-ons", ", ".join(a["name"] for a in b.add_ons)))
     if b.staff_name:
         rows.append(("With", b.staff_name))
     if b.party_size > 1:

@@ -19,7 +19,7 @@ from app import hours as module_hours
 from app.auth import CurrentUser, require_member
 from app.db import get_session
 from app.models import Booking, Business, Closure, Customer, Membership, OpeningHours, ReminderLog, Service, User
-from app.scheduling import book, day_slots, move
+from app.scheduling import add_on_minutes, book, day_slots, move
 from app.staff import cards
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["bookings"])
@@ -34,6 +34,12 @@ class ClassTime(BaseModel):
     instructor_id: uuid.UUID | None = None
 
 
+class AddOn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)  # "Hot stones"
+    price_cents: int = Field(default=0, ge=0, le=10_000_000)
+    minutes: int = Field(default=0, ge=0, le=480)  # how much longer the appointment gets
+
+
 class ServiceIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
@@ -46,6 +52,14 @@ class ServiceIn(BaseModel):
     class_times: list[ClassTime] = Field(default=[], max_length=100, description="Classes: fixed weekly times; empty = any free time")
     pay_mode: Literal["visit", "deposit", "full"] = "visit"  # pay at the visit, a deposit online, or in full online
     deposit_cents: int = Field(default=0, ge=0, le=10_000_000, description="Per person, for a deposit")
+    add_ons: list[AddOn] = Field(default=[], max_length=20, description="Extras chosen when booking an appointment")
+
+    @field_validator("add_ons")
+    @classmethod
+    def _unique_add_ons(cls, v: list[AddOn]) -> list[AddOn]:
+        if len({a.name.strip().lower() for a in v}) != len(v):
+            raise ValueError("Two add-ons have the same name")
+        return [AddOn(name=a.name.strip(), price_cents=a.price_cents, minutes=a.minutes) for a in v]
 
     @field_validator("staff_ids")
     @classmethod
@@ -138,6 +152,7 @@ class BookingOut(BaseModel):
     starts_at: datetime
     ends_at: datetime
     price_cents: int
+    add_ons: list[dict] = []  # chosen extras: [{name, price_cents, minutes}] (in the price and the length)
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online
@@ -458,7 +473,8 @@ def free_times(business_id: uuid.UUID, booking_id: uuid.UUID, user: CurrentUser,
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
     booking.status = "cancelled"  # looked at as if it weren't there; never saved
     session.flush()
-    slots = [FreeTime(start=s.start, staff_ids=[i for i in s.staff if i]) for s in day_slots(session, business, service, day, walk_in=True)
+    extra = add_on_minutes(booking.add_ons or [])  # the same add-ons, so the same length
+    slots = [FreeTime(start=s.start, staff_ids=[i for i in s.staff if i]) for s in day_slots(session, business, service, day, walk_in=True, extra_minutes=extra)
              if s.seats_left is None or s.seats_left >= booking.party_size]
     session.rollback()
     return slots
