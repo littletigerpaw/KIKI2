@@ -67,13 +67,10 @@ const dayLabel = (iso: string, timeZone: string) => new Date(iso).toLocaleDateSt
 /** What a KIKI Studio block can change about a section. */
 export interface SectionOptions { title?: string; count?: number; link?: boolean }
 
-/** One live section of the store: on the store home, and as a KIKI Studio block. Loads only what it needs. */
-export async function StoreSection({ section, business: b, host, base, options = {} }: {
-  section: Section; business: PublicBusiness; host: string; base: string; options?: SectionOptions;
-}) {
-  const n = (fallback: number) => Math.max(1, Math.min(Math.round(options.count ?? fallback), 24));
-  const t = (fallback: string) => options.title?.trim() || fallback;
-  const link = (href: string) => (options.link === false ? undefined : href);
+export type SectionData = Awaited<ReturnType<typeof loadSection>>;
+
+/** The live data one section needs (works on the server and in the browser). */
+export async function loadSection(section: Section, b: PublicBusiness, host: string) {
   const want = (s: Section, on: boolean | undefined) => section === s && !!on;
   const [schedule, events, services, tours, rentals, products, listings, plans, packs, reviews] = await Promise.all([
     want("schedule", b.has_schedule) ? loadSchedule(host) : null,
@@ -87,6 +84,24 @@ export async function StoreSection({ section, business: b, host, base, options =
     want("plans", b.has_packs) ? loadPacks(host) : null,
     want("reviews", b.has_reviews) ? loadReviews(host) : null,
   ]);
+  return { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews };
+}
+
+/** One live section of the store: on the store home, and as a KIKI Studio block. */
+export async function StoreSection({ section, business, host, base, options = {} }: {
+  section: Section; business: PublicBusiness; host: string; base: string; options?: SectionOptions;
+}) {
+  return <SectionView section={section} data={await loadSection(section, business, host)} business={business} host={host} base={base} options={options} />;
+}
+
+/** Draws a section from its data (no fetching: the store and KIKI Studio's editor both use it). */
+export function SectionView({ section, data, business: b, host, base, options = {} }: {
+  section: Section; data: SectionData; business: PublicBusiness; host: string; base: string; options?: SectionOptions;
+}) {
+  const n = (fallback: number) => Math.max(1, Math.min(Math.round(options.count ?? fallback), 24));
+  const t = (fallback: string) => options.title?.trim() || fallback;
+  const link = (href: string) => (options.link === false ? undefined : href);
+  const { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews } = data;
   const tz = b.timezone;
   const upcoming = (schedule?.sessions ?? []).filter((s) => s.status !== "cancelled").slice(0, n(6));
 

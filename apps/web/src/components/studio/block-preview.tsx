@@ -1,42 +1,82 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { PluginNode } from "@bstudio/schema";
+import { ActionBar, SectionView, loadSection, type SectionData } from "@/components/shop/store-home";
 import { blockFor, blockSettings } from "@/lib/kiki-blocks";
+import { loadBusiness } from "@/lib/store";
+import type { PublicBusiness } from "@/lib/types";
 
-/** In KIKI Studio's canvas: a KIKI live block, drawn by the store itself with live data, in a frame that fits it. */
+// The store's live data, fetched once per editor session (each block's settings redraw it instantly).
+const cache = new Map<string, Promise<unknown>>();
+function once<T>(key: string, load: () => Promise<T>): Promise<T> {
+  if (!cache.has(key)) cache.set(key, load());
+  return cache.get(key) as Promise<T>;
+}
+
+/** In KIKI Studio's canvas: a KIKI live block drawn with the store's real, current data. */
 export function BlockPreview({ node, host }: { node: PluginNode; host: string | undefined }) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState<number | null>(null);
   const block = blockFor(node.props.kind);
-  const s = blockSettings(node.props.settings);
+  const [business, setBusiness] = useState<PublicBusiness | null>();
+  const [data, setData] = useState<SectionData | null>();
 
   useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type === "kiki-block-height" && e.data.id === node.id) setHeight(Number(e.data.height) || 0);
+    if (!host || !block) return;
+    let live = true;
+    once(`b:${host}`, () => loadBusiness(host)).then(async (b) => {
+      if (!live) return;
+      setBusiness(b);
+      if (b && block.kind !== "actions") {
+        const d = await once(`d:${host}:${block.kind}`, () => loadSection(block.kind as Exclude<typeof block.kind, "actions">, b, host));
+        if (live) setData(d);
+      }
+    }, () => live && setBusiness(null));
+    return () => {
+      live = false;
     };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [node.id]);
+  }, [host, block]);
 
-  if (!block || !host) return <Note>{block ? "Set up your store address first." : "This block isn't available."}</Note>;
-  const src = `/studio-block?${new URLSearchParams({ host, kind: block.kind, title: s.title, count: String(s.count ?? ""), link: s.link ? "1" : "0", id: node.id })}`;
-  const empty = height !== null && height < 8;
+  if (!block) return <Note>This block isn&apos;t available.</Note>;
+  if (!host) return <Note>Set up your store address first.</Note>;
+  if (business === undefined || (block.kind !== "actions" && business && data === undefined)) return <Note>{block.icon} Loading {block.label.toLowerCase()}…</Note>;
+  if (!business) return <Note>Couldn&apos;t load your store. Is the KIKI API running?</Note>;
+
+  const s = blockSettings(node.props.settings);
+  const content = block.kind === "actions"
+    ? <div className="pt-6"><ActionBar business={business} base="" /></div>
+    : <SectionView section={block.kind} data={data!} business={business} host={host} base="" options={{ title: s.title || undefined, count: s.count, link: s.link }} />;
   return (
-    <div style={{ position: "relative" }}>
-      <iframe ref={frame} src={src} title={`${block.label} preview`} loading="lazy"
-        style={{ display: empty ? "none" : "block", width: "100%", height: height ?? 240, border: 0, background: "transparent" }} />
-      {empty && <Note>{block.icon} {block.label}: nothing to show yet. Add some in your dashboard and they&apos;ll appear here.</Note>}
-      {/* Clicks select the block in the editor instead of going into the preview. */}
-      <div style={{ position: "absolute", inset: 0 }} aria-hidden />
+    <div className="relative bg-white font-sans text-slate-900" style={{ "--store": business.primary_color } as CSSProperties}>
+      <Empty fallback={<Note>{block.icon} {block.label}: nothing to show yet. Add some in your dashboard and they&apos;ll appear here.</Note>}>{content}</Empty>
+      {/* Clicks select the block in the editor instead of following its links. */}
+      <div className="absolute inset-0" aria-hidden />
     </div>
   );
 }
 
-function Note({ children }: { children: React.ReactNode }) {
+/** Shows `fallback` when the section draws nothing (e.g. no reviews yet). */
+function Empty({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [empty, setEmpty] = useState(false);
+  useEffect(() => {
+    if (!el) return;
+    const check = () => setEmpty(el.offsetHeight < 4);
+    const watch = new ResizeObserver(check);
+    watch.observe(el);
+    check();
+    return () => watch.disconnect();
+  }, [el]);
   return (
-    <div style={{ border: "2px dashed #c7cbd4", borderRadius: 8, padding: 24, textAlign: "center", color: "#6b7280", fontSize: 14, fontFamily: "system-ui" }}>
+    <>
+      <div ref={setEl}>{children}</div>
+      {empty && fallback}
+    </>
+  );
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ border: "2px dashed #c7cbd4", borderRadius: 8, padding: 24, textAlign: "center", color: "#6b7280", fontSize: 14, fontFamily: "system-ui", background: "#fff" }}>
       {children}
     </div>
   );
