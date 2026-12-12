@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { RenderNode } from "@kiki-studio/renderer";
+import { RenderNode, responsiveCss } from "@kiki-studio/renderer";
 import type { DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -31,6 +31,8 @@ export function exportHtml(doc: DesignDocument): string {
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; font-family: ${doc.theme.fontFamily.replace(/[<>;{}]/g, "")}; }
+  main { container-type: inline-size; container-name: ks; }
+  ${responsiveCss(doc)}
 </style>
 </head>
 <body>

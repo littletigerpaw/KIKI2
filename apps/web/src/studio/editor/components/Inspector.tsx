@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FONT_OPTIONS, isRootNode, type DesignNode, type PluginNode, type Style } from "@kiki-studio/schema";
+import { FONT_OPTIONS, isRootNode, type DesignNode, type MobileStyle, type PluginNode, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -177,6 +177,8 @@ function NodeInspector({ node }: { node: DesignNode }) {
         )}
       </Section>
 
+      <PhoneSection node={node} root={root} hasText={hasText} />
+
       <Section title="Size">
         <div className="bs-row">
           <NumberField label="Max width" min={0} value={node.style.maxWidth} onChange={(maxWidth) => style({ maxWidth })} />
@@ -332,5 +334,47 @@ function ImageUpload({ src, onChange }: { src: string; onChange: (src: string) =
       </label>
       {error && <p className="bs-upload-error">{error}</p>}
     </div>
+  );
+}
+
+
+/** Phones: hide, stack rows, and phone-only text size / spacing / alignment. */
+function PhoneSection({ node, root, hasText }: { node: DesignNode; root: boolean; hasText: boolean }) {
+  const setStyle = useEditor((s) => s.setStyle);
+  const setProps = useEditor((s) => s.setProps);
+  const m = node.style.mobile ?? {};
+  const mobile = (patch: Partial<MobileStyle>) => {
+    const next: Record<string, unknown> = { ...m, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    setStyle(node.id, { mobile: Object.keys(next).length ? (next as MobileStyle) : undefined });
+  };
+  const row = node.type === "container" && node.props.direction === "row";
+  return (
+    <Section title="Phones">
+      <p className="bs-hint" style={{ marginTop: 0 }}>Big text and spacing shrink on phones by themselves. Check with the phone button at the top.</p>
+      {!root && (
+        <div className="bs-row">
+          <CheckField label="Hide on phones" checked={!!node.style.hideOnMobile} onChange={(v) => setStyle(node.id, { hideOnMobile: v || undefined, ...(v ? { hideOnDesktop: undefined } : {}) })} />
+          <CheckField label="Hide on computers" checked={!!node.style.hideOnDesktop} onChange={(v) => setStyle(node.id, { hideOnDesktop: v || undefined, ...(v ? { hideOnMobile: undefined } : {}) })} />
+        </div>
+      )}
+      {row && node.type === "container" && (
+        <CheckField label="Stack items on phones" checked={!!node.props.stackOnMobile} onChange={(v) => setProps(node.id, { stackOnMobile: v || undefined })} />
+      )}
+      {hasText && (
+        <div className="bs-row">
+          <NumberField label="Text size on phones" min={8} value={m.fontSize} onChange={(fontSize) => mobile({ fontSize })} />
+          <SelectField label="Align on phones" allowDefault value={m.textAlign}
+            options={[{ value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" }]}
+            onChange={(textAlign) => mobile({ textAlign })} />
+        </div>
+      )}
+      <div className="bs-row">
+        <NumberField label="Padding top/bottom" min={0} value={m.paddingY} onChange={(paddingY) => mobile({ paddingY })} />
+        <NumberField label="Padding left/right" min={0} value={m.paddingX} onChange={(paddingX) => mobile({ paddingX })} />
+      </div>
+      {node.type === "container" && <NumberField label="Gap on phones" min={0} value={m.gap} onChange={(gap) => mobile({ gap })} />}
+      {node.type === "image" && <NumberField label="Height on phones" min={0} value={m.height} onChange={(height) => mobile({ height })} />}
+    </Section>
   );
 }

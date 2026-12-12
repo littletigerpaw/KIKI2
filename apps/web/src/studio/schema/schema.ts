@@ -21,6 +21,22 @@ export const StyleSchema = z.object({
     minHeight: z.number().optional(),
     height: z.number().optional(),
     flex: z.number().optional(), // share of the row's width (1 = equal columns)
+    // Phones (pages narrower than 640px): overrides for small screens, and hiding.
+    // Big text and spacing also shrink automatically on phones unless set here.
+    mobile: z
+      .object({
+        fontSize: z.number(),
+        padding: z.number(),
+        paddingX: z.number(),
+        paddingY: z.number(),
+        textAlign: z.enum(["left", "right", "center", "justify"]),
+        height: z.number(),
+        gap: z.number(),
+      })
+      .partial()
+      .optional(),
+    hideOnMobile: z.boolean().optional(),
+    hideOnDesktop: z.boolean().optional(),
 });
 
 /** A plugin block's setting: plain values only, so any host can store and validate them. */
@@ -43,6 +59,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
       align: z.enum(["start", "center", "end", "stretch"]).optional(), // cross-axis
       justify: z.enum(["start", "center", "end", "between"]).optional(), // main axis
       wrap: z.boolean().optional(), // let row items flow onto new lines on small screens
+      stackOnMobile: z.boolean().optional(), // rows: put items under each other on phones
     }),
   }),
   z.object({
@@ -100,6 +117,7 @@ export const DesignDocumentSchema = z.object({
 
 // ---------- TypeScript types generated FROM the schemas ----------
 export type Style = z.infer<typeof StyleSchema>;
+export type MobileStyle = NonNullable<Style["mobile"]>;
 export type DesignNode = z.infer<typeof NodeSchema>;
 export type NodeType = DesignNode["type"];
 export type Page = z.infer<typeof PageSchema>;

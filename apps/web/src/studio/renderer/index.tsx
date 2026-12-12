@@ -27,7 +27,7 @@ const JUSTIFY = { start: "flex-start", center: "center", end: "flex-end", betwee
 
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, ...rest } = style;
+  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, ...rest } = style;
   const css: CSSProperties = { ...rest };
 
   if (paddingX !== undefined || paddingY !== undefined) {
@@ -45,6 +45,55 @@ export function toCss(style: Style): CSSProperties {
   if (flex !== undefined) css.flex = `${flex} 1 0%`;
   return css;
 }
+
+/** Pages narrower than this get the phone layout. */
+export const PHONE_MAX = 640;
+const ALIGNS = new Set(["left", "right", "center", "justify"]);
+const px = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? `${Math.max(0, Math.round(n))}px` : null);
+
+/**
+ * The phone (and hide-on-computer) rules for a design. Pages adapt to their OWN width (CSS container
+ * queries on the page wrapper), so the editor's phone preview, published sites and exports all match.
+ * Inline styles can't do this, hence a style sheet keyed by each node's data-ks attribute.
+ */
+export function responsiveCss(doc: DesignDocument): string {
+  const phone: string[] = [];
+  const desktop: string[] = [];
+  for (const node of Object.values(doc.nodes)) {
+    const sel = `[data-ks="${node.id.replace(/[^a-zA-Z0-9_-]/g, "")}"]`;
+    const s = node.style;
+    const m = s.mobile ?? {};
+    const rules: string[] = [];
+    if (s.hideOnMobile) rules.push("display:none");
+    // Text size: theirs, else big text shrinks automatically
+    const fs = px(m.fontSize) ?? (typeof s.fontSize === "number" && s.fontSize > 32 ? px(Math.max(26, s.fontSize * 0.62)) : null);
+    if (fs) rules.push(`font-size:${fs}`);
+    if (m.textAlign && ALIGNS.has(m.textAlign)) rules.push(`text-align:${m.textAlign}`);
+    // Spacing: theirs, else large spacing tightens automatically
+    const py = m.paddingY ?? m.padding ?? (((s.paddingY ?? s.padding) ?? 0) > 48 ? ((s.paddingY ?? s.padding)! * 0.6) : undefined);
+    const pxx = m.paddingX ?? m.padding ?? (((s.paddingX ?? s.padding) ?? 0) > 32 ? 20 : undefined);
+    if (px(py)) rules.push(`padding-top:${px(py)};padding-bottom:${px(py)}`);
+    if (px(pxx)) rules.push(`padding-left:${px(pxx)};padding-right:${px(pxx)}`);
+    const h = px(m.height) ?? (typeof s.height === "number" && s.height > 320 ? px(s.height * 0.65) : null);
+    if (h) rules.push(`height:${h}`);
+    if (node.type === "container") {
+      if (px(m.gap)) rules.push(`gap:${px(m.gap)}`);
+      if (node.props.direction === "row" && node.props.stackOnMobile) {
+        rules.push("flex-direction:column;align-items:stretch");
+        phone.push(`${sel}>*{flex:0 0 auto!important;min-width:0!important;max-width:100%!important}`);
+      }
+    }
+    if (rules.length) phone.push(`${sel}{${rules.map((r) => r.split(";").map((x) => `${x}!important`).join(";")).join(";")}}`);
+    if (s.hideOnDesktop) desktop.push(`${sel}{display:none!important}`);
+  }
+  return [
+    phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
+    desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
+  ].join("");
+}
+
+/** The page wrapper's own style: it's the "container" the phone rules measure. */
+export const PAGE_CONTAINER = { containerType: "inline-size", containerName: "ks" } as const;
 
 interface RenderNodeProps extends RenderOptions {
   id: string;
@@ -65,7 +114,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
     case "container":
       return (
         <div
-          {...extra}
+          {...extra} data-ks={node.id}
           style={{
             display: "flex",
             flexDirection: node.props.direction,
@@ -86,7 +135,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
     case "heading": {
       const Tag = `h${node.props.level}` as "h1" | "h2" | "h3";
       return (
-        <Tag {...extra} style={{ margin: 0, ...style }}>
+        <Tag {...extra} data-ks={node.id} style={{ margin: 0, ...style }}>
           {node.props.text}
         </Tag>
       );
@@ -94,7 +143,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
 
     case "text":
       return (
-        <p {...extra} style={{ margin: 0, lineHeight: 1.6, ...style }}>
+        <p {...extra} data-ks={node.id} style={{ margin: 0, lineHeight: 1.6, ...style }}>
           {node.props.text}
         </p>
       );
@@ -102,7 +151,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
     case "button":
       return (
         <a
-          {...extra}
+          {...extra} data-ks={node.id}
           href={node.props.href}
           style={{
             display: "inline-block",
@@ -121,7 +170,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
     case "image":
       return (
         <img
-          {...extra}
+          {...extra} data-ks={node.id}
           src={node.props.src}
           alt={node.props.alt}
           loading="lazy"
@@ -136,7 +185,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
 
     case "plugin":
       return (
-        <div {...extra} data-plugin={node.props.kind} style={style}>
+        <div {...extra} data-ks={node.id} data-plugin={node.props.kind} style={style}>
           {renderPlugin ? renderPlugin(node) : <PluginPlaceholder node={node} />}
         </div>
       );
@@ -154,7 +203,8 @@ export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps)
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0];
   if (!page) return null;
   return (
-    <div style={{ fontFamily: doc.theme.fontFamily, minHeight: "100%" }}>
+    <div style={{ fontFamily: doc.theme.fontFamily, minHeight: "100%", ...PAGE_CONTAINER }}>
+      <style>{responsiveCss(doc)}</style>
       <RenderNode id={page.rootId} doc={doc} {...options} />
     </div>
   );
