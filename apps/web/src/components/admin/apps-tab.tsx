@@ -9,6 +9,7 @@ import { useApi } from "@/lib/use-api";
 interface AdminListing extends Listing {
   id: string; business_id: string; business_name: string; android_sha256: string | null; internal_notes: string | null;
   updated_at: string; site: string; icon: string | null;
+  build: { status: string; version: string; error: string | null; log: string | null; at: string } | null;
 }
 type Status = Listing["android_status"];
 const ORDER: Status[] = ["draft", "requested", "building", "in_review", "needs_info", "live"];
@@ -106,6 +107,10 @@ function ListingDetail({ listing: l, onSaved }: { listing: AdminListing; onSaved
           <p className="font-semibold text-slate-900">Accounts</p>
           <p>🤖 Google Play and 🍏 Apple: their own accounts (they publish themselves)</p>
           <p>App ID: <span className="font-mono">{l.android_package}</span></p>
+          {l.build && (
+            <p>Latest Android build: <b>{l.build.status}</b> (v{l.build.version}, {new Date(l.build.at).toLocaleString()}){l.build.error && <span className="text-rose-700"> · {l.build.error}</span>}</p>
+          )}
+          {l.build?.log && <details><summary className="cursor-pointer text-xs text-slate-500">Build log</summary><pre className="mt-1 max-h-64 overflow-auto rounded bg-slate-900 p-2 text-[11px] text-slate-100">{l.build.log}</pre></details>}
           {l.icon && <p><a href={l.icon} target="_blank" rel="noreferrer" className="text-indigo-600">Download the icon</a> · <a href={`${l.site}/app-icon/512`} target="_blank" rel="noreferrer" className="text-indigo-600">512px</a></p>}
         </div>
       </div>

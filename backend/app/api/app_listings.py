@@ -22,7 +22,7 @@ from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
 from app.hosts import business_for_host
-from app.models import AppListing, Business, Site
+from app.models import AppBuild, AppListing, Business, Site
 
 router = APIRouter(tags=["app listings"])
 admin_router = APIRouter(prefix="/admin/app-listings", tags=["platform admin"])
@@ -137,7 +137,8 @@ def save_listing(business_id: uuid.UUID, data: ListingIn, user: CurrentUser, ses
     listing.details = data.details.model_dump(mode="json")
     listing.android_account = "own"
     listing.android_package = data.android_package or listing.android_package
-    listing.android_sha256 = (data.android_sha256 or "").strip() or None
+    if (data.android_sha256 or "").strip():  # KIKI's builder fills this in; never wipe it with an empty form field
+        listing.android_sha256 = data.android_sha256.strip()  # type: ignore[union-attr]
     listing.android_status, listing.ios_status = data.android_status, data.ios_status
     listing.android_url = str(data.android_url) if data.android_url else None
     listing.ios_url = str(data.ios_url) if data.ios_url else None
@@ -169,13 +170,20 @@ class AdminListingOut(ListingOut):
     updated_at: datetime
     site: str  # the store's address (the app opens it)
     icon: str | None
+    build: dict | None = None  # the latest Android build: status, version, and what went wrong if it failed
 
 
 def _admin_out(session: Session, listing: AppListing) -> AdminListingOut:
     business = _business(session, listing.business_id)
     return AdminListingOut(**_out(listing, business).model_dump(), id=listing.id, business_id=listing.business_id, business_name=listing.business_name,
                            android_sha256=listing.android_sha256, internal_notes=listing.internal_notes, updated_at=listing.updated_at,
-                           site=emails.store_url(session, business), icon=app_settings(business).icon)
+                           site=emails.store_url(session, business), icon=app_settings(business).icon, build=_last_build(session, listing.business_id))
+
+
+def _last_build(session: Session, business_id: uuid.UUID) -> dict | None:
+    b = session.scalar(select(AppBuild).where(AppBuild.business_id == business_id).order_by(AppBuild.created_at.desc()).limit(1))
+    return None if b is None else {"status": b.status, "version": b.version_name, "error": b.error, "log": b.log_tail if b.status == "failed" else None,
+                                   "at": (b.finished_at or b.created_at).isoformat()}
 
 
 @admin_router.get("", response_model=list[AdminListingOut])
@@ -216,35 +224,35 @@ def admin_update(listing_id: uuid.UUID, data: AdminUpdate, admin: PersonAdmin, s
     return _admin_out(session, listing)
 
 
-@admin_router.get("/{listing_id}/twa-manifest")
-def twa_manifest(listing_id: uuid.UUID, admin: AdminUser, session: SessionDep) -> dict:
-    """Settings for building the Android app with Bubblewrap (`bubblewrap init --manifest=<site>/manifest.webmanifest`,
-    then replace twa-manifest.json with this). The app opens the store's site full screen."""
-    listing = session.get(AppListing, listing_id)
-    if listing is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Listing not found")
-    business = _business(session, listing.business_id)
+def twa_fields(session: Session, business: Business, listing: AppListing | None, version_code: int = 1) -> dict:
+    """The Android app's settings (Bubblewrap's twa-manifest.json fields): it opens the store's site full screen."""
     site = emails.store_url(session, business)
     host = site.split("://", 1)[-1].split("/", 1)[0]
-    d = Details.model_validate(listing.details)
+    # On this computer the store's *.localhost address isn't reachable by the build tools: use the app's own address
+    base = f"{get_settings().dashboard_url.rstrip('/')}/sites/{host.split(':')[0]}" if ".localhost" in host else site
+    d = Details.model_validate(listing.details) if listing else Details()
     site_row = session.scalar(select(Site).where(Site.business_id == business.id).order_by(Site.name).limit(1))
     color = ((site_row.published_design or site_row.design or {}).get("theme") or {}).get("primaryColor") if site_row else None
     return {
-        "packageId": listing.android_package or default_package(business),
-        "host": host,
+        "packageId": (listing.android_package if listing else None) or default_package(business),
+        "host": host.split(":")[0],
         "name": d.title or business.name,
         "launcherName": (app_settings(business).name or business.name)[:12],
-        "display": "standalone",
         "themeColor": color if isinstance(color, str) else "#4f46e5",
-        "navigationColor": "#000000",
         "backgroundColor": "#FFFFFF",
-        "enableNotifications": False,
         "startUrl": "/",
-        "iconUrl": f"{site}/app-icon/512",
-        "maskableIconUrl": f"{site}/app-icon/512",
-        "webManifestUrl": f"{site}/manifest.webmanifest",
-        "fallbackType": "customtabs",
-        "appVersionName": "1.0.0",
-        "appVersionCode": 1,
-        "signingKey": {"path": "./android.keystore", "alias": "android"},
+        "iconUrl": f"{base}/app-icon/512",
+        "maskableIconUrl": f"{base}/app-icon/512",
+        "webManifestUrl": f"{base}/manifest.webmanifest",
+        "appVersion": f"1.0.{version_code}",
+        "appVersionCode": version_code,
     }
+
+
+@admin_router.get("/{listing_id}/twa-manifest")
+def twa_manifest(listing_id: uuid.UUID, admin: AdminUser, session: SessionDep) -> dict:
+    """The Android app's settings, for building it by hand if ever needed (KIKI's builder normally does it)."""
+    listing = session.get(AppListing, listing_id)
+    if listing is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Listing not found")
+    return twa_fields(session, _business(session, listing.business_id), listing)

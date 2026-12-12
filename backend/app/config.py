@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # The email businesses invite into App Store Connect (as App Manager) so KIKI can publish their iPhone app,
     # and the name of KIKI's Google Play developer account (APPS_EMAIL, PLAY_DEVELOPER_NAME in .env).
     apps_email: str = "apps@kiki.dev"
+    # Encrypts businesses' app signing keys (APP_SECRETS_KEY in .env: a Fernet key; never share or commit it)
+    app_secrets_key: str = ""
+    # Where finished app files are kept (private: only the business's owners and managers download them)
+    app_builds_dir: str = "builds"
+    # The app builder (builder/ in the repo): node, and the Android build script
+    app_builder_dir: str = "../builder"
     play_developer_name: str = "KIKI"
     studio_live: bool = False  # KIKI Studio's $100 access fee is only charged once Studio launches
 

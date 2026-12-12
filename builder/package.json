@@ -1,0 +1,9 @@
+{
+  "name": "kiki-app-builder",
+  "private": true,
+  "type": "module",
+  "description": "Builds businesses' store apps (Android now, iPhone next). See README.md.",
+  "dependencies": {
+    "@bubblewrap/core": "^1.28.1"
+  }
+}

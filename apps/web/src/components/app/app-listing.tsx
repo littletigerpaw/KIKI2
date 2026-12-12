@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { AndroidBuild } from "@/components/app/android-build";
 
 type Status = "draft" | "requested" | "building" | "in_review" | "needs_info" | "live";
 interface Details { title: string; short_description: string; description: string; category: string; support_email: string | null; privacy_url: string | null }
@@ -134,23 +135,15 @@ export function AppListing({ businessId, manager, site }: { businessId: string; 
             <Step n={1} title="Open your Google Play developer account">
               <p>At <a href="https://play.google.com/console" target="_blank" rel="noreferrer" className="font-medium text-indigo-600">play.google.com/console ↗</a> ($25 once). Choose an <b>organization</b> account if you can (it needs your business&apos;s free D-U-N-S number) so you can publish without the long tester period.</p>
             </Step>
-            <Step n={2} title="Make your Android app (free, a few minutes)">
-              <p>Open <a href={builder} target="_blank" rel="noreferrer" className="font-medium text-indigo-600">PWABuilder with your site ↗</a> → <b>Package for stores</b> → <b>Android</b>. Use this app ID, then download the package:</p>
-              <label className="flex items-center gap-2">
-                <input value={f.android_package} onChange={(e) => set({ android_package: e.target.value })} className={`w-72 font-mono ${inputClass}`} aria-label="App ID" />
-                <Copy text={f.android_package} />
-              </label>
-              <p className="text-xs text-slate-500">Keep the signing key file PWABuilder gives you somewhere safe: you need it for every update.</p>
+            <Step n={2} title="Get your app file from KIKI">
+              <p>KIKI builds your finished, signed Android app from your site, icon and name, and connects it to your site so it opens full screen.</p>
+              <AndroidBuild businessId={businessId} manager={manager} />
             </Step>
-            <Step n={3} title="Upload it and fill in the listing">
-              <p>In Play Console: <b>Create app</b>, upload the <b>.aab</b> file, and paste your listing text from above. Use your app icon from this page (512 px).</p>
+            <Step n={3} title="Upload it in your Play Console">
+              <p>In Play Console: <b>Create app</b>, then <b>Test and release → Production → Create new release</b>, upload the <b>.aab</b> file, and paste your listing text from above. Your 512&nbsp;px icon:{" "}
+                {site && <a href={`${site}/app-icon/512`} target="_blank" rel="noreferrer" className="font-medium text-indigo-600">download it ↗</a>}.</p>
             </Step>
-            <Step n={4} title="Let your app open your site full screen">
-              <p>Paste the <b>SHA-256 fingerprint</b> from PWABuilder&apos;s <i>assetlinks.json</i> (or Play Console → <b>App integrity</b>). KIKI puts it on your site for you.</p>
-              <textarea rows={2} value={f.android_sha256} placeholder={data.android_status === "draft" ? "AB:CD:EF:…" : "Leave empty to keep the one you saved"}
-                onChange={(e) => set({ android_sha256: e.target.value })} className={`font-mono text-xs ${inputClass}`} aria-label="SHA-256 fingerprint" />
-            </Step>
-            <Step n={5} title="Where are you up to?">
+            <Step n={4} title="Where are you up to?">
               <Progress value={f.android_status} onChange={(android_status) => set({ android_status })} />
               {f.android_status === "live" && (
                 <input value={f.android_url} placeholder="Your app's link: https://play.google.com/store/apps/details?id=…" onChange={(e) => set({ android_url: e.target.value })} className={inputClass} aria-label="Google Play link" />

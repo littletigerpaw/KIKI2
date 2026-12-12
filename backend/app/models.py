@@ -1980,3 +1980,39 @@ class AppListing(Base):
     requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class AppSigningKey(Base):
+    """A business's app signing key, encrypted (app/secrets_box.py). Every update must be signed with it."""
+
+    __tablename__ = "app_signing_keys"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(8), primary_key=True)
+    keystore: Mapped[str] = mapped_column(Text, nullable=False)
+    password: Mapped[str] = mapped_column(Text, nullable=False)
+    alias: Mapped[str] = mapped_column(String(40), nullable=False)
+    sha256: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = _created()
+
+
+class AppBuild(Base):
+    """One build of a business's store app (app/api/app_builds.py, app/app_builder.py)."""
+
+    __tablename__ = "app_builds"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False)
+    platform: Mapped[str] = mapped_column(String(8), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="queued")
+    version_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    version_name: Mapped[str] = mapped_column(String(20), nullable=False)
+    package: Mapped[str] = mapped_column(String(150), nullable=False)
+    file: Mapped[str | None] = mapped_column(String(500))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(String(2000))
+    log_tail: Mapped[str | None] = mapped_column(Text)
+    requested_by: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
