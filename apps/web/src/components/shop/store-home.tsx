@@ -16,7 +16,7 @@ import type { PublicBusiness } from "@/lib/types";
 import { actions } from "@/lib/store-links";
 import { timeIn } from "@/lib/when";
 
-type Section = "schedule" | "events" | "tours" | "services" | "rentals" | "products" | "listings" | "plans" | "reviews" | "gift";
+export type Section = "schedule" | "events" | "tours" | "services" | "rentals" | "products" | "listings" | "plans" | "reviews" | "gift";
 
 // What each kind of business leads with; anything else it offers follows.
 const ORDER: Record<string, Section[]> = {
@@ -64,26 +64,35 @@ function Block({ title, href, more = "See all", tint = false, children }: { titl
 
 const dayLabel = (iso: string, timeZone: string) => new Date(iso).toLocaleDateString("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" });
 
-/** The sections below the store's hero, in the order that suits the business. */
-export async function StoreHome({ business: b, host, base }: { business: PublicBusiness; host: string; base: string }) {
+/** What a KIKI Studio block can change about a section. */
+export interface SectionOptions { title?: string; count?: number; link?: boolean }
+
+/** One live section of the store: on the store home, and as a KIKI Studio block. Loads only what it needs. */
+export async function StoreSection({ section, business: b, host, base, options = {} }: {
+  section: Section; business: PublicBusiness; host: string; base: string; options?: SectionOptions;
+}) {
+  const n = (fallback: number) => Math.max(1, Math.min(Math.round(options.count ?? fallback), 24));
+  const t = (fallback: string) => options.title?.trim() || fallback;
+  const link = (href: string) => (options.link === false ? undefined : href);
+  const want = (s: Section, on: boolean | undefined) => section === s && !!on;
   const [schedule, events, services, tours, rentals, products, listings, plans, packs, reviews] = await Promise.all([
-    b.has_schedule ? loadSchedule(host) : null,
-    b.has_events ? loadEvents(host) : null,
-    b.takes_bookings ? loadServices(host) : null,
-    b.has_tours ? loadTours(host) : null,
-    b.has_rentals ? loadRentalItems(host) : null,
-    b.sells_online ? loadProducts(host) : null,
-    b.has_listings ? loadListings(host, "") : null,
-    b.has_memberships ? loadMemberPlans(host) : null,
-    b.has_packs ? loadPacks(host) : null,
-    b.has_reviews ? loadReviews(host) : null,
+    want("schedule", b.has_schedule) ? loadSchedule(host) : null,
+    want("events", b.has_events) ? loadEvents(host) : null,
+    want("services", b.takes_bookings) ? loadServices(host) : null,
+    want("tours", b.has_tours) ? loadTours(host) : null,
+    want("rentals", b.has_rentals) ? loadRentalItems(host) : null,
+    want("products", b.sells_online) ? loadProducts(host) : null,
+    want("listings", b.has_listings) ? loadListings(host, "") : null,
+    want("plans", b.has_memberships) ? loadMemberPlans(host) : null,
+    want("plans", b.has_packs) ? loadPacks(host) : null,
+    want("reviews", b.has_reviews) ? loadReviews(host) : null,
   ]);
   const tz = b.timezone;
-  const upcoming = (schedule?.sessions ?? []).filter((s) => s.status !== "cancelled").slice(0, 6);
+  const upcoming = (schedule?.sessions ?? []).filter((s) => s.status !== "cancelled").slice(0, n(6));
 
   const render: Record<Section, () => ReactNode> = {
     schedule: () => upcoming.length > 0 && (
-      <Block title="Coming up this week" href={`${base}/schedule`} more="Full schedule">
+      <Block title={t("Coming up this week")} href={link(`${base}/schedule`)} more="Full schedule">
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {upcoming.map((s) => (
             <li key={`${s.service_id}${s.starts_at}`}>
@@ -107,24 +116,24 @@ export async function StoreHome({ business: b, host, base }: { business: PublicB
       </Block>
     ),
     events: () => events && events.length > 0 && (
-      <Block title="Upcoming events" href={`${base}/events`}>
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{events.slice(0, 6).map((e) => <li key={e.id}><EventCard e={e} base={base} timeZone={tz} /></li>)}</ul>
+      <Block title={t("Upcoming events")} href={link(`${base}/events`)}>
+        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{events.slice(0, n(6)).map((e) => <li key={e.id}><EventCard e={e} base={base} timeZone={tz} /></li>)}</ul>
       </Block>
     ),
     services: () => services && services.length > 0 && (
-      <Block title={b.has_schedule ? "Book a session" : "Book an appointment"} href={`${base}/book`} more="All services">
-        <ServiceList services={services.slice(0, 4)} base={base} />
+      <Block title={t(b.has_schedule ? "Book a session" : "Book an appointment")} href={link(`${base}/book`)} more="All services">
+        <ServiceList services={services.slice(0, n(4))} base={base} />
       </Block>
     ),
     tours: () => tours && tours.length > 0 && (
-      <Block title="Tours & trips" href={`${base}/tours`}>
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{tours.slice(0, 6).map((t) => <li key={t.id}><TourCard t={t} base={base} timeZone={tz} /></li>)}</ul>
+      <Block title={t("Tours & trips")} href={link(`${base}/tours`)}>
+        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{tours.slice(0, n(6)).map((t) => <li key={t.id}><TourCard t={t} base={base} timeZone={tz} /></li>)}</ul>
       </Block>
     ),
     rentals: () => rentals && rentals.length > 0 && (
-      <Block title={b.industry === "stays" ? "Our rooms" : "Rentals"} href={`${base}/rentals`}>
+      <Block title={t(b.industry === "stays" ? "Our rooms" : "Rentals")} href={link(`${base}/rentals`)}>
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {rentals.slice(0, 6).map((i) => (
+          {rentals.slice(0, n(6)).map((i) => (
             <li key={i.id}>
               <Link href={`${base}/rentals/${i.id}`} className="group block overflow-hidden rounded-2xl ring-1 ring-slate-200 transition hover:ring-[var(--store)]">
                 <ProductImage src={i.images[0] ?? null} name={i.name} className="aspect-[4/3] w-full transition group-hover:scale-[1.02]" />
@@ -140,17 +149,17 @@ export async function StoreHome({ business: b, host, base }: { business: PublicB
       </Block>
     ),
     products: () => products && products.length > 0 && (
-      <Block title="Shop" href={`${base}/products`}>
-        <ProductGrid products={products.slice(0, 8)} base={base} />
+      <Block title={t("Shop")} href={link(`${base}/products`)}>
+        <ProductGrid products={products.slice(0, n(8))} base={base} />
       </Block>
     ),
     listings: () => listings && listings.length > 0 && (
-      <Block title="Featured homes" href={`${base}/listings`}>
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{listings.slice(0, 6).map((p) => <li key={p.id}><PropertyCard p={p} host={host} base={base} /></li>)}</ul>
+      <Block title={t("Featured homes")} href={link(`${base}/listings`)}>
+        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{listings.slice(0, n(6)).map((p) => <li key={p.id}><PropertyCard p={p} host={host} base={base} /></li>)}</ul>
       </Block>
     ),
     plans: () => ((plans?.length ?? 0) > 0 || (packs?.length ?? 0) > 0) && (
-      <Block title="Memberships & passes" tint>
+      <Block title={t("Memberships & passes")} tint>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {(plans ?? []).slice(0, 2).map((p) => (
             <li key={p.id} className="flex flex-col rounded-2xl bg-white p-5 ring-2 ring-[var(--store)]">
@@ -175,7 +184,7 @@ export async function StoreHome({ business: b, host, base }: { business: PublicB
       </Block>
     ),
     reviews: () => reviews && reviews.count > 0 && (
-      <Block title="What people say" href={`${base}/reviews`} more={`All ${reviews.count} reviews`}>
+      <Block title={t("What people say")} href={link(`${base}/reviews`)} more={`All ${reviews.count} reviews`}>
         <div className="flex flex-col gap-6 lg:flex-row">
           <div className="shrink-0 rounded-2xl bg-slate-50 p-6 text-center lg:w-56">
             <p className="text-5xl font-bold text-slate-900">{reviews.average.toFixed(1)}</p>
@@ -183,7 +192,7 @@ export async function StoreHome({ business: b, host, base }: { business: PublicB
             <p className="mt-1 text-sm text-slate-500">{reviews.count} {reviews.count === 1 ? "review" : "reviews"}</p>
           </div>
           <ul className="grid flex-1 gap-4 md:grid-cols-3">
-            {reviews.reviews.filter((r) => r.body).slice(0, 3).map((r) => (
+            {reviews.reviews.filter((r) => r.body).slice(0, n(3)).map((r) => (
               <li key={r.id} className="rounded-2xl p-5 ring-1 ring-slate-200">
                 <Stars rating={r.rating} size="text-sm" />
                 <p className="mt-2 line-clamp-4 text-sm text-slate-700">“{r.body}”</p>
@@ -199,7 +208,7 @@ export async function StoreHome({ business: b, host, base }: { business: PublicB
         <div className="flex flex-col items-center gap-4 rounded-3xl bg-[var(--store)] px-8 py-10 text-center text-white sm:flex-row sm:text-left">
           <span className="text-5xl" aria-hidden>🎁</span>
           <div className="flex-1">
-            <p className="text-xl font-bold">Give the gift of {b.name}</p>
+            <p className="text-xl font-bold">{t(`Give the gift of ${b.name}`)}</p>
             <p className="mt-1 text-sm opacity-90">Gift cards are sent by email in seconds and work for everything here.</p>
           </div>
           <Link href={`${base}/gift-cards`} className="rounded-xl bg-white px-6 py-3 font-semibold text-slate-900 hover:bg-slate-100">Buy a gift card</Link>
@@ -208,8 +217,13 @@ export async function StoreHome({ business: b, host, base }: { business: PublicB
     ),
   };
 
+  return <>{render[section]() || null}</>;
+}
+
+/** The sections below the store's hero, in the order that suits the business. */
+export async function StoreHome({ business: b, host, base }: { business: PublicBusiness; host: string; base: string }) {
   const order = [...(ORDER[b.industry] ?? []), ...ALL.filter((s) => !(ORDER[b.industry] ?? []).includes(s))];
   // Reviews and the gift card banner always close the page.
   const sorted = [...order.filter((s) => s !== "reviews" && s !== "gift"), "reviews", "gift"] as Section[];
-  return <>{sorted.map((s) => <div key={s}>{render[s]()}</div>)}</>;
+  return <>{sorted.map((s) => <div key={s}><StoreSection section={s} business={b} host={host} base={base} /></div>)}</>;
 }

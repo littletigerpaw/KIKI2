@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DesignRenderer } from "@bstudio/renderer";
-import { parseDocument, type DesignDocument } from "@bstudio/schema";
+import { parseDocument, type DesignDocument, type PluginNode } from "@bstudio/schema";
 import type { Design, DesignNode } from "@/lib/types";
 
 // Draws a business's published KIKI Studio design on its store. Designs in Studio's format go through
@@ -91,14 +91,30 @@ function storeLinks(doc: DesignDocument, base: string): DesignDocument {
   return { ...doc, nodes };
 }
 
-export function SiteRenderer({ design, path = "/", base = "" }: { design: Design; path?: string; base?: string }) {
+/** Whether a page of the design places KIKI live blocks itself (then the store doesn't add its own sections). */
+export function hasLiveBlocks(design: Design, path: string): boolean {
+  const page = design.pages.find((pg) => pg.path === path);
+  if (!page) return false;
+  const seen = new Set<string>();
+  const walk = (id: string): boolean => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const node = design.nodes[id];
+    return !!node && (node.type === "plugin" || (node.children ?? []).some(walk));
+  };
+  return walk(page.rootId);
+}
+
+export function SiteRenderer({ design, path = "/", base = "", renderPlugin }: {
+  design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode;
+}) {
   const page = design.pages.find((pg) => pg.path === path);
   if (!page) return null;
   const studio = parseDocument(design);
   if (studio.success) {
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
-        <DesignRenderer doc={storeLinks(studio.data, base)} pageId={page.id} />
+        <DesignRenderer doc={storeLinks(studio.data, base)} pageId={page.id} renderPlugin={renderPlugin} />
       </div>
     );
   }

@@ -265,6 +265,14 @@ def photography() -> None:
     book(slug, "Free consultation", day=1, who=("Emma & Jake", "emma@example.com"), notes="Wedding next October, about 120 guests.")
 
 
+def switch_on(bid: str, *modules: str) -> None:
+    """Turns tools on, keeping the ones already on (the modules list replaces everything, so read it first)."""
+    current = c.get(f"/businesses/{bid}", headers=OWNER).json().get("modules", [])
+    on = {m["module"] for m in current if m["enabled"]}
+    if not set(modules) <= on:
+        ok(c.put(f"/businesses/{bid}/modules", json={"enabled": sorted(on | set(modules))}, headers=OWNER), "switch on " + ", ".join(modules))
+
+
 def _placeholder(i: int) -> bytes:
     """A soft two-tone 'photo' for the demo (real uploads must be real images)."""
     import io
@@ -290,9 +298,7 @@ def gallery() -> None:
     if not found:
         return
     bid = found["id"]
-    if any(m["module"] == "galleries" and m["enabled"] for m in found.get("modules", [])) is False:
-        on = [m["module"] for m in found.get("modules", []) if m["enabled"]]
-        ok(c.put(f"/businesses/{bid}/modules", json={"enabled": sorted({*on, "galleries"})}, headers=OWNER), "galleries on")
+    switch_on(bid, "galleries")
     if c.get(f"/businesses/{bid}/galleries", headers=OWNER).json():
         print("= Golden Hour already has a gallery")
         return
@@ -320,9 +326,7 @@ def design_requests() -> None:
     if not found:
         return
     bid = found["id"]
-    on = {m["module"] for m in found.get("modules", []) if m["enabled"]}
-    if "requests" not in on:
-        ok(c.put(f"/businesses/{bid}/modules", json={"enabled": sorted(on | {"requests", "invoices"})}, headers=OWNER), "requests on")
+    switch_on(bid, "requests", "invoices")
     if c.get(f"/businesses/{bid}/design-requests", headers=OWNER).json():
         print("= Ink & Iron already has design requests")
         return

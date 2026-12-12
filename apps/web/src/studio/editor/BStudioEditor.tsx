@@ -34,6 +34,8 @@ export function BStudioEditor({
   templates = defaultTemplates,
   openTemplatesOnStart = false,
   onExportApp,
+  plugins,
+  pluginsTitle,
   className,
   style,
 }: BStudioEditorProps) {
@@ -88,7 +90,7 @@ export function BStudioEditor({
 
   return (
     <EditorContext.Provider value={store}>
-      <HostContext.Provider value={{ onExportApp }}>
+      <HostContext.Provider value={{ onExportApp, plugins, pluginsTitle }}>
         <div ref={rootRef} className={`bs-editor${className ? ` ${className}` : ""}`} style={style}>
           <Toolbar />
           <div className="bs-workspace">

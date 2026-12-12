@@ -1,6 +1,6 @@
-import { FONT_OPTIONS, isRootNode, type DesignNode, type Style } from "@bstudio/schema";
-import { useEditor } from "../context";
-import { blockLabel } from "./Palette";
+import { FONT_OPTIONS, isRootNode, type DesignNode, type PluginNode, type Style } from "@bstudio/schema";
+import { useEditor, useHost } from "../context";
+import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
 
 
@@ -19,6 +19,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
   const deleteSelected = useEditor((s) => s.deleteSelected);
   const duplicateSelected = useEditor((s) => s.duplicateSelected);
   const nudgeSelected = useEditor((s) => s.nudgeSelected);
+  const { plugins } = useHost();
 
   const root = isRootNode(doc, node.id);
   const style = (patch: Partial<Style>) => setStyle(node.id, patch);
@@ -28,7 +29,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
   return (
     <div className="bs-inspector">
       <div className="bs-inspector-head">
-        <strong>{root ? "Page body" : blockLabel(node.type)}</strong>
+        <strong>{root ? "Page body" : nodeLabel(node, plugins)}</strong>
         {!root && (
           <div className="bs-actions">
             <button type="button" title="Move up" onClick={() => nudgeSelected(-1)}>↑</button>
@@ -40,6 +41,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
       </div>
 
       <Section title="Content">
+        {node.type === "plugin" && <PluginFields node={node} />}
         {node.type === "heading" && (
           <>
             <TextField label="Text" value={node.props.text} onChange={(text) => props({ text })} />
@@ -258,5 +260,39 @@ function ProjectInspector() {
 
       <p className="bs-hint">Select a block on the canvas to edit it.</p>
     </div>
+  );
+}
+
+
+/** A plugin block's settings, as the host app describes them. */
+function PluginFields({ node }: { node: PluginNode }) {
+  const setProps = useEditor((s) => s.setProps);
+  const { plugins } = useHost();
+  const def = plugins?.find((p) => p.kind === node.props.kind);
+  if (!def) return <p className="bs-hint">This block comes from another app, so its settings can't be changed here.</p>;
+  const settings = node.props.settings;
+  const set = (key: string, value: string | number | boolean) => setProps(node.id, { settings: { ...settings, [key]: value } });
+  return (
+    <>
+      {def.description && <p className="bs-hint">{def.description}</p>}
+      {def.fields.map((f) => {
+        const value = settings[f.key] ?? def.defaults[f.key];
+        switch (f.type) {
+          case "text":
+            return <TextField key={f.key} label={f.label} value={String(value ?? "")} onChange={(v) => set(f.key, v)} />;
+          case "number":
+            return (
+              <NumberField key={f.key} label={f.label} min={f.min} max={f.max} value={typeof value === "number" ? value : undefined}
+                onChange={(v) => set(f.key, v ?? Number(def.defaults[f.key] ?? 0))} />
+            );
+          case "toggle":
+            return <CheckField key={f.key} label={f.label} checked={!!value} onChange={(v) => set(f.key, v)} />;
+          case "select":
+            return (
+              <SelectField key={f.key} label={f.label} value={String(value ?? "")} options={f.options ?? []} onChange={(v) => set(f.key, v)} />
+            );
+        }
+      })}
+    </>
   );
 }

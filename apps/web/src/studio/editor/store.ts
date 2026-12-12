@@ -13,13 +13,14 @@ import {
   updateStyle,
   type DesignDocument,
   type NodeType,
+  type PluginInit,
   type Style,
 } from "@bstudio/schema";
 
 const HISTORY_LIMIT = 100;
 
 /** What is currently being dragged: a new block from the palette, or an existing node. */
-export type DragItem = { kind: "new"; type: NodeType } | { kind: "move"; id: string } | null;
+export type DragItem = { kind: "new"; type: NodeType; plugin?: PluginInit } | { kind: "move"; id: string } | null;
 
 export type Device = "desktop" | "tablet" | "mobile";
 
@@ -53,7 +54,7 @@ export interface EditorState {
   setDevice: (device: Device) => void;
   setPreview: (preview: boolean) => void;
 
-  addNode: (type: NodeType, parentId?: string, index?: number) => void;
+  addNode: (type: NodeType, parentId?: string, index?: number, plugin?: PluginInit) => void;
   moveNode: (id: string, parentId: string, index: number) => void;
   deleteSelected: () => void;
   duplicateSelected: () => void;
@@ -132,7 +133,7 @@ export function createEditorStore(initial: DesignDocument) {
     setDevice: (device) => set({ device }),
     setPreview: (preview) => set({ preview, selectedId: null }),
 
-    addNode: (type, parentId, index) => {
+    addNode: (type, parentId, index, plugin) => {
       const { doc, pageId, selectedId } = get();
       // Default target: the selected container, else the selected node's parent, else the page root
       let target = parentId;
@@ -141,7 +142,7 @@ export function createEditorStore(initial: DesignDocument) {
       }
       target ??= doc.pages.find((p) => p.id === pageId)!.rootId;
 
-      const node = createNode(type);
+      const node = createNode(type, plugin);
       get().commit((d) => insertNode(d, node, target, index));
       set({ selectedId: node.id });
     },

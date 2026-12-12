@@ -23,6 +23,9 @@ export const StyleSchema = z.object({
     flex: z.number().optional(), // share of the row's width (1 = equal columns)
 });
 
+/** A plugin block's setting: plain values only, so any host can store and validate them. */
+export const PluginValueSchema = z.union([z.string().max(2000), z.number(), z.boolean()]);
+
 const base = {
   id: z.string(),
   style: StyleSchema,
@@ -65,6 +68,16 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("image"),
     props: z.object({ src: z.string(), alt: z.string() }),
   }),
+  // A block the HOST app provides (e.g. a live product grid). BStudio stores its kind and settings;
+  // the host's renderPlugin draws it. Without a host it shows as a labelled placeholder.
+  z.object({
+    ...base,
+    type: z.literal("plugin"),
+    props: z.object({
+      kind: z.string().min(1).max(60),
+      settings: z.record(z.string(), PluginValueSchema),
+    }),
+  }),
 ]);
 
 // ---------- Pages and the whole document ----------
@@ -91,3 +104,5 @@ export type DesignNode = z.infer<typeof NodeSchema>;
 export type NodeType = DesignNode["type"];
 export type Page = z.infer<typeof PageSchema>;
 export type DesignDocument = z.infer<typeof DesignDocumentSchema>;
+export type PluginNode = Extract<DesignNode, { type: "plugin" }>;
+export type PluginSettings = PluginNode["props"]["settings"];

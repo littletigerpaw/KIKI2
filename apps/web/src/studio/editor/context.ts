@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { useStore } from "zustand";
-import type { DesignDocument } from "@bstudio/schema";
+import type { ReactNode } from "react";
+import type { DesignDocument, PluginNode, PluginSettings } from "@bstudio/schema";
 import type { EditorState, EditorStore } from "./store";
 
 /**
@@ -9,8 +10,34 @@ import type { EditorState, EditorStore } from "./store";
  */
 export const EditorContext = createContext<EditorStore | null>(null);
 
+/** One setting of a plugin block, shown in the inspector. */
+export interface PluginField {
+  key: string;
+  label: string;
+  type: "text" | "number" | "select" | "toggle";
+  options?: { value: string; label: string }[]; // for "select"
+  min?: number;
+  max?: number;
+}
+
+/** A block the HOST app adds to the palette (e.g. "Products", drawn from the host's live data). */
+export interface PluginDefinition {
+  kind: string;
+  label: string;
+  icon: string;
+  description?: string;
+  defaults: PluginSettings;
+  fields: PluginField[];
+  /** Draws the block in the editor (and usually the host's live page). Without it a placeholder shows. */
+  render?: (node: PluginNode) => ReactNode;
+}
+
 /** Features the HOST app provides (the editor itself never talks to a server). */
 export interface HostFeatures {
+  /** Extra blocks from the host app, listed under their own heading in the palette. */
+  plugins?: PluginDefinition[];
+  /** The palette heading for the host's blocks. */
+  pluginsTitle?: string;
   /** Builds a downloadable desktop app from the design. Resolve when done; throw to show an error. */
   onExportApp?: (doc: DesignDocument) => Promise<void>;
 }
@@ -19,6 +46,11 @@ export const HostContext = createContext<HostFeatures>({});
 
 export function useHost(): HostFeatures {
   return useContext(HostContext);
+}
+
+/** The host's definition for a plugin block (undefined if the host doesn't know that kind). */
+export function usePlugin(kind: string): PluginDefinition | undefined {
+  return useContext(HostContext).plugins?.find((p) => p.kind === kind);
 }
 
 export function useEditor<T>(selector: (state: EditorState) => T): T {

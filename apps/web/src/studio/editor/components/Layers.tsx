@@ -1,6 +1,6 @@
 import type { DesignNode } from "@bstudio/schema";
-import { useEditor } from "../context";
-import { blockLabel } from "./Palette";
+import { useEditor, useHost } from "../context";
+import { nodeLabel } from "./Palette";
 
 function describe(node: DesignNode): string {
   switch (node.type) {
@@ -13,6 +13,8 @@ function describe(node: DesignNode): string {
       return node.props.alt;
     case "container":
       return `${node.children.length} item${node.children.length === 1 ? "" : "s"}`;
+    case "plugin":
+      return String(node.props.settings.title ?? "");
   }
 }
 
@@ -32,6 +34,7 @@ function LayerItem({ id, depth }: { id: string; depth: number }) {
   const node = useEditor((s) => s.doc.nodes[id]);
   const selected = useEditor((s) => s.selectedId === id);
   const select = useEditor((s) => s.select);
+  const { plugins } = useHost();
   if (!node) return null;
 
   return (
@@ -42,7 +45,7 @@ function LayerItem({ id, depth }: { id: string; depth: number }) {
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={() => select(id)}
       >
-        <span className="bs-layer-type">{depth === 0 ? "Page" : blockLabel(node.type)}</span>
+        <span className="bs-layer-type">{depth === 0 ? "Page" : nodeLabel(node, plugins)}</span>
         <span className="bs-layer-desc">{describe(node)}</span>
       </button>
       {node.children.length > 0 && (

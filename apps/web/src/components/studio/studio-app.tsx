@@ -3,16 +3,36 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BStudioEditor } from "@bstudio/editor";
+import { BStudioEditor, type PluginDefinition } from "@bstudio/editor";
 import { parseDocument, type DesignDocument } from "@bstudio/schema";
+import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
 import { api } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
+import { KIKI_BLOCKS } from "@/lib/kiki-blocks";
 import { useEmail } from "@/lib/session";
 import type { Billing, BusinessDetail, Site } from "@/lib/types";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error";
+
+/** KIKI's live blocks for this business (only for the tools it uses), as Studio plugins. */
+function livePlugins(business: BusinessDetail, host: string | undefined): PluginDefinition[] {
+  const on = (m: string) => business.modules.some((x) => x.module === m && x.enabled);
+  return KIKI_BLOCKS.filter((b) => !b.modules.length || b.modules.some(on)).map((b) => ({
+    kind: b.kind,
+    label: b.label,
+    icon: b.icon,
+    description: `${b.description} Always shows your latest; nothing to update by hand.`,
+    defaults: { title: b.title ?? "", ...(b.count ? { count: b.count } : {}), link: true },
+    fields: b.kind === "actions" ? [] : [
+      { key: "title", label: "Heading (blank = the usual one)", type: "text" as const },
+      ...(b.count ? [{ key: "count", label: "How many to show", type: "number" as const, min: 1, max: 24 }] : []),
+      ...(b.kind !== "plans" && b.kind !== "gift" ? [{ key: "link", label: "Show the “See all” link", type: "toggle" as const }] : []),
+    ],
+    render: (node) => <BlockPreview node={node} host={host} />,
+  }));
+}
 const SAVE_AFTER_MS = 1200;
 
 /** KIKI Studio: design the business's site in the full-screen editor. Autosaves the draft; Publish makes it live. */
@@ -66,6 +86,7 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
   const latest = useRef<DesignDocument | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const primary = business.domains.find((d) => d.is_primary);
+  const [plugins] = useState(() => livePlugins(business, primary?.hostname));
 
   const save = useCallback(async () => {
     const d = latest.current;
@@ -151,7 +172,7 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
         </p>
       )}
       <div className="min-h-0 flex-1">
-        <BStudioEditor initialDocument={doc ?? undefined} onChange={onChange} openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
+        <BStudioEditor initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI" openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
       </div>
     </div>
   );

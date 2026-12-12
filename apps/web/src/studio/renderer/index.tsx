@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import type { DesignDocument, DesignNode, Style } from "@bstudio/schema";
+import type { DesignDocument, DesignNode, PluginNode, Style } from "@bstudio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
 export type NodeAttributes = HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined };
@@ -9,6 +9,17 @@ export interface RenderOptions {
   getNodeProps?: (node: DesignNode) => NodeAttributes;
   /** Shown inside an empty container (the editor uses this for a drop hint). */
   renderEmpty?: (node: DesignNode) => ReactNode;
+  /** Draws the host app's plugin blocks (e.g. a live product grid). Without it they show as placeholders. */
+  renderPlugin?: (node: PluginNode) => ReactNode;
+}
+
+/** What a plugin block looks like when no host draws it (plain BStudio, exports). */
+export function PluginPlaceholder({ node }: { node: PluginNode }) {
+  return (
+    <div style={{ border: "2px dashed #c7cbd4", borderRadius: 8, padding: 24, textAlign: "center", color: "#6b7280", fontSize: 14 }}>
+      {node.props.kind} block
+    </div>
+  );
 }
 
 const ALIGN = { start: "flex-start", center: "center", end: "flex-end", stretch: "stretch" } as const;
@@ -42,13 +53,13 @@ interface RenderNodeProps extends RenderOptions {
   parentAlign?: string;
 }
 
-export function RenderNode({ id, doc, getNodeProps, renderEmpty, parentAlign }: RenderNodeProps) {
+export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, parentAlign }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(node.style);
-  const options = { getNodeProps, renderEmpty };
+  const options = { getNodeProps, renderEmpty, renderPlugin };
 
   switch (node.type) {
     case "container":
@@ -121,6 +132,13 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, parentAlign }: 
             ...style,
           }}
         />
+      );
+
+    case "plugin":
+      return (
+        <div {...extra} data-plugin={node.props.kind} style={style}>
+          {renderPlugin ? renderPlugin(node) : <PluginPlaceholder node={node} />}
+        </div>
       );
   }
 }

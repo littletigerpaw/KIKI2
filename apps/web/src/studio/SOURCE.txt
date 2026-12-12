@@ -1,1 +1,1 @@
-Copied from BSTUDIO 51879d7 on 2026-12-11 by scripts/sync-studio.sh. Do not edit here; change BSTUDIO and sync.
+Copied from BSTUDIO 24319d1 on 2026-12-11 by scripts/sync-studio.sh. Do not edit here; change BSTUDIO and sync.

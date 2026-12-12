@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { SiteRenderer } from "@/components/site-renderer";
+import { SiteRenderer, hasLiveBlocks } from "@/components/site-renderer";
+import { LiveBlock } from "@/components/studio/live-block";
 import { ActionBar, StoreHome } from "@/components/shop/store-home";
 import { JsonLd } from "@/components/json-ld";
 import { StoreShell, storeTitle } from "@/components/store-shell";
@@ -31,10 +32,13 @@ async function Storefront({ params }: Props) {
     <StoreShell hostParam={hostParam}>
       {async ({ business, host, base }) => {
         const site = await loadSite(host);
+        const pagePath = "/" + (path ?? []).join("/");
+        const ownLayout = !!site && hasLiveBlocks(site.design, pagePath); // they placed live blocks themselves
         return (
           <>
             {site ? (
-              <SiteRenderer design={site.design} path={"/" + (path ?? []).join("/")} base={base} />
+              <SiteRenderer design={site.design} path={pagePath} base={base}
+                renderPlugin={(node) => <LiveBlock kind={node.props.kind} settings={node.props.settings} business={business} host={host} base={base} />} />
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 pt-32 pb-12 text-center">
                 <h1 className="text-4xl font-bold tracking-tight text-slate-900">{business.name}</h1>
@@ -44,8 +48,12 @@ async function Storefront({ params }: Props) {
             {isHome && (
               <>
                 <JsonLd data={businessLd(business, business.has_reviews ? await loadReviews(host) : null)} />
-                <ActionBar business={business} base={base} />
-                <StoreHome business={business} host={host} base={base} />
+                {!ownLayout && (
+                  <>
+                    <ActionBar business={business} base={base} />
+                    <StoreHome business={business} host={host} base={base} />
+                  </>
+                )}
               </>
             )}
           </>

@@ -9,6 +9,7 @@ import {
   type DesignNode,
   type NodeType,
   type Page,
+  type PluginSettings,
   type Style,
 } from "./schema";
 
@@ -16,8 +17,14 @@ export function createId(prefix = "n"): string {
   return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 }
 
-/** A new node of the given type with sensible defaults. */
-export function createNode(type: NodeType): DesignNode {
+/** What a new plugin block starts as (its kind and the host's default settings). */
+export interface PluginInit {
+  kind: string;
+  settings?: PluginSettings;
+}
+
+/** A new node of the given type with sensible defaults (`plugin` blocks also need their kind). */
+export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
   const id = createId(type);
   const common = { id, style: {}, children: [] as string[] };
   switch (type) {
@@ -39,6 +46,12 @@ export function createNode(type: NodeType): DesignNode {
         ...common,
         type,
         props: { src: "https://placehold.co/600x300?text=Image", alt: "Image" },
+      };
+    case "plugin":
+      return {
+        ...common,
+        type,
+        props: { kind: plugin?.kind ?? "unknown", settings: { ...(plugin?.settings ?? {}) } },
       };
   }
 }

@@ -1,7 +1,8 @@
 import { useState, type DragEvent, type MouseEvent } from "react";
 import { DesignRenderer, type NodeAttributes } from "@bstudio/renderer";
-import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode } from "@bstudio/schema";
-import { useEditor } from "../context";
+import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@bstudio/schema";
+import { PluginPlaceholder } from "@bstudio/renderer";
+import { useEditor, useHost } from "../context";
 import type { DragItem } from "../store";
 
 interface DropTarget {
@@ -69,13 +70,18 @@ export function Canvas() {
   const addNode = useEditor((s) => s.addNode);
   const moveNode = useEditor((s) => s.moveNode);
 
+  const { plugins } = useHost();
+  const renderPlugin = (node: PluginNode) => {
+    const def = plugins?.find((p) => p.kind === node.props.kind);
+    return def?.render ? def.render(node) : <PluginPlaceholder node={node} />;
+  };
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
 
   const finishDrop = (target: DropTarget | null) => {
-    if (target && drag?.kind === "new") addNode(drag.type, target.parentId, target.index);
+    if (target && drag?.kind === "new") addNode(drag.type, target.parentId, target.index, drag.plugin);
     if (target && drag?.kind === "move") moveNode(drag.id, target.parentId, target.index);
     setDrag(null);
     setDropTarget(null);
@@ -180,13 +186,14 @@ export function Canvas() {
       <div className="bs-frame" style={{ width: DEVICE_WIDTH[device] }}>
         {preview ? (
           <div onClick={onPreviewClick}>
-            <DesignRenderer doc={doc} pageId={page.id} />
+            <DesignRenderer doc={doc} pageId={page.id} renderPlugin={renderPlugin} />
           </div>
         ) : (
           <DesignRenderer
             doc={doc}
             pageId={page.id}
             getNodeProps={getNodeProps}
+            renderPlugin={renderPlugin}
             renderEmpty={(node) => (
               <div className="bs-empty">{isRootNode(doc, node.id) ? "Drag blocks here to start your page" : "Drop blocks here"}</div>
             )}
