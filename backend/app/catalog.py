@@ -60,7 +60,7 @@ DEFAULT_MODULES: dict[str, list[str]] = {
     "wellness": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders"],
     "pets": ["bookings", "packs", "memberships", "products", "gift_cards", "reviews", "waivers", "reminders", "waitlist", "rentals"],  # rentals: boarding
     "home_services": ["bookings", "packs", "memberships", "invoices", "reviews", "reminders", "gift_cards"],
-    "education": ["bookings", "packs", "invoices", "waivers", "reminders", "waitlist", "gift_cards"],
+    "education": ["bookings", "events", "packs", "invoices", "waivers", "reminders", "waitlist", "gift_cards"],
     "auto": ["bookings", "packs", "memberships", "invoices", "reviews", "reminders", "gift_cards", "loyalty"],
     "stays": ["rentals", "gift_cards", "reviews", "waivers", "reminders"],
     "creative": ["bookings", "invoices", "products", "reviews", "waivers", "gift_cards", "reminders"],

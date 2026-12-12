@@ -30,5 +30,5 @@ export async function shopApi<T>(
     const detail = typeof body.detail === "string" ? body.detail : body.detail?.[0]?.msg;
     throw new ApiError(res.status, detail ?? `Something went wrong (${res.status})`);
   }
-  return res.json();
+  return res.status === 204 ? (undefined as T) : res.json();
 }
