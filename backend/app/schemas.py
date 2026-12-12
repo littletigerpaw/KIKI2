@@ -185,6 +185,7 @@ class PublicBusiness(BaseModel):
     has_rentals: bool = False  # Rentals is switched on
     has_loyalty: bool = False  # Loyalty & rewards is switched on
     has_galleries: bool = False  # Client galleries is switched on
+    takes_design_requests: bool = False  # Custom design requests is switched on
     tax_rate: float = 0  # sales tax percent (0 = none)
     tax_label: str = "Sales tax"
     tax_on: list[str] = []  # products | food | rentals | tickets

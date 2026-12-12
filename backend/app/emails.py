@@ -1050,6 +1050,36 @@ def gallery_picks(store: str, to: list[str], name: str, title: str, count: int) 
                  text=f"{name} chose {count} favourites from {title}.", kind="gallery_picks", business=store)
 
 
+def design_request_received(store: str, to: str, name: str, number: int) -> Email:
+    """To the customer: we have their design idea."""
+    body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, thanks for sending us your idea (request #{number}).</p>'
+            '<p style="margin:0;color:#475569">An artist will look it over and get back to you, usually within a few days.</p>')
+    return Email(to=[to], subject=f"We got your design request – {store}", html=_layout(store, "We got your idea", body, "", ""),
+                 text=f"Thanks for sending us your idea (request #{number}). An artist will get back to you within a few days.", kind="design_request_received", business=store)
+
+
+def design_request_alert(store: str, to: list[str], number: int, name: str, placement: str, size: str, photos: int) -> Email:
+    """To the team: a new design request."""
+    what = ", ".join(x for x in [placement, size] if x) or "a custom piece"
+    body = (f'<p style="margin:0;color:#475569"><strong>{escape(name)}</strong> sent a design request: {escape(what)}'
+            f'{f", with {photos} reference photo" + ("s" if photos != 1 else "") if photos else ""}.</p>')
+    return Email(to=to, subject=f"New design request #{number} from {name}", html=_layout(store, "New design request", body, get_settings().dashboard_url, "Open the request"),
+                 text=f"{name} sent a design request: {what}.", kind="design_request_alert", business=store)
+
+
+def design_request_reply(store: str, to: str, name: str, number: int, kind: str, message: str, link: str) -> Email:
+    """To the customer: come in for a consultation, or a polite no."""
+    if kind == "consult":
+        lead = "we'd love to talk through your idea. Book a free consultation with one of our artists at a time that suits you."
+        subject, heading, button = f"Let's talk about your design – {store}", "Book your consultation", "Book a consultation"
+    else:
+        lead = "thank you for thinking of us. Unfortunately we can't take on this design."
+        subject, heading, button = f"About your design request – {store}", "About your design request", ""
+    body = f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, {lead}</p>' + (_paragraphs(message) if message else "")
+    return Email(to=[to], subject=subject, html=_layout(store, heading, body, link, button),
+                 text=f"Hi {name}, {lead}\n\n{message}\n{link}".strip(), kind=f"design_request_{kind}", business=store)
+
+
 def class_off(store: str, to: str, name: str, course: str, when: str) -> Email:
     """One class of a term course is cancelled (the enrolment stays)."""
     body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, the <strong>{escape(course)}</strong> class on {escape(when)} is cancelled.</p>'

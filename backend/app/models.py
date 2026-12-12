@@ -1926,3 +1926,28 @@ class Gallery(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     picks_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
+
+
+class DesignRequest(Base):
+    """A customer's idea for custom work (a tattoo design), with reference photos (app/api/design_requests.py)."""
+
+    __tablename__ = "design_requests"
+    __table_args__ = (UniqueConstraint("business_id", "number"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    idea: Mapped[str] = mapped_column(String(4000), nullable=False)
+    placement: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    size: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    color: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    artist: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    budget: Mapped[str] = mapped_column(String(60), nullable=False, default="")
+    photos: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="new")
+    quote_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+    notes: Mapped[str | None] = mapped_column(String(4000))
+    created_at: Mapped[datetime] = _created()

@@ -40,6 +40,7 @@ class Rule:
 
 RULES = [
     Rule("code_guessing", "Checking discount or gift card codes", "POST", re.compile(r"^/shop/(discount-codes|gift-cards?)/(check|balance)"), 15, 600),
+    Rule("customer_uploads", "Customer photo uploads", "POST", re.compile(r"^/shop/uploads$"), 20, 3600),
     Rule("store_forms", "Store checkouts, bookings and forms", "POST", re.compile(r"^/shop/"), 40, 600),
     Rule("error_reports", "Browser error reports", "POST", re.compile(r"^/errors$"), 30, 600),
     Rule("everything", "All requests", None, None, 1200, 60),

@@ -314,6 +314,42 @@ def gallery() -> None:
         print(f"    gallery 'Kim's fall portraits': {len(urls)} photos, 3 hearted  {sent['link']}")
 
 
+def design_requests() -> None:
+    """Three design requests at Ink & Iron: new (with reference photos), invited to consult, deposit sent."""
+    found = next((b for b in c.get("/me", headers=OWNER).json()["businesses"] if b["slug"] == "ink-and-iron"), None)
+    if not found:
+        return
+    bid = found["id"]
+    on = {m["module"] for m in found.get("modules", []) if m["enabled"]}
+    if "requests" not in on:
+        ok(c.put(f"/businesses/{bid}/modules", json={"enabled": sorted(on | {"requests", "invoices"})}, headers=OWNER), "requests on")
+    if c.get(f"/businesses/{bid}/design-requests", headers=OWNER).json():
+        print("= Ink & Iron already has design requests")
+        return
+    refs = []
+    for i in (1, 4):
+        up = c.post("/shop/uploads", params=host("ink-and-iron"), files={"file": (f"ref{i}.jpg", _placeholder(i), "image/jpeg")})
+        if up.status_code == 201:
+            refs.append(up.json()["url"])
+    asks = [
+        {"name": "Kim Lee", "email": KIM_EMAIL, "idea": "Fine-line peonies wrapping around my forearm with soft shading. Something delicate, not too dark.",
+         "placement": "Inner forearm", "size": "Medium (palm-sized)", "color": "black_grey", "budget": "around $400", "photos": refs},
+        {"name": "Marcus Lee", "email": "marcus@example.com", "idea": "A compass with my kids' birth coordinates around the edge.",
+         "placement": "Upper back", "size": "Large (hand to forearm)", "color": "black_grey", "artist": "Mara"},
+        {"name": "Jade Torres", "email": "jade@example.com", "idea": "Watercolor hummingbird with bright blues and pinks.",
+         "placement": "Shoulder", "size": "Small (2–4 in)", "color": "color"},
+    ]
+    for a in asks:
+        ok(c.post("/shop/design-requests", params=host("ink-and-iron"), json={**a, "of_age": True}), "design request")
+    rows = {r["name"]: r for r in c.get(f"/businesses/{bid}/design-requests", headers=OWNER).json()}
+    url = f"/businesses/{bid}/design-requests"
+    if "Marcus Lee" in rows:
+        ok(c.post(f"{url}/{rows['Marcus Lee']['id']}/consult", json={"message": "Great idea. Let's go over the layout together."}, headers=OWNER), "consult")
+    if "Jade Torres" in rows:
+        ok(c.post(f"{url}/{rows['Jade Torres']['id']}/deposit", json={"amount_cents": 10000, "estimate": "About 2 hours, roughly $300 in total."}, headers=OWNER), "deposit")
+    print(f"    3 design requests (Kim's with {len(refs)} reference photos; Marcus invited to consult; Jade's $100 deposit sent)")
+
+
 def tattoo() -> None:
     slug = "ink-and-iron"
     if not business("Ink & Iron Tattoo", slug, "tattoo"):
@@ -325,6 +361,6 @@ def tattoo() -> None:
 if __name__ == "__main__":
     if get_settings().auth_mode != "dev":
         sys.exit("This only runs with local dev sign-in (AUTH_MODE=dev).")
-    for make in (nightclub, bar, spa, pets, auto, stays, cleaning, tutoring, kids, photography, gallery, tattoo):
+    for make in (nightclub, bar, spa, pets, auto, stays, cleaning, tutoring, kids, photography, gallery, tattoo, design_requests):
         make()
     print("\nDone. Sign in as demo123321@example.com (owner), manager@example.com, sam@example.com or kim@example.com (customer).")

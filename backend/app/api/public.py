@@ -87,6 +87,7 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         has_rentals="rentals" in modules,
         has_loyalty="loyalty" in modules,
         has_galleries="galleries" in modules,
+        takes_design_requests="requests" in modules,
         tax_rate=float(business.tax_rate or 0),
         tax_label=business.tax_label,
         tax_on=list(business.tax_on or []),

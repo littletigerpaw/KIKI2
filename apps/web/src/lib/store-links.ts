@@ -19,6 +19,7 @@ export function actions(b: PublicBusiness, base: string): StoreLink[] {
     retail: () => add(b.sells_online, "Shop now", "/products"),
     real_estate: () => add(b.has_listings, "Browse homes", "/listings"),
     travel: () => add(b.has_tours, "Find a tour", "/tours"),
+    tattoo: () => add(!!b.takes_design_requests, "Request a design", "/design-request"),
   };
   lead[b.industry]?.();
   add(b.takes_bookings, "Book now", "/book");
@@ -33,6 +34,7 @@ export function actions(b: PublicBusiness, base: string): StoreLink[] {
   add(b.has_memberships, "Memberships", "/memberships");
   add(b.has_packs, "Class packs", "/packs");
   add(b.has_gift_cards, "Gift cards", "/gift-cards");
+  add(!!b.takes_design_requests, "Request a design", "/design-request");
   return out;
 }
 
@@ -58,6 +60,7 @@ const LEAD: Record<string, string[]> = {
   travel: ["tours", "rentals", "events"],
   real_estate: ["listings", "team"],
   retail: ["products", "gift-cards"],
+  tattoo: ["design-request", "book", "products"],
 };
 
 /** Every page in the store's header menu, in the order that suits the business. */
@@ -76,6 +79,7 @@ export function storeLinks(b: PublicBusiness, base: string): StoreLink[] {
     ["packs", b.has_packs, "Class packs"],
     ["gift-cards", b.has_gift_cards, "Gift cards"],
     ["reviews", b.has_reviews, "Reviews"],
+    ["design-request", !!b.takes_design_requests, "Request a design"],
     ["team", b.takes_bookings, "Our team"],
   ];
   const lead = LEAD[b.industry] ?? [];

@@ -131,6 +131,7 @@ export interface PublicBusiness {
   has_rentals: boolean;
   has_loyalty?: boolean;
   has_galleries?: boolean;
+  takes_design_requests?: boolean;
   tax_rate: number;
   tax_label: string;
   tax_on: string[];

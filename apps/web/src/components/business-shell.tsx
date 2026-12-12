@@ -99,6 +99,7 @@ export function useNav(workspace: Workspace): NavGroup[] {
         ...(on("events") ? [{ href: `${root}/door`, label: "Door" }, { href: `${root}/private-events`, label: "Private events" }] : []),
         ...(on("rentals") ? [{ href: `${root}/rentals`, label: "Rentals" }] : []),
         ...(on("galleries") ? [{ href: `${root}/galleries`, label: "Client galleries" }] : []),
+        ...(on("requests") ? [{ href: `${root}/design-requests`, label: "Design requests" }] : []),
         ...(on("memberships") ? [{ href: `${root}/memberships`, label: "Memberships" }] : []),
         ...(on("packs") ? [{ href: `${root}/packs`, label: "Class packs" }] : []),
         ...(on("waitlist") ? [{ href: `${root}/waitlist`, label: "Waitlists" }] : []),
