@@ -65,6 +65,7 @@ class ServiceIn(BaseModel):
     room_ids: list[uuid.UUID] | None = Field(default=None, max_length=50, description="Appointments: needs any one of these rooms (first free is used)")
     staff_needed: int = Field(default=1, ge=1, le=4, description="Appointments: team members at once (2 = a couples treatment, for 2 people)")
     size_options: list[SizeOption] = Field(default=[], max_length=10, description="Price (and length) by pet size")
+    at_customer: bool = Field(default=False, description="Done at the customer's address (they give it when booking)")
 
     @field_validator("add_ons")
     @classmethod
@@ -181,7 +182,10 @@ class BookingOut(BaseModel):
     profile_id: uuid.UUID | None = None
     profile_summary: str | None = None
     size: str | None = None  # the pet size it was priced for
-    job_status: str | None = None  # job tracking: the step it's at  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
+    job_status: str | None = None  # job tracking: the step it's at
+    address: str | None = None  # visits at the customer's
+    zip: str | None = None
+    photos: list[dict] = []  # the team's job photos  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online

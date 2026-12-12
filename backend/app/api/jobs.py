@@ -164,6 +164,7 @@ class Tracking(BaseModel):
     steps: list[str]
     current: str | None
     updates: list[UpdateOut]
+    photos: list[dict] = []  # the team's photos of the work
 
 
 @router.get("/shop/track/{token}", response_model=Tracking)
@@ -177,4 +178,5 @@ def track(token: str, session: SessionDep, host: HostQuery) -> Tracking:
     rows = session.scalars(select(JobUpdate).where(JobUpdate.booking_id == b.id).order_by(JobUpdate.created_at))
     return Tracking(business_name=business.name, service_name=b.service_name, what=_what(session, b),
                     details=profiles.summary(p.kind, p.name, p.details) if p else None, starts_at=b.starts_at, timezone=business.timezone,
-                    steps=settings(business).steps, current=b.job_status, updates=[UpdateOut.model_validate(u) for u in rows])
+                    steps=settings(business).steps, current=b.job_status, updates=[UpdateOut.model_validate(u) for u in rows],
+                    photos=[{"url": p["url"], "caption": p.get("caption", ""), "at": p.get("at")} for p in b.photos or []])

@@ -260,6 +260,7 @@ TEMPLATES: dict[str, dict[str, dict]] = {
     },
     "home_services": {
         "cleaning": {
+            "at_customer": True,  # we come to you
             "hours": "office",
             "services": [("Standard clean", "Kitchen, bathrooms, dusting, floors. Up to 2 bedrooms.", 180, 14000, 1, None),
                          ("Deep clean", "Everything in a standard clean plus inside appliances, baseboards and cabinets.", 300, 26000, 1, None),
@@ -268,6 +269,7 @@ TEMPLATES: dict[str, dict[str, dict]] = {
             "plans": [("Every-two-weeks clean", 26000, "month", "A standard clean every other week, same cleaner each time.", ["2 cleans a month", "Same cleaner", "Priority scheduling"])],
         },
         "landscaping": {
+            "at_customer": True,  # we come to you
             "hours": "office",
             "services": [("Free estimate", "We visit, measure and send you a quote.", 30, 0, 1, None),
                          ("Lawn mowing", "Mow, edge and blow, for a typical yard.", 60, 5500, 1, None),
@@ -275,12 +277,14 @@ TEMPLATES: dict[str, dict[str, dict]] = {
             "plans": [("Weekly lawn care", 19900, "month", "Mowing every week in season.", ["Weekly mow, edge and blow", "Free spring cleanup", "Priority booking"])],
         },
         "handyman": {
+            "at_customer": True,  # we come to you
             "hours": "office",
             "services": [("Free estimate", "We take a look and send you a quote.", 30, 0, 1, None),
                          ("Handyman (1 hour)", "Repairs, mounting, assembly. Materials billed separately.", 60, 9000, 1, None),
                          ("Handyman (half day)", "Four hours for a list of jobs.", 240, 32000, 1, None)],
         },
         "trades": {
+            "at_customer": True,  # we come to you
             "hours": "office",
             "services": [("Service call", "We diagnose the problem; the fee goes toward the repair.", 60, 8900, 1, None),
                          ("Free estimate (bigger jobs)", "Remodels, replacements and installs: we visit and send a quote.", 45, 0, 1, None),
@@ -444,7 +448,8 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
         low = name.lower()
         needs = [r.id for r, word, not_word in rooms if word in low and not (not_word and not_word in low)] if spots == 1 else []
         sizes = [{"size": z, "price_cents": p, "minutes": m} for z, p, m in options.get("size_options", [])]
-        session.add(Service(room_ids=needs or None, staff_needed=options.get("staff_needed", 1), size_options=sizes, business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
+        session.add(Service(room_ids=needs or None, staff_needed=options.get("staff_needed", 1), size_options=sizes,
+                            at_customer=bool(t.get("at_customer")) and spots == 1, business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
                             capacity=spots, buffer_minutes=10 if spots == 1 else 0,
                             class_times=[{"weekday": d, "start": s, "instructor_id": None} for d, s in times or []],
                             add_ons=[{"name": n, "price_cents": p, "minutes": m} for n, p, m in extras] if spots == 1 else []))

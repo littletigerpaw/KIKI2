@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
+import { ServiceAreaCard } from "@/components/bookings/home-visit";
 import { JobTrackingCard } from "@/components/jobs/jobs";
 import { ProfileSettingsCard } from "@/components/profiles/team-profiles";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
@@ -45,6 +46,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
     <div className="space-y-6">
     {manager && <ProfileSettingsCard businessId={businessId} />}
     {manager && <JobTrackingCard businessId={businessId} />}
+    {manager && services.some((s) => s.at_customer) && <ServiceAreaCard businessId={businessId} />}
     {manager && <RoomsCard businessId={businessId} rooms={rooms} onChange={() => { reloadRooms(); reload(); }} />}
     <Card
       title="Services"
@@ -110,6 +112,7 @@ export function Services({ businessId, manager }: { businessId: string; manager:
 function ServiceForm({ path, service, team, rooms, onDone }: { path: string; service?: Service; team: Member[]; rooms: Room[]; onDone: () => void }) {
   const [roomIds, setRoomIds] = useState<string[]>(service?.room_ids ?? []);
   const [together, setTogether] = useState(service?.staff_needed ?? 1);
+  const [atCustomer, setAtCustomer] = useState(service?.at_customer ?? false);
   const { business } = useBusiness();
   const [sizes, setSizes] = useState<Record<string, { price: string; minutes: string }>>(
     Object.fromEntries((service?.size_options ?? []).map((o) => [o.size, { price: toDollars(o.price_cents), minutes: o.minutes ? String(o.minutes) : "" }])),
@@ -168,6 +171,7 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
       staff_ids: group || staff.length === 0 ? null : staff,
       room_ids: group || roomIds.length === 0 ? null : roomIds,
       staff_needed: group ? 1 : together,
+      at_customer: group ? false : atCustomer,
       size_options: group ? [] : sizeOptions,
       active,
       class_times: group && timetable ? times : [],
@@ -232,6 +236,12 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
         Description
         <textarea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's included" className={`mt-1 ${inputClass}`} />
       </label>
+      {!group && (
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={atCustomer} onChange={(e) => setAtCustomer(e.target.checked)} />
+          We come to you (the customer gives their address; set your service area below the services)
+        </label>
+      )}
       {!group && (
         <label className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
           Team members at once

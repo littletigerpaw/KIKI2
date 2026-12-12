@@ -346,6 +346,7 @@ export interface PublicService {
   add_ons?: { name: string; price_cents: number; minutes: number }[]; // extras for appointments
   staff_needed?: number; // 2 = side by side (a couples massage): booked for 2, priced per person
   size_options?: { size: string; price_cents: number; minutes: number | null }[]; // price (and length) by pet size
+  at_customer?: boolean; // we come to you: the customer gives their address
 }
 
 export interface StaffOption {
@@ -376,6 +377,9 @@ export interface Booking {
   extra_staff_names?: string[]; // side by side: the others working on it
   profile_summary?: string | null; // the pet, vehicle, child or student it's for
   job_status?: string | null; // job tracking: the step it's at
+  address?: string | null; // visits at the customer's
+  zip?: string | null;
+  photos?: { url: string; caption: string; at: string }[]; // the team's job photos
   forms_needed?: number; // people who must sign the waiver / intake form (0 = none)
   forms_signed?: number;
   staff_user_id: string | null;

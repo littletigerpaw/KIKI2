@@ -10,7 +10,7 @@ import { dayIn, timeIn } from "@/lib/when";
 export interface JobSettings { on: boolean; steps: string[] }
 interface Update { status: string; note: string | null; created_at: string; notified: boolean }
 interface Progress { steps: string[]; current: string | null; updates: Update[]; track_url: string | null }
-interface Tracking { business_name: string; service_name: string; what: string; details: string | null; starts_at: string; timezone: string; steps: string[]; current: string | null; updates: Update[] }
+interface Tracking { business_name: string; service_name: string; what: string; details: string | null; starts_at: string; timezone: string; steps: string[]; current: string | null; updates: Update[]; photos?: { url: string; caption: string }[] }
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -162,6 +162,20 @@ export function TrackPage({ host, token }: { host: string; token: string }) {
             </li>
           ))}
         </ol>
+      )}
+      {(t.photos?.length ?? 0) > 0 && (
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Photos</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {t.photos!.map((p, i) => (
+              <figure key={i}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={p.caption || "Photo of the work"} className="aspect-square w-full rounded-lg object-cover" /></a>
+                {p.caption && <figcaption className="mt-0.5 text-xs text-slate-500">{p.caption}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </div>
       )}
       <p className="text-xs text-slate-400">This page updates by itself. Questions? Contact {t.business_name}.</p>
     </div>

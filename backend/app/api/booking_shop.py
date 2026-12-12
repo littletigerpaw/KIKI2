@@ -20,6 +20,7 @@ from app.models import Booking, Business, Customer, Membership, Profile, Sale, S
 from app.models import StaffProfile
 from app import profiles
 from app.api import profiles as profile_api
+from app.api.home_visits import check_zip
 from app.scheduling import add_on_cents, add_on_minutes, book, bookable_staff, by_size, day_slots, module_of, pick_add_ons, zone
 from app.staff import cards
 
@@ -48,6 +49,7 @@ class PublicService(BaseModel):
     add_ons: list[dict] = []  # extras to choose: [{name, price_cents, minutes}]
     staff_needed: int = 1  # 2 = side by side (a couples massage): booked for 2 people, priced per person
     size_options: list[dict] = []  # price (and length) by pet size: [{size, price_cents, minutes}]
+    at_customer: bool = False  # we come to you: the customer gives their address
 
 
 class SlotOut(BaseModel):
@@ -82,6 +84,8 @@ class BookingIn(BaseModel):
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/bookings/pay, when the service is paid online
     discount_code: str | None = Field(default=None, max_length=40)
     add_ons: list[str] = Field(default=[], max_length=20)  # names of the service's add-ons
+    address: str | None = Field(default=None, max_length=280)  # services at the customer's: street, city
+    zip: str | None = Field(default=None, max_length=10)
     profile_id: uuid.UUID | None = None  # the pet, vehicle, child or student it's for (one of theirs)
     new_profile: profile_api.ProfileIn | None = None  # or a new one, saved for next time
 
@@ -125,7 +129,7 @@ def services(session: SessionDep, host: HostQuery) -> list[PublicService]:
         out.append(
             PublicService(
                 id=s.id, name=s.name, description=s.description, duration_minutes=s.duration_minutes,
-                price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents, add_ons=s.add_ons or [], staff_needed=s.staff_needed, size_options=s.size_options or [],
+                price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents, add_ons=s.add_ons or [], staff_needed=s.staff_needed, size_options=s.size_options or [], at_customer=s.at_customer,
                 staff=[StaffOption(**vars(found[i])) for i in staff if i in found],
             )
         )
@@ -279,6 +283,11 @@ def create_booking(
         _, entry = packs.use(session, business.id, customer.id, data.pack_id, "service", service.id, data.party_size, f"{service.name}, {when}")
     total, sale = _priced(session, business, service, data)
     profile = _profile(session, business, data, email)
+    where = None
+    if service.at_customer:  # we come to you: where, and is it in the area
+        if not (data.address or "").strip():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter the address where we're coming")
+        where = (data.address.strip(), check_zip(business, data.zip))  # type: ignore[union-attr]
     due = booking_pay.due_online(service, data.party_size, with_pack=entry is not None, total=total)
     card = booking_pay.check(session, business, service, data.start.astimezone(ZoneInfo(business.timezone)), data.party_size, data.staff_id,
                              data.payment_intent_id, due)
@@ -295,6 +304,8 @@ def create_booking(
         raise
     if profile is not None:
         booking.profile_id = profile.id
+    if where is not None:
+        booking.address, booking.zip = where
     if entry is not None:
         booking.pack_id, booking.pack_credits, entry.ref = data.pack_id, data.party_size, f"booking:{booking.id}"
     elif sale is not None:

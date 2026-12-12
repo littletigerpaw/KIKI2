@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { CheckOut } from "@/components/bookings/check-out";
 import { MoveBooking } from "@/components/bookings/move-booking";
+import { VisitDetails } from "@/components/bookings/home-visit";
 import { type JobSettings, JobTracker } from "@/components/jobs/jobs";
 import { NewBooking } from "@/components/bookings/new-booking";
 import { ErrorNote, Loading } from "@/components/ui";
@@ -173,6 +174,9 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                   {b.profile_summary && <p className="mt-1 text-xs font-medium text-slate-700">🏷️ {b.profile_summary}</p>}
                   {b.room_name && <p className="mt-1 text-xs text-slate-500">🚪 {b.room_name}</p>}
                   {(b.forms_needed ?? 0) > 0 && <BookingForms businessId={businessId} booking={b} />}
+                  {(b.address || (b.photos?.length ?? 0) > 0 || jobs?.on) && b.status !== "cancelled" && (
+                    <VisitDetails businessId={businessId} bookingId={b.id} address={b.address} zip={b.zip} photos={b.photos} />
+                  )}
                   {jobs?.on && b.status !== "cancelled" && (
                     <>
                       {b.job_status && <p className="mt-1 text-xs font-semibold text-emerald-700">🔧 {b.job_status}</p>}

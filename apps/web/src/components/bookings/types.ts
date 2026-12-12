@@ -30,6 +30,7 @@ export interface Service {
   room_ids: string[] | null; // needs any one of these rooms
   staff_needed: number; // 2 = side by side (a couples treatment), for 2 people
   size_options: { size: string; price_cents: number; minutes: number | null }[]; // price (and length) by pet size
+  at_customer: boolean; // done at the customer's address
 }
 
 /** A treatment room, studio or bay. */

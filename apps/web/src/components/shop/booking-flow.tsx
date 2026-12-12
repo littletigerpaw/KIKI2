@@ -61,6 +61,9 @@ export function BookingFlow({
   const [payment, setPayment] = useState<PaymentStart>();
   const [discount, setDiscount] = useState<AppliedCode | null>(null);
   const [addOns, setAddOns] = useState<string[]>([]); // chosen extras: longer and pricier, so times are re-checked
+  const [address, setAddress] = useState(""); // we come to you: where
+  const [zip, setZip] = useState("");
+  const [zipNote, setZipNote] = useState<string | null>(null); // "Sorry, we don't go to 10001 yet"
   const [profile, setProfile] = useState<{ choice: ProfileChoice; ok: boolean; size: string | null }>({ choice: null, ok: true, size: null }); // the pet, vehicle, child...
   const sizeRule = (service.size_options ?? []).find((o) => o.size === profile.size); // priced by the pet's size
   const extras = addOns.map((n) => `&add_ons=${encodeURIComponent(n)}`).join("") + (sizeRule ? `&size=${encodeURIComponent(sizeRule.size)}` : "");
@@ -149,6 +152,7 @@ export function BookingFlow({
       phone: phone.trim() || null, sms_ok: smsOk, notes: notes.trim() || null, pack_id: packId, payment_intent_id: paymentIntentId, discount_code: packId ? null : discount?.code ?? null,
       add_ons: addOns,
       ...(profile.choice ?? {}),
+      ...(service.at_customer ? { address: address.trim(), zip: zip.trim() } : {}),
     });
   }
 
@@ -440,6 +444,21 @@ export function BookingFlow({
               <input type="tel" autoComplete="tel" pattern="[0-9+()\-. ]{5,40}" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${inputClass}`} />
               <span className="mt-1 block"><SmsOptIn phone={phone} checked={smsOk} onChange={setSmsOk} /></span>
             </label>
+            {service.at_customer && (
+              <div className="grid grid-cols-[1fr_7rem] gap-2">
+                <label className="block text-sm font-medium text-slate-700">
+                  Address for the visit
+                  <input required maxLength={280} autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Street, apt, city" className={`mt-1 ${inputClass}`} />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  ZIP
+                  <input required inputMode="numeric" maxLength={10} autoComplete="postal-code" value={zip} onChange={(e) => setZip(e.target.value)}
+                    onBlur={() => { if (/^\d{5}/.test(zip.trim())) shopApi<{ ok: boolean; message: string | null }>(host, `/service-area?zip=${encodeURIComponent(zip.trim())}`).then((r) => setZipNote(r.ok ? null : r.message), () => {}); }}
+                    className={`mt-1 ${inputClass}`} />
+                </label>
+                {zipNote && <p className="col-span-2 text-sm text-amber-700">{zipNote}</p>}
+              </div>
+            )}
             <label className="block text-sm font-medium text-slate-700">
               Anything we should know? (optional)
               <textarea rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={`mt-1 ${inputClass}`} />

@@ -395,6 +395,7 @@ class Service(Base):
     room_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(UUID(as_uuid=True)))  # needs any one of these rooms; None = no room
     staff_needed: Mapped[int] = mapped_column(Integer, nullable=False, default=1)  # 2 = side by side (a couples massage), for 2 people
     size_options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{size, price_cents, minutes}] by pet size
+    at_customer: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # done at the customer's address (home services)
     created_at: Mapped[datetime] = _created()
 
 
@@ -605,6 +606,9 @@ class Booking(Base):
     size: Mapped[str | None] = mapped_column(String(40))  # the pet size it was priced for
     job_status: Mapped[str | None] = mapped_column(String(40))  # job tracking: the step it's at (app/jobs.py)
     track_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # the customer's tracking link
+    address: Mapped[str | None] = mapped_column(String(300))  # visits at the customer's: where
+    zip: Mapped[str | None] = mapped_column(String(10))
+    photos: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # the team's job photos: [{url, caption, at}]
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders
     pack_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packs.id", ondelete="SET NULL"))
