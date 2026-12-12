@@ -15,13 +15,14 @@ import { setCustomerEmail, useCustomerEmail } from "@/lib/session";
 import { MyPacks } from "@/components/packs/store-packs";
 import { MyLoyalty } from "@/components/loyalty/my-loyalty";
 import { MyProfiles, useProfileConfig } from "@/components/profiles/my-profiles";
+import { MyGalleries } from "@/components/galleries/galleries";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Order, PublicBusiness } from "@/lib/types";
 import { confirmAction } from "@/lib/dialog";
 
 interface Upcoming { at: string; kind: string; title: string; detail: string; path: string; status: string }
 interface Summary { timezone: string; upcoming: Upcoming[]; pack_credits: number }
-type Tab = "upcoming" | "orders" | "passes" | "homes" | "profiles" | "details";
+type Tab = "upcoming" | "orders" | "passes" | "homes" | "profiles" | "photos" | "details";
 
 const KIND_ICON: Record<string, string> = { booking: "📅", ticket: "🎟️", rental: "🔑", food: "🍽️" };
 
@@ -108,6 +109,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
     ...(business.sells_online || business.takes_orders ? [["orders", "Orders"] as [Tab, string]] : []),
     ...(business.has_memberships || business.has_packs ? [["passes", "Memberships & passes"] as [Tab, string]] : []),
     ...(business.has_listings ? [["homes", "Saved homes"] as [Tab, string]] : []),
+    ...(business.has_galleries ? [["photos", "Your photos"] as [Tab, string]] : []),
     ...(profileConfig?.kind ? [["profiles", `Your ${profileConfig.plural!.toLowerCase()}`] as [Tab, string]] : []),
     ["details", "Your details"],
   ];
@@ -175,6 +177,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
             )}
           </>
         )}
+        {tab === "photos" && <MyGalleries host={host} email={email} base={base} />}
         {tab === "profiles" && profileConfig?.kind && <MyProfiles host={host} email={email} config={profileConfig} />}
         {tab === "passes" && (
           <>

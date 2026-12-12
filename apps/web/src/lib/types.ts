@@ -130,6 +130,7 @@ export interface PublicBusiness {
   has_waivers: boolean;
   has_rentals: boolean;
   has_loyalty?: boolean;
+  has_galleries?: boolean;
   tax_rate: number;
   tax_label: string;
   tax_on: string[];

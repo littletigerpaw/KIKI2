@@ -6,7 +6,7 @@ Industry = Literal[
     "retail", "beauty", "fitness", "restaurant", "nightlife", "wellness", "pets", "home_services", "education", "auto",
     "stays", "creative", "tattoo", "kids", "real_estate", "travel", "services", "other",
 ]
-Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "packs", "events", "gift_cards", "reviews", "invoices", "waivers", "rentals", "reminders", "waitlist", "loyalty"]
+Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "packs", "events", "gift_cards", "reviews", "invoices", "waivers", "rentals", "reminders", "waitlist", "loyalty", "galleries"]
 Role = Literal["owner", "admin", "staff"]
 
 INDUSTRIES: dict[str, str] = {
@@ -48,6 +48,7 @@ MODULES: dict[str, str] = {
     "reminders": "Reminders",
     "waitlist": "Waitlists",
     "loyalty": "Loyalty & rewards",
+    "galleries": "Client galleries",
 }
 
 # What a new business starts with, based on its industry. It can change these any time.
@@ -63,7 +64,7 @@ DEFAULT_MODULES: dict[str, list[str]] = {
     "education": ["bookings", "events", "packs", "invoices", "waivers", "reminders", "waitlist", "gift_cards"],
     "auto": ["bookings", "packs", "memberships", "invoices", "reviews", "reminders", "gift_cards", "loyalty"],
     "stays": ["rentals", "gift_cards", "reviews", "waivers", "reminders"],
-    "creative": ["bookings", "invoices", "products", "reviews", "waivers", "gift_cards", "reminders"],
+    "creative": ["bookings", "galleries", "invoices", "products", "reviews", "waivers", "gift_cards", "reminders"],
     "tattoo": ["bookings", "products", "waivers", "gift_cards", "reviews", "reminders", "waitlist"],
     "kids": ["bookings", "events", "packs", "memberships", "waivers", "waitlist", "reminders", "gift_cards"],
     "real_estate": ["listings"],

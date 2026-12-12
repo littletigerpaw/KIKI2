@@ -265,6 +265,55 @@ def photography() -> None:
     book(slug, "Free consultation", day=1, who=("Emma & Jake", "emma@example.com"), notes="Wedding next October, about 120 guests.")
 
 
+def _placeholder(i: int) -> bytes:
+    """A soft two-tone 'photo' for the demo (real uploads must be real images)."""
+    import io
+
+    from PIL import Image, ImageDraw
+    palette = [((244, 162, 97), (231, 111, 81)), ((42, 157, 143), (38, 70, 83)), ((233, 196, 106), (244, 162, 97)),
+               ((168, 218, 220), (69, 123, 157)), ((255, 205, 178), (229, 152, 155)), ((181, 131, 141), (109, 104, 117))]
+    top, bottom = palette[i % len(palette)]
+    img = Image.new("RGB", (1200, 800))
+    draw = ImageDraw.Draw(img)
+    for y in range(800):
+        t = y / 799
+        draw.line([(0, y), (1200, y)], fill=tuple(round(a + (b - a) * t) for a, b in zip(top, bottom, strict=True)))
+    draw.ellipse([420 + (i % 3) * 120, 180, 720 + (i % 3) * 120, 480], fill=tuple(min(255, v + 40) for v in top))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=85)
+    return out.getvalue()
+
+
+def gallery() -> None:
+    """A sent gallery for Kim at the photographer, with a few favourites hearted."""
+    found = next((b for b in c.get("/me", headers=OWNER).json()["businesses"] if b["slug"] == "golden-hour"), None)
+    if not found:
+        return
+    bid = found["id"]
+    if any(m["module"] == "galleries" and m["enabled"] for m in found.get("modules", [])) is False:
+        on = [m["module"] for m in found.get("modules", []) if m["enabled"]]
+        ok(c.put(f"/businesses/{bid}/modules", json={"enabled": sorted({*on, "galleries"})}, headers=OWNER), "galleries on")
+    if c.get(f"/businesses/{bid}/galleries", headers=OWNER).json():
+        print("= Golden Hour already has a gallery")
+        return
+    g = ok(c.post(f"/businesses/{bid}/galleries", headers=OWNER, json={
+        "title": "Kim's fall portraits", "client_name": "Kim Lee", "email": KIM_EMAIL, "max_picks": 5, "allow_download": True,
+        "message": "Such a fun session at Zilker Park! Heart your 5 favourites and I'll give them the full edit."}), "gallery")
+    if not g:
+        return
+    urls = []
+    for i in range(12):
+        up = c.post(f"/businesses/{bid}/uploads", headers=OWNER, files={"file": (f"photo{i}.jpg", _placeholder(i), "image/jpeg")})
+        if up.status_code == 201:
+            urls.append(up.json()["url"])
+    ok(c.put(f"/businesses/{bid}/galleries/{g['id']}/photos", headers=OWNER, json=[{"url": u} for u in urls]), "gallery photos")
+    sent = ok(c.post(f"/businesses/{bid}/galleries/{g['id']}/send", headers=OWNER), "send gallery")
+    if sent:
+        token = sent["link"].rsplit("/", 1)[1]
+        ok(c.put(f"/shop/galleries/{token}/picks", params=host("golden-hour"), json={"picks": urls[1:4]}), "hearts")
+        print(f"    gallery 'Kim's fall portraits': {len(urls)} photos, 3 hearted  {sent['link']}")
+
+
 def tattoo() -> None:
     slug = "ink-and-iron"
     if not business("Ink & Iron Tattoo", slug, "tattoo"):
@@ -276,6 +325,6 @@ def tattoo() -> None:
 if __name__ == "__main__":
     if get_settings().auth_mode != "dev":
         sys.exit("This only runs with local dev sign-in (AUTH_MODE=dev).")
-    for make in (nightclub, bar, spa, pets, auto, stays, cleaning, tutoring, kids, photography, tattoo):
+    for make in (nightclub, bar, spa, pets, auto, stays, cleaning, tutoring, kids, photography, gallery, tattoo):
         make()
     print("\nDone. Sign in as demo123321@example.com (owner), manager@example.com, sam@example.com or kim@example.com (customer).")

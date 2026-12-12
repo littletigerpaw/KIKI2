@@ -1033,6 +1033,23 @@ def progress_note(store: str, to: str, name: str, student: str, topic: str, body
                  text=text, kind="progress_note", business=store)
 
 
+def gallery_ready(store: str, to: str, name: str, title: str, count: int, max_picks: int | None, message: str, expires: date | None, link: str) -> Email:
+    """A client's photos are ready to view."""
+    pick = f" Heart your favourites, up to {max_picks}, and send them back so we can finish editing." if max_picks else " Heart your favourites and send them back to us."
+    body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, your {count} photos from <strong>{escape(title)}</strong> are ready.{escape(pick)}</p>'
+            + (_paragraphs(message) if message else "")
+            + (f'<p style="margin:12px 0 0;color:#64748b;font-size:13px">Available until {expires:%B %-d, %Y}.</p>' if expires else ""))
+    return Email(to=[to], subject=f"Your photos are ready: {title}", html=_layout(store, "Your photos are ready", body, link, "View your gallery"),
+                 text=f"Your {count} photos from {title} are ready.{pick}\n{message}\n{link}", kind="gallery_ready", business=store)
+
+
+def gallery_picks(store: str, to: list[str], name: str, title: str, count: int) -> Email:
+    """To the team: a client sent their favourites."""
+    body = f'<p style="margin:0;color:#475569"><strong>{escape(name)}</strong> chose {count} favourite{"s" if count != 1 else ""} from <strong>{escape(title)}</strong>.</p>'
+    return Email(to=to, subject=f"{name} chose their favourites ({count})", html=_layout(store, "Favourites are in", body, get_settings().dashboard_url, "See their picks"),
+                 text=f"{name} chose {count} favourites from {title}.", kind="gallery_picks", business=store)
+
+
 def class_off(store: str, to: str, name: str, course: str, when: str) -> Email:
     """One class of a term course is cancelled (the enrolment stays)."""
     body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, the <strong>{escape(course)}</strong> class on {escape(when)} is cancelled.</p>'

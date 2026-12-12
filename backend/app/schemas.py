@@ -184,6 +184,7 @@ class PublicBusiness(BaseModel):
     has_waivers: bool = False  # Waivers & forms is switched on
     has_rentals: bool = False  # Rentals is switched on
     has_loyalty: bool = False  # Loyalty & rewards is switched on
+    has_galleries: bool = False  # Client galleries is switched on
     tax_rate: float = 0  # sales tax percent (0 = none)
     tax_label: str = "Sales tax"
     tax_on: list[str] = []  # products | food | rentals | tickets

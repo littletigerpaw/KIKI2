@@ -1902,3 +1902,27 @@ class ProgressNote(Base):
     notified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     by_email: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
+
+
+class Gallery(Base):
+    """A client's photos from a shoot, on a private link (app/api/galleries.py)."""
+
+    __tablename__ = "galleries"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    client_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bookings.id", ondelete="SET NULL"))
+    token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    photos: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    picks: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    max_picks: Mapped[int | None] = mapped_column(Integer)
+    allow_download: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    message: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="draft")
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    picks_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
