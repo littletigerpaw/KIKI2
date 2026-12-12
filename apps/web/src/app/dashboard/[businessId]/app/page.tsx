@@ -54,7 +54,7 @@ export default function AppPage() {
         )}
       </Card>
 
-      <AppIconDesigner businessId={business.id} businessName={business.name} host={primary?.hostname ?? null} />
+      <AppIconDesigner businessId={business.id} businessName={business.name} host={primary?.hostname ?? null} industry={business.industry} />
 
       <Card title="Works on" description="The same app, everywhere, with nothing to download from a store.">
         <ul className="grid gap-3 text-sm sm:grid-cols-2">

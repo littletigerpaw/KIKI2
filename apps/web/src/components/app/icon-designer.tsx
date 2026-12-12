@@ -79,21 +79,124 @@ async function draw(canvas: HTMLCanvasElement, d: IconDesign) {
   ctx.fillText(text, s / 2, s / 2 + height / 2 - m.actualBoundingBoxDescent);
 }
 
-/** Starting points: one tap, then fine-tune. */
-function presets(brand: string, name: string, logo: string | null): [string, Partial<IconDesign>][] {
+/** Emoji that suit each industry (the "For you" starting points). */
+const INDUSTRY_EMOJI: Record<string, string[]> = {
+  retail: ["🛍️", "👗", "✨"], beauty: ["💅", "💄", "✂️"], fitness: ["🏋️", "💪", "🔥"], restaurant: ["🍽️", "🍕", "☕"],
+  nightlife: ["🍸", "🎵", "🪩"], wellness: ["🌿", "💆", "🧘"], pets: ["🐾", "🐶", "🐱"], home_services: ["🔧", "🏠", "🧹"],
+  education: ["📚", "🎓", "🎹"], auto: ["🚗", "🔧", "🏁"], stays: ["🏡", "🛏️", "🌴"], creative: ["📸", "🎨", "🎬"],
+  tattoo: ["🖋️", "💀", "🌹"], kids: ["🎈", "🧸", "🎨"], real_estate: ["🏡", "🔑", "🏙️"], travel: ["✈️", "🧭", "🌍"],
+  services: ["✨", "📅", "⭐"], other: ["✨", "⭐", "💎"],
+};
+
+type Preset = { name: string; design: Partial<IconDesign> };
+type PresetGroup = { title: string; presets: Preset[] };
+
+/** One-tap starting points (then fine-tune): made for this business, colorful, and classic. */
+function presetGroups(brand: string, name: string, logo: string | null, industry: string): PresetGroup[] {
   const ini = initialsOf(name);
+  const one = ini.slice(0, 1);
+  const L = (text: string, background: string, foreground: string, font: Font = "sans", extra: Partial<IconDesign> = {}): Partial<IconDesign> =>
+    ({ kind: "initials", text, background, background2: null, foreground, font, bold: font === "sans" || font === "rounded", scale: text.length > 1 ? 70 : 82, ...extra });
+  const E = (symbol: string, background: string, background2: string | null = null): Partial<IconDesign> =>
+    ({ kind: "symbol", symbol, background, background2, scale: 68 });
+  const emoji = INDUSTRY_EMOJI[industry] ?? INDUSTRY_EMOJI.other!;
   return [
-    ["Brand letters", { kind: "initials", text: ini, background: brand, background2: null, foreground: "#ffffff", font: "sans", bold: true, scale: 70 }],
-    ["Gradient", { kind: "initials", text: ini, background: brand, background2: "#ec4899", foreground: "#ffffff", font: "rounded", bold: true, scale: 70 }],
-    ["Light", { kind: "initials", text: ini, background: "#ffffff", background2: null, foreground: brand, font: "sans", bold: true, scale: 70 }],
-    ["Elegant", { kind: "initials", text: ini.slice(0, 1), background: "#111111", background2: null, foreground: "#d4af37", font: "serif", bold: false, scale: 80 }],
-    ["Script", { kind: "initials", text: ini.slice(0, 1), background: "#fdf2f8", background2: null, foreground: brand, font: "script", bold: false, scale: 90 }],
-    ["Sparkle", { kind: "symbol", symbol: "✨", background: brand, background2: "#111827", foreground: "#ffffff", scale: 70 }],
-    ...(logo ? [["Your logo", { kind: "logo", image: logo, background: "#ffffff", background2: null, scale: 72 }] as [string, Partial<IconDesign>]] : []),
+    {
+      title: "For you",
+      presets: [
+        { name: "Brand letters", design: L(ini, brand, "#ffffff") },
+        { name: "Brand initial", design: L(one, brand, "#ffffff", "serif") },
+        { name: "Light", design: L(ini, "#ffffff", brand) },
+        ...(logo ? [{ name: "Your logo", design: { kind: "logo" as const, image: logo, background: "#ffffff", background2: null, scale: 72 } }] : []),
+        ...(logo ? [{ name: "Logo on brand", design: { kind: "logo" as const, image: logo, background: brand, background2: null, scale: 66 } }] : []),
+        { name: `${emoji[0]} on brand`, design: E(emoji[0]!, brand) },
+        { name: `${emoji[1]} gradient`, design: E(emoji[1]!, brand, "#111827") },
+        { name: `${emoji[2]} light`, design: E(emoji[2]!, "#f8fafc") },
+      ],
+    },
+    {
+      title: "Colorful",
+      presets: [
+        { name: "Sunset", design: L(ini, "#f97316", "#ffffff", "rounded", { background2: "#ec4899" }) },
+        { name: "Ocean", design: L(ini, "#06b6d4", "#ffffff", "rounded", { background2: "#3b82f6" }) },
+        { name: "Forest", design: L(ini, "#22c55e", "#ffffff", "sans", { background2: "#065f46" }) },
+        { name: "Berry", design: L(ini, "#9333ea", "#ffffff", "sans", { background2: "#db2777" }) },
+        { name: "Midnight", design: L(ini, "#1e3a8a", "#ffffff", "sans", { background2: "#0f172a" }) },
+        { name: "Peach", design: L(one, "#fed7aa", "#c2410c", "rounded", { background2: "#fecdd3" }) },
+        { name: "Mint", design: L(one, "#d1fae5", "#047857", "rounded") },
+        { name: "Neon", design: L(ini, "#0a0a0a", "#a3e635", "mono") },
+        { name: "Sparkle", design: E("✨", brand, "#ec4899") },
+      ],
+    },
+    {
+      title: "Classic",
+      presets: [
+        { name: "Elegant gold", design: L(one, "#111111", "#d4af37", "serif") },
+        { name: "Boutique", design: L(one, "#f5f0e8", "#3b2a1e", "serif") },
+        { name: "Script", design: L(one, "#fdf2f8", brand, "script") },
+        { name: "Monochrome", design: L(ini, "#ffffff", "#111111", "sans") },
+        { name: "Ink", design: L(ini, "#111111", "#ffffff", "sans") },
+        { name: "Typewriter", design: L(ini, "#fffbeb", "#1f2937", "mono") },
+        { name: "Navy serif", design: L(one, "#0f2744", "#f8fafc", "serif") },
+      ],
+    },
   ];
 }
 
-export function AppIconDesigner({ businessId, businessName, host }: { businessId: string; businessName: string; host: string | null }) {
+/** The starting points as tappable icon previews. */
+function PresetPicker({ groups, base, onPick }: { groups: PresetGroup[]; base: IconDesign; onPick: (d: Partial<IconDesign>) => void }) {
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    const c = document.createElement("canvas");
+    c.width = c.height = 160;
+    (async () => {
+      const out: Record<string, string> = {};
+      for (const g of groups) {
+        for (const p of g.presets) {
+          try {
+            await draw(c, { ...base, ...p.design } as IconDesign);
+            out[`${g.title}:${p.name}`] = c.toDataURL("image/png");
+          } catch {
+            // a picture that can't be drawn: just skip its preview
+          }
+        }
+      }
+      if (live) setThumbs(out);
+    })();
+    return () => { live = false; };
+    // Build the previews once per set of presets
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(groups)]);
+  return (
+    <div className="space-y-3">
+      {groups.map((g) => (
+        <div key={g.title}>
+          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{g.title}</p>
+          <div className="mt-2 flex flex-wrap gap-3">
+            {g.presets.map((p) => {
+              const src = thumbs[`${g.title}:${p.name}`];
+              return (
+                <button key={p.name} type="button" onClick={() => onPick(p.design)} title={p.name}
+                  className="group flex w-16 flex-col items-center gap-1 rounded-xl p-1 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-500">
+                  {src ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={src} alt="" className="size-12 rounded-[22%] shadow-sm ring-1 ring-black/5 transition group-hover:scale-105" />
+                  ) : (
+                    <span className="size-12 animate-pulse rounded-[22%] bg-slate-200" />
+                  )}
+                  <span className="w-full truncate text-center text-[10px] text-slate-600">{p.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function AppIconDesigner({ businessId, businessName, host, industry }: { businessId: string; businessName: string; host: string | null; industry: string }) {
   const [saved, setSaved] = useState<AppSettings>();
   const [d, setD] = useState<IconDesign>();
   const [name, setName] = useState("");
@@ -179,12 +282,8 @@ export function AppIconDesigner({ businessId, businessName, host }: { businessId
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-5">
           <div>
-            <p className={field}>Start from</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {presets(brand, businessName, logo).map(([n, p]) => (
-                <button key={n} type="button" onClick={() => set(p)} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">{n}</button>
-              ))}
-            </div>
+            <p className={field}>Start from <span className="font-normal text-slate-500">(tap one, then make it yours)</span></p>
+            <div className="mt-3"><PresetPicker groups={presetGroups(brand, businessName, logo, industry)} base={d} onPick={set} /></div>
           </div>
 
           <div className="flex flex-wrap gap-2">
