@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     # KIKI's cut of online sales for businesses without a plan yet (each plan sets its own).
     platform_fee_percent: float = 2.0
     trial_days: int = 14
+    # The email businesses invite into App Store Connect (as App Manager) so KIKI can publish their iPhone app,
+    # and the name of KIKI's Google Play developer account (APPS_EMAIL, PLAY_DEVELOPER_NAME in .env).
+    apps_email: str = "apps@kiki.dev"
+    play_developer_name: str = "KIKI"
     studio_live: bool = False  # KIKI Studio's $100 access fee is only charged once Studio launches
 
     # Uploaded photos. "local": saved in upload_dir and served by the API at <public_api_url>/uploads/...

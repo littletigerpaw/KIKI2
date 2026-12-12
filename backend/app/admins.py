@@ -18,7 +18,7 @@ ROLES = {
 }
 CAPS: dict[str, set[str]] = {
     "super": {"*"},
-    "support": {"support", "designs", "errors"},
+    "support": {"support", "designs", "errors", "apps"},
     "designer": {"designs"},
     "viewer": set(),
     # Tools using an admin key (e.g. the maintenance bot): read keys only look.
@@ -27,7 +27,7 @@ CAPS: dict[str, set[str]] = {
 }
 DESCRIBE = {
     "super": "Everything, including suspending businesses, the firewall, keys, the bot, announcements and the team.",
-    "support": "Answer support requests, open read-only support views, notes and emails to owners, errors and the bot, design orders.",
+    "support": "Answer support requests, open read-only support views, notes and emails to owners, errors and the bot, design orders, app listings.",
     "designer": "Work on design orders (and look at everything else).",
     "viewer": "Look at everything, change nothing.",
 }
@@ -53,6 +53,7 @@ NEEDS: dict[tuple[str, str], str] = {
     ("POST", "/admin/jobs/run"): "jobs",
     ("PATCH", "/admin/designs/{order_id}"): "designs",
     ("POST", "/admin/designs"): "designs",
+    ("PATCH", "/admin/app-listings/{listing_id}"): "apps",
     ("POST", "/admin/announcements/preview"): "look",  # only counts people; sent as POST for the audience
     # Sensitive even to look at:
     ("GET", "/admin/keys"): "*",

@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useBusiness } from "@/components/business-context";
 import { AppIconDesigner } from "@/components/app/icon-designer";
+import { AppListing } from "@/components/app/app-listing";
 import { Card } from "@/components/ui";
 import { siteUrl } from "@/lib/industries";
 
@@ -68,12 +69,7 @@ export default function AppPage() {
         </ul>
       </Card>
 
-      <Card title="Google Play and the App Store" description="Listing your app in the stores is coming.">
-        <div className="space-y-2 text-sm text-slate-600">
-          <p>Store listings need a developer account in your business&apos;s name (Google Play: a one-time $25; Apple: $99 a year) and a review by Google and Apple, which usually takes a few days.</p>
-          <p>Your installable app above works today on every phone and computer, with no account and no review.</p>
-        </div>
-      </Card>
+      <AppListing businessId={business.id} manager={business.role !== "staff"} />
     </div>
   );
 }

@@ -1080,6 +1080,13 @@ def design_request_reply(store: str, to: str, name: str, number: int, kind: str,
                  text=f"Hi {name}, {lead}\n\n{message}\n{link}".strip(), kind=f"design_request_{kind}", business=store)
 
 
+def app_live(store: str, to: list[str], where: str, link: str) -> Email:
+    """To the business: its app is live in Google Play or the App Store."""
+    body = f'<p style="margin:0;color:#475569">Great news: the <strong>{escape(store)}</strong> app is now live on {escape(where)}. Share the link with your customers!</p>'
+    return Email(to=to, subject=f"Your app is live on {where}", html=_layout(store, f"You're on {where}", body, link, "See your app" if link else ""),
+                 text=f"The {store} app is now live on {where}. {link}", kind="app_live", business=store)
+
+
 def class_off(store: str, to: str, name: str, course: str, when: str) -> Email:
     """One class of a term course is cancelled (the enrolment stays)."""
     body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, the <strong>{escape(course)}</strong> class on {escape(when)} is cancelled.</p>'

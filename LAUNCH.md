@@ -67,3 +67,32 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
 - ✅ **Checks on GitHub** (`.github/workflows/ci.yml`): API tests against Postgres, web type check and lint, bot
   tests, on every push and pull request.
 - ✅ KIKI's firewall in the API, Advanced protection for Pro/Premium stores, errors caught and shown in KIKI admin.
+
+## App stores (each business's own app listing)
+
+Every store is already an installable app (free, no store needed). Store listings are on top of that.
+Businesses request theirs in the dashboard (Online store → Your app); you work them in KIKI admin → App listings.
+Store policies change: check Google's and Apple's current rules before opening the accounts.
+
+**One-time setup**
+- **Google Play:** open an *organization* developer account at play.google.com/console ($25 once). Organization
+  accounts need a free D-U-N-S number but skip the "12 testers for 14 days" rule that new personal accounts have.
+  All "Publish it for me" apps go here; the store shows your developer name (`PLAY_DEVELOPER_NAME` in backend/.env).
+- **Apple:** each business uses its own Apple Developer account (Apple's rules for template-made apps) and invites
+  your Apple ID as **App Manager**. Put that email in `APPS_EMAIL` in backend/.env so the dashboard shows it.
+
+**Android, per business** (needs Node and a JDK; Bubblewrap downloads the Android SDK the first time)
+1. `npm i -g @bubblewrap/cli`
+2. In a new folder: `bubblewrap init --manifest https://<store>/manifest.webmanifest`, then replace the generated
+   twa-manifest.json with the one from KIKI admin → App listings → "Show Android build settings".
+3. `bubblewrap build` → upload the .aab in Play Console (new app, listing text from KIKI admin, the 512px icon).
+4. After Play App Signing is set up, copy the SHA-256 fingerprint (Play Console → App integrity) into KIKI admin.
+   The store's `/.well-known/assetlinks.json` then names the app, so it opens full screen without a browser bar.
+5. When it's approved, set Google Play to "Live" with the store link: the business gets an email.
+
+**iPhone, per business** (needs a Mac with Xcode)
+1. Accept the business's App Store Connect invitation.
+2. Build an iOS wrapper for their site (e.g. PWABuilder's iOS package from https://<store>), set the bundle ID and
+   their Team ID (shown in KIKI admin), archive and upload with Xcode.
+3. Apple reviews for "minimum functionality": point out booking, accounts, offline page and the business's own
+   content. When it's approved, set the App Store to "Live" with the link.

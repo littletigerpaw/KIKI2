@@ -1956,3 +1956,27 @@ class DesignRequest(Base):
     quote_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
     notes: Mapped[str | None] = mapped_column(String(4000))
     created_at: Mapped[datetime] = _created()
+
+
+class AppListing(Base):
+    """A business's app in Google Play and the App Store (app/api/app_listings.py). A KIKI platform table."""
+
+    __tablename__ = "app_listings"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False, unique=True)
+    business_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    android_account: Mapped[str] = mapped_column(String(4), nullable=False, default="kiki")
+    android_package: Mapped[str | None] = mapped_column(String(150))
+    android_status: Mapped[str] = mapped_column(String(12), nullable=False, default="draft")
+    android_url: Mapped[str | None] = mapped_column(String(500))
+    android_sha256: Mapped[str | None] = mapped_column(String(1000))
+    ios_status: Mapped[str] = mapped_column(String(12), nullable=False, default="draft")
+    ios_team_id: Mapped[str | None] = mapped_column(String(20))
+    ios_invited: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    ios_url: Mapped[str | None] = mapped_column(String(500))
+    internal_notes: Mapped[str | None] = mapped_column(Text)
+    requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())

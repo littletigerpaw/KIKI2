@@ -6,6 +6,7 @@ import { AnnouncementsTab } from "@/components/admin/announcements-tab";
 import { BotTab } from "@/components/admin/bot-tab";
 import { BusinessesTab } from "@/components/admin/businesses-tab";
 import { DesignsTab } from "@/components/admin/designs-tab";
+import { AppsTab } from "@/components/admin/apps-tab";
 import { ErrorsTab } from "@/components/admin/errors-tab";
 import { GrowthTab } from "@/components/admin/growth-tab";
 import { HealthTab } from "@/components/admin/health-tab";
@@ -22,6 +23,7 @@ const TABS = [
   ["support", "Support"],
   ["announcements", "Announcements"],
   ["designs", "Designs"],
+  ["apps", "App listings"],
   ["errors", "Errors"],
   ["bot", "Bot"],
   ["health", "Health & jobs"],
@@ -74,6 +76,7 @@ export default function AdminPage() {
       {shown === "support" && <SupportTab />}
       {shown === "announcements" && <AnnouncementsTab />}
       {shown === "designs" && <DesignsTab />}
+      {shown === "apps" && <AppsTab />}
       {shown === "errors" && <ErrorsTab />}
       {shown === "bot" && <BotTab />}
       {shown === "health" && <HealthTab />}
