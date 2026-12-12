@@ -868,6 +868,7 @@ class Event(Base):
     ticket_types: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
     max_per_order: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     cancel_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=48)  # -1 = no customer cancellations
+    course: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # a term course: enrol once for every class of a term
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = _created()
 
@@ -886,6 +887,7 @@ class TicketSession(Base):
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="scheduled")
     note: Mapped[str | None] = mapped_column(String(300))
+    term_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # a course's term: the dates added together
     created_at: Mapped[datetime] = _created()
 
 

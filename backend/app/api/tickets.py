@@ -2,6 +2,7 @@
 guest lists, check-in at the door, and cancelling a session or a single order."""
 
 import uuid
+from zoneinfo import ZoneInfo
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -77,12 +78,16 @@ class OrderOut(BaseModel):
     tickets: list[TicketOut]
 
 
-def orders_out(session: Session, orders: list[TicketOrder]) -> list[OrderOut]:
+def orders_out(session: Session, orders: list[TicketOrder], only_session: uuid.UUID | None = None) -> list[OrderOut]:
+    """`only_session`: just the tickets for that session (a course booking has one per class)."""
     tickets: dict[uuid.UUID, list[TicketOut]] = {o.id: [] for o in orders}
     by_order = {o.id: o for o in orders}
     types: dict[uuid.UUID, dict] = {}
     if orders:
-        for t in session.scalars(select(Ticket).where(Ticket.order_id.in_(tickets)).order_by(Ticket.type_name, Ticket.code)):
+        q = select(Ticket).where(Ticket.order_id.in_(tickets))
+        if only_session is not None:
+            q = q.where(Ticket.session_id == only_session)
+        for t in session.scalars(q.order_by(Ticket.type_name, Ticket.code)):
             o = by_order[t.order_id]
             if o.parent_id not in types:
                 types[o.parent_id] = _types(session, o.kind, o.parent_id)
@@ -123,12 +128,15 @@ def cancel_orders(session: Session, business: Business, orders: list[TicketOrder
 def manifest(business_id: uuid.UUID, session_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[OrderOut]:
     """Everyone booked on a session (a tour's passenger list or an event's guest list)."""
     require_member(session, user, business_id)
+    # Bookings for this session, or (term courses) with a ticket for it.
+    in_session = select(Ticket.order_id).where(Ticket.business_id == business_id, Ticket.session_id == session_id)
     orders = list(
         session.scalars(
-            select(TicketOrder).where(TicketOrder.business_id == business_id, TicketOrder.session_id == session_id).order_by(TicketOrder.name)
+            select(TicketOrder).where(TicketOrder.business_id == business_id,
+                                      (TicketOrder.session_id == session_id) | TicketOrder.id.in_(in_session)).order_by(TicketOrder.name)
         )
     )
-    out = orders_out(session, orders)
+    out = orders_out(session, orders, only_session=session_id)
     links = {lk.source_id: lk for lk in session.scalars(select(WaiverLink).where(
         WaiverLink.business_id == business_id, WaiverLink.source_kind == "tickets", WaiverLink.source_id.in_([o.id for o in orders])))} if orders else {}
     for item in out:
@@ -204,6 +212,15 @@ def cancel_session(business_id: uuid.UUID, session_id: uuid.UUID, user: CurrentU
     if sess is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Date not found")
     sess.status = "cancelled"
+    if sess.term_id is not None:
+        # One class of a term course: the enrolments stay; everyone with a ticket for it is told.
+        holders = list(session.scalars(select(TicketOrder).join(Ticket, Ticket.order_id == TicketOrder.id).where(
+            Ticket.session_id == sess.id, TicketOrder.status == "confirmed").distinct()))
+        session.commit()
+        when = sess.starts_at.astimezone(ZoneInfo(business.timezone)).strftime("%A, %B %-d at %-I:%M %p")
+        for o in holders:
+            background.add_task(emails.deliver, emails.class_off(business.name, o.email, o.name, o.parent_name, when))
+        return
     orders = list(session.scalars(select(TicketOrder).where(TicketOrder.session_id == sess.id, TicketOrder.status.in_(["requested", "confirmed"]))))
     cancel_orders(session, business, orders, background, "this date was cancelled")
 

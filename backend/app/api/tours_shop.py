@@ -161,6 +161,7 @@ class PublicEvent(BaseModel):
     cancel_hours: int  # -1 = no cancellations
     from_price_cents: int
     next_date: datetime | None
+    course: bool = False  # enrol once for a whole term (dates carry term_id)
     dates: list[SessionOut] = []  # filled on the event's own page
 
 
@@ -190,7 +191,28 @@ def event(event_id: uuid.UUID, session: SessionDep, host: HostQuery) -> PublicEv
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This event isn't available")
     upcoming = _upcoming(session, [found.id], business, "event")
     out = _public_event(found, upcoming[0].starts_at if upcoming else None)
-    out.dates = sessions_out(session, upcoming, out.ticket_types)  # sold-out dates too, shown as sold out
+    out.dates = _terms(session, upcoming, out.ticket_types) if found.course else sessions_out(session, upcoming, out.ticket_types)
+    return out
+
+
+def _terms(session: Session, upcoming: list[TicketSession], types: list[TicketType]) -> list[SessionOut]:
+    """A course is booked from the first class of a term: one entry per term that hasn't started,
+    with the places left in its fullest class."""
+    term_ids = {s.term_id for s in upcoming if s.term_id}
+    every = list(session.scalars(select(TicketSession).where(TicketSession.term_id.in_(term_ids), TicketSession.status == "scheduled")
+                                 .order_by(TicketSession.starts_at))) if term_ids else []
+    by_term: dict[uuid.UUID, list[SessionOut]] = {}
+    for o in sessions_out(session, every, types):
+        by_term.setdefault(o.term_id, []).append(o)  # type: ignore[arg-type]
+    out = []
+    for s in upcoming:
+        classes = by_term.get(s.term_id) if s.term_id else None  # type: ignore[arg-type]
+        if not classes:
+            out.extend(sessions_out(session, [s], types))  # a one-off date
+        elif classes[0].id == s.id:  # the term hasn't started yet
+            out.append(classes[0].model_copy(update={
+                "left": min(c.left for c in classes), "classes": len(classes), "last_at": classes[-1].starts_at,
+                "left_by_type": {t.name: min(c.left_by_type.get(t.name, 0) for c in classes) for t in types}}))
     return out
 
 
@@ -216,7 +238,7 @@ def _parent(session: Session, business: Business, sess: TicketSession) -> Parent
         ev = session.scalar(select(Event).where(Event.id == sess.parent_id, Event.business_id == business.id, Event.active))
         if ev is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "This event isn't available")
-        return Parent("event", ev.id, ev.name, [TicketType.model_validate(t) for t in ev.ticket_types], ev.max_per_order)
+        return Parent("event", ev.id, ev.name, [TicketType.model_validate(t) for t in ev.ticket_types], ev.max_per_order, course=ev.course)
     raise HTTPException(status.HTTP_404_NOT_FOUND, "Not available")
 
 

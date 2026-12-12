@@ -60,6 +60,7 @@ class Parent:
     max_per_order: int
     booking_mode: str = "instant"  # instant | request (the business confirms with the operator first)
     confirm_hours: int = 24
+    course: bool = False  # a term course: booking the first class books the whole term
 
 
 HOLDING = ("requested", "confirmed")  # orders that take up seats
@@ -177,7 +178,14 @@ def buy(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {parent.max_per_order} tickets per booking")
 
     hold = waitlist.hold_for(session, business_id, data.waitlist_token, "tickets", session_id=sess.id, quantity=quantity)
-    total_left, per_type = seats_left(sess, parent.ticket_types, sold(session, [sess.id], except_hold=hold.id if hold else None)[sess.id])
+    term = _term(session, sess) if parent.course else [sess]
+    if term[0].id != sess.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Enrol from the first class of the term")
+    counted = sold(session, [s.id for s in term], except_hold=hold.id if hold else None)
+    # Every class of the term needs room: the fullest one decides.
+    lefts = [seats_left(s, parent.ticket_types, counted[s.id]) for s in term]
+    total_left = min(x[0] for x in lefts)
+    per_type = {t.name: min(x[1][t.name] for x in lefts) for t in parent.ticket_types}
     if total_left == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "That time just sold out. Please pick another.")
     people = sum(line.quantity * prices[line.type].places for line in data.lines)
@@ -230,10 +238,19 @@ def buy(
         pack_entry.ref = f"tickets:{order.id}"
     for line in data.lines:
         for _ in range(line.quantity):
-            session.add(Ticket(business_id=business_id, order_id=order.id, session_id=sess.id, type_name=line.type, code=_new_code(session, business_id)))
-            session.flush()
+            for s in term:  # courses: a ticket for every class (attendance is taken per class)
+                session.add(Ticket(business_id=business_id, order_id=order.id, session_id=s.id, type_name=line.type, code=_new_code(session, business_id)))
+                session.flush()
     session.commit()
     return order
+
+
+def _term(session: Session, sess: TicketSession) -> list[TicketSession]:
+    """A course's classes in this term, in order (just this one when it has no term)."""
+    if sess.term_id is None:
+        return [sess]
+    return list(session.scalars(select(TicketSession).where(TicketSession.term_id == sess.term_id, TicketSession.status == "scheduled")
+                                .order_by(TicketSession.starts_at)))
 
 
 def can_customer_cancel(order: TicketOrder, cancel_hours: int, now: datetime | None = None) -> bool:

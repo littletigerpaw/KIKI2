@@ -614,6 +614,9 @@ export interface Departure {
   sold: number;
   left: number;
   left_by_type: Record<string, number>;
+  term_id?: string | null; // courses: the term this class belongs to
+  classes?: number | null; // on the store: how many classes the term has
+  last_at?: string | null;
 }
 
 export interface PublicTour extends TourFields {
@@ -783,6 +786,7 @@ export interface EventItem {
   max_per_order: number;
   cancel_hours: number; // -1 = no cancellations
   active: boolean;
+  course: boolean; // enrol once for a whole term
   next_date: string | null;
   dates_ahead: number;
   sold_ahead: number;
@@ -806,6 +810,7 @@ export interface PublicEvent {
   cancel_hours: number;
   from_price_cents: number;
   next_date: string | null;
+  course?: boolean;
   dates: Departure[];
 }
 

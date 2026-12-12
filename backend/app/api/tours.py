@@ -105,6 +105,9 @@ class SessionOut(BaseModel):
     sold: int
     left: int
     left_by_type: dict[str, int]
+    term_id: uuid.UUID | None = None  # courses: the term this class belongs to
+    classes: int | None = None  # courses on the store: how many classes the term has
+    last_at: datetime | None = None  # ...and when the last one is
 
 
 class DepartureIn(BaseModel):
@@ -157,7 +160,8 @@ def sessions_out(session: Session, found: list[TicketSession], types: list[Ticke
         left, by_type = seats_left(s, types, counts[s.id])
         out.append(
             SessionOut(id=s.id, starts_at=s.starts_at, ends_at=s.ends_at, capacity=s.capacity, status=s.status, note=s.note,
-                       sold=counts[s.id][""] - counts[s.id].get("held", 0), left=left if s.status == "scheduled" else 0, left_by_type=by_type)
+                       sold=counts[s.id][""] - counts[s.id].get("held", 0), left=left if s.status == "scheduled" else 0, left_by_type=by_type,
+                       term_id=s.term_id)
         )
     return out
 
@@ -255,8 +259,10 @@ def add_departures(
     return sessions_out(session, created, _types(tour))
 
 
-def create_sessions(session: Session, business: Business, kind: str, parent_id: uuid.UUID, minutes: int, data: DepartureIn | RepeatIn) -> list[TicketSession]:
-    """Adds one date or a repeating schedule for a tour or an event (never the same start twice)."""
+def create_sessions(session: Session, business: Business, kind: str, parent_id: uuid.UUID, minutes: int, data: DepartureIn | RepeatIn,
+                    term: bool = False) -> list[TicketSession]:
+    """Adds one date or a repeating schedule for a tour or an event (never the same start twice).
+    `term`: a course's dates added together become one term (enrolled in as a whole)."""
     length = timedelta(minutes=minutes)
     if isinstance(data, DepartureIn):
         starts = [data.starts_at]
@@ -275,8 +281,10 @@ def create_sessions(session: Session, business: Business, kind: str, parent_id: 
     if len(starts) > MAX_DEPARTURES_AT_ONCE:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"That's {len(starts)} dates; add up to {MAX_DEPARTURES_AT_ONCE} at a time")
     existing = set(session.scalars(select(TicketSession.starts_at).where(TicketSession.parent_id == parent_id, TicketSession.status == "scheduled")))
+    term_id = uuid.uuid4() if term else None
     created = [
-        TicketSession(business_id=business.id, kind=kind, parent_id=parent_id, starts_at=s, ends_at=s + length, capacity=data.capacity, note=data.note)
+        TicketSession(business_id=business.id, kind=kind, parent_id=parent_id, starts_at=s, ends_at=s + length, capacity=data.capacity, note=data.note,
+                      term_id=term_id)
         for s in starts
         if s not in existing
     ]

@@ -215,6 +215,11 @@ export function TicketPicker({ tour: start, event, host, base, timeZone, giftCar
         }}
         waitlist={waitlist}
       />
+      {departure?.classes && (
+        <p className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
+          A {departure.classes}-class course: {dayIn(departure.starts_at, timeZone)} to {dayIn(departure.last_at!, timeZone)} at {timeIn(departure.starts_at, timeZone)}. You enrol once for every class.
+        </p>
+      )}
       {event && departure && <GuestListJoin key={`gl${departure.id}`} host={host} sessionId={departure.id} />}
       {waitlist && departure && departure.left === 0 ? (
         <JoinWaitlist key={departure.id} host={host} target={{ sessionId: departure.id }} maxParty={tour.max_per_order}

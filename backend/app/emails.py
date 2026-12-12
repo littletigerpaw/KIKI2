@@ -1020,3 +1020,11 @@ def job_update(store: str, to: str, name: str, what: str, step: str, note: str |
             + (_paragraphs(note) if note else ""))
     return Email(to=[to], subject=f"{what}: {step} – {store}", html=_layout(store, step, body, link or "", "Track it"),
                  text=f"{what} is now: {step}. {note or ''}\n{link or ''}", kind="job_update", business=store)
+
+
+def class_off(store: str, to: str, name: str, course: str, when: str) -> Email:
+    """One class of a term course is cancelled (the enrolment stays)."""
+    body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, the <strong>{escape(course)}</strong> class on {escape(when)} is cancelled.</p>'
+            '<p style="margin:0;color:#475569">Your place in the course stays; we\'ll be in touch if it\'s made up another day.</p>')
+    return Email(to=[to], subject=f"Class cancelled: {course}, {when}", html=_layout(store, "This class is cancelled", body, "", ""),
+                 text=f"The {course} class on {when} is cancelled. Your place in the course stays.", kind="class_off", business=store)

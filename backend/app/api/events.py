@@ -38,6 +38,7 @@ class EventIn(BaseModel):
     lineup: list[Annotated[str, Field(max_length=120)]] = Field(default=[], max_length=40)
     min_age: int | None = Field(default=None, ge=0, le=99)
     images: list[Annotated[str, Field(max_length=2000, pattern=URL_PATTERN)]] = Field(default=[], max_length=30)
+    course: bool = False  # a term course: dates added together are one term, enrolled in once
     ticket_types: list[TicketType] = Field(max_length=10)
     max_per_order: int = Field(default=10, ge=1, le=500)
     cancel_hours: int = Field(default=48, ge=-1, le=24 * 60, description="-1 = no cancellations")
@@ -156,7 +157,7 @@ def add_dates(business_id: uuid.UUID, event_id: uuid.UUID, data: DepartureIn | R
     event = find_event(session, business_id, event_id)
     business = session.get(Business, business_id)
     assert business is not None
-    created = create_sessions(session, business, "event", event.id, event.duration_minutes, data)
+    created = create_sessions(session, business, "event", event.id, event.duration_minutes, data, term=event.course)
     return sessions_out(session, created, types_of(event))
 
 

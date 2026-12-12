@@ -31,6 +31,7 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
     refunds: e0 ? e0.cancel_hours >= 0 : true,
     cancel_hours: String(e0 && e0.cancel_hours >= 0 ? e0.cancel_hours : 48),
     active: e0?.active ?? true,
+    course: e0?.course ?? false,
   });
   const [types, setTypes] = useState(
     (e0?.ticket_types ?? [{ name: "General admission", price_cents: 0, capacity: null }]).map((x) => ({
@@ -71,7 +72,7 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
       lineup: v.lineup.split("\n").map((x) => x.trim()).filter(Boolean),
       min_age: v.min_age ? Number(v.min_age) : null,
       images, ticket_types, max_per_order: Number(v.max_per_order),
-      cancel_hours: v.refunds ? Number(v.cancel_hours) : -1, active: v.active,
+      cancel_hours: v.refunds ? Number(v.cancel_hours) : -1, active: v.active, course: v.course,
     };
     try {
       await api(`/businesses/${businessId}/events${e0 ? `/${e0.id}` : ""}`, { method: e0 ? "PUT" : "POST", body: JSON.stringify(body) });
@@ -113,6 +114,10 @@ export function EventForm({ businessId, event, onDone }: { businessId: string; e
                 <label className={label}>Length (hours)<input type="number" min={0.25} step={0.25} required value={v.hours} onChange={set("hours")} className={input} /></label>
                 <label className={label}>Minimum age<input type="number" min={0} max={99} value={v.min_age} onChange={set("min_age")} placeholder="All ages" className={input} /></label>
               </div>
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={v.course} onChange={set("course")} className="mt-1" />
+                <span>This is a course <span className="block text-xs text-slate-500">Students enrol once for a whole term (e.g. 10 Tuesdays) and pay one price. Dates you add together become one term, and each class gets its own class list.</span></span>
+              </label>
               <label className={label}>Lineup, hosts or teachers (one per line, optional)<textarea rows={3} value={v.lineup} onChange={set("lineup")} className={input} /></label>
             </div>
           </Card>
