@@ -44,7 +44,14 @@ export async function StoreShell({
 
 /** A store page's title, description, link preview and search settings (see lib/seo). */
 export async function storeTitle(hostParam: string, page?: string, seo: Omit<PageSeo, "page"> = {}) {
-  const business = await loadBusiness(toHost(hostParam));
+  const [business, requestHeaders] = await Promise.all([loadBusiness(toHost(hostParam)), headers()]);
   if (!business) return { title: { absolute: "Site not found" }, robots: { index: false } };
-  return storeMetadata(business, { ...seo, page });
+  // Every store is an installable app (see /app): its manifest and home-screen icon
+  const base = storeBase(requestHeaders.get("host"), hostParam);
+  return {
+    ...storeMetadata(business, { ...seo, page }),
+    manifest: `${base}/manifest.webmanifest`,
+    icons: { apple: `${base}/app-icon/180` },
+    appleWebApp: { capable: true, title: business.name, statusBarStyle: "default" as const },
+  };
 }

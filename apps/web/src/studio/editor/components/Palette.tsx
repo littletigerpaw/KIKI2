@@ -1,5 +1,5 @@
 import type { DesignNode, NodeType } from "@kiki-studio/schema";
-import { useEditor, useHost, type PluginDefinition } from "../context";
+import { useEditor, useEditorStore, useHost, type PluginDefinition } from "../context";
 
 export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "container", label: "Section", icon: "▢" },
@@ -8,6 +8,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "button", label: "Button", icon: "⏵" },
   { type: "image", label: "Image", icon: "▨" },
   { type: "menu", label: "Menu", icon: "☰" },
+  { type: "progress", label: "Progress bar", icon: "▬" },
 ];
 
 export function blockLabel(type: NodeType): string {
@@ -16,6 +17,7 @@ export function blockLabel(type: NodeType): string {
 
 /** A node's name in the layers list and inspector (plugin blocks use the host's label). */
 export function nodeLabel(node: DesignNode, plugins: PluginDefinition[] | undefined): string {
+  if (node.type === "container" && node.props.popup) return "Pop-up";
   if (node.type !== "plugin") return blockLabel(node.type);
   return plugins?.find((p) => p.kind === node.props.kind)?.label ?? node.props.kind;
 }
@@ -24,7 +26,24 @@ export function nodeLabel(node: DesignNode, plugins: PluginDefinition[] | undefi
 export function Palette() {
   const addNode = useEditor((s) => s.addNode);
   const setDrag = useEditor((s) => s.setDrag);
+  const editorStore = useEditorStore();
   const { plugins, pluginsTitle } = useHost();
+  const addPopup = () => {
+    // A pop-up is a section with pop-up settings; it starts with a heading, a line of text and a button
+    const s = editorStore.getState();
+    const root = s.doc.pages.find((p) => p.id === s.pageId)!.rootId;
+    s.addNode("container", root);
+    const id = editorStore.getState().selectedId!;
+    s.setProps(id, { direction: "column", gap: 14, align: "center", popup: { name: "Special offer", opens: "delay", delay: 5, once: true, size: "medium", position: "center" } });
+    s.setStyle(id, { backgroundColor: "#ffffff", color: "#111827", padding: 36, borderRadius: 16, textAlign: "center" });
+    s.addNode("heading", id);
+    editorStore.getState().setProps(editorStore.getState().selectedId!, { text: "Get 10% off your first visit" });
+    s.addNode("text", id);
+    editorStore.getState().setProps(editorStore.getState().selectedId!, { text: "Join our list and we'll send your code." });
+    s.addNode("button", id);
+    editorStore.getState().setProps(editorStore.getState().selectedId!, { label: "Claim my offer", variant: "solid", shape: "pill" });
+    editorStore.getState().select(id);
+  };
 
   return (
     <>
@@ -50,6 +69,11 @@ export function Palette() {
           {block.label}
         </button>
       ))}
+      <button type="button" className="bs-palette-item" title="A pop-up you design like a section. It opens from a button, or by itself."
+        onClick={addPopup}>
+        <span className="bs-palette-icon" aria-hidden>❐</span>
+        Pop-up
+      </button>
     </div>
     {plugins && plugins.length > 0 && (
       <>

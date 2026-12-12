@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom", "blur"] as const;
+export const BUTTON_VARIANTS = ["solid", "outline", "soft", "ghost", "gradient", "link"] as const;
+
 export const StyleSchema = z.object({
     color: z.string().optional(),
     backgroundColor: z.string().optional(),
@@ -37,6 +40,15 @@ export const StyleSchema = z.object({
       .optional(),
     hideOnMobile: z.boolean().optional(),
     hideOnDesktop: z.boolean().optional(),
+    // Fade/slide/zoom in as it scrolls into view (and optionally out as it leaves)
+    animate: z
+      .object({
+        effect: z.enum(ANIMATIONS),
+        duration: z.number().min(100).max(4000).optional(), // ms
+        delay: z.number().min(0).max(4000).optional(), // ms
+        out: z.boolean().optional(), // also fade out when scrolling past
+      })
+      .optional(),
 });
 
 /** A plugin block's setting: plain values only, so any host can store and validate them. */
@@ -67,6 +79,17 @@ export const NodeSchema = z.discriminatedUnion("type", [
       justify: z.enum(["start", "center", "end", "between"]).optional(), // main axis
       wrap: z.boolean().optional(), // let row items flow onto new lines on small screens
       stackOnMobile: z.boolean().optional(), // rows: put items under each other on phones
+      // A pop-up: hidden until a button opens it, or it opens by itself after a delay
+      popup: z
+        .object({
+          name: z.string().max(60),
+          opens: z.enum(["button", "delay", "leave"]), // leave = when the mouse heads for the top of the window
+          delay: z.number().min(0).max(120).optional(), // seconds, for "delay"
+          once: z.boolean().optional(), // only once per visit
+          size: z.enum(["small", "medium", "large", "full"]),
+          position: z.enum(["center", "bottom", "corner"]),
+        })
+        .optional(),
     }),
   }),
   z.object({
@@ -85,7 +108,18 @@ export const NodeSchema = z.discriminatedUnion("type", [
   z.object({
     ...base,
     type: z.literal("button"),
-    props: z.object({ label: z.string(), href: z.string() }),
+    props: z.object({
+      label: z.string(),
+      href: z.string(),
+      variant: z.enum(BUTTON_VARIANTS).optional(), // the look (default: solid)
+      shape: z.enum(["rounded", "pill", "square"]).optional(),
+      size: z.enum(["small", "medium", "large"]).optional(),
+      icon: z.string().max(4).optional(), // an emoji or symbol, e.g. "→"
+      iconAfter: z.boolean().optional(),
+      hover: z.enum(["none", "lift", "grow", "glow", "shine"]).optional(),
+      fullWidth: z.boolean().optional(),
+      opens: z.string().max(60).optional(), // the id of a pop-up section this button opens
+    }),
   }),
   z.object({
     ...base,
@@ -106,6 +140,12 @@ export const NodeSchema = z.discriminatedUnion("type", [
       hamburger: z.enum(["phones", "always", "never"]), // when the links fold into ☰
       sticky: z.boolean().optional(), // top menus stay at the top while scrolling
     }),
+  }),
+  // A progress bar ("Skills 80%", "Goal: 60% raised"), which fills as it scrolls into view
+  z.object({
+    ...base,
+    type: z.literal("progress"),
+    props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
   // A block the HOST app provides (e.g. a live product grid). KIKI Studio stores its kind and settings;
   // the host's renderPlugin draws it. Without a host it shows as a labelled placeholder.
@@ -131,7 +171,11 @@ export const DesignDocumentSchema = z.object({
   version: z.literal(1), // lets us upgrade old designs safely later
   id: z.string(),
   name: z.string(),
-  theme: z.object({ primaryColor: z.string(), fontFamily: z.string() }),
+  theme: z.object({
+    primaryColor: z.string(),
+    fontFamily: z.string(),
+    loader: z.enum(["none", "bar", "splash"]).optional(), // a loading bar, or a splash screen with the name, as pages open
+  }),
   targets: z.object({ web: z.boolean(), desktop: z.boolean(), mobile: z.boolean() }),
   pages: z.array(PageSchema).min(1),
   nodes: z.record(z.string(), NodeSchema), // every node, looked up by ID
@@ -148,4 +192,8 @@ export type PluginNode = Extract<DesignNode, { type: "plugin" }>;
 export type MenuNode = Extract<DesignNode, { type: "menu" }>;
 export type MenuItem = z.infer<typeof MenuItemSchema>;
 export type MenuVariant = (typeof MENU_VARIANTS)[number];
+export type ButtonNode = Extract<DesignNode, { type: "button" }>;
+export type ContainerNode = Extract<DesignNode, { type: "container" }>;
+export type Popup = NonNullable<ContainerNode["props"]["popup"]>;
+export type Animation = NonNullable<Style["animate"]>;
 export type PluginSettings = PluginNode["props"]["settings"];

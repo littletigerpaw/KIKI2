@@ -7,9 +7,9 @@ import {
   contact, cta, features, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
   type Palette,
 } from "./blocks";
-import type { Spec } from "./builder";
+import { btn, col, h, p, type Spec } from "./builder";
 
-export type SectionCategory = "Header" | "Intro" | "About" | "Services" | "Gallery" | "Social proof" | "Pricing" | "Contact" | "Footer";
+export type SectionCategory = "Pop-ups" | "Header" | "Intro" | "About" | "Services" | "Gallery" | "Social proof" | "Pricing" | "Contact" | "Footer";
 
 export interface SectionPreset {
   id: string;
@@ -59,7 +59,31 @@ function mix(a: string, b: string, t: number): string {
   return "#" + x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, "0")).join("");
 }
 
+/** A pop-up: a section that opens over the page (see the Pop-up settings). */
+function popupSpec(c: Palette, o: { name: string; title: string; text: string; button: string; opens: "button" | "delay" | "leave"; delay?: number; position?: "center" | "bottom" | "corner"; size?: "small" | "medium" }): Spec {
+  const bottom = o.position === "bottom";
+  return col(
+    [
+      h(o.title, 2, { fontSize: bottom ? 22 : 30, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p(o.text, { color: c.muted, textAlign: "center", fontSize: 16 }),
+      { ...btn(o.button, "#/", {}), props: { label: o.button, href: "#/", variant: "solid", shape: "pill", size: "large", hover: "lift" } },
+    ],
+    { backgroundColor: c.bg, padding: bottom ? 24 : 40, borderRadius: 16 },
+    { gap: 14, align: "center", popup: { name: o.name, opens: o.opens, delay: o.delay, once: o.opens !== "button", size: o.size ?? "medium", position: o.position ?? "center" } },
+  );
+}
+
 export const sectionPresets: SectionPreset[] = [
+  // Pop-ups
+  { id: "popup-offer", name: "Pop-up: special offer", category: "Pop-ups",
+    build: (c) => popupSpec(c, { name: "Special offer", title: "Get 10% off your first visit", text: "Join our list and we'll email your code.", button: "Claim my offer", opens: "delay", delay: 6 }) },
+  { id: "popup-newsletter", name: "Pop-up: before you go", category: "Pop-ups",
+    build: (c) => popupSpec(c, { name: "Before you go", title: "Before you go…", text: "Get news, offers and first dibs on new things.", button: "Keep me posted", opens: "leave", size: "small" }) },
+  { id: "popup-announcement", name: "Pop-up: announcement bar", category: "Pop-ups",
+    build: (c) => popupSpec(c, { name: "Announcement", title: "Now open on Sundays!", text: "Book your weekend visit online.", button: "Book now", opens: "delay", delay: 2, position: "bottom" }) },
+  { id: "popup-button", name: "Pop-up: opens from a button", category: "Pop-ups",
+    build: (c) => popupSpec(c, { name: "More info", title: "Here's how it works", text: "Explain something without leaving the page. Connect any button to this pop-up.", button: "Got it", opens: "button" }) },
+
   // Header
   { id: "nav", name: "Menu: Classic", category: "Header",
     build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"]) },
@@ -152,4 +176,4 @@ export const sectionPresets: SectionPreset[] = [
     build: (c, brand) => footer(c, { text: `© ${new Date().getFullYear()} ${brand}. All rights reserved.`, links: [["Privacy", "#/"], ["Contact", "#/"]], bg: c.surface }) },
 ];
 
-export const sectionCategories: SectionCategory[] = ["Header", "Intro", "About", "Services", "Gallery", "Social proof", "Pricing", "Contact", "Footer"];
+export const sectionCategories: SectionCategory[] = ["Header", "Pop-ups", "Intro", "About", "Services", "Gallery", "Social proof", "Pricing", "Contact", "Footer"];

@@ -5,6 +5,7 @@ import { MarketingTags } from "@/components/shop/marketing-tags";
 import { NewsSignup } from "@/components/shop/news-signup";
 import { StoreHours } from "@/components/shop/store-hours";
 import { StoreNav } from "@/components/shop/store-nav";
+import { RegisterApp } from "@/components/shop/store-app";
 import { headerAction, storeLinks } from "@/lib/store-links";
 import type { PublicBusiness } from "@/lib/types";
 
@@ -42,12 +43,16 @@ export function StoreFrame({ business, base, header, children }: { business: Pub
             © {business.name} · Made with <span className="font-semibold text-indigo-500">KIKI</span>
             {business.credentials.length > 0 && <span className="block pt-1 text-slate-400">{business.credentials.join(" · ")}</span>}
           </span>
-          <Link href={`${base}/staff`} className="hover:text-slate-600">
-            Employee login
-          </Link>
+          <span className="flex gap-4">
+            <Link href={`${base}/app`} className="font-medium text-slate-500 hover:text-slate-700">📱 Get our app</Link>
+            <Link href={`${base}/staff`} className="hover:text-slate-600">
+              Employee login
+            </Link>
+          </span>
         </div>
       </footer>
       <MarketingTags business={business} />
+      <RegisterApp base={base} />
     </div>
   );
 }

@@ -36,6 +36,9 @@ export interface EditorState {
   preview: boolean;
   templatesOpen: boolean;
   sectionsOpen: boolean;
+  /** The text block being edited right on the page (double-click, or "Edit text on the page"). */
+  editingId: string | null;
+  setEditingId: (id: string | null) => void;
   /** A question or message shown in the editor's own dialog (browsers in some apps block confirm/alert). */
   dialog: { message: string; okLabel?: string; danger?: boolean; input?: string; onOk?: (value: string) => void } | null;
 
@@ -91,6 +94,8 @@ export function createEditorStore(initial: DesignDocument) {
     preview: false,
     templatesOpen: false,
     sectionsOpen: false,
+    editingId: null,
+    setEditingId: (editingId) => set({ editingId }),
     dialog: null,
 
     commit: (change, mergeKey) => {

@@ -66,7 +66,7 @@ export function SectionGallery() {
             <button key={preset.id} type="button" className="bs-template-card" onClick={() => add(preset)}>
               <div className="bs-thumb bs-thumb-section" aria-hidden>
                 <div className="bs-thumb-inner" style={{ width: PAGE_WIDTH, transform: `scale(${THUMB_WIDTH / PAGE_WIDTH})` }}>
-                  <DesignRenderer doc={preview} />
+                  <DesignRenderer doc={preview} editing />
                 </div>
               </div>
               <div className="bs-template-info">

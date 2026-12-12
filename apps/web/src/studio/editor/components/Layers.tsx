@@ -12,11 +12,13 @@ function describe(node: DesignNode): string {
     case "image":
       return node.props.alt;
     case "container":
-      return `${node.children.length} item${node.children.length === 1 ? "" : "s"}`;
+      return node.props.popup ? `Pop-up: ${node.props.popup.name}` : `${node.children.length} item${node.children.length === 1 ? "" : "s"}`;
     case "plugin":
       return String(node.props.settings.title ?? "");
     case "menu":
       return node.props.brand || `${node.props.items.length} links`;
+    case "progress":
+      return `${node.props.label} ${node.props.value}%`;
   }
 }
 

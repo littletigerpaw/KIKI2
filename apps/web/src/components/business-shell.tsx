@@ -85,7 +85,7 @@ export function useNav(workspace: Workspace): NavGroup[] {
     {
       title: "Online store",
       items: [
-        ...(manager ? [{ href: `/studio/${business.id}`, label: "Design your site ↗", external: true }] : []),
+        ...(manager ? [{ href: `/studio/${business.id}`, label: "Design your site ↗", external: true }, { href: `${root}/app`, label: "Your app" }] : []),
         ...(on("products") ? [{ href: `${root}/products`, label: "Products" }, { href: `${root}/orders`, label: "Online orders" }, { href: `${root}/sales`, label: "Discounts & sales" }] : []),
         ...(on("gift_cards") ? [{ href: `${root}/gift-cards`, label: "Gift cards" }] : []),
       ],

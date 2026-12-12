@@ -55,6 +55,13 @@ export function usePlugin(kind: string): PluginDefinition | undefined {
   return useContext(HostContext).plugins?.find((p) => p.kind === kind);
 }
 
+/** The editor's store itself, for actions that need several steps. */
+export function useEditorStore(): EditorStore {
+  const store = useContext(EditorContext);
+  if (!store) throw new Error("useEditorStore must be used inside <KikiStudioEditor>");
+  return store;
+}
+
 export function useEditor<T>(selector: (state: EditorState) => T): T {
   const store = useContext(EditorContext);
   if (!store) throw new Error("useEditor must be used inside <KikiStudioEditor>");

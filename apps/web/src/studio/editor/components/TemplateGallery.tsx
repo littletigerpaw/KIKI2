@@ -12,7 +12,7 @@ function Thumbnail({ doc }: { doc: DesignDocument }) {
   return (
     <div className="bs-thumb" aria-hidden>
       <div className="bs-thumb-inner" style={{ width: PAGE_WIDTH, transform: `scale(${THUMB_WIDTH / PAGE_WIDTH})` }}>
-        <DesignRenderer doc={doc} />
+        <DesignRenderer doc={doc} editing />
       </div>
     </div>
   );

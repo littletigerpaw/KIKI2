@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { RenderNode, responsiveCss } from "@kiki-studio/renderer";
+import { POPUP_SCRIPT, RenderNode, hasAutoPopups, responsiveCss } from "@kiki-studio/renderer";
 import type { DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -36,7 +36,9 @@ export function exportHtml(doc: DesignDocument): string {
 </style>
 </head>
 <body>
+${loader(doc)}
 ${pages}
+${hasAutoPopups(doc) ? `<script>${POPUP_SCRIPT}</script>` : ""}
 <script>
   (function () {
     var pages = document.querySelectorAll("[data-bs-page]");
@@ -57,6 +59,16 @@ ${pages}
 </body>
 </html>
 `;
+}
+
+/** The loading bar or splash screen, if the design has one. */
+function loader(doc: DesignDocument): string {
+  const color = doc.theme.primaryColor.replace(/[^#a-zA-Z0-9(),.% ]/g, "");
+  if (doc.theme.loader === "bar") return `<div class="ksl-bar" style="background:${color}" aria-hidden="true"></div>`;
+  if (doc.theme.loader === "splash") {
+    return `<div class="ksl-splash" aria-hidden="true"><span style="color:${color}">${escapeHtml(doc.name)}</span><i style="background:${color}"></i></div>`;
+  }
+  return "";
 }
 
 /** The design document as pretty JSON (the project file). */

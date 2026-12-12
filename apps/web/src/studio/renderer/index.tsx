@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import type { DesignDocument, DesignNode, MenuNode, PluginNode, Style } from "@kiki-studio/schema";
+import type { ButtonNode, DesignDocument, DesignNode, MenuNode, PluginNode, Style } from "@kiki-studio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
 export type NodeAttributes = HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined };
@@ -15,6 +15,8 @@ export interface RenderOptions {
   menuExtras?: ReactNode;
   /** Turns a design link (pages are "#/about") into a real address, e.g. on a host's live site. */
   linkTo?: (href: string) => string;
+  /** In the editor: pop-ups show in the page (so they can be edited) and there's no loading screen. */
+  editing?: boolean;
 }
 
 /** What a plugin block looks like when no host draws it (plain KIKI Studio, exports). */
@@ -31,7 +33,7 @@ const JUSTIFY = { start: "flex-start", center: "center", end: "flex-end", betwee
 
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, ...rest } = style;
+  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a, ...rest } = style;
   const css: CSSProperties = { ...rest };
 
   if (paddingX !== undefined || paddingY !== undefined) {
@@ -92,10 +94,63 @@ export function responsiveCss(doc: DesignDocument): string {
   }
   const hasMenu = Object.values(doc.nodes).some((n) => n.type === "menu");
   return [
+    BASE_CSS,
+    animationCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
+}
+
+const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "");
+const textOn = (hex: string) => {
+  const h = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
+  return (0.299 * r! + 0.587 * g! + 0.114 * b!) / 255 > 0.6 ? "#111111" : "#ffffff";
+};
+
+/** Buttons: 6 looks, 3 shapes, 3 sizes, an icon, hover effects, full width, or opening a pop-up. Buttons made
+ * before looks existed (no `variant`) keep their exact old style. */
+function Button({ node, doc, extra, style, parentAlign, href }: { node: ButtonNode; doc: DesignDocument; extra: NodeAttributes; style: CSSProperties; parentAlign?: string; href: string }) {
+  const p = node.props;
+  const brand = doc.theme.primaryColor;
+  const looks: Record<string, CSSProperties> = {
+    solid: { backgroundColor: brand, color: textOn(brand) },
+    outline: { backgroundColor: "transparent", color: brand, boxShadow: `inset 0 0 0 2px ${brand}` },
+    soft: { backgroundColor: `color-mix(in srgb, ${brand} 14%, transparent)`, color: brand },
+    ghost: { backgroundColor: "transparent", color: brand },
+    gradient: { backgroundImage: `linear-gradient(135deg, ${brand}, color-mix(in srgb, ${brand} 50%, #ec4899))`, color: "#ffffff" },
+    link: { backgroundColor: "transparent", color: brand, padding: 0, textDecoration: "underline", textUnderlineOffset: 4 },
+  };
+  const sizes = { small: { padding: "8px 14px", fontSize: 14 }, medium: { padding: "12px 22px", fontSize: 16 }, large: { padding: "16px 30px", fontSize: 18 } };
+  const styled = p.variant !== undefined;
+  const css: CSSProperties = {
+    display: p.fullWidth ? "flex" : "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    alignSelf: p.fullWidth ? "stretch" : parentAlign ? undefined : "flex-start",
+    width: p.fullWidth ? "100%" : undefined,
+    textAlign: "center",
+    textDecoration: "none",
+    fontWeight: styled ? 600 : undefined,
+    ...(styled
+      ? { ...(p.variant !== "link" ? sizes[p.size ?? "medium"] : {}), borderRadius: p.shape === "pill" ? 999 : p.shape === "square" ? 0 : 8, ...looks[p.variant!] }
+      : { backgroundColor: brand, color: "#ffffff" }),
+    ...style,
+  };
+  const inner = (
+    <>
+      {p.icon && !p.iconAfter && <span aria-hidden>{p.icon}</span>}
+      {p.label}
+      {p.icon && p.iconAfter && <span aria-hidden>{p.icon}</span>}
+    </>
+  );
+  const common = { ...extra, "data-ks": node.id, "data-hover": p.hover && p.hover !== "none" ? p.hover : undefined, className: ["ksb", extra.className].filter(Boolean).join(" "), style: css };
+  if (p.opens) {
+    return <button type="button" {...common} popoverTarget={`kp-${safeId(p.opens)}`} style={{ ...css, border: css.border ?? 0, cursor: "pointer", font: "inherit" }}>{inner}</button>;
+  }
+  return <a {...common} href={href}>{inner}</a>;
 }
 
 /** The site menu: 5 styles, top or side, drop-downs and a ☰ menu, all without scripts (CSS and <details>). */
@@ -229,6 +284,58 @@ function sideMenuCss(doc: DesignDocument): string {
   return rules.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${rules.join("")}}` : "";
 }
 
+export const hasAutoPopups = (doc: DesignDocument) =>
+  Object.values(doc.nodes).some((n) => n.type === "container" && n.props.popup && n.props.popup.opens !== "button");
+
+/** Opens pop-ups set to open by themselves (after a delay, or when the visitor heads to leave). Once per visit if asked. */
+export const POPUP_SCRIPT = `(function(){document.querySelectorAll(".ksp[data-opens]").forEach(function(p){var k="ks-popup-"+p.id;
+try{if(p.dataset.once&&sessionStorage.getItem(k))return}catch(e){}
+function show(){try{if(!p.matches(":popover-open"))p.showPopover();if(p.dataset.once)sessionStorage.setItem(k,"1")}catch(e){}}
+if(p.dataset.opens==="delay")setTimeout(show,(+p.dataset.delay||0)*1000);
+else document.addEventListener("mouseout",function h(e){if(!e.relatedTarget&&e.clientY<12){show();document.removeEventListener("mouseout",h)}})})})();`;
+
+/** Buttons, pop-ups, progress bars, loading screens and animations (one small style sheet). */
+export const BASE_CSS = `.ksb{transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ksb:active{transform:scale(.97)}
+@media (hover:hover){.ksb[data-hover=lift]:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.18)}.ksb[data-hover=grow]:hover{transform:scale(1.05)}
+.ksb[data-hover=glow]:hover{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent),0 8px 24px color-mix(in srgb,currentColor 20%,transparent)}.ksb[data-hover=shine]:hover{filter:brightness(1.1) saturate(1.1)}}
+.ksp{border:0;padding:0;margin:auto;width:min(92vw,var(--kpw,560px));max-height:90vh;overflow:auto;border-radius:16px;box-shadow:0 24px 80px rgba(0,0,0,.35);background:transparent;color:inherit;font-family:inherit}
+.ksp::backdrop{background:rgba(15,23,42,.55)}.ksp[data-size=small]{--kpw:380px}.ksp[data-size=large]{--kpw:880px}
+.ksp[data-size=full]{width:100vw;max-width:100vw;height:100vh;max-height:100vh;border-radius:0}
+.ksp[data-pos=bottom]{margin:auto auto 0;border-radius:16px 16px 0 0}.ksp[data-pos=corner]{margin:auto 20px 20px auto;--kpw:360px}.ksp[data-pos=corner]::backdrop{background:transparent}
+.ksp:popover-open{animation:ks-pop .3s cubic-bezier(.2,.7,.2,1)}@keyframes ks-pop{from{opacity:0;transform:translateY(16px) scale(.97)}}
+.ksp-close{position:sticky;float:right;top:10px;margin:10px 10px -54px 0;z-index:2;width:44px;height:44px;border-radius:999px;border:0;background:rgba(255,255,255,.92);color:#111;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.ksp-tag{align-self:stretch;font:600 12px/1.4 system-ui,sans-serif;color:#b45309;background:#fef3c7;border:1px dashed #f59e0b;border-radius:6px;padding:6px 10px}
+.ksg{display:flex;flex-direction:column;gap:8px}.ksg-top{display:flex;justify-content:space-between;font-weight:600}
+.ksg-track{height:10px;border-radius:999px;background:rgba(127,127,127,.2);overflow:hidden}.ksg-fill{height:100%;border-radius:999px;transform-origin:left;animation:ks-fill 1.2s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ks-fill{from{transform:scaleX(0)}}
+@supports (animation-timeline:view()){.ksg-fill{animation:ks-fill linear both;animation-timeline:view();animation-range:entry 10% cover 40%}}
+.ksl-bar{position:fixed;top:0;left:0;height:3px;z-index:9999;width:100%;transform-origin:left;animation:ks-load 1.1s cubic-bezier(.2,.7,.2,1) forwards,ks-gone .3s 1.1s forwards;pointer-events:none}
+@keyframes ks-load{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes ks-gone{to{opacity:0;visibility:hidden}}
+.ksl-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:#fff;font-size:28px;font-weight:700;animation:ks-gone .45s .7s forwards;pointer-events:none}
+.ksl-splash i{display:block;width:120px;height:3px;border-radius:9px;transform-origin:left;animation:ks-load .7s ease forwards}
+@keyframes ks-fade{from{opacity:0}}@keyframes ks-slide-up{from{opacity:0;transform:translateY(48px)}}@keyframes ks-slide-down{from{opacity:0;transform:translateY(-48px)}}
+@keyframes ks-slide-left{from{opacity:0;transform:translateX(48px)}}@keyframes ks-slide-right{from{opacity:0;transform:translateX(-48px)}}
+@keyframes ks-zoom{from{opacity:0;transform:scale(.88)}}@keyframes ks-blur{from{opacity:0;filter:blur(12px)}}@keyframes ks-out{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){[data-ks],.ksp,.ksl-bar,.ksl-splash,.ksg-fill{animation:none!important;transition:none!important}.ksl-bar,.ksl-splash{display:none}}`;
+
+/** Each animated block's own rule: plays as it scrolls into view where browsers support it, else on page load. */
+function animationCss(doc: DesignDocument): string {
+  const load: string[] = [];
+  const scroll: string[] = [];
+  for (const node of Object.values(doc.nodes)) {
+    const a = node.style.animate;
+    if (!a) continue;
+    const sel = `[data-ks="${safeId(node.id)}"]`;
+    const name = `ks-${a.effect}`;
+    load.push(`${sel}{animation:${name} ${Math.round(a.duration ?? 700)}ms cubic-bezier(.2,.7,.2,1) ${Math.round(a.delay ?? 0)}ms both}`);
+    scroll.push(a.out
+      ? `${sel}{animation:${name} linear both,ks-out linear forwards;animation-timeline:view(),view();animation-range:entry 0% entry 70%,exit 30% exit 100%}`
+      : `${sel}{animation:${name} linear both;animation-timeline:view();animation-range:entry 0% entry 70%}`);
+  }
+  return load.length ? load.join("") + `@supports (animation-timeline:view()){${scroll.join("")}}` : "";
+}
+
 /** The page wrapper's own style: it's the "container" the phone rules measure. */
 export const PAGE_CONTAINER = { containerType: "inline-size", containerName: "ks" } as const;
 
@@ -239,17 +346,18 @@ interface RenderNodeProps extends RenderOptions {
   parentAlign?: string;
 }
 
-export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, parentAlign }: RenderNodeProps) {
+export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, parentAlign }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(node.style);
-  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing };
 
   switch (node.type) {
-    case "container":
-      return (
+    case "container": {
+      const popup = node.props.popup;
+      const box = (
         <div
           {...extra} data-ks={node.id}
           style={{
@@ -263,9 +371,30 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
           }}
         >
           {node.children.length === 0 && renderEmpty?.(node)}
+          {popup && editing && (
+            <div className="ksp-tag">Pop-up: {popup.name || "untitled"} · {popup.opens === "delay" ? `opens after ${popup.delay ?? 0}s` : popup.opens === "leave" ? "opens when leaving" : "opens from a button"}</div>
+          )}
           {node.children.map((childId) => (
             <RenderNode key={childId} id={childId} doc={doc} parentAlign={node.props.align} {...options} />
           ))}
+        </div>
+      );
+      if (!popup || editing) return box;
+      // A real pop-up: the browser's own popover (opens from buttons, closes with ✕, a tap outside or Esc)
+      return (
+        <div popover="auto" id={`kp-${safeId(node.id)}`} className="ksp" data-size={popup.size} data-pos={popup.position}
+          data-opens={popup.opens === "button" ? undefined : popup.opens} data-delay={popup.delay ?? 0} data-once={popup.once ? "1" : undefined}>
+          <button type="button" className="ksp-close" popoverTarget={`kp-${safeId(node.id)}`} popoverTargetAction="hide" aria-label="Close">✕</button>
+          {box}
+        </div>
+      );
+    }
+
+    case "progress":
+      return (
+        <div {...extra} data-ks={node.id} className={["ksg", extra.className].filter(Boolean).join(" ")} style={style}>
+          <div className="ksg-top"><span>{node.props.label}</span>{node.props.showValue && <span>{Math.round(node.props.value)}%</span>}</div>
+          <div className="ksg-track"><div className="ksg-fill" style={{ width: `${Math.min(100, Math.max(0, node.props.value))}%`, background: doc.theme.primaryColor }} /></div>
         </div>
       );
 
@@ -286,23 +415,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
       );
 
     case "button":
-      return (
-        <a
-          {...extra} data-ks={node.id}
-          href={linkTo ? linkTo(node.props.href) : node.props.href}
-          style={{
-            display: "inline-block",
-            alignSelf: parentAlign ? undefined : "flex-start",
-            textAlign: "center",
-            textDecoration: "none",
-            backgroundColor: doc.theme.primaryColor,
-            color: "#ffffff",
-            ...style,
-          }}
-        >
-          {node.props.label}
-        </a>
-      );
+      return <Button node={node} doc={doc} extra={extra} style={style} parentAlign={parentAlign} href={linkTo ? linkTo(node.props.href) : node.props.href} />;
 
     case "image":
       return (
@@ -345,7 +458,12 @@ export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps)
   return (
     <div style={{ fontFamily: doc.theme.fontFamily, minHeight: "100%", ...PAGE_CONTAINER }}>
       <style>{responsiveCss(doc)}</style>
+      {!options.editing && doc.theme.loader === "bar" && <div className="ksl-bar" style={{ background: doc.theme.primaryColor }} aria-hidden />}
+      {!options.editing && doc.theme.loader === "splash" && (
+        <div className="ksl-splash" aria-hidden><span style={{ color: doc.theme.primaryColor }}>{doc.name}</span><i style={{ background: doc.theme.primaryColor }} /></div>
+      )}
       <RenderNode id={page.rootId} doc={doc} {...options} />
+      {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
     </div>
   );
 }

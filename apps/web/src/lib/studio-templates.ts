@@ -313,7 +313,23 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [B.linkBtn(c, `${ind.cta[0]} →`, ind.cta[1], { color: c.primary, fontWeight: 700 })] }),
         B.gallery(c, { images: [1, 3, 4, 5, 6, 7].map(p), bg: c.surface }), story(), main, menu, quotes, footer])];
   }
-  return buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages });
+  return polish(buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages }), style.id);
+}
+
+/** Gentle motion: sections after the first two slide (or fade) in as visitors scroll, and buttons lift on hover. */
+function polish(doc: DesignDocument, look: string): DesignDocument {
+  const effect = look === "minimal" || look === "editorial" || look === "luxe" ? "fade" : "slide-up";
+  const nodes = { ...doc.nodes };
+  for (const page of doc.pages) {
+    for (const id of (nodes[page.rootId]?.children ?? []).slice(2)) {
+      const n = nodes[id];
+      if (n && n.type !== "menu" && n.type !== "plugin") nodes[id] = { ...n, style: { ...n.style, animate: { effect, duration: 700 } } };
+    }
+  }
+  for (const [id, n] of Object.entries(nodes)) {
+    if (n.type === "button") nodes[id] = { ...n, props: { ...n.props, hover: "lift" } };
+  }
+  return { ...doc, nodes };
 }
 
 /** The gallery category for an industry ("Salons & beauty"), or null for "something else". */

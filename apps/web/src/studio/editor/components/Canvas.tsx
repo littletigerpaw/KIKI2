@@ -78,7 +78,8 @@ export function Canvas() {
   const setProps = useEditor((s) => s.setProps);
   const [hoverId, setHoverId] = useState<string | null>(null);
   // Editing text right on the page (double-click a heading, paragraph or button)
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const editingId = useEditor((s) => s.editingId);
+  const setEditingId = useEditor((s) => s.setEditingId);
   const cancelled = useRef(false);
   const textOf = (node: DesignNode) =>
     node.type === "heading" || node.type === "text" ? node.props.text : node.type === "button" ? node.props.label : null;
@@ -250,6 +251,7 @@ export function Canvas() {
           <DesignRenderer
             doc={doc}
             pageId={page.id}
+            editing
             getNodeProps={getNodeProps}
             renderPlugin={renderPlugin}
             renderEmpty={(node) => (

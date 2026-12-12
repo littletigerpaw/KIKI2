@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FONT_OPTIONS, isRootNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Style } from "@kiki-studio/schema";
+import { ANIMATIONS, FONT_OPTIONS, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -21,6 +21,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
   const duplicateSelected = useEditor((s) => s.duplicateSelected);
   const nudgeSelected = useEditor((s) => s.nudgeSelected);
   const { plugins } = useHost();
+  const setEditingId = useEditor((s) => s.setEditingId);
 
   const root = isRootNode(doc, node.id);
   const style = (patch: Partial<Style>) => setStyle(node.id, patch);
@@ -63,7 +64,10 @@ function NodeInspector({ node }: { node: DesignNode }) {
           <TextField label="Text" multiline value={node.props.text} onChange={(text) => props({ text })} />
         )}
         {(node.type === "text" || node.type === "heading" || node.type === "button") && (
-          <p className="bs-hint">Tip: double-click the text on the page to edit it right there.</p>
+          <>
+            <button type="button" className="bs-btn" onClick={() => setEditingId(node.id)}>✎ Edit text on the page</button>
+            <p className="bs-hint" style={{ marginTop: 6 }}>Or double-click the text on the page.</p>
+          </>
         )}
         {node.type === "button" && (
           <>
@@ -76,8 +80,17 @@ function NodeInspector({ node }: { node: DesignNode }) {
                 </button>
               ))}
             </div>
+            <ButtonLook node={node} />
           </>
         )}
+        {node.type === "progress" && (
+          <>
+            <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />
+            <NumberField label="Filled (%)" min={0} max={100} value={node.props.value} onChange={(value) => props({ value: Math.min(100, Math.max(0, value ?? 0)) })} />
+            <CheckField label="Show the percentage" checked={!!node.props.showValue} onChange={(showValue) => props({ showValue })} />
+          </>
+        )}
+        {node.type === "container" && !root && <PopupFields node={node} />}
         {node.type === "image" && (
           <>
             <ImageUpload src={node.props.src} onChange={(src) => props({ src })} />
@@ -178,6 +191,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         )}
       </Section>
 
+      {!root && <AnimationSection node={node} />}
       <PhoneSection node={node} root={root} hasText={hasText} />
 
       <Section title="Size">
@@ -236,6 +250,12 @@ function ProjectInspector() {
         )}
       </Section>
 
+      <Section title="Loading screen">
+        <SelectField label="While a page opens" value={doc.theme.loader ?? "none"}
+          options={[{ value: "none", label: "Nothing" }, { value: "bar", label: "Loading bar along the top" }, { value: "splash", label: "Splash screen with your name" }]}
+          onChange={(loader) => commit((d) => ({ ...d, theme: { ...d.theme, loader: loader === "none" ? undefined : loader } }))} />
+        <p className="bs-hint" style={{ marginTop: 0 }}>Shows on your live site and in Preview.</p>
+      </Section>
       <Section title="Theme">
         <ColorField
           label="Brand color (buttons)"
@@ -484,5 +504,119 @@ function MenuFields({ node }: { node: MenuNode }) {
         </>
       )}
     </>
+  );
+}
+
+
+const ICONS = ["→", "↗", "★", "♥", "✓", "📅", "🛒", "📞", "✉", "▶"];
+
+/** A button's look: 6 styles, shape, size, icon, hover effect, full width, or opening a pop-up. */
+function ButtonLook({ node }: { node: ButtonNode }) {
+  const doc = useEditor((s) => s.doc);
+  const setProps = useEditor((s) => s.setProps);
+  const setStyle = useEditor((s) => s.setStyle);
+  const p = node.props;
+  const props = (patch: Partial<ButtonNode["props"]>) => setProps(node.id, patch);
+  const popups = Object.values(doc.nodes).filter((n): n is ContainerNode => n.type === "container" && !!n.props.popup);
+  const pickLook = (variant: string) => {
+    if (variant === "original") return props({ variant: undefined });
+    // The look sets the colors and spacing, so clear the old ones
+    setStyle(node.id, { backgroundColor: undefined, color: undefined, borderWidth: undefined, borderColor: undefined, padding: undefined, paddingX: undefined, paddingY: undefined, borderRadius: undefined });
+    props({ variant: variant as ButtonNode["props"]["variant"] });
+  };
+  return (
+    <>
+      <h4 className="bs-subhead">Look</h4>
+      <div className="bs-looks">
+        {(["solid", "outline", "soft", "ghost", "gradient", "link"] as const).map((v) => (
+          <button key={v} type="button" className={`bs-look is-${v}${p.variant === v ? " is-active" : ""}`} onClick={() => pickLook(v)}>{v}</button>
+        ))}
+      </div>
+      {p.variant && (
+        <>
+          <div className="bs-row">
+            <SelectField label="Shape" value={p.shape ?? "rounded"} options={[{ value: "rounded", label: "Rounded" }, { value: "pill", label: "Pill" }, { value: "square", label: "Square" }]}
+              onChange={(shape) => props({ shape })} />
+            <SelectField label="Size" value={p.size ?? "medium"} options={[{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }]}
+              onChange={(size) => props({ size })} />
+          </div>
+          <button type="button" className="bs-btn bs-btn-small" onClick={() => pickLook("original")}>Back to the original look</button>
+        </>
+      )}
+      <SelectField label="When hovered" value={p.hover ?? "none"}
+        options={[{ value: "none", label: "No effect" }, { value: "lift", label: "Lift" }, { value: "grow", label: "Grow" }, { value: "glow", label: "Glow" }, { value: "shine", label: "Shine" }]}
+        onChange={(hover) => props({ hover: hover === "none" ? undefined : hover })} />
+      <TextField label="Icon (optional)" value={p.icon ?? ""} onChange={(icon) => props({ icon: icon.slice(0, 4) || undefined })} />
+      <div className="bs-chips">
+        {ICONS.map((i) => <button key={i} type="button" className="bs-chip" onClick={() => props({ icon: i })}>{i}</button>)}
+      </div>
+      {p.icon && <CheckField label="Icon after the text" checked={!!p.iconAfter} onChange={(iconAfter) => props({ iconAfter: iconAfter || undefined })} />}
+      <CheckField label="Full width" checked={!!p.fullWidth} onChange={(fullWidth) => props({ fullWidth: fullWidth || undefined })} />
+      <SelectField label="Opens a pop-up instead" value={p.opens ?? ""}
+        options={[{ value: "", label: popups.length ? "No, it's a link" : "No pop-ups yet (add one from Blocks)" }, ...popups.map((n) => ({ value: n.id, label: n.props.popup!.name || "Pop-up" }))]}
+        onChange={(opens) => props({ opens: opens || undefined })} />
+    </>
+  );
+}
+
+/** Pop-up settings for a section (or a button to turn a section into a pop-up). */
+function PopupFields({ node }: { node: ContainerNode }) {
+  const setProps = useEditor((s) => s.setProps);
+  const popup = node.props.popup;
+  const set = (patch: Partial<Popup> | null) => setProps(node.id, { popup: patch === null ? undefined : { ...(popup as Popup), ...patch } });
+  if (!popup) {
+    return (
+      <button type="button" className="bs-btn bs-btn-small" onClick={() => setProps(node.id, { popup: { name: "Pop-up", opens: "button", size: "medium", position: "center" } })}>
+        Make this section a pop-up
+      </button>
+    );
+  }
+  return (
+    <>
+      <h4 className="bs-subhead">Pop-up</h4>
+      <TextField label="Name (for you)" value={popup.name} onChange={(name) => set({ name })} />
+      <SelectField label="Opens" value={popup.opens}
+        options={[{ value: "button", label: "When a button is clicked" }, { value: "delay", label: "By itself after a few seconds" }, { value: "leave", label: "When the visitor is about to leave" }]}
+        onChange={(opens) => set({ opens })} />
+      {popup.opens === "delay" && <NumberField label="After (seconds)" min={0} max={120} value={popup.delay ?? 5} onChange={(delay) => set({ delay: delay ?? 0 })} />}
+      {popup.opens !== "button" && <CheckField label="Only once per visit" checked={!!popup.once} onChange={(once) => set({ once })} />}
+      {popup.opens === "button" && <p className="bs-hint" style={{ marginTop: 0 }}>Pick a button, then choose this pop-up under "Opens a pop-up instead".</p>}
+      <div className="bs-row">
+        <SelectField label="Size" value={popup.size} options={[{ value: "small", label: "Small" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large" }, { value: "full", label: "Full screen" }]}
+          onChange={(size) => set({ size })} />
+        <SelectField label="Position" value={popup.position} options={[{ value: "center", label: "Center" }, { value: "bottom", label: "Bottom sheet" }, { value: "corner", label: "Corner" }]}
+          onChange={(position) => set({ position })} />
+      </div>
+      <p className="bs-hint" style={{ marginTop: 0 }}>Visitors close it with ✕, a tap outside it, or Esc. Try it with Preview.</p>
+      <button type="button" className="bs-btn bs-btn-small" onClick={() => set(null)}>Turn back into a normal section</button>
+    </>
+  );
+}
+
+const EFFECT_LABELS: Record<string, string> = {
+  fade: "Fade in", "slide-up": "Slide up", "slide-down": "Slide down", "slide-left": "Slide in from the right", "slide-right": "Slide in from the left", zoom: "Zoom in", blur: "Blur in",
+};
+
+/** Fade/slide/zoom in as the block scrolls into view (and optionally out as it leaves). */
+function AnimationSection({ node }: { node: DesignNode }) {
+  const setStyle = useEditor((s) => s.setStyle);
+  const a = node.style.animate;
+  const set = (patch: Partial<Animation> | null) => setStyle(node.id, { animate: patch === null ? undefined : { effect: "fade", ...a, ...patch } as Animation });
+  return (
+    <Section title="Animation">
+      <SelectField label="As it comes into view" value={a?.effect ?? "none"}
+        options={[{ value: "none", label: "No animation" }, ...ANIMATIONS.map((v) => ({ value: v, label: EFFECT_LABELS[v] ?? v }))]}
+        onChange={(effect) => set(effect === "none" ? null : { effect: effect as Animation["effect"] })} />
+      {a && (
+        <>
+          <div className="bs-row">
+            <NumberField label="Speed (ms)" min={100} max={4000} step={50} value={a.duration ?? 700} onChange={(duration) => set({ duration })} />
+            <NumberField label="Wait (ms)" min={0} max={4000} step={50} value={a.delay ?? 0} onChange={(delay) => set({ delay })} />
+          </div>
+          <CheckField label="Fade out when scrolling past" checked={!!a.out} onChange={(out) => set({ out: out || undefined })} />
+          <p className="bs-hint" style={{ marginTop: 0 }}>Plays as visitors scroll to it. People who turn off motion on their device don't see it.</p>
+        </>
+      )}
+    </Section>
   );
 }

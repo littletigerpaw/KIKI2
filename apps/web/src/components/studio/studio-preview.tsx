@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
-import { DesignRenderer } from "@kiki-studio/renderer";
+import { DesignRenderer, POPUP_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
@@ -48,6 +48,14 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
     const timer = setInterval(load, REFRESH_MS);
     return () => clearInterval(timer);
   }, [businessId, email]);
+
+  // Pop-ups that open by themselves: the page draws in the browser here, so start them (once per page shown)
+  const pageKey = doc ? `${path}:${hasAutoPopups(doc)}` : "";
+  useEffect(() => {
+    if (!pageKey.endsWith("true")) return;
+    const timer = setTimeout(() => new Function(POPUP_SCRIPT)(), 50);
+    return () => clearTimeout(timer);
+  }, [pageKey]);
 
   if (status.problem && !doc) return <p className="p-10 text-center text-slate-600">{status.problem}</p>;
   if (!business || doc === undefined) return <Loading label="Loading your preview…" />;

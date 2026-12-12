@@ -61,6 +61,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
         },
         style: { backgroundColor: "#ffffff", color: "#111827" },
       };
+    case "progress":
+      return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
     case "plugin":
       return {
         ...common,
