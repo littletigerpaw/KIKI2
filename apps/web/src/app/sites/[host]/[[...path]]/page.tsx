@@ -34,7 +34,7 @@ async function Storefront({ params }: Props) {
         return (
           <>
             {site ? (
-              <SiteRenderer design={site.design} path={"/" + (path ?? []).join("/")} />
+              <SiteRenderer design={site.design} path={"/" + (path ?? []).join("/")} base={base} />
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 pt-32 pb-12 text-center">
                 <h1 className="text-4xl font-bold tracking-tight text-slate-900">{business.name}</h1>

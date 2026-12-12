@@ -96,6 +96,7 @@ class SiteOut(BaseModel):
     design: dict[str, Any]
     published_at: datetime | None
     updated_at: datetime
+    has_changes: bool = False  # the working copy isn't live yet
 
 
 class DesignUpdate(BaseModel):

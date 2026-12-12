@@ -1,0 +1,198 @@
+import { useState, type DragEvent, type MouseEvent } from "react";
+import { DesignRenderer, type NodeAttributes } from "@bstudio/renderer";
+import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode } from "@bstudio/schema";
+import { useEditor } from "../context";
+import type { DragItem } from "../store";
+
+interface DropTarget {
+  parentId: string;
+  index: number;
+}
+
+const DEVICE_WIDTH = { desktop: "100%", tablet: "768px", mobile: "390px" } as const;
+
+/**
+ * Works out where a drop would land, from the pointer position:
+ * - over a section: between the children closest to the pointer
+ * - over a block: before or after it, inside its parent
+ */
+function computeDropTarget(
+  doc: DesignDocument,
+  node: DesignNode,
+  element: HTMLElement,
+  e: DragEvent,
+  drag: DragItem,
+): DropTarget | null {
+  let target: DropTarget | null = null;
+
+  if (node.type === "container") {
+    const row = node.props.direction === "row";
+    const children = Array.from(element.children).filter(
+      (c): c is HTMLElement => c instanceof HTMLElement && !!c.dataset.nodeId,
+    );
+    let index = children.length;
+    for (let i = 0; i < children.length; i++) {
+      const rect = children[i]!.getBoundingClientRect();
+      const pos = row ? e.clientX : e.clientY;
+      const mid = row ? rect.left + rect.width / 2 : rect.top + rect.height / 2;
+      if (pos < mid) {
+        index = i;
+        break;
+      }
+    }
+    target = { parentId: node.id, index };
+  } else {
+    const parentId = findParentId(doc, node.id);
+    const parent = parentId ? doc.nodes[parentId] : undefined;
+    if (!parentId || !parent || parent.type !== "container") return null;
+    const row = parent.props.direction === "row";
+    const rect = element.getBoundingClientRect();
+    const after = row ? e.clientX > rect.left + rect.width / 2 : e.clientY > rect.top + rect.height / 2;
+    target = { parentId, index: parent.children.indexOf(node.id) + (after ? 1 : 0) };
+  }
+
+  // A section can't be dropped inside itself
+  if (drag?.kind === "move" && isDescendant(doc, drag.id, target.parentId)) return null;
+  return target;
+}
+
+export function Canvas() {
+  const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
+  const selectedId = useEditor((s) => s.selectedId);
+  const drag = useEditor((s) => s.drag);
+  const device = useEditor((s) => s.device);
+  const preview = useEditor((s) => s.preview);
+  const select = useEditor((s) => s.select);
+  const setDrag = useEditor((s) => s.setDrag);
+  const setPage = useEditor((s) => s.setPage);
+  const addNode = useEditor((s) => s.addNode);
+  const moveNode = useEditor((s) => s.moveNode);
+
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+
+  const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
+
+  const finishDrop = (target: DropTarget | null) => {
+    if (target && drag?.kind === "new") addNode(drag.type, target.parentId, target.index);
+    if (target && drag?.kind === "move") moveNode(drag.id, target.parentId, target.index);
+    setDrag(null);
+    setDropTarget(null);
+  };
+
+  const sameTarget = (a: DropTarget | null, b: DropTarget | null) =>
+    a?.parentId === b?.parentId && a?.index === b?.index;
+
+  // Attributes attached to every rendered block while editing
+  const getNodeProps = (node: DesignNode): NodeAttributes => {
+    const root = isRootNode(doc, node.id);
+    const parentId = findParentId(doc, node.id);
+    const parent = parentId ? doc.nodes[parentId] : undefined;
+    const siblings = parent?.children ?? [];
+    const index = siblings.indexOf(node.id);
+
+    // Show an insertion line on the sibling next to the drop position
+    let insert: string | undefined;
+    if (dropTarget && dropTarget.parentId === parentId) {
+      if (dropTarget.index === index) insert = "before";
+      else if (dropTarget.index === siblings.length && index === siblings.length - 1) insert = "after";
+    }
+
+    const classes = ["bs-node"];
+    if (node.id === selectedId) classes.push("is-selected");
+    if (node.id === hoverId && !drag) classes.push("is-hover");
+    if (dropTarget?.parentId === node.id) classes.push("is-drop-target");
+
+    return {
+      className: classes.join(" "),
+      "data-node-id": node.id,
+      "data-insert": insert,
+      "data-dir": parent?.type === "container" ? parent.props.direction : undefined,
+      draggable: !root,
+      onClick: (e: MouseEvent) => {
+        e.preventDefault(); // stop buttons/links from navigating while editing
+        e.stopPropagation();
+        select(node.id);
+      },
+      onMouseOver: (e: MouseEvent) => {
+        e.stopPropagation();
+        setHoverId(node.id);
+      },
+      onDragStart: (e: DragEvent) => {
+        e.stopPropagation();
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", node.id);
+        setDrag({ kind: "move", id: node.id });
+        select(node.id);
+      },
+      onDragEnd: () => {
+        setDrag(null);
+        setDropTarget(null);
+      },
+      onDragOver: (e: DragEvent) => {
+        if (!drag) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const target = computeDropTarget(doc, node, e.currentTarget as HTMLElement, e, drag);
+        e.dataTransfer.dropEffect = target ? (drag.kind === "new" ? "copy" : "move") : "none";
+        if (!sameTarget(target, dropTarget)) setDropTarget(target);
+      },
+      onDrop: (e: DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        finishDrop(computeDropTarget(doc, node, e.currentTarget as HTMLElement, e, drag));
+      },
+    };
+  };
+
+  // Dropping on the grey area around the page adds to the end of the page
+  const rootNode = doc.nodes[page.rootId];
+  const onFrameDragOver = (e: DragEvent) => {
+    if (!drag || !rootNode) return;
+    e.preventDefault();
+    const target = { parentId: rootNode.id, index: rootNode.children.length };
+    if (drag.kind === "move" && isDescendant(doc, drag.id, target.parentId)) return;
+    if (!sameTarget(target, dropTarget)) setDropTarget(target);
+  };
+
+  // In preview mode, links like "#/about" switch to the matching page
+  const onPreviewClick = (e: MouseEvent) => {
+    const link = (e.target as HTMLElement).closest("a");
+    const href = link?.getAttribute("href");
+    if (!href?.startsWith("#")) return;
+    e.preventDefault();
+    const match = doc.pages.find((p) => p.path === href.slice(1));
+    if (match) setPage(match.id);
+  };
+
+  return (
+    <div
+      className={`bs-canvas${preview ? " is-preview" : ""}`}
+      onClick={() => select(null)}
+      onMouseLeave={() => setHoverId(null)}
+      onDragOver={onFrameDragOver}
+      onDrop={(e) => {
+        e.preventDefault();
+        finishDrop(dropTarget);
+      }}
+    >
+      <div className="bs-frame" style={{ width: DEVICE_WIDTH[device] }}>
+        {preview ? (
+          <div onClick={onPreviewClick}>
+            <DesignRenderer doc={doc} pageId={page.id} />
+          </div>
+        ) : (
+          <DesignRenderer
+            doc={doc}
+            pageId={page.id}
+            getNodeProps={getNodeProps}
+            renderEmpty={(node) => (
+              <div className="bs-empty">{isRootNode(doc, node.id) ? "Drag blocks here to start your page" : "Drop blocks here"}</div>
+            )}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

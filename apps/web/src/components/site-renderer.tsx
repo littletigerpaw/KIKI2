@@ -1,8 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
+import { DesignRenderer } from "@bstudio/renderer";
+import { parseDocument, type DesignDocument } from "@bstudio/schema";
 import type { Design, DesignNode } from "@/lib/types";
 
-// Draws a KIKI Studio design. Milestone 3 replaces this with the full Studio renderer;
-// for now it covers the starter blocks plus a few common ones.
+// Draws a business's published KIKI Studio design on its store. Designs in Studio's format go through
+// Studio's own renderer (exactly what the editor shows); older designs use the simple fallback below.
 
 const num = (v: unknown) => (typeof v === "number" ? v : undefined);
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
@@ -79,9 +81,27 @@ function Node({ id, design }: { id: string; design: Design }): ReactNode {
   }
 }
 
-export function SiteRenderer({ design, path = "/" }: { design: Design; path?: string }) {
+/** Studio links pages as "#/about" (for exported sites); on the store they're real addresses under `base`. */
+function storeLinks(doc: DesignDocument, base: string): DesignDocument {
+  const nodes = Object.fromEntries(Object.entries(doc.nodes).map(([id, n]) => {
+    if (n.type !== "button" || !n.props.href.startsWith("#/")) return [id, n];
+    const path = n.props.href.slice(1);
+    return [id, { ...n, props: { ...n.props, href: `${base}${path === "/" ? "" : path}` || "/" } }];
+  }));
+  return { ...doc, nodes };
+}
+
+export function SiteRenderer({ design, path = "/", base = "" }: { design: Design; path?: string; base?: string }) {
   const page = design.pages.find((pg) => pg.path === path);
   if (!page) return null;
+  const studio = parseDocument(design);
+  if (studio.success) {
+    return (
+      <div style={{ color: "#111827", background: "#fff" }}>
+        <DesignRenderer doc={storeLinks(studio.data, base)} pageId={page.id} />
+      </div>
+    );
+  }
   return (
     <div
       style={

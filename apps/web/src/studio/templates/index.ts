@@ -1,0 +1,21 @@
+import { businessTemplates } from "./business";
+import { commerceTemplates } from "./commerce";
+import { communityTemplates } from "./community";
+import { creativeTemplates } from "./creative";
+import type { Category, Template } from "./site";
+
+export type { Category, Template } from "./site";
+export type { Palette } from "./blocks";
+// The builder and blocks are exported so other projects can write their own templates
+export * as blocks from "./blocks";
+export * from "./builder";
+
+/** All 20 premade templates. */
+export const templates: Template[] = [
+  ...businessTemplates,
+  ...creativeTemplates,
+  ...commerceTemplates,
+  ...communityTemplates,
+];
+
+export const categories: Category[] = ["Business", "Portfolio", "Shop", "Food & Drink", "Events", "Personal", "App"];

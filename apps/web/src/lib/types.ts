@@ -62,6 +62,7 @@ export interface Site {
   design: Design;
   published_at: string | null;
   updated_at: string;
+  has_changes?: boolean; // the working copy isn't live yet
 }
 
 export interface PublicSite {

@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -19,7 +23,24 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@bstudio/schema": [
+        "./src/studio/schema/index.ts"
+      ],
+      "@bstudio/renderer": [
+        "./src/studio/renderer/index.tsx"
+      ],
+      "@bstudio/editor": [
+        "./src/studio/editor/index.ts"
+      ],
+      "@bstudio/templates": [
+        "./src/studio/templates/index.ts"
+      ],
+      "@bstudio/exporter": [
+        "./src/studio/exporter/index.tsx"
+      ]
     }
   },
   "include": [
@@ -30,5 +51,7 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules"
+  ]
 }

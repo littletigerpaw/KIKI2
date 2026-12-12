@@ -1,0 +1,133 @@
+import { parseDocument } from "@bstudio/schema";
+import { useState } from "react";
+import { useEditor, useHost } from "../context";
+import { downloadFile, pickTextFile } from "../download";
+import type { Device } from "../store";
+
+export function Toolbar() {
+  const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
+  const canUndo = useEditor((s) => s.past.length > 0);
+  const canRedo = useEditor((s) => s.future.length > 0);
+  const device = useEditor((s) => s.device);
+  const preview = useEditor((s) => s.preview);
+  const { undo, redo, setPage, addPage, setDevice, setPreview, load, commit, setTemplatesOpen } = useEditor((s) => s);
+  const { onExportApp } = useHost();
+  const [buildingApp, setBuildingApp] = useState(false);
+
+  const exportApp = async () => {
+    if (!onExportApp) return;
+    setBuildingApp(true);
+    try {
+      await onExportApp(doc);
+    } catch (error) {
+      alert(`Couldn't build the app.\n\n${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBuildingApp(false);
+    }
+  };
+
+  // The exporter (and React's server renderer) is only loaded when the user exports
+  const exportWith = async (kind: "html" | "json") => {
+    const { exportHtml, exportJson, fileNameFor } = await import("@bstudio/exporter");
+    if (kind === "html") downloadFile(fileNameFor(doc, "html"), exportHtml(doc), "text/html");
+    else downloadFile(fileNameFor(doc, "bstudio.json"), exportJson(doc), "application/json");
+  };
+
+  const openProject = async () => {
+    const text = await pickTextFile(".json,application/json");
+    if (!text) return;
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      alert("That file isn't valid JSON.");
+      return;
+    }
+    const result = parseDocument(data);
+    if (!result.success) {
+      alert("That file isn't a BStudio project.\n\n" + result.error.issues.slice(0, 3).map((i) => `• ${i.path.join(".")}: ${i.message}`).join("\n"));
+      return;
+    }
+    load(result.data);
+  };
+
+  return (
+    <header className="bs-toolbar">
+      <div className="bs-toolbar-group">
+        <span className="bs-logo">BStudio</span>
+        <input
+          className="bs-project-name"
+          aria-label="Project name"
+          value={doc.name}
+          onChange={(e) => {
+            const name = e.target.value;
+            commit((d) => ({ ...d, name }), "project:name");
+          }}
+        />
+      </div>
+
+      <div className="bs-toolbar-group">
+        <select className="bs-input bs-page-select" aria-label="Page" value={pageId} onChange={(e) => setPage(e.target.value)}>
+          {doc.pages.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} ({p.path})
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="bs-btn"
+          onClick={() => {
+            const name = prompt("New page name", "About");
+            if (name?.trim()) addPage(name.trim());
+          }}
+        >
+          + Page
+        </button>
+        <span className="bs-divider" />
+        <button type="button" className="bs-btn" disabled={!canUndo} onClick={undo} title="Undo (⌘Z)">↶</button>
+        <button type="button" className="bs-btn" disabled={!canRedo} onClick={redo} title="Redo (⇧⌘Z)">↷</button>
+        <span className="bs-divider" />
+        <div className="bs-segmented" role="group" aria-label="Device">
+          {(["desktop", "tablet", "mobile"] as Device[]).map((d) => (
+            <button key={d} type="button" className={device === d ? "is-active" : ""} onClick={() => setDevice(d)}>
+              {{ desktop: "Desktop", tablet: "Tablet", mobile: "Mobile" }[d]}
+            </button>
+          ))}
+        </div>
+        <button type="button" className={`bs-btn${preview ? " is-active" : ""}`} onClick={() => setPreview(!preview)}>
+          {preview ? "Edit" : "Preview"}
+        </button>
+      </div>
+
+      <div className="bs-toolbar-group">
+        <button type="button" className="bs-btn" onClick={() => setTemplatesOpen(true)}>
+          ▦ Templates
+        </button>
+        <button type="button" className="bs-btn" onClick={openProject}>Open</button>
+        <button type="button" className="bs-btn" onClick={() => exportWith("json")}>
+          Save file
+        </button>
+        <button
+          type="button"
+          className={`bs-btn${onExportApp ? "" : " is-primary"}`}
+          onClick={() => exportWith("html")}
+        >
+          Export website
+        </button>
+        {onExportApp && (
+          <button
+            type="button"
+            className="bs-btn is-primary"
+            disabled={buildingApp}
+            onClick={exportApp}
+            title="Builds a Mac app (.dmg) of this design. The first build takes a few minutes."
+          >
+            {buildingApp ? "Building app…" : "Export app"}
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}

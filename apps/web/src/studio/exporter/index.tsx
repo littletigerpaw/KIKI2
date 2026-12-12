@@ -1,0 +1,69 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { RenderNode } from "@bstudio/renderer";
+import type { DesignDocument } from "@bstudio/schema";
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+/**
+ * Builds ONE self-contained HTML file for the whole site.
+ * Every page is included; a tiny script shows the page matching the URL hash,
+ * so a button linking to "#/about" opens the page whose path is "/about".
+ */
+export function exportHtml(doc: DesignDocument): string {
+  const pages = doc.pages
+    .map((page) => {
+      const body = renderToStaticMarkup(<RenderNode id={page.rootId} doc={doc} />);
+      return `<main data-bs-page="${escapeHtml(page.path)}" hidden>${body}</main>`;
+    })
+    .join("\n");
+
+  const firstPath = JSON.stringify(doc.pages[0]?.path ?? "/");
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="BStudio">
+<title>${escapeHtml(doc.name)}</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: ${doc.theme.fontFamily.replace(/[<>;{}]/g, "")}; }
+</style>
+</head>
+<body>
+${pages}
+<script>
+  (function () {
+    var pages = document.querySelectorAll("[data-bs-page]");
+    function show() {
+      var path = location.hash.replace(/^#/, "") || ${firstPath};
+      var found = false;
+      pages.forEach(function (p) {
+        var match = p.getAttribute("data-bs-page") === path;
+        p.hidden = !match;
+        if (match) found = true;
+      });
+      if (!found && pages[0]) pages[0].hidden = false;
+    }
+    window.addEventListener("hashchange", show);
+    show();
+  })();
+</script>
+</body>
+</html>
+`;
+}
+
+/** The design document as pretty JSON (the project file). */
+export function exportJson(doc: DesignDocument): string {
+  return JSON.stringify(doc, null, 2);
+}
+
+/** Makes a safe file name from a project name. */
+export function fileNameFor(doc: DesignDocument, extension: string): string {
+  const base = doc.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "bstudio-project";
+  return `${base}.${extension}`;
+}

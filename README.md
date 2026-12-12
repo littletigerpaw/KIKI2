@@ -68,3 +68,16 @@ It is refused when `APP_ENV=production`.
 Every business-owned row has a `business_id`. The API checks membership on every request, and
 PostgreSQL row-level security enforces the same rule inside the database. The app connects as
 `kiki_app`, a role that cannot bypass those rules. `tests/test_platform_core.py` proves it.
+
+## KIKI Studio
+
+The site editor at `/studio/<businessId>` is BSTUDIO's editor, embedded. Its core (document format, renderer,
+editor, templates) is copied into `apps/web/src/studio/` from the BSTUDIO project; BSTUDIO stays the master copy.
+After changing BSTUDIO, pull the changes in with:
+
+```bash
+./scripts/sync-studio.sh            # from ~/Desktop/BSTUDIO (or pass its path)
+```
+
+Don't edit `apps/web/src/studio/` directly; the next sync replaces it. Stores draw published designs with the same
+renderer (`components/site-renderer.tsx`), so what owners see in Studio is what customers see.

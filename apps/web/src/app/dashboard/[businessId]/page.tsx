@@ -185,7 +185,7 @@ function WebsiteCard({ businessId, address, canPublish }: { businessId: string; 
       <div className="mt-3">
         <ErrorNote>{publishError}</ErrorNote>
       </div>
-      <p className="mt-4 text-xs text-slate-400">Designing your site in KIKI Studio arrives in the next update.</p>
+      {canPublish && <p className="mt-4 text-sm"><Link href={`/studio/${businessId}`} className="font-semibold text-indigo-600 hover:text-indigo-800">Design your site in KIKI Studio →</Link></p>}
     </Card>
   );
 }

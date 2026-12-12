@@ -147,6 +147,11 @@ class Site(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
+    @property
+    def has_changes(self) -> bool:
+        """The working copy differs from what visitors see."""
+        return self.design != self.published_design
+
 
 class Domain(Base):
     """A web address that shows a business's site: its free subdomain or its own domain."""

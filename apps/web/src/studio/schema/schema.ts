@@ -1,0 +1,93 @@
+import { z } from "zod";
+
+export const StyleSchema = z.object({
+    color: z.string().optional(),
+    backgroundColor: z.string().optional(),
+    fontSize: z.number().optional(),
+    fontWeight: z.number().optional(),
+    lineHeight: z.number().optional(),
+    textAlign: z.enum(["left", "right", "center", "justify"]).optional(),
+    // Spacing
+    padding: z.number().optional(),
+    paddingX: z.number().optional(), // left + right (overrides padding)
+    paddingY: z.number().optional(), // top + bottom (overrides padding)
+    // Shape
+    borderRadius: z.number().optional(),
+    borderWidth: z.number().optional(),
+    borderColor: z.string().optional(),
+    // Size
+    maxWidth: z.number().optional(), // also centers the block
+    minWidth: z.number().optional(),
+    minHeight: z.number().optional(),
+    height: z.number().optional(),
+    flex: z.number().optional(), // share of the row's width (1 = equal columns)
+});
+
+const base = {
+  id: z.string(),
+  style: StyleSchema,
+  children: z.array(z.string()), // IDs of child nodes, not the nodes themselves
+};
+
+// ---------- Nodes: each block type and its own props ----------
+export const NodeSchema = z.discriminatedUnion("type", [
+  z.object({
+    ...base,
+    type: z.literal("container"),
+    props: z.object({
+      direction: z.enum(["row", "column"]),
+      gap: z.number(),
+      align: z.enum(["start", "center", "end", "stretch"]).optional(), // cross-axis
+      justify: z.enum(["start", "center", "end", "between"]).optional(), // main axis
+      wrap: z.boolean().optional(), // let row items flow onto new lines on small screens
+    }),
+  }),
+  z.object({
+    ...base,
+    type: z.literal("heading"),
+    props: z.object({
+      text: z.string(),
+      level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    }),
+  }),
+  z.object({
+    ...base,
+    type: z.literal("text"),
+    props: z.object({ text: z.string() }),
+  }),
+  z.object({
+    ...base,
+    type: z.literal("button"),
+    props: z.object({ label: z.string(), href: z.string() }),
+  }),
+  z.object({
+    ...base,
+    type: z.literal("image"),
+    props: z.object({ src: z.string(), alt: z.string() }),
+  }),
+]);
+
+// ---------- Pages and the whole document ----------
+export const PageSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  path: z.string(),   // e.g. "/" or "/about"
+  rootId: z.string(), // the top container node of this page
+});
+
+export const DesignDocumentSchema = z.object({
+  version: z.literal(1), // lets us upgrade old designs safely later
+  id: z.string(),
+  name: z.string(),
+  theme: z.object({ primaryColor: z.string(), fontFamily: z.string() }),
+  targets: z.object({ web: z.boolean(), desktop: z.boolean(), mobile: z.boolean() }),
+  pages: z.array(PageSchema).min(1),
+  nodes: z.record(z.string(), NodeSchema), // every node, looked up by ID
+});
+
+// ---------- TypeScript types generated FROM the schemas ----------
+export type Style = z.infer<typeof StyleSchema>;
+export type DesignNode = z.infer<typeof NodeSchema>;
+export type NodeType = DesignNode["type"];
+export type Page = z.infer<typeof PageSchema>;
+export type DesignDocument = z.infer<typeof DesignDocumentSchema>;

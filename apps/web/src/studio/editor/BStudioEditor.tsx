@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createEmptyDocument, type DesignDocument } from "@bstudio/schema";
+import { templates as defaultTemplates, type Template } from "@bstudio/templates";
+import { EditorContext, HostContext, type HostFeatures } from "./context";
+import { createEditorStore } from "./store";
+import { Toolbar } from "./components/Toolbar";
+import { Palette } from "./components/Palette";
+import { Layers } from "./components/Layers";
+import { Canvas } from "./components/Canvas";
+import { Inspector } from "./components/Inspector";
+import { TemplateGallery } from "./components/TemplateGallery";
+import "./editor.css";
+
+export interface BStudioEditorProps extends HostFeatures {
+  /** The design to start with. Defaults to an empty project. */
+  initialDocument?: DesignDocument;
+  /** Called whenever the design changes, so the host app can save it anywhere. */
+  onChange?: (doc: DesignDocument) => void;
+  /** Templates offered in the gallery. Defaults to BStudio's 20 built-in templates. */
+  templates?: Template[];
+  /** Open the template gallery as soon as the editor appears (great for new users). */
+  openTemplatesOnStart?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}
+
+/**
+ * The complete no-code studio as ONE component.
+ * Any React app can embed it:  <BStudioEditor initialDocument={doc} onChange={save} />
+ */
+export function BStudioEditor({
+  initialDocument,
+  onChange,
+  templates = defaultTemplates,
+  openTemplatesOnStart = false,
+  onExportApp,
+  className,
+  style,
+}: BStudioEditorProps) {
+  const [store] = useState(() => {
+    const s = createEditorStore(initialDocument ?? createEmptyDocument());
+    if (openTemplatesOnStart) s.getState().setTemplatesOpen(true);
+    return s;
+  });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // Tell the host app about document changes
+  useEffect(
+    () =>
+      store.subscribe((state, prev) => {
+        if (state.doc !== prev.doc) onChangeRef.current?.(state.doc);
+      }),
+    [store],
+  );
+
+  // Keyboard shortcuts (ignored while typing in a field)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      const inEditor = !active || active === document.body || rootRef.current?.contains(active);
+      const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement;
+      const s = store.getState();
+      if (!inEditor || typing || s.templatesOpen) return;
+
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) s.redo();
+        else s.undo();
+      } else if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        s.redo();
+      } else if (mod && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        s.duplicateSelected();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        s.deleteSelected();
+      } else if (e.key === "Escape") {
+        s.select(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [store]);
+
+  return (
+    <EditorContext.Provider value={store}>
+      <HostContext.Provider value={{ onExportApp }}>
+        <div ref={rootRef} className={`bs-editor${className ? ` ${className}` : ""}`} style={style}>
+          <Toolbar />
+          <div className="bs-workspace">
+            <aside className="bs-panel bs-left">
+              <h2 className="bs-panel-title">Blocks</h2>
+              <Palette />
+              <h2 className="bs-panel-title">Layers</h2>
+              <Layers />
+            </aside>
+            <Canvas />
+            <aside className="bs-panel bs-right">
+              <Inspector />
+            </aside>
+          </div>
+          <TemplateGallery templates={templates} />
+        </div>
+      </HostContext.Provider>
+    </EditorContext.Provider>
+  );
+}

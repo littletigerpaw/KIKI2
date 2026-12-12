@@ -1,0 +1,57 @@
+import type { DesignNode } from "@bstudio/schema";
+import { useEditor } from "../context";
+import { blockLabel } from "./Palette";
+
+function describe(node: DesignNode): string {
+  switch (node.type) {
+    case "heading":
+    case "text":
+      return node.props.text;
+    case "button":
+      return node.props.label;
+    case "image":
+      return node.props.alt;
+    case "container":
+      return `${node.children.length} item${node.children.length === 1 ? "" : "s"}`;
+  }
+}
+
+/** Tree view of the current page, like Lightroom's or Figma's layer list. */
+export function Layers() {
+  const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
+  const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
+  return (
+    <ul className="bs-layers">
+      <LayerItem id={page.rootId} depth={0} />
+    </ul>
+  );
+}
+
+function LayerItem({ id, depth }: { id: string; depth: number }) {
+  const node = useEditor((s) => s.doc.nodes[id]);
+  const selected = useEditor((s) => s.selectedId === id);
+  const select = useEditor((s) => s.select);
+  if (!node) return null;
+
+  return (
+    <li>
+      <button
+        type="button"
+        className={`bs-layer${selected ? " is-selected" : ""}`}
+        style={{ paddingLeft: 8 + depth * 14 }}
+        onClick={() => select(id)}
+      >
+        <span className="bs-layer-type">{depth === 0 ? "Page" : blockLabel(node.type)}</span>
+        <span className="bs-layer-desc">{describe(node)}</span>
+      </button>
+      {node.children.length > 0 && (
+        <ul>
+          {node.children.map((child) => (
+            <LayerItem key={child} id={child} depth={depth + 1} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}

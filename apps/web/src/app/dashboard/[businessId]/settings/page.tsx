@@ -202,7 +202,7 @@ function LookForm({ businessId, site }: { businessId: string; site: Site }) {
   }
 
   return (
-    <Card title="Look and homepage" description="Full design editing arrives with KIKI Studio. For now, set your color and homepage text.">
+    <Card title="Look and homepage" description="Your brand color and homepage text. To design every page of your site, open KIKI Studio from the menu (Design your site).">
       <form onSubmit={save} className="space-y-5">
         <div>
           <p className="text-sm font-medium text-slate-700">Brand color</p>

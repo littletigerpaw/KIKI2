@@ -1,0 +1,99 @@
+import { useEffect, useMemo, useState } from "react";
+import { DesignRenderer } from "@bstudio/renderer";
+import { createEmptyDocument, type DesignDocument } from "@bstudio/schema";
+import type { Template } from "@bstudio/templates";
+import { useEditor } from "../context";
+
+const THUMB_WIDTH = 280;
+const PAGE_WIDTH = 1280; // thumbnails show the design as it looks on a desktop screen
+
+/** A scaled-down, non-interactive live render of a design. */
+function Thumbnail({ doc }: { doc: DesignDocument }) {
+  return (
+    <div className="bs-thumb" aria-hidden>
+      <div className="bs-thumb-inner" style={{ width: PAGE_WIDTH, transform: `scale(${THUMB_WIDTH / PAGE_WIDTH})` }}>
+        <DesignRenderer doc={doc} />
+      </div>
+    </div>
+  );
+}
+
+export function TemplateGallery({ templates }: { templates: Template[] }) {
+  const open = useEditor((s) => s.templatesOpen);
+  const setOpen = useEditor((s) => s.setTemplatesOpen);
+  const replaceDocument = useEditor((s) => s.replaceDocument);
+  const [category, setCategory] = useState<string>("All");
+
+  // Build each template's preview once while the gallery is open
+  const previews = useMemo(() => (open ? templates.map((t) => ({ template: t, doc: t.create() })) : []), [open, templates]);
+  const categories = useMemo(() => ["All", ...new Set(templates.map((t) => t.category))], [templates]);
+  const shown = previews.filter((x) => category === "All" || x.template.category === category);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, setOpen]);
+
+  if (!open) return null;
+
+  return (
+    <div className="bs-modal-backdrop" onClick={() => setOpen(false)}>
+      <div className="bs-modal" role="dialog" aria-modal="true" aria-label="Choose a template" onClick={(e) => e.stopPropagation()}>
+        <header className="bs-modal-head">
+          <div>
+            <h2 className="bs-modal-title">Start from a template</h2>
+            <p className="bs-modal-sub">Pick a layout, then make it yours. Everything stays editable. Changed your mind? Press ⌘Z.</p>
+          </div>
+          <button type="button" className="bs-btn" onClick={() => setOpen(false)} aria-label="Close">
+            ✕
+          </button>
+        </header>
+
+        <div className="bs-chips bs-modal-filters">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`bs-chip${category === cat ? " is-active" : ""}`}
+              onClick={() => setCategory(cat)}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <div className="bs-template-grid">
+          {category === "All" && (
+            <button type="button" className="bs-template-card" onClick={() => replaceDocument(createEmptyDocument())}>
+              <div className="bs-thumb bs-thumb-blank">＋</div>
+              <div className="bs-template-info">
+                <strong>Blank page</strong>
+                <span>Start from scratch</span>
+              </div>
+            </button>
+          )}
+          {shown.map(({ template, doc }) => (
+            <button
+              key={template.id}
+              type="button"
+              className="bs-template-card"
+              // create() again so the user gets brand-new IDs, not the preview's
+              onClick={() => replaceDocument(template.create())}
+            >
+              <Thumbnail doc={doc} />
+              <div className="bs-template-info">
+                <strong>{template.name}</strong>
+                <span>{template.description}</span>
+                <em>
+                  {template.category} · {doc.pages.length} page{doc.pages.length > 1 ? "s" : ""}
+                </em>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
