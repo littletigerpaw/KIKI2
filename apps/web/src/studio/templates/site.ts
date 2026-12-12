@@ -7,7 +7,8 @@ export type Category = "Business" | "Portfolio" | "Shop" | "Food & Drink" | "Eve
 export interface Template {
   id: string;
   name: string;
-  category: Category;
+  /** One of the built-in categories, or any name a host app uses (e.g. an industry). */
+  category: Category | (string & {});
   description: string;
   /** Builds a fresh copy (new IDs every time, so it can be edited freely). */
   create: () => DesignDocument;

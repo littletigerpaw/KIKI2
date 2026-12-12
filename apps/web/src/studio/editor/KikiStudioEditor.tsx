@@ -20,6 +20,8 @@ export interface KikiStudioEditorProps extends HostFeatures {
   onChange?: (doc: DesignDocument) => void;
   /** Templates offered in the gallery. Defaults to KIKI Studio's 20 built-in templates. */
   templates?: Template[];
+  /** The gallery opens on this category (e.g. the business's industry), listed first. */
+  templateCategory?: string;
   /** Open the template gallery as soon as the editor appears (great for new users). */
   openTemplatesOnStart?: boolean;
   className?: string;
@@ -35,6 +37,7 @@ export function KikiStudioEditor({
   onChange,
   templates = defaultTemplates,
   openTemplatesOnStart = false,
+  templateCategory,
   onExportApp,
   onUploadImage,
   plugins,
@@ -111,7 +114,7 @@ export function KikiStudioEditor({
               <Inspector />
             </aside>
           </div>
-          <TemplateGallery templates={templates} />
+          <TemplateGallery templates={templates} initialCategory={templateCategory} />
           <SectionGallery />
           <Dialog />
         </div>

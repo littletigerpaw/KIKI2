@@ -8,7 +8,12 @@ export function LiveBlock({ kind, settings, business, host, base }: {
 }) {
   const block = blockFor(kind);
   if (!block) return null;
-  if (block.kind === "actions") return <div className="pt-6"><ActionBar business={business} base={base} /></div>;
+  // Its own white background: live sections use dark text, so they stay readable on dark designs too.
+  if (block.kind === "actions") return <div className="bg-white pt-6 text-slate-900"><ActionBar business={business} base={base} /></div>;
   const s = blockSettings(settings);
-  return <StoreSection section={block.kind} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link }} />;
+  return (
+    <div className="bg-white text-slate-900">
+      <StoreSection section={block.kind} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link }} />
+    </div>
+  );
 }

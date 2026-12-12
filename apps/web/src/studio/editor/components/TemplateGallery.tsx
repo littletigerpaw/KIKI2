@@ -18,16 +18,24 @@ function Thumbnail({ doc }: { doc: DesignDocument }) {
   );
 }
 
-export function TemplateGallery({ templates }: { templates: Template[] }) {
+export function TemplateGallery({ templates, initialCategory }: { templates: Template[]; initialCategory?: string }) {
   const open = useEditor((s) => s.templatesOpen);
   const setOpen = useEditor((s) => s.setTemplatesOpen);
   const replaceDocument = useEditor((s) => s.replaceDocument);
-  const [category, setCategory] = useState<string>("All");
+  const first = initialCategory && templates.some((t) => t.category === initialCategory) ? initialCategory : "All";
+  const [category, setCategory] = useState<string>(first);
 
-  // Build each template's preview once while the gallery is open
-  const previews = useMemo(() => (open ? templates.map((t) => ({ template: t, doc: t.create() })) : []), [open, templates]);
-  const categories = useMemo(() => ["All", ...new Set(templates.map((t) => t.category))], [templates]);
-  const shown = previews.filter((x) => category === "All" || x.template.category === category);
+  // The host's chosen category (e.g. their industry) comes first
+  const categories = useMemo(() => {
+    const all = [...new Set(templates.map((t) => t.category))];
+    return first === "All" ? ["All", ...all] : [first, ...all.filter((c) => c !== first), "All"];
+  }, [templates, first]);
+  // Previews are built only for the category on screen, so big galleries stay quick
+  const previews = useMemo(
+    () => (open ? templates.filter((t) => category === "All" || t.category === category).map((t) => ({ template: t, doc: t.create() })) : []),
+    [open, templates, category],
+  );
+  const shown = previews;
 
   useEffect(() => {
     if (!open) return;
@@ -65,7 +73,7 @@ export function TemplateGallery({ templates }: { templates: Template[] }) {
         </div>
 
         <div className="bs-template-grid">
-          {category === "All" && (
+          {(
             <button type="button" className="bs-template-card" onClick={() => replaceDocument(createEmptyDocument())}>
               <div className="bs-thumb bs-thumb-blank">＋</div>
               <div className="bs-template-info">

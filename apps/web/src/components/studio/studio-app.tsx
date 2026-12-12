@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KikiStudioEditor, type PluginDefinition } from "@kiki-studio/editor";
+import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition } from "@kiki-studio/editor";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
@@ -11,6 +11,7 @@ import { api, uploadPhoto } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
 import { KIKI_BLOCKS } from "@/lib/kiki-blocks";
+import { industryTemplates, templateCategory } from "@/lib/studio-templates";
 import { useEmail } from "@/lib/session";
 import type { Billing, BusinessDetail, Site } from "@/lib/types";
 
@@ -87,6 +88,8 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const primary = business.domains.find((d) => d.is_primary);
   const [plugins] = useState(() => livePlugins(business, primary?.hostname));
+  // Every industry's designs (their own industry's open first), then Studio's general ones
+  const [templates] = useState(() => [...industryTemplates(business.name), ...generalTemplates]);
 
   const save = useCallback(async () => {
     const d = latest.current;
@@ -173,7 +176,8 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
       )}
       <div className="min-h-0 flex-1">
         <KikiStudioEditor initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI"
-          onUploadImage={(file) => uploadPhoto(business.id, file)} openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
+          onUploadImage={(file) => uploadPhoto(business.id, file)}
+          templates={templates} templateCategory={templateCategory(business.industry) ?? undefined} openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
       </div>
     </div>
   );
