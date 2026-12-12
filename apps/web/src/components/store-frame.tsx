@@ -10,10 +10,21 @@ import type { PublicBusiness } from "@/lib/types";
 
 // The bar above and below every page of a store: its name, shop, cart, the customer's
 // account, and a quiet link for employees.
-export function StoreFrame({ business, base, children }: { business: PublicBusiness; base: string; children: ReactNode }) {
+/** Account and cart, added to the end of a site's own (KIKI Studio) menu. */
+export function StoreMenuExtras({ business, base }: { business: PublicBusiness; base: string }) {
+  return (
+    <span className="flex items-center gap-4 [&_a]:!text-inherit">
+      <Link href={`${base}/account`}>Account</Link>
+      {business.sells_online && <CartLink host={business.hostname} base={base} />}
+    </span>
+  );
+}
+
+/** `header`: the site's own menu instead of KIKI's bar (null: none, the page draws its own). */
+export function StoreFrame({ business, base, header, children }: { business: PublicBusiness; base: string; header?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-white" style={{ "--store": business.primary_color } as CSSProperties}>
-      <StoreNav
+      {header !== undefined ? header : <StoreNav
         name={business.name}
         logo={business.contact.logo_url}
         home={base || "/"}
@@ -21,7 +32,7 @@ export function StoreFrame({ business, base, children }: { business: PublicBusin
         action={headerAction(business, base)}
         account={`${base}/account`}
         cart={business.sells_online ? <CartLink host={business.hostname} base={base} /> : undefined}
-      />
+      />}
       <div className="flex-1">{children}</div>
       <footer className="border-t border-slate-100 print:hidden">
         <NewsSignup host={business.hostname} storeName={business.name} />

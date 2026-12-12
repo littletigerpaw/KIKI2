@@ -42,6 +42,13 @@ export const StyleSchema = z.object({
 /** A plugin block's setting: plain values only, so any host can store and validate them. */
 export const PluginValueSchema = z.union([z.string().max(2000), z.number(), z.boolean()]);
 
+/** A link in a menu (pages are "#/path"). */
+export const MenuLinkSchema = z.object({ label: z.string().max(60), href: z.string().max(500) });
+export const MenuItemSchema = MenuLinkSchema.extend({
+  children: z.array(MenuLinkSchema).max(12).optional(), // a drop-down
+});
+export const MENU_VARIANTS = ["classic", "centered", "pill", "underline", "bold"] as const;
+
 const base = {
   id: z.string(),
   style: StyleSchema,
@@ -85,6 +92,21 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("image"),
     props: z.object({ src: z.string(), alt: z.string() }),
   }),
+  // The site's menu: drop-downs, a hamburger on phones, across the top or down the side, in 5 styles.
+  z.object({
+    ...base,
+    type: z.literal("menu"),
+    props: z.object({
+      brand: z.string().max(80),
+      logo: z.string().max(1000).optional(),
+      items: z.array(MenuItemSchema).max(12),
+      cta: MenuLinkSchema.optional(), // a button at the end, e.g. "Book now"
+      placement: z.enum(["top", "side"]),
+      variant: z.enum(MENU_VARIANTS),
+      hamburger: z.enum(["phones", "always", "never"]), // when the links fold into ☰
+      sticky: z.boolean().optional(), // top menus stay at the top while scrolling
+    }),
+  }),
   // A block the HOST app provides (e.g. a live product grid). KIKI Studio stores its kind and settings;
   // the host's renderPlugin draws it. Without a host it shows as a labelled placeholder.
   z.object({
@@ -123,4 +145,7 @@ export type NodeType = DesignNode["type"];
 export type Page = z.infer<typeof PageSchema>;
 export type DesignDocument = z.infer<typeof DesignDocumentSchema>;
 export type PluginNode = Extract<DesignNode, { type: "plugin" }>;
+export type MenuNode = Extract<DesignNode, { type: "menu" }>;
+export type MenuItem = z.infer<typeof MenuItemSchema>;
+export type MenuVariant = (typeof MENU_VARIANTS)[number];
 export type PluginSettings = PluginNode["props"]["settings"];

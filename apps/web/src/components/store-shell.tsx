@@ -1,31 +1,42 @@
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
-import { StoreFrame, StoreNotFound } from "@/components/store-frame";
+import { SiteMenu, pageMenu } from "@/components/site-renderer";
+import { StoreFrame, StoreMenuExtras, StoreNotFound } from "@/components/store-frame";
 import { storeMetadata, type PageSeo } from "@/lib/seo";
-import { loadBusiness, storeBase, toHost } from "@/lib/store";
-import type { PublicBusiness } from "@/lib/types";
+import { loadBusiness, loadSite, storeBase, toHost } from "@/lib/store";
+import type { PublicBusiness, PublicSite } from "@/lib/types";
 
 export interface StoreContext {
   business: PublicBusiness;
   host: string;
   /** Prefix for links inside the store ("" on its own address, "/sites/<slug>" otherwise). */
   base: string;
+  /** The published KIKI Studio site, if any. */
+  site: PublicSite | null;
 }
 
 /** Loads the store for this address and draws its header and footer around the page. */
 export async function StoreShell({
   hostParam,
+  designPath,
   children,
 }: {
   hostParam: string;
+  /** On pages that draw a KIKI Studio design page: its path (if it has its own menu, the header steps aside). */
+  designPath?: string;
   children: (store: StoreContext) => ReactNode | Promise<ReactNode>;
 }) {
   const host = toHost(hostParam);
-  const [business, requestHeaders] = await Promise.all([loadBusiness(host), headers()]);
+  const [business, site, requestHeaders] = await Promise.all([loadBusiness(host), loadSite(host), headers()]);
   if (!business) return <StoreNotFound host={host} />;
-  const store = { business, host, base: storeBase(requestHeaders.get("host"), hostParam) };
+  const store = { business, host, base: storeBase(requestHeaders.get("host"), hostParam), site };
+  // The site's own menu is the header everywhere; a design page with its own menu draws it itself.
+  const homeMenu = site ? pageMenu(site.design, "/") : null;
+  const header = designPath !== undefined && site && pageMenu(site.design, designPath) ? null
+    : site && homeMenu ? <SiteMenu design={site.design} menuId={homeMenu} base={store.base} extras={<StoreMenuExtras business={business} base={store.base} />} />
+    : undefined;
   return (
-    <StoreFrame business={business} base={store.base}>
+    <StoreFrame business={business} base={store.base} header={header}>
       {await children(store)}
     </StoreFrame>
   );

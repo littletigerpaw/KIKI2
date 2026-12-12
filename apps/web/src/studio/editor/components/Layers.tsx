@@ -15,6 +15,8 @@ function describe(node: DesignNode): string {
       return `${node.children.length} item${node.children.length === 1 ? "" : "s"}`;
     case "plugin":
       return String(node.props.settings.title ?? "");
+    case "menu":
+      return node.props.brand || `${node.props.items.length} links`;
   }
 }
 

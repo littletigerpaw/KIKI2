@@ -18,6 +18,13 @@ export interface SectionPreset {
   build: (c: Palette, brand: string) => Spec;
 }
 
+const MENU_LINKS: Parameters<typeof nav>[2] = [
+  ["Home", "#/"],
+  ["Services", "#/", [["All services", "#/"], ["Prices", "#/"], ["Gift cards", "#/"]]],
+  ["About", "#/"],
+  ["Contact", "#/"],
+];
+
 const photo = (seed: string) => `https://picsum.photos/seed/${seed}/1200/800`;
 
 /** The page's look as a palette: its brand color and font, on its own light or dark background. */
@@ -54,8 +61,20 @@ function mix(a: string, b: string, t: number): string {
 
 export const sectionPresets: SectionPreset[] = [
   // Header
-  { id: "nav", name: "Menu bar", category: "Header",
-    build: (c, brand) => nav(c, brand, [["About", "#/"], ["Services", "#/"], ["Contact", "#/"]], ["Book now", "#/"]) },
+  { id: "nav", name: "Menu: Classic", category: "Header",
+    build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"]) },
+  { id: "nav-centered", name: "Menu: Centered", category: "Header",
+    build: (c, brand) => nav(c, brand, MENU_LINKS, undefined, { variant: "centered" }) },
+  { id: "nav-pill", name: "Menu: Pill", category: "Header",
+    build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"], { variant: "pill", sticky: true }) },
+  { id: "nav-underline", name: "Menu: Underline", category: "Header",
+    build: (c, brand) => nav(c, brand, MENU_LINKS, ["Contact us", "#/"], { variant: "underline" }) },
+  { id: "nav-bold", name: "Menu: Bold", category: "Header",
+    build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"], { variant: "bold" }) },
+  { id: "nav-side", name: "Menu: Side of the page", category: "Header",
+    build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"], { placement: "side", bg: c.surface }) },
+  { id: "nav-burger", name: "Menu: Hamburger only", category: "Header",
+    build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"], { hamburger: "always" }) },
 
   // Intro
   { id: "hero-center", name: "Big headline", category: "Intro",

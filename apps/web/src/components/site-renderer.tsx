@@ -82,13 +82,19 @@ function Node({ id, design }: { id: string; design: Design }): ReactNode {
 }
 
 /** Studio links pages as "#/about" (for exported sites); on the store they're real addresses under `base`. */
-function storeLinks(doc: DesignDocument, base: string): DesignDocument {
-  const nodes = Object.fromEntries(Object.entries(doc.nodes).map(([id, n]) => {
-    if (n.type !== "button" || !n.props.href.startsWith("#/")) return [id, n];
-    const path = n.props.href.slice(1);
-    return [id, { ...n, props: { ...n.props, href: `${base}${path === "/" ? "" : path}` || "/" } }];
-  }));
-  return { ...doc, nodes };
+export function storeLink(base: string) {
+  return (href: string) => {
+    if (!href.startsWith("#/")) return href;
+    const path = href.slice(1);
+    return `${base}${path === "/" ? "" : path}` || "/";
+  };
+}
+
+/** The menu at the top of a design page (a Menu block placed directly on the page), if any. */
+export function pageMenu(design: Design, path: string): string | null {
+  const page = design.pages.find((pg) => pg.path === path);
+  const root = page ? design.nodes[page.rootId] : undefined;
+  return (root?.children ?? []).find((id) => design.nodes[id]?.type === "menu") ?? null;
 }
 
 /** Whether a page of the design places KIKI live blocks itself (then the store doesn't add its own sections). */
@@ -105,8 +111,8 @@ export function hasLiveBlocks(design: Design, path: string): boolean {
   return walk(page.rootId);
 }
 
-export function SiteRenderer({ design, path = "/", base = "", renderPlugin }: {
-  design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode;
+export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras }: {
+  design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode; menuExtras?: ReactNode;
 }) {
   const page = design.pages.find((pg) => pg.path === path);
   if (!page) return null;
@@ -114,7 +120,7 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin }: {
   if (studio.success) {
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
-        <DesignRenderer doc={storeLinks(studio.data, base)} pageId={page.id} renderPlugin={renderPlugin} />
+        <DesignRenderer doc={studio.data} pageId={page.id} renderPlugin={renderPlugin} menuExtras={menuExtras} linkTo={storeLink(base)} />
       </div>
     );
   }
@@ -132,4 +138,18 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin }: {
       <Node id={page.rootId} design={design} />
     </div>
   );
+}
+
+
+/** The site's own menu (from its home page) as the store's header on every page, always across the top. */
+export function SiteMenu({ design, menuId, base, extras }: { design: Design; menuId: string; base: string; extras?: ReactNode }) {
+  const studio = parseDocument(design);
+  const node = studio.success ? studio.data.nodes[menuId] : undefined;
+  if (!studio.success || node?.type !== "menu") return null;
+  const header: DesignDocument = {
+    ...studio.data,
+    pages: [{ id: "header", name: "Header", path: "/", rootId: menuId }],
+    nodes: { [menuId]: { ...node, props: { ...node.props, placement: "top" } } },
+  };
+  return <DesignRenderer doc={header} menuExtras={extras} linkTo={storeLink(base)} />;
 }

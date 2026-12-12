@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import type { DesignDocument, DesignNode, PluginNode, Style } from "@kiki-studio/schema";
+import type { DesignDocument, DesignNode, MenuNode, PluginNode, Style } from "@kiki-studio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
 export type NodeAttributes = HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined };
@@ -11,6 +11,10 @@ export interface RenderOptions {
   renderEmpty?: (node: DesignNode) => ReactNode;
   /** Draws the host app's plugin blocks (e.g. a live product grid). Without it they show as placeholders. */
   renderPlugin?: (node: PluginNode) => ReactNode;
+  /** Extra things the host adds to the end of every menu (e.g. account and cart links). */
+  menuExtras?: ReactNode;
+  /** Turns a design link (pages are "#/about") into a real address, e.g. on a host's live site. */
+  linkTo?: (href: string) => string;
 }
 
 /** What a plugin block looks like when no host draws it (plain KIKI Studio, exports). */
@@ -86,10 +90,143 @@ export function responsiveCss(doc: DesignDocument): string {
     if (rules.length) phone.push(`${sel}{${rules.map((r) => r.split(";").map((x) => `${x}!important`).join(";")).join(";")}}`);
     if (s.hideOnDesktop) desktop.push(`${sel}{display:none!important}`);
   }
+  const hasMenu = Object.values(doc.nodes).some((n) => n.type === "menu");
   return [
+    hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
+}
+
+/** The site menu: 5 styles, top or side, drop-downs and a ☰ menu, all without scripts (CSS and <details>). */
+function Menu({ node, doc, extra, extras, to }: { node: MenuNode; doc: DesignDocument; extra: NodeAttributes; extras?: ReactNode; to: (href: string) => string }) {
+  const { brand, logo, items, cta, placement, variant, hamburger, sticky } = node.props;
+  const { backgroundColor, color, ...rest } = toCss(node.style);
+  const vars = { "--ksm-bg": backgroundColor ?? "#ffffff", "--ksm-fg": color ?? "#111827", "--ksm-accent": doc.theme.primaryColor } as CSSProperties;
+  const button = cta && cta.label ? <a className="ksm-cta" href={to(cta.href)}>{cta.label}</a> : null;
+  return (
+    <nav
+      {...extra}
+      data-ks={node.id}
+      className={["ksm", extra.className].filter(Boolean).join(" ")}
+      data-variant={variant}
+      data-place={placement}
+      data-burger={hamburger}
+      data-sticky={sticky && placement === "top" ? "" : undefined}
+      aria-label="Main menu"
+      style={{ ...vars, ...rest }}
+    >
+      <div className="ksm-bar">
+        <a className="ksm-brand" href={to("#/")}>
+          {logo && <img className="ksm-logo" src={logo} alt={brand ? "" : "Home"} />}
+          {brand && <span>{brand}</span>}
+        </a>
+        <div className="ksm-wide">
+          <ul className="ksm-links">
+            {items.map((item, i) =>
+              item.children?.length ? (
+                <li key={i} className="ksm-drop" tabIndex={0}>
+                  <span className="ksm-link">{item.label}<span className="ksm-caret" aria-hidden>▾</span></span>
+                  <ul className="ksm-sub">
+                    {item.children.map((c, j) => <li key={j}><a className="ksm-sublink" href={to(c.href)}>{c.label}</a></li>)}
+                  </ul>
+                </li>
+              ) : (
+                <li key={i}><a className="ksm-link" href={to(item.href)}>{item.label}</a></li>
+              ),
+            )}
+          </ul>
+          {button}
+          {extras && <span className="ksm-extras">{extras}</span>}
+        </div>
+        {hamburger !== "never" && (
+          <details className="ksm-burger">
+            <summary className="ksm-toggle" aria-label="Menu"><span aria-hidden>☰</span></summary>
+            <div className="ksm-panel">
+              {items.map((item, i) =>
+                item.children?.length ? (
+                  <div key={i}>
+                    <div className="ksm-group">{item.label}</div>
+                    {item.children.map((c, j) => <a key={j} className="ksm-indent" href={to(c.href)}>{c.label}</a>)}
+                  </div>
+                ) : (
+                  <a key={i} href={to(item.href)}>{item.label}</a>
+                ),
+              )}
+              {button}
+              {extras && <span className="ksm-extras">{extras}</span>}
+            </div>
+          </details>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+/** How menus look and behave (only added to pages that have one). */
+export const MENU_CSS = `.ksm{position:relative;z-index:30;font-size:15px;color:var(--ksm-fg);background:var(--ksm-bg)}
+.ksm a{color:inherit;text-decoration:none}.ksm ul{list-style:none;margin:0;padding:0}
+.ksm-bar{display:flex;align-items:center;gap:24px;padding:14px 24px;max-width:1200px;margin:0 auto}
+.ksm-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-right:auto}
+.ksm-logo{height:36px;width:auto;display:block}
+.ksm-wide{display:flex;align-items:center;gap:20px}.ksm-links{display:flex;align-items:center;gap:4px}
+.ksm-extras{display:flex;align-items:center;gap:12px}
+.ksm-link{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:8px;cursor:pointer;opacity:.85}.ksm-link:hover{opacity:1}
+.ksm-caret{font-size:10px;opacity:.7}.ksm-drop{position:relative;outline:none}
+.ksm-sub{display:none;position:absolute;top:100%;left:0;min-width:200px;padding:8px;background:var(--ksm-bg);color:var(--ksm-fg);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.15);border:1px solid rgba(127,127,127,.18);z-index:40}
+.ksm-drop:hover>.ksm-sub,.ksm-drop:focus-within>.ksm-sub{display:block}
+.ksm-sublink{display:block;padding:8px 12px;border-radius:6px}.ksm-sublink:hover{background:rgba(127,127,127,.12)}
+.ksm-cta{display:inline-block;padding:10px 18px;border-radius:999px;background:var(--ksm-accent);color:#fff!important;font-weight:600;white-space:nowrap}
+.ksm-burger{display:none;position:relative}
+.ksm-toggle{list-style:none;cursor:pointer;font-size:24px;line-height:1;padding:6px 10px;border-radius:8px}.ksm-toggle::-webkit-details-marker{display:none}
+.ksm-panel{position:absolute;right:0;top:calc(100% + 10px);min-width:240px;padding:12px;background:var(--ksm-bg);color:var(--ksm-fg);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.18);border:1px solid rgba(127,127,127,.18);display:flex;flex-direction:column;gap:2px}
+.ksm-panel a{display:block;padding:10px 12px;border-radius:8px}.ksm-panel a:hover{background:rgba(127,127,127,.12)}
+.ksm-panel .ksm-group{padding:10px 12px 4px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.6}
+.ksm-panel .ksm-indent{padding-left:24px}.ksm-panel .ksm-cta{text-align:center;margin-top:8px}
+.ksm[data-burger=always] .ksm-wide{display:none}.ksm[data-burger=always] .ksm-burger{display:block}
+.ksm[data-sticky]{position:sticky;top:0}
+.ksm[data-variant=centered] .ksm-bar{flex-direction:column;gap:10px}.ksm[data-variant=centered] .ksm-brand{margin:0 auto}
+.ksm[data-variant=centered] .ksm-burger{position:absolute;right:24px;top:14px}
+.ksm[data-variant=pill]{background:transparent;padding:12px 16px}
+.ksm[data-variant=pill] .ksm-bar{background:var(--ksm-bg);border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.12);border:1px solid rgba(127,127,127,.15);padding:10px 14px 10px 24px}
+.ksm[data-variant=pill] .ksm-link:hover{background:rgba(127,127,127,.12)}
+.ksm[data-variant=underline]{border-bottom:1px solid rgba(127,127,127,.2)}
+.ksm[data-variant=underline] .ksm-link{border-radius:0;padding:8px 2px;margin:0 10px;border-bottom:2px solid transparent;opacity:1}
+.ksm[data-variant=underline] .ksm-link:hover{border-bottom-color:var(--ksm-accent)}
+.ksm[data-variant=underline] .ksm-cta{border-radius:0;background:transparent;color:var(--ksm-accent)!important;border:2px solid var(--ksm-accent)}
+.ksm[data-variant=bold]{background:var(--ksm-accent);color:#fff}.ksm[data-variant=bold] .ksm-cta{background:#fff;color:var(--ksm-accent)!important}
+.ksm[data-variant=bold] .ksm-sub,.ksm[data-variant=bold] .ksm-panel{background:var(--ksm-accent);color:#fff}
+.ksm[data-place=side]{height:100%}
+.ksm[data-place=side] .ksm-bar{flex-direction:column;align-items:stretch;gap:24px;padding:28px 20px;max-width:none;height:100%}
+.ksm[data-place=side] .ksm-brand{margin:0}.ksm[data-place=side] .ksm-wide,.ksm[data-place=side] .ksm-extras{flex-direction:column;align-items:stretch;gap:16px}
+.ksm[data-place=side] .ksm-links{flex-direction:column;align-items:stretch}
+.ksm[data-place=side] .ksm-sub{position:static;display:block;box-shadow:none;border:0;background:transparent;padding:0 0 0 12px;min-width:0}
+.ksm[data-place=side] .ksm-caret{display:none}.ksm[data-place=side] .ksm-cta{text-align:center}
+.ksm[data-place=side][data-variant=pill]{padding:16px}.ksm[data-place=side][data-variant=pill] .ksm-bar{border-radius:24px;padding:24px 16px}
+.ksm[data-place=side][data-variant=underline]{border-bottom:0;border-right:1px solid rgba(127,127,127,.2)}
+.ksm[data-place=side][data-variant=centered] .ksm-bar{align-items:center;text-align:center}.ksm[data-place=side] .ksm-burger{position:static}
+@container ks (max-width:${PHONE_MAX}px){
+.ksm[data-burger=phones] .ksm-wide{display:none}.ksm[data-burger=phones] .ksm-burger{display:block}
+.ksm[data-burger=never] .ksm-bar,.ksm[data-burger=never] .ksm-links{flex-wrap:wrap}
+.ksm-bar{padding:12px 16px}.ksm[data-place=side]{height:auto}
+.ksm[data-place=side] .ksm-bar{flex-direction:row;align-items:center;padding:12px 16px;height:auto}
+.ksm[data-place=side] .ksm-brand{margin-right:auto}.ksm[data-place=side] .ksm-burger{position:relative}
+.ksm[data-variant=centered] .ksm-bar{flex-direction:row}.ksm[data-variant=centered] .ksm-brand{margin:0 auto 0 0}
+.ksm[data-variant=centered] .ksm-burger{position:relative;right:auto;top:auto}}`;
+
+/** Pages whose menu is first and set to "side": the menu becomes a column beside the page (on computers). */
+function sideMenuCss(doc: DesignDocument): string {
+  const rules: string[] = [];
+  for (const page of doc.pages) {
+    const root = doc.nodes[page.rootId];
+    const first = root?.children[0] ? doc.nodes[root.children[0]] : undefined;
+    if (!root || first?.type !== "menu" || first.props.placement !== "side") continue;
+    const r = `[data-ks="${root.id.replace(/[^a-zA-Z0-9_-]/g, "")}"]`;
+    const m = `[data-ks="${first.id.replace(/[^a-zA-Z0-9_-]/g, "")}"]`;
+    rules.push(`${r}{display:grid!important;grid-template-columns:240px minmax(0,1fr);align-items:start}${r}>*{grid-column:2}`);
+    rules.push(`${m}{grid-column:1;grid-row:1 / span ${root.children.length};position:sticky;top:0;align-self:start;height:100vh}`);
+  }
+  return rules.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${rules.join("")}}` : "";
 }
 
 /** The page wrapper's own style: it's the "container" the phone rules measure. */
@@ -102,13 +239,13 @@ interface RenderNodeProps extends RenderOptions {
   parentAlign?: string;
 }
 
-export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, parentAlign }: RenderNodeProps) {
+export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, parentAlign }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(node.style);
-  const options = { getNodeProps, renderEmpty, renderPlugin };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo };
 
   switch (node.type) {
     case "container":
@@ -152,7 +289,7 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
       return (
         <a
           {...extra} data-ks={node.id}
-          href={node.props.href}
+          href={linkTo ? linkTo(node.props.href) : node.props.href}
           style={{
             display: "inline-block",
             alignSelf: parentAlign ? undefined : "flex-start",
@@ -182,6 +319,9 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, p
           }}
         />
       );
+
+    case "menu":
+      return <Menu node={node} doc={doc} extra={extra} extras={menuExtras} to={linkTo ?? ((h) => h)} />;
 
     case "plugin":
       return (

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FONT_OPTIONS, isRootNode, type DesignNode, type MobileStyle, type PluginNode, type Style } from "@kiki-studio/schema";
+import { FONT_OPTIONS, isRootNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -43,6 +43,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
 
       <Section title="Content">
         {node.type === "plugin" && <PluginFields node={node} />}
+        {node.type === "menu" && <MenuFields node={node} />}
         {node.type === "heading" && (
           <>
             <TextField label="Text" value={node.props.text} onChange={(text) => props({ text })} />
@@ -376,5 +377,112 @@ function PhoneSection({ node, root, hasText }: { node: DesignNode; root: boolean
       {node.type === "container" && <NumberField label="Gap on phones" min={0} value={m.gap} onChange={(gap) => mobile({ gap })} />}
       {node.type === "image" && <NumberField label="Height on phones" min={0} value={m.height} onChange={(height) => mobile({ height })} />}
     </Section>
+  );
+}
+
+
+const MENU_STYLES = [
+  { value: "classic", label: "Classic: logo left, links right" },
+  { value: "centered", label: "Centered: logo on top" },
+  { value: "pill", label: "Pill: floating rounded bar" },
+  { value: "underline", label: "Underline: minimal" },
+  { value: "bold", label: "Bold: brand-color bar" },
+] as const;
+
+/** The menu: its look, where it sits, the hamburger, the logo, and its links (with drop-downs). */
+function MenuFields({ node }: { node: MenuNode }) {
+  const doc = useEditor((s) => s.doc);
+  const setProps = useEditor((s) => s.setProps);
+  const setStyle = useEditor((s) => s.setStyle);
+  const p = node.props;
+  const props = (patch: Partial<MenuNode["props"]>) => setProps(node.id, patch);
+  const items = (next: MenuItem[]) => props({ items: next });
+  const edit = (i: number, patch: Partial<MenuItem>) => items(p.items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
+  const move = (i: number, by: -1 | 1) => {
+    const j = i + by;
+    if (j < 0 || j >= p.items.length) return;
+    const next = [...p.items];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    items(next);
+  };
+  const pageChips = (onPick: (href: string) => void) => (
+    <div className="bs-chips">
+      {doc.pages.map((pg) => <button key={pg.id} type="button" className="bs-chip" onClick={() => onPick(`#${pg.path}`)}>→ {pg.name}</button>)}
+    </div>
+  );
+  return (
+    <>
+      <SelectField label="Style" value={p.variant} options={MENU_STYLES.map((o) => ({ ...o }))} onChange={(variant) => props({ variant })} />
+      <div className="bs-row">
+        <SelectField label="Position" value={p.placement} options={[{ value: "top", label: "Top of the page" }, { value: "side", label: "Side of the page" }]}
+          onChange={(placement) => props({ placement })} />
+        <SelectField label="☰ Hamburger menu" value={p.hamburger}
+          options={[{ value: "phones", label: "On phones" }, { value: "always", label: "Always" }, { value: "never", label: "Never" }]}
+          onChange={(hamburger) => props({ hamburger })} />
+      </div>
+      {p.placement === "top" && <CheckField label="Stay at the top while scrolling" checked={!!p.sticky} onChange={(sticky) => props({ sticky: sticky || undefined })} />}
+      {p.placement === "side" && <p className="bs-hint" style={{ marginTop: 0 }}>Side menus sit beside the page when they're the first block on it. On phones they become a top bar.</p>}
+      <TextField label="Name shown in the menu" value={p.brand} onChange={(brand) => props({ brand })} />
+      <ImageUpload src={p.logo ?? ""} onChange={(logo) => props({ logo })} />
+      <TextField label="Logo URL (optional)" value={p.logo ?? ""} onChange={(logo) => props({ logo: logo || undefined })} />
+      <div className="bs-row">
+        <ColorField label="Background" value={node.style.backgroundColor} onChange={(backgroundColor) => setStyle(node.id, { backgroundColor })} />
+        <ColorField label="Text" value={node.style.color} onChange={(color) => setStyle(node.id, { color })} />
+      </div>
+
+      <h4 className="bs-subhead">Links</h4>
+      {p.items.map((item, i) => (
+        <div key={i} className="bs-menu-item">
+          <div className="bs-row">
+            <TextField label={`Link ${i + 1}`} value={item.label} onChange={(label) => edit(i, { label })} />
+            <div className="bs-actions" style={{ alignSelf: "flex-end" }}>
+              <button type="button" title="Move up" onClick={() => move(i, -1)}>↑</button>
+              <button type="button" title="Move down" onClick={() => move(i, 1)}>↓</button>
+              <button type="button" title="Remove" className="is-danger" onClick={() => items(p.items.filter((_, k) => k !== i))}>✕</button>
+            </div>
+          </div>
+          {item.children?.length ? (
+            <p className="bs-hint" style={{ marginTop: 0 }}>Opens a drop-down with these links:</p>
+          ) : (
+            <>
+              <TextField label="Goes to" value={item.href} onChange={(href) => edit(i, { href })} />
+              {pageChips((href) => edit(i, { href }))}
+            </>
+          )}
+          {(item.children ?? []).map((c, j) => (
+            <div key={j} className="bs-menu-sub">
+              <div className="bs-row">
+                <TextField label="Drop-down link" value={c.label} onChange={(label) => edit(i, { children: item.children!.map((x, k) => (k === j ? { ...x, label } : x)) })} />
+                <TextField label="Goes to" value={c.href} onChange={(href) => edit(i, { children: item.children!.map((x, k) => (k === j ? { ...x, href } : x)) })} />
+                <div className="bs-actions" style={{ alignSelf: "flex-end" }}>
+                  <button type="button" title="Remove" className="is-danger"
+                    onClick={() => { const rest = item.children!.filter((_, k) => k !== j); edit(i, { children: rest.length ? rest : undefined }); }}>✕</button>
+                </div>
+              </div>
+            </div>
+          ))}
+          {(item.children?.length ?? 0) < 12 && (
+            <button type="button" className="bs-btn bs-btn-small" onClick={() => edit(i, { children: [...(item.children ?? []), { label: "New link", href: "#/" }] })}>
+              ＋ {item.children?.length ? "Drop-down link" : "Make it a drop-down"}
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="bs-row">
+        {p.items.length < 12 && <button type="button" className="bs-btn" onClick={() => items([...p.items, { label: "New link", href: "#/" }])}>＋ Add link</button>}
+        <button type="button" className="bs-btn" title="Replace the links with this project's pages"
+          onClick={() => items(doc.pages.slice(0, 12).map((pg) => ({ label: pg.name, href: `#${pg.path}` })))}>Use my pages</button>
+      </div>
+
+      <h4 className="bs-subhead">Button</h4>
+      <CheckField label="Show a button at the end" checked={!!p.cta} onChange={(on) => props({ cta: on ? { label: "Book now", href: "#/" } : undefined })} />
+      {p.cta && (
+        <>
+          <TextField label="Button text" value={p.cta.label} onChange={(label) => props({ cta: { ...p.cta!, label } })} />
+          <TextField label="Goes to" value={p.cta.href} onChange={(href) => props({ cta: { ...p.cta!, href } })} />
+          {pageChips((href) => props({ cta: { ...p.cta!, href } }))}
+        </>
+      )}
+    </>
   );
 }

@@ -15,7 +15,7 @@ function once<T>(key: string, load: () => Promise<T>): Promise<T> {
 }
 
 /** In KIKI Studio's canvas: a KIKI live block drawn with the store's real, current data. */
-export function BlockPreview({ node, host }: { node: PluginNode; host: string | undefined }) {
+export function BlockPreview({ node, host, interactive = false, base = "" }: { node: PluginNode; host: string | undefined; interactive?: boolean; base?: string }) {
   const block = blockFor(node.props.kind);
   const [business, setBusiness] = useState<PublicBusiness | null>();
   const [data, setData] = useState<SectionData | null>();
@@ -43,13 +43,13 @@ export function BlockPreview({ node, host }: { node: PluginNode; host: string | 
 
   const s = blockSettings(node.props.settings);
   const content = block.kind === "actions"
-    ? <div className="pt-6"><ActionBar business={business} base="" /></div>
-    : <SectionView section={block.kind} data={data!} business={business} host={host} base="" options={{ title: s.title || undefined, count: s.count, link: s.link }} />;
+    ? <div className="pt-6"><ActionBar business={business} base={base} /></div>
+    : <SectionView section={block.kind} data={data!} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link }} />;
   return (
     <div className="relative bg-white font-sans text-slate-900" style={{ "--store": business.primary_color } as CSSProperties}>
       <Empty fallback={<Note>{block.icon} {block.label}: nothing to show yet. Add some in your dashboard and they&apos;ll appear here.</Note>}>{content}</Empty>
-      {/* Clicks select the block in the editor instead of following its links. */}
-      <div className="absolute inset-0" aria-hidden />
+      {/* In the editor, clicks select the block instead of following its links. */}
+      {!interactive && <div className="absolute inset-0" aria-hidden />}
     </div>
   );
 }

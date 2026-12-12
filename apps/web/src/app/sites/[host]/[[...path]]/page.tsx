@@ -4,21 +4,12 @@ import { LiveBlock } from "@/components/studio/live-block";
 import { ActionBar, StoreHome } from "@/components/shop/store-home";
 import { JsonLd } from "@/components/json-ld";
 import { StoreShell, storeTitle } from "@/components/store-shell";
+import { StoreMenuExtras } from "@/components/store-frame";
 import { businessLd } from "@/lib/seo";
-import { loadReviews, serverHeaders } from "@/lib/store";
-import { API_URL } from "@/lib/config";
-import type { PublicSite } from "@/lib/types";
+import { loadReviews } from "@/lib/store";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
 
-async function loadSite(host: string): Promise<PublicSite | null> {
-  try {
-    const res = await fetch(`${API_URL}/public/site?host=${encodeURIComponent(host)}`, { cache: "no-store", headers: serverHeaders() });
-    return res.ok ? res.json() : null;
-  } catch {
-    return null;
-  }
-}
 
 export async function generateMetadata({ params }: Props) {
   const { host, path } = await params;
@@ -29,15 +20,14 @@ async function Storefront({ params }: Props) {
   const { host: hostParam, path } = await params;
   const isHome = !path || path.length === 0;
   return (
-    <StoreShell hostParam={hostParam}>
-      {async ({ business, host, base }) => {
-        const site = await loadSite(host);
+    <StoreShell hostParam={hostParam} designPath={"/" + (path ?? []).join("/")}>
+      {async ({ business, host, base, site }) => {
         const pagePath = "/" + (path ?? []).join("/");
         const ownLayout = !!site && hasLiveBlocks(site.design, pagePath); // they placed live blocks themselves
         return (
           <>
             {site ? (
-              <SiteRenderer design={site.design} path={pagePath} base={base}
+              <SiteRenderer design={site.design} path={pagePath} base={base} menuExtras={<StoreMenuExtras business={business} base={base} />}
                 renderPlugin={(node) => <LiveBlock kind={node.props.kind} settings={node.props.settings} business={business} host={host} base={base} />} />
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 pt-32 pb-12 text-center">

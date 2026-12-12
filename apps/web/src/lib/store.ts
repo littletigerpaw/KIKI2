@@ -1,5 +1,5 @@
 import { API_URL, PLATFORM_DOMAIN, isStoreHost } from "./config";
-import type { PublicBusiness, PublicProduct } from "./types";
+import type { PublicBusiness, PublicProduct, PublicSite } from "./types";
 
 /** Accepts a full address (shop.kiki.localhost) or just the slug (shop). */
 export function toHost(raw: string) {
@@ -32,6 +32,16 @@ export function serverHeaders(): HeadersInit {
 export async function loadBusiness(host: string): Promise<PublicBusiness | null> {
   try {
     const res = await fetch(`${API_URL}/public/business?host=${encodeURIComponent(host)}`, { cache: "no-store", headers: serverHeaders() });
+    return res.ok ? res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The business's published KIKI Studio site (null if it hasn't published one). */
+export async function loadSite(host: string): Promise<PublicSite | null> {
+  try {
+    const res = await fetch(`${API_URL}/public/site?host=${encodeURIComponent(host)}`, { cache: "no-store", headers: serverHeaders() });
     return res.ok ? res.json() : null;
   } catch {
     return null;

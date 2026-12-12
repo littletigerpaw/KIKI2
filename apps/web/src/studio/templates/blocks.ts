@@ -2,7 +2,7 @@
  * Reusable page sections. Every block takes a Palette, so the same "pricing"
  * or "hero" block looks native in a dark agency site or a soft wedding page.
  */
-import type { Style } from "@kiki-studio/schema";
+import type { MenuVariant, Style } from "@kiki-studio/schema";
 import { btn, col, h, img, p, row, type Child, type Spec } from "./builder";
 
 export interface Palette {
@@ -76,25 +76,28 @@ const eyebrow = (c: Palette, text: string, center = false) =>
 
 /* ---------- Sections ---------- */
 
-export function nav(c: Palette, brand: string, links: Link[], cta?: Link, o: { bg?: string } = {}): Spec {
-  return col(
-    [
-      row(
-        [
-          h(brand, 3, { color: c.text, fontSize: 22, fontWeight: 800 }),
-          row(
-            [...links.map(([label, href]) => linkBtn(c, label, href)), cta && primaryBtn(c, cta[0], cta[1], { paddingY: 10, paddingX: 18 })],
-            {},
-            { gap: 24, align: "center" },
-          ),
-        ],
-        { maxWidth: WIDTH },
-        { justify: "between", align: "center", gap: 16 },
-      ),
-    ],
-    { backgroundColor: o.bg ?? c.bg, paddingY: 20, paddingX: 24 },
-    { gap: 0 },
-  );
+/** The site menu (a real Menu block: drop-downs, ☰ on phones, top or side, 5 styles). */
+export function nav(
+  c: Palette,
+  brand: string,
+  links: (Link | [label: string, href: string, children: Link[]])[],
+  cta?: Link,
+  o: { bg?: string; color?: string; variant?: MenuVariant; placement?: "top" | "side"; hamburger?: "phones" | "always" | "never"; sticky?: boolean } = {},
+): Spec {
+  return {
+    type: "menu",
+    props: {
+      brand,
+      items: links.map(([label, href, children]) => ({ label, href, ...(children?.length ? { children: children.map(([l, h]) => ({ label: l, href: h })) } : {}) })),
+      ...(cta ? { cta: { label: cta[0], href: cta[1] } } : {}),
+      placement: o.placement ?? "top",
+      variant: o.variant ?? "classic",
+      hamburger: o.hamburger ?? "phones",
+      ...(o.sticky ? { sticky: true } : {}),
+    },
+    style: { backgroundColor: o.bg ?? c.bg, color: o.color ?? c.text },
+    children: [],
+  };
 }
 
 export function hero(

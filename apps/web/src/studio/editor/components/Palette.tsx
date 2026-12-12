@@ -7,6 +7,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "text", label: "Text", icon: "¶" },
   { type: "button", label: "Button", icon: "⏵" },
   { type: "image", label: "Image", icon: "▨" },
+  { type: "menu", label: "Menu", icon: "☰" },
 ];
 
 export function blockLabel(type: NodeType): string {

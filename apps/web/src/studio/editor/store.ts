@@ -176,6 +176,11 @@ export function createEditorStore(initial: DesignDocument) {
       target ??= doc.pages.find((p) => p.id === pageId)!.rootId;
 
       const node = createNode(type, plugin);
+      if (node.type === "menu") {
+        // Start from this project: its name and its pages
+        node.props.brand = doc.name || node.props.brand;
+        node.props.items = doc.pages.slice(0, 6).map((p) => ({ label: p.name, href: `#${p.path}` }));
+      }
       get().commit((d) => insertNode(d, node, target, index));
       set({ selectedId: node.id });
     },

@@ -161,6 +161,12 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
         <span className="hidden text-xs text-slate-400 lg:inline">
           {live.changes ? (live.publishedAt ? "Changes not live yet" : "Not published yet") : "Live ✓"}
         </span>
+        <a href={`/studio/${business.id}/preview`} target="kiki-studio-preview"
+          title="Opens the design you're working on, full page. It updates by itself as you edit."
+          onClick={() => { clearTimeout(timer.current); void save(); }}
+          className="rounded-md px-3 py-1.5 font-semibold text-white ring-1 ring-white/30 hover:bg-white/10">
+          Preview ↗
+        </a>
         {primary && (
           <a href={siteUrl(primary.hostname)} target="_blank" rel="noreferrer" className="rounded px-2 py-1 text-slate-300 hover:bg-white/10 hover:text-white">View live site ↗</a>
         )}

@@ -47,6 +47,20 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
         type,
         props: { src: "https://placehold.co/600x300?text=Image", alt: "Image" },
       };
+    case "menu":
+      return {
+        ...common,
+        type,
+        props: {
+          brand: "Your brand",
+          items: [{ label: "Home", href: "#/" }, { label: "About", href: "#/about" }, { label: "Contact", href: "#/contact" }],
+          cta: { label: "Book now", href: "#/" },
+          placement: "top",
+          variant: "classic",
+          hamburger: "phones",
+        },
+        style: { backgroundColor: "#ffffff", color: "#111827" },
+      };
     case "plugin":
       return {
         ...common,

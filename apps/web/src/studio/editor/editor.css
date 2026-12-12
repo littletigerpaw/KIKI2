@@ -354,3 +354,9 @@ textarea.bs-input { resize: vertical; }
 .bs-upload-btn { text-align: center; cursor: pointer; }
 .bs-upload-btn.is-busy { opacity: 0.6; pointer-events: none; }
 .bs-upload-error { margin: 0; color: var(--bs-danger); font-size: 12px; }
+
+/* ---------- Menu settings ---------- */
+.bs-subhead { margin: 18px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--bs-muted); }
+.bs-menu-item { border: 1px solid var(--bs-border); border-radius: 8px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.bs-menu-sub { border-left: 2px solid var(--bs-accent); padding-left: 8px; }
+.bs-btn-small { font-size: 12px; padding: 4px 8px; align-self: flex-start; }

@@ -208,6 +208,13 @@ const LOOKS: Record<string, Look> = {
   editorial: { bg: "#ffffff", surface: "#f2f2f0", text: "#111111", muted: "#6b6b6b", font: FONTS.serif, radius: 0 },
 };
 
+/** Each design's menu style. */
+const MENUS: Record<string, Parameters<typeof blocks.nav>[4]> = {
+  classic: { variant: "classic" }, bold: { variant: "bold" }, warm: { variant: "classic" }, minimal: { variant: "underline" },
+  luxe: { variant: "centered" }, fresh: { variant: "pill" }, vibrant: { variant: "pill" }, modern: { variant: "classic", sticky: true },
+  cozy: { variant: "centered" }, editorial: { variant: "underline" },
+};
+
 const STYLES: { id: keyof typeof LOOKS; name: string; description: string; accent: 0 | 1 | 2 }[] = [
   { id: "classic", name: "Classic", description: "Light and clean, with what you offer front and center.", accent: 0 },
   { id: "bold", name: "Bold", description: "Dark and striking, with a big photo and strong type.", accent: 1 },
@@ -247,7 +254,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
   const footer = B.footer(c, { text: `© ${new Date().getFullYear()} ${name}`, links: [["About", "#/about"], ["Contact", "#/contact"]], bg: c.surface });
   const contact = B.contact(c, { title: "Visit us", text: "We'd love to see you.", lines: ["Your address here", "Your phone number", "Your opening hours"], button: ind.cta });
   const story = (reverse = false, bg?: string) => B.split(c, { eyebrow: ind.aboutTitle, title: `About ${name}`, text: ind.about, image: p(2), reverse, bg });
-  const nav = (links: Link[] = [["Home", "#/"]]) => B.nav(c, name, links, ind.cta);
+  const nav = (links: Link[] = [["Home", "#/"]]) => B.nav(c, name, links, ind.cta, MENUS[style.id]);
 
   let pages: PageSpec[];
   const home = (body: Child[]): PageSpec => ({ name: "Home", path: "/", body });
