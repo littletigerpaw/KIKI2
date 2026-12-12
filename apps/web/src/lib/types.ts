@@ -135,6 +135,8 @@ export interface PublicBusiness {
   takes_design_requests?: boolean;
   app_icon?: string | null; // the installed app's icon (designed in the dashboard)
   app_name?: string | null; // the short name under it
+  play_url?: string | null; // its app in Google Play, once live
+  app_store_url?: string | null; // its app in the App Store, once live
   tax_rate: number;
   tax_label: string;
   tax_on: string[];

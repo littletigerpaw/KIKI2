@@ -34,7 +34,7 @@ const STEPS: Record<Device, { title: string; steps: string[] }> = {
 };
 
 /** "Get our app": one tap where the browser allows it, else simple steps for this device (and the others). */
-export function InstallApp({ name, icon }: { name: string; icon: string }) {
+export function InstallApp({ name, icon, playUrl, appStoreUrl }: { name: string; icon: string; playUrl?: string | null; appStoreUrl?: string | null }) {
   const device = useSyncExternalStore(noSubscribe, detect, () => undefined);
   const standalone = useSyncExternalStore(noSubscribe, () => window.matchMedia("(display-mode: standalone)").matches, () => false);
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
@@ -73,6 +73,21 @@ export function InstallApp({ name, icon }: { name: string; icon: string }) {
           <p className="mt-1 text-slate-600">Free. One tap from your home screen, and it opens full screen like any app.</p>
         </div>
       </div>
+      {(playUrl || appStoreUrl) && (
+        <div className="mt-8 flex flex-wrap gap-3">
+          {appStoreUrl && (
+            <a href={appStoreUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl bg-black px-5 py-3 text-white hover:bg-slate-800">
+              <span className="text-2xl" aria-hidden>🍏</span><span className="leading-tight"><span className="block text-[11px]">Download on the</span><span className="block text-lg font-semibold">App Store</span></span>
+            </a>
+          )}
+          {playUrl && (
+            <a href={playUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl bg-black px-5 py-3 text-white hover:bg-slate-800">
+              <span className="text-2xl" aria-hidden>▶</span><span className="leading-tight"><span className="block text-[11px]">GET IT ON</span><span className="block text-lg font-semibold">Google Play</span></span>
+            </a>
+          )}
+          <p className="w-full text-sm text-slate-500">Or install it straight from this page:</p>
+        </div>
+      )}
       {installed ? (
         <p className="mt-8 rounded-xl bg-emerald-50 px-5 py-4 font-medium text-emerald-800">✓ It&apos;s installed. Look for the {name} icon on your device.</p>
       ) : prompt ? (

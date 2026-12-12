@@ -189,6 +189,8 @@ class PublicBusiness(BaseModel):
     takes_design_requests: bool = False  # Custom design requests is switched on
     app_icon: str | None = None  # the installed app's icon picture (designed in the dashboard)
     app_name: str | None = None  # the short name under the icon
+    play_url: str | None = None  # its app in Google Play, once live (published by the business itself)
+    app_store_url: str | None = None  # its app in the Apple App Store, once live
     tax_rate: float = 0  # sales tax percent (0 = none)
     tax_label: str = "Sales tax"
     tax_on: list[str] = []  # products | food | rentals | tickets

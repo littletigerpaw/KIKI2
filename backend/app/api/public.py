@@ -1,5 +1,6 @@
 """Public endpoints for storefronts. No sign-in: these serve what visitors see."""
 
+import uuid
 from typing import Annotated
 
 from datetime import UTC, datetime, timedelta
@@ -17,7 +18,7 @@ from app.partners import footer_lines
 from app.db import get_session
 from app.emails import store_url
 from app.hosts import business_for_host, require_module
-from app.models import Business, BusinessModule, Closure, MarketingVisit, Service, Site
+from app.models import AppListing, Business, BusinessModule, Closure, MarketingVisit, Service, Site
 from app.schemas import Attribution, ClosedDay, OpenPeriod, OwnHours, PublicBusiness, PublicContact, PublicSite
 
 router = APIRouter(prefix="/public", tags=["public"])
@@ -42,6 +43,15 @@ def site_for_host(session: SessionDep, host: HostQuery) -> PublicSite:
     return PublicSite(
         business_name=business.name, hostname=hostname, design=site.published_design or {}, published_at=site.published_at
     )
+
+
+def _store_links(session: Session, business_id: uuid.UUID) -> dict:
+    """Google Play / App Store links for the store's "Get our app" page, once the business marks them live."""
+    listing = session.scalar(select(AppListing).where(AppListing.business_id == business_id))
+    if listing is None:
+        return {}
+    return {"play_url": listing.android_url if listing.android_status == "live" else None,
+            "app_store_url": listing.ios_url if listing.ios_status == "live" else None}
 
 
 @router.get("/business", response_model=PublicBusiness)
@@ -90,6 +100,7 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
         takes_design_requests="requests" in modules,
         app_icon=((business.module_rules or {}).get("app") or {}).get("icon"),
         app_name=((business.module_rules or {}).get("app") or {}).get("name") or None,
+        **_store_links(session, business.id),
         tax_rate=float(business.tax_rate or 0),
         tax_label=business.tax_label,
         tax_on=list(business.tax_on or []),

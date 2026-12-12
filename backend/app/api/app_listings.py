@@ -1,21 +1,17 @@
-"""App store listings: a business's own app in Google Play and the Apple App Store.
-
-Google Play: under KIKI's developer account by default (nothing for the business to set up), or the business's
-own account (they add KIKI as a user). Apple: always the business's own account (Apple only accepts apps made
-with a template service when the business itself publishes them), with KIKI invited as App Manager so KIKI does
-the work. The owner fills in the listing and requests it; KIKI (admin -> App listings) builds, submits and
-updates the status; the owner is emailed when an app goes live.
-
-The Android app opens the store's site (a Trusted Web Activity); the site proves they belong together with
-/.well-known/assetlinks.json, built from the package name and signing fingerprints saved here."""
+"""App store listings: a business's own app in Google Play and the Apple App Store, published by the business
+itself under its own developer accounts (so it is the developer of record, not KIKI). KIKI guides it: copy-ready
+listing text, a suggested app ID, the steps (the free PWABuilder tool makes the app files from the store's
+address), and the store's /.well-known/assetlinks.json (from the fingerprint the business pastes in) so the
+Android app opens full screen. The business records its progress and store links; once live, the store's
+"Get our app" page shows Google Play and App Store badges. KIKI admin sees an overview for support."""
 
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -53,9 +49,9 @@ class Details(BaseModel):
 
 
 def default_package(business: Business) -> str:
-    """com.kiki.app.<slug> (Android package names: letters, digits and underscores, each part starting with a letter)."""
+    """A suggested app ID in the business's own name: com.<slug>.app (letters, digits and underscores; each part starts with a letter)."""
     slug = re.sub(r"[^a-z0-9]", "", business.slug.lower()) or "store"
-    return f"com.kiki.app.{slug if slug[0].isalpha() else 'b' + slug}"[:150]
+    return f"com.{slug if slug[0].isalpha() else 'b' + slug}.app"[:150]
 
 
 class ListingOut(BaseModel):
@@ -82,7 +78,7 @@ def _out(listing: AppListing | None, business: Business) -> ListingOut:
     common = {"apps_email": s.apps_email, "developer_name": s.play_developer_name, "categories": CATEGORIES}
     if listing is None:  # not started: sensible first values
         details = Details(title=business.name[:30], category=INDUSTRY_CATEGORY.get(business.industry, "Lifestyle"))
-        return ListingOut(details=details, android_account="kiki", android_package=default_package(business), android_status="draft",
+        return ListingOut(details=details, android_account="own", android_package=default_package(business), android_status="draft",
                           android_url=None, ios_status="draft", ios_team_id=None, ios_invited=False, ios_url=None, requested_at=None, **common)
     return ListingOut(details=Details.model_validate(listing.details), android_account=listing.android_account,  # type: ignore[arg-type]
                       android_package=listing.android_package, android_status=listing.android_status, android_url=listing.android_url,  # type: ignore[arg-type]
@@ -102,11 +98,32 @@ def get_listing(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) 
     return _out(_listing(session, business_id), session.get(Business, business_id))  # type: ignore[arg-type]
 
 
+PACKAGE = r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$"
+OwnerStatus = Literal["draft", "building", "in_review", "live"]  # not started, making it, submitted, live
+
+
 class ListingIn(BaseModel):
     details: Details
-    android_account: Literal["kiki", "own"] = "kiki"
-    ios_team_id: str | None = Field(default=None, max_length=20, pattern=r"^[A-Z0-9]{10}$")  # Apple Team IDs are 10 letters/digits
-    ios_invited: bool = False
+    android_package: str | None = Field(default=None, max_length=150, pattern=PACKAGE)
+    android_sha256: str | None = Field(default=None, max_length=1000, pattern=r"^[0-9A-Fa-f:,\s]*$")
+    android_status: OwnerStatus = "draft"
+    android_url: HttpUrl | None = None
+    ios_status: OwnerStatus = "draft"
+    ios_url: HttpUrl | None = None
+
+    @field_validator("android_url")
+    @classmethod
+    def _play(cls, v: HttpUrl | None) -> HttpUrl | None:
+        if v and v.host != "play.google.com":
+            raise ValueError("Paste your app's link from play.google.com")
+        return v
+
+    @field_validator("ios_url")
+    @classmethod
+    def _apple(cls, v: HttpUrl | None) -> HttpUrl | None:
+        if v and v.host != "apps.apple.com":
+            raise ValueError("Paste your app's link from apps.apple.com")
+        return v
 
 
 @router.put("/businesses/{business_id}/app-listing", response_model=ListingOut)
@@ -118,33 +135,13 @@ def save_listing(business_id: uuid.UUID, data: ListingIn, user: CurrentUser, ses
         listing = AppListing(business_id=business_id, business_name=business.name, android_package=default_package(business))  # type: ignore[union-attr,arg-type]
         session.add(listing)
     listing.details = data.details.model_dump(mode="json")
-    listing.android_account = data.android_account
-    listing.ios_team_id, listing.ios_invited = data.ios_team_id, data.ios_invited
+    listing.android_account = "own"
+    listing.android_package = data.android_package or listing.android_package
+    listing.android_sha256 = (data.android_sha256 or "").strip() or None
+    listing.android_status, listing.ios_status = data.android_status, data.ios_status
+    listing.android_url = str(data.android_url) if data.android_url else None
+    listing.ios_url = str(data.ios_url) if data.ios_url else None
     listing.business_name = business.name  # type: ignore[union-attr]
-    session.commit()
-    return _out(listing, business)  # type: ignore[arg-type]
-
-
-@router.post("/businesses/{business_id}/app-listing/request", response_model=ListingOut)
-def request_listing(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> ListingOut:
-    """Sends the listing to KIKI. Google Play goes ahead now; the App Store once KIKI is invited and the Team ID is in."""
-    require_member(session, user, business_id, "admin")
-    business = session.get(Business, business_id)
-    listing = _listing(session, business_id)
-    if listing is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Save your app's details first")
-    d = Details.model_validate(listing.details)
-    missing = [label for label, ok in [("the app's name", d.title), ("a short description", d.short_description), ("a full description", len(d.description) >= 80),
-                                       ("a support email", d.support_email), ("a privacy policy link", d.privacy_url)] if not ok]
-    if missing:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add " + ", ".join(missing) + " first (the full description needs at least 80 letters)")
-    if not app_settings(business).icon:  # type: ignore[arg-type]
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Design and save your app icon first")
-    if listing.android_status in ("draft", "needs_info"):
-        listing.android_status = "requested"
-    if listing.ios_status in ("draft", "needs_info") and listing.ios_invited and listing.ios_team_id:
-        listing.ios_status = "requested"
-    listing.requested_at = datetime.now(UTC)
     session.commit()
     return _out(listing, business)  # type: ignore[arg-type]
 

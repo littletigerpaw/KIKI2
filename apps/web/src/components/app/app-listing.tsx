@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -14,90 +14,97 @@ export interface Listing {
 }
 
 export const STATUS: Record<Status, [string, string]> = {
-  draft: ["Not requested yet", "bg-slate-100 text-slate-600"],
-  requested: ["Requested", "bg-amber-50 text-amber-800"],
-  building: ["Being built", "bg-indigo-50 text-indigo-700"],
-  in_review: ["In store review", "bg-violet-50 text-violet-700"],
-  needs_info: ["Needs something from you", "bg-rose-50 text-rose-700"],
+  draft: ["Not started", "bg-slate-100 text-slate-600"],
+  requested: ["Not started", "bg-slate-100 text-slate-600"],
+  building: ["Making the app", "bg-indigo-50 text-indigo-700"],
+  in_review: ["Submitted for review", "bg-violet-50 text-violet-700"],
+  needs_info: ["Making the app", "bg-indigo-50 text-indigo-700"],
   live: ["Live ✓", "bg-emerald-50 text-emerald-700"],
 };
-const STEPS: Status[] = ["requested", "building", "in_review", "live"];
+const STEPS: Status[] = ["draft", "building", "in_review", "live"];
 
-function Tracker({ status, url, store }: { status: Status; url: string | null; store: string }) {
-  const at = STEPS.indexOf(status);
+function Copy({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
   return (
-    <div>
-      <div className="flex items-center gap-1.5">
-        {STEPS.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full ${at >= i ? "bg-emerald-500" : "bg-slate-200"}`} />)}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[status][1]}`}>{STATUS[status][0]}</span>
-        {status === "live" && url && <a href={url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-indigo-600">See it on {store} ↗</a>}
-      </div>
+    <button type="button" onClick={() => navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); })}
+      className="ml-2 shrink-0 rounded px-2 py-0.5 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50">{done ? "Copied ✓" : "Copy"}</button>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">{n}</span>
+      <div className="min-w-0 flex-1 space-y-2 pb-2 text-sm text-slate-700"><p className="font-semibold text-slate-900">{title}</p>{children}</div>
+    </li>
+  );
+}
+
+function Progress({ value, onChange }: { value: Status; onChange: (s: Status) => void }) {
+  const current = STEPS.includes(value) ? value : value === "requested" ? "draft" : "building";
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {STEPS.map((s) => (
+        <button key={s} type="button" onClick={() => onChange(s)}
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${current === s ? STATUS[s][1] + " ring-2 ring-offset-1 ring-slate-300" : "bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50"}`}>
+          {STATUS[s][0]}
+        </button>
+      ))}
     </div>
   );
 }
 
-/** Get listed in Google Play and the App Store: the listing, which accounts, and where each store is up to. */
-export function AppListing({ businessId, manager }: { businessId: string; manager: boolean }) {
+/** Your own app in Google Play and the App Store: you publish it under your own developer accounts (so it's
+ * yours); KIKI gives you the listing text, the app ID, the steps, and shows store badges on your site once live. */
+export function AppListing({ businessId, manager, site }: { businessId: string; manager: boolean; site: string | null }) {
   const { data, setData } = useApi<Listing>(`/businesses/${businessId}/app-listing`);
-  const [form, setForm] = useState<{ details: Details; android_account: "kiki" | "own"; ios_team_id: string; ios_invited: boolean }>();
+  const [form, setForm] = useState<{ details: Details; android_package: string; android_sha256: string; android_status: Status; android_url: string; ios_status: Status; ios_url: string }>();
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   if (!data) return <Card title="Google Play and the App Store"><Loading /></Card>;
-  const f = form ?? { details: data.details, android_account: data.android_account, ios_team_id: data.ios_team_id ?? "", ios_invited: data.ios_invited };
-  const set = (patch: Partial<typeof f>) => setForm({ ...f, ...patch });
+  const f = form ?? {
+    details: data.details, android_package: data.android_package ?? "", android_sha256: "", android_status: data.android_status,
+    android_url: data.android_url ?? "", ios_status: data.ios_status, ios_url: data.ios_url ?? "",
+  };
+  const set = (patch: Partial<typeof f>) => { setForm({ ...f, ...patch }); setSaved(false); };
   const setD = (patch: Partial<Details>) => set({ details: { ...f.details, ...patch } });
-  const started = data.requested_at !== null;
+  const builder = site ? `https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(site)}` : "https://www.pwabuilder.com";
 
-  const body = () => JSON.stringify({
-    details: { ...f.details, support_email: f.details.support_email || null, privacy_url: f.details.privacy_url || null },
-    android_account: f.android_account, ios_team_id: f.ios_team_id.trim().toUpperCase() || null, ios_invited: f.ios_invited,
-  });
   async function save(e?: FormEvent) {
     e?.preventDefault();
-    setBusy("Saving…");
+    setBusy(true);
     setError(undefined);
     try {
-      setData(await api<Listing>(`/businesses/${businessId}/app-listing`, { method: "PUT", body: body() }));
+      setData(await api<Listing>(`/businesses/${businessId}/app-listing`, { method: "PUT", body: JSON.stringify({
+        details: { ...f.details, support_email: f.details.support_email || null, privacy_url: f.details.privacy_url || null },
+        android_package: f.android_package.trim() || null, android_sha256: f.android_sha256.trim() || null,
+        android_status: STEPS.includes(f.android_status) ? f.android_status : "draft", android_url: f.android_url.trim() || null,
+        ios_status: STEPS.includes(f.ios_status) ? f.ios_status : "draft", ios_url: f.ios_url.trim() || null,
+      }) }));
       setForm(undefined);
-      return true;
-    } catch (err) {
-      setError((err as Error).message);
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }
-  async function request() {
-    if (!(await save())) return;
-    setBusy("Sending…");
-    try {
-      setData(await api<Listing>(`/businesses/${businessId}/app-listing/request`, { method: "POST" }));
+      setSaved(true);
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
   const field = "block text-sm font-medium text-slate-700";
   const count = (s: string, max: number) => <span className={`float-right text-xs font-normal ${s.length > max * 0.9 ? "text-amber-600" : "text-slate-400"}`}>{s.length}/{max}</span>;
+  const copyRow = (label: string, text: string) => text && (
+    <p className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"><span className="min-w-0 truncate"><b>{label}:</b> {text}</span><Copy text={text} /></p>
+  );
   return (
-    <Card title="Google Play and the App Store" description="Your own app listing in both stores. You fill in the details here; KIKI builds the apps, submits them and keeps you posted.">
-      {started && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl p-4 ring-1 ring-slate-200"><p className="mb-2 font-semibold text-slate-900">🤖 Google Play</p><Tracker status={data.android_status} url={data.android_url} store="Google Play" /></div>
-          <div className="rounded-xl p-4 ring-1 ring-slate-200"><p className="mb-2 font-semibold text-slate-900">🍏 App Store</p><Tracker status={data.ios_status} url={data.ios_url} store="the App Store" /></div>
-        </div>
-      )}
-      <form onSubmit={save} className="space-y-6">
+    <Card title="Google Play and the App Store"
+      description="Put your app in the stores under your own developer accounts, so it's 100% yours. Follow the steps; once you're live, store badges appear on your “Get our app” page.">
+      <form onSubmit={save} className="space-y-8">
         <fieldset disabled={!manager} className="space-y-4">
-          <legend className="mb-2 text-sm font-semibold text-slate-900">1. Your listing</legend>
+          <legend className="mb-2 font-semibold text-slate-900">Your store listing <span className="font-normal text-slate-500">(write it once, copy it into both stores)</span></legend>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className={field}>App name in the stores {count(f.details.title, 30)}
-              <input required maxLength={30} value={f.details.title} onChange={(e) => setD({ title: e.target.value })} className={`mt-1 ${inputClass}`} />
+            <label className={field}>App name {count(f.details.title, 30)}
+              <input maxLength={30} value={f.details.title} onChange={(e) => setD({ title: e.target.value })} className={`mt-1 ${inputClass}`} />
             </label>
             <label className={field}>Category
               <select value={f.details.category} onChange={(e) => setD({ category: e.target.value })} className={`mt-1 ${inputClass}`}>
@@ -109,62 +116,80 @@ export function AppListing({ businessId, manager }: { businessId: string; manage
             <input maxLength={80} value={f.details.short_description} placeholder="Book hair, nails and makeup in seconds." onChange={(e) => setD({ short_description: e.target.value })} className={`mt-1 ${inputClass}`} />
           </label>
           <label className={field}>Full description {count(f.details.description, 4000)}
-            <textarea rows={5} maxLength={4000} value={f.details.description} onChange={(e) => setD({ description: e.target.value })}
+            <textarea rows={4} maxLength={4000} value={f.details.description} onChange={(e) => setD({ description: e.target.value })}
               placeholder="What customers can do in your app: book, buy, see prices, get reminders…" className={`mt-1 ${inputClass}`} />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className={field}>Support email
-              <input type="email" value={f.details.support_email ?? ""} onChange={(e) => setD({ support_email: e.target.value })} className={`mt-1 ${inputClass}`} />
-            </label>
-            <label className={field}>Privacy policy link
-              <input type="url" value={f.details.privacy_url ?? ""} placeholder="https://…" onChange={(e) => setD({ privacy_url: e.target.value })} className={`mt-1 ${inputClass}`} />
-            </label>
+            <label className={field}>Support email<input type="email" value={f.details.support_email ?? ""} onChange={(e) => setD({ support_email: e.target.value })} className={`mt-1 ${inputClass}`} /></label>
+            <label className={field}>Privacy policy link<input type="url" value={f.details.privacy_url ?? ""} placeholder="https://…" onChange={(e) => setD({ privacy_url: e.target.value })} className={`mt-1 ${inputClass}`} /></label>
           </div>
-          <p className="text-xs text-slate-500">The app uses your app icon (above) and opens your site. Screenshots are taken by KIKI.</p>
+          <div className="space-y-1.5 text-sm">
+            {copyRow("Name", f.details.title)}{copyRow("Short description", f.details.short_description)}{copyRow("Full description", f.details.description)}
+          </div>
         </fieldset>
 
-        <fieldset disabled={!manager} className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold text-slate-900">2. 🤖 Google Play</legend>
-          <label className="flex items-start gap-3 rounded-xl p-3 ring-1 ring-slate-200 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500">
-            <input type="radio" name="android" checked={f.android_account === "kiki"} onChange={() => set({ android_account: "kiki" })} className="mt-1" />
-            <span><span className="font-medium text-slate-900">Publish it for me (recommended)</span>
-              <span className="block text-sm text-slate-500">Under KIKI&apos;s Google Play account. Nothing to set up or pay. The store shows “{data.developer_name}” as the developer.</span></span>
-          </label>
-          <label className="flex items-start gap-3 rounded-xl p-3 ring-1 ring-slate-200 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500">
-            <input type="radio" name="android" checked={f.android_account === "own"} onChange={() => set({ android_account: "own" })} className="mt-1" />
-            <span><span className="font-medium text-slate-900">Use my own Google Play account</span>
-              <span className="block text-sm text-slate-500">Your business name shows as the developer. Open an account at play.google.com/console ($25 once), then add <b>{data.apps_email}</b> as a user with permission to manage apps.</span></span>
-          </label>
-        </fieldset>
-
-        <fieldset disabled={!manager} className="space-y-3">
-          <legend className="mb-2 text-sm font-semibold text-slate-900">3. 🍏 App Store</legend>
-          <p className="text-sm text-slate-600">Apple only accepts your app from your own Apple account, so it takes three steps. Then KIKI does the rest.</p>
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
-            <li>Join the Apple Developer Program as an organization at developer.apple.com/programs ($99 a year; Apple asks for your business&apos;s D-U-N-S number, which is free).</li>
-            <li>
-              In App Store Connect → Users and Access, invite <b>{data.apps_email}</b> with the <b>App Manager</b> role.{" "}
-              <button type="button" onClick={() => navigator.clipboard.writeText(data.apps_email).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}
-                className="text-xs font-semibold text-indigo-600">{copied ? "Copied ✓" : "Copy email"}</button>
-            </li>
-            <li>Enter your Team ID (Membership details, 10 letters and numbers):</li>
+        <fieldset disabled={!manager} className="space-y-4 rounded-2xl p-5 ring-1 ring-slate-200">
+          <legend className="px-1 font-semibold text-slate-900">🤖 Google Play</legend>
+          <ol className="space-y-3">
+            <Step n={1} title="Open your Google Play developer account">
+              <p>At <a href="https://play.google.com/console" target="_blank" rel="noreferrer" className="font-medium text-indigo-600">play.google.com/console ↗</a> ($25 once). Choose an <b>organization</b> account if you can (it needs your business&apos;s free D-U-N-S number) so you can publish without the long tester period.</p>
+            </Step>
+            <Step n={2} title="Make your Android app (free, a few minutes)">
+              <p>Open <a href={builder} target="_blank" rel="noreferrer" className="font-medium text-indigo-600">PWABuilder with your site ↗</a> → <b>Package for stores</b> → <b>Android</b>. Use this app ID, then download the package:</p>
+              <label className="flex items-center gap-2">
+                <input value={f.android_package} onChange={(e) => set({ android_package: e.target.value })} className={`w-72 font-mono ${inputClass}`} aria-label="App ID" />
+                <Copy text={f.android_package} />
+              </label>
+              <p className="text-xs text-slate-500">Keep the signing key file PWABuilder gives you somewhere safe: you need it for every update.</p>
+            </Step>
+            <Step n={3} title="Upload it and fill in the listing">
+              <p>In Play Console: <b>Create app</b>, upload the <b>.aab</b> file, and paste your listing text from above. Use your app icon from this page (512 px).</p>
+            </Step>
+            <Step n={4} title="Let your app open your site full screen">
+              <p>Paste the <b>SHA-256 fingerprint</b> from PWABuilder&apos;s <i>assetlinks.json</i> (or Play Console → <b>App integrity</b>). KIKI puts it on your site for you.</p>
+              <textarea rows={2} value={f.android_sha256} placeholder={data.android_status === "draft" ? "AB:CD:EF:…" : "Leave empty to keep the one you saved"}
+                onChange={(e) => set({ android_sha256: e.target.value })} className={`font-mono text-xs ${inputClass}`} aria-label="SHA-256 fingerprint" />
+            </Step>
+            <Step n={5} title="Where are you up to?">
+              <Progress value={f.android_status} onChange={(android_status) => set({ android_status })} />
+              {f.android_status === "live" && (
+                <input value={f.android_url} placeholder="Your app's link: https://play.google.com/store/apps/details?id=…" onChange={(e) => set({ android_url: e.target.value })} className={inputClass} aria-label="Google Play link" />
+              )}
+            </Step>
           </ol>
-          <div className="flex flex-wrap items-center gap-4 pl-5">
-            <input value={f.ios_team_id} maxLength={10} placeholder="ABCDE12345" onChange={(e) => set({ ios_team_id: e.target.value.toUpperCase() })} className={`w-40 font-mono ${inputClass}`} />
-            <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={f.ios_invited} onChange={(e) => set({ ios_invited: e.target.checked })} /> I&apos;ve invited KIKI</label>
-          </div>
-          <p className="pl-5 text-xs text-slate-500">You can request Google Play now and add Apple later.</p>
+        </fieldset>
+
+        <fieldset disabled={!manager} className="space-y-4 rounded-2xl p-5 ring-1 ring-slate-200">
+          <legend className="px-1 font-semibold text-slate-900">🍏 App Store (iPhone and iPad)</legend>
+          <ol className="space-y-3">
+            <Step n={1} title="Join the Apple Developer Program">
+              <p>At <a href="https://developer.apple.com/programs/" target="_blank" rel="noreferrer" className="font-medium text-indigo-600">developer.apple.com/programs ↗</a> ($99 a year), as an <b>organization</b> (with your D-U-N-S number).</p>
+            </Step>
+            <Step n={2} title="Make your iPhone app">
+              <p>In <a href={builder} target="_blank" rel="noreferrer" className="font-medium text-indigo-600">PWABuilder ↗</a> → <b>Package for stores</b> → <b>iOS</b>. You&apos;ll need a Mac with Xcode (free) to open it, pick your team, and choose <b>Product → Archive → Distribute</b>.</p>
+            </Step>
+            <Step n={3} title="Submit it in App Store Connect">
+              <p>Create the app, paste your listing text, add screenshots from your phone, and submit for review. Apple likes to see what makes your app useful: booking, your account, offers.</p>
+            </Step>
+            <Step n={4} title="Where are you up to?">
+              <Progress value={f.ios_status} onChange={(ios_status) => set({ ios_status })} />
+              {f.ios_status === "live" && (
+                <input value={f.ios_url} placeholder="Your app's link: https://apps.apple.com/…" onChange={(e) => set({ ios_url: e.target.value })} className={inputClass} aria-label="App Store link" />
+              )}
+            </Step>
+          </ol>
         </fieldset>
 
         <ErrorNote>{error}</ErrorNote>
         {manager ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" onClick={request} disabled={!!busy}>{busy ?? (started ? "Update my request" : "Request my app listing")}</Button>
-            <Button type="submit" variant="secondary" disabled={!!busy}>Save for later</Button>
+          <div className="flex items-center gap-3">
+            <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+            {saved && <span className="text-sm text-emerald-700">✓ Saved</span>}
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Owners and managers can request the app listing.</p>
+          <p className="text-sm text-slate-500">Owners and managers can update this.</p>
         )}
+        <p className="text-xs text-slate-500">You&apos;re the publisher of your apps, under your own accounts. Store rules change from time to time; Google&apos;s and Apple&apos;s help pages have the latest.</p>
       </form>
     </Card>
   );

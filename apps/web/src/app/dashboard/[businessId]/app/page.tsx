@@ -69,7 +69,7 @@ export default function AppPage() {
         </ul>
       </Card>
 
-      <AppListing businessId={business.id} manager={business.role !== "staff"} />
+      <AppListing businessId={business.id} manager={business.role !== "staff"} site={site} />
     </div>
   );
 }

@@ -12,7 +12,6 @@ interface AdminListing extends Listing {
 }
 type Status = Listing["android_status"];
 const ORDER: Status[] = ["draft", "requested", "building", "in_review", "needs_info", "live"];
-const waiting = (l: AdminListing) => l.android_status === "requested" || l.ios_status === "requested" || l.android_status === "needs_info";
 
 /** Businesses' Google Play and App Store apps: what's requested, the details to submit, and each store's status. */
 export function AppsTab() {
@@ -20,14 +19,13 @@ export function AppsTab() {
   const [open, setOpen] = useState<string>();
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!data) return <Loading />;
-  const todo = data.filter(waiting).length;
   return (
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold text-slate-900">App listings</h2>
         <p className="text-sm text-slate-500">
-          {todo ? `${todo} waiting for you. ` : "Nothing waiting. "}Android apps are built with Bubblewrap from each listing&apos;s Android settings;
-          iPhone apps are submitted from the business&apos;s own App Store Connect (you&apos;re invited as App Manager).
+          Businesses publish their own apps under their own Google Play and Apple accounts. This is an overview for support:
+          where each one is up to and its details. You can correct a field if a business asks for help.
         </p>
       </div>
       {data.length === 0 ? (
@@ -106,8 +104,8 @@ function ListingDetail({ listing: l, onSaved }: { listing: AdminListing; onSaved
         </div>
         <div className="space-y-1 text-slate-700">
           <p className="font-semibold text-slate-900">Accounts</p>
-          <p>🤖 Google Play: {l.android_account === "kiki" ? "KIKI's account" : `their own account (they add ${l.apps_email})`}</p>
-          <p>🍏 Apple: {l.ios_invited ? `invited ✓ · Team ID ${l.ios_team_id ?? "missing"}` : "not invited yet"}</p>
+          <p>🤖 Google Play and 🍏 Apple: their own accounts (they publish themselves)</p>
+          <p>App ID: <span className="font-mono">{l.android_package}</span></p>
           {l.icon && <p><a href={l.icon} target="_blank" rel="noreferrer" className="text-indigo-600">Download the icon</a> · <a href={`${l.site}/app-icon/512`} target="_blank" rel="noreferrer" className="text-indigo-600">512px</a></p>}
         </div>
       </div>
@@ -120,7 +118,7 @@ function ListingDetail({ listing: l, onSaved }: { listing: AdminListing; onSaved
             <textarea rows={2} value={v.android_sha256} onChange={set("android_sha256")} className={`mt-1 font-mono text-xs ${inputClass}`} />
           </label>
           <label className={field}>Play Store link<input value={v.android_url} onChange={set("android_url")} placeholder="https://play.google.com/store/apps/details?id=…" className={`mt-1 ${inputClass}`} /></label>
-          <button type="button" onClick={showTwa} className="text-xs font-semibold text-indigo-600">Show Android build settings (twa-manifest.json)</button>
+          <button type="button" onClick={showTwa} className="text-xs font-semibold text-indigo-600">Show Android build settings (if they ask for help)</button>
           {twa && <pre className="max-h-64 overflow-auto rounded bg-slate-900 p-3 text-[11px] text-slate-100">{twa}</pre>}
         </div>
         <div className="space-y-3 rounded-lg bg-slate-50 p-3">
@@ -133,7 +131,7 @@ function ListingDetail({ listing: l, onSaved }: { listing: AdminListing; onSaved
       <ErrorNote>{error}</ErrorNote>
       <div className="flex items-center gap-3">
         <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
-        <span className="text-xs text-slate-500">Setting a store to “Live” emails the business with the link.</span>
+        <span className="text-xs text-slate-500">Businesses update this themselves; only change it if they ask you to.</span>
       </div>
     </div>
   );

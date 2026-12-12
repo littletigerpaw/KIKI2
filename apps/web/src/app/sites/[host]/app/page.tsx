@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: Props) {
 
 async function Content({ params }: Props) {
   const { host: hostParam } = await params;
-  return <StoreShell hostParam={hostParam}>{({ business, base }) => <InstallApp name={business.name} icon={appIconUrl(business, base, 192)} />}</StoreShell>;
+  return <StoreShell hostParam={hostParam}>{({ business, base }) => <InstallApp name={business.name} icon={appIconUrl(business, base, 192)} playUrl={business.play_url} appStoreUrl={business.app_store_url} />}</StoreShell>;
 }
 
 export default function Page(props: Props) {
