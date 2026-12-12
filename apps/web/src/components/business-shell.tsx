@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { BusinessContext, useBusiness } from "@/components/business-context";
+import { BusinessContext, loadBusinessOnce, useBusiness } from "@/components/business-context";
 import { ClockBar } from "@/components/clock-bar";
 import { Loading } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -26,7 +26,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
 
 function Loader({ businessId, children }: { businessId: string; children: ReactNode }) {
   // Only ever rendered in the browser (see business-shell-lazy.tsx), where the sign-in lives.
-  const [loaded] = useState(() => api<BusinessDetail>(`/businesses/${businessId}`));
+  const [loaded] = useState(() => loadBusinessOnce(businessId));
   const [override, setBusiness] = useState<BusinessDetail>();
 
   return (

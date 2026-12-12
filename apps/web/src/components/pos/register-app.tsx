@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
-import { BusinessContext, useBusiness } from "@/components/business-context";
+import { BusinessContext, loadBusinessOnce, useBusiness } from "@/components/business-context";
 import { Loading } from "@/components/ui";
-import { api } from "@/lib/api";
 import { useEmail } from "@/lib/session";
 import { currentStoreHost } from "@/lib/store";
 import type { BusinessDetail } from "@/lib/types";
@@ -26,7 +25,7 @@ export function RegisterApp({ businessId }: { businessId: string }) {
 }
 
 function Loaded({ businessId, email }: { businessId: string; email: string }) {
-  const [loaded] = useState(() => api<BusinessDetail>(`/businesses/${businessId}`));
+  const [loaded] = useState(() => loadBusinessOnce(businessId));
   const [override, setBusiness] = useState<BusinessDetail>();
   return (
     <BusinessContext.Provider value={{ loaded, override, setBusiness }}>
