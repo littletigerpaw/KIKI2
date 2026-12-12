@@ -1,4 +1,4 @@
-import type { DesignNode, NodeType } from "@bstudio/schema";
+import type { DesignNode, NodeType } from "@kiki-studio/schema";
 import { useEditor, useHost, type PluginDefinition } from "../context";
 
 export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [

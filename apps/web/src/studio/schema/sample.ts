@@ -18,7 +18,7 @@ export const sampleDocument: DesignDocument = {
     title: {
       id: "title",
       type: "heading",
-      props: { text: "Welcome to BStudio", level: 1 },
+      props: { text: "Welcome to KIKI Studio", level: 1 },
       style: { color: "#1e1e2f" },
       children: [],
     },

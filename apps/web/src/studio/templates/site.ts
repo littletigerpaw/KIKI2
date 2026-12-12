@@ -1,4 +1,4 @@
-import type { DesignDocument } from "@bstudio/schema";
+import type { DesignDocument } from "@kiki-studio/schema";
 import { buildDocument, type PageSpec } from "./builder";
 import type { Palette } from "./blocks";
 

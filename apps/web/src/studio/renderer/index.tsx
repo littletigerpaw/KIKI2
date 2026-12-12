@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import type { DesignDocument, DesignNode, PluginNode, Style } from "@bstudio/schema";
+import type { DesignDocument, DesignNode, PluginNode, Style } from "@kiki-studio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
 export type NodeAttributes = HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined };
@@ -13,7 +13,7 @@ export interface RenderOptions {
   renderPlugin?: (node: PluginNode) => ReactNode;
 }
 
-/** What a plugin block looks like when no host draws it (plain BStudio, exports). */
+/** What a plugin block looks like when no host draws it (plain KIKI Studio, exports). */
 export function PluginPlaceholder({ node }: { node: PluginNode }) {
   return (
     <div style={{ border: "2px dashed #c7cbd4", borderRadius: 8, padding: 24, textAlign: "center", color: "#6b7280", fontSize: 14 }}>

@@ -15,7 +15,7 @@ import {
   type NodeType,
   type PluginInit,
   type Style,
-} from "@bstudio/schema";
+} from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
 

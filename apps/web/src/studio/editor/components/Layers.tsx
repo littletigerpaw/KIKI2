@@ -1,4 +1,4 @@
-import type { DesignNode } from "@bstudio/schema";
+import type { DesignNode } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 

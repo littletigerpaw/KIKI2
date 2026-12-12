@@ -68,7 +68,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("image"),
     props: z.object({ src: z.string(), alt: z.string() }),
   }),
-  // A block the HOST app provides (e.g. a live product grid). BStudio stores its kind and settings;
+  // A block the HOST app provides (e.g. a live product grid). KIKI Studio stores its kind and settings;
   // the host's renderPlugin draws it. Without a host it shows as a labelled placeholder.
   z.object({
     ...base,

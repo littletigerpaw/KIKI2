@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BStudioEditor, type PluginDefinition } from "@bstudio/editor";
-import { parseDocument, type DesignDocument } from "@bstudio/schema";
+import { KikiStudioEditor, type PluginDefinition } from "@kiki-studio/editor";
+import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -172,7 +172,7 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
         </p>
       )}
       <div className="min-h-0 flex-1">
-        <BStudioEditor initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI" openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
+        <KikiStudioEditor initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI" openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
       </div>
     </div>
   );

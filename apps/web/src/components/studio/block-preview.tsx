@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import type { PluginNode } from "@bstudio/schema";
+import type { PluginNode } from "@kiki-studio/schema";
 import { ActionBar, SectionView, loadSection, type SectionData } from "@/components/shop/store-home";
 import { blockFor, blockSettings } from "@/lib/kiki-blocks";
 import { loadBusiness } from "@/lib/store";

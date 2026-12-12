@@ -26,19 +26,19 @@
       "@/*": [
         "./src/*"
       ],
-      "@bstudio/schema": [
+      "@kiki-studio/schema": [
         "./src/studio/schema/index.ts"
       ],
-      "@bstudio/renderer": [
+      "@kiki-studio/renderer": [
         "./src/studio/renderer/index.tsx"
       ],
-      "@bstudio/editor": [
+      "@kiki-studio/editor": [
         "./src/studio/editor/index.ts"
       ],
-      "@bstudio/templates": [
+      "@kiki-studio/templates": [
         "./src/studio/templates/index.ts"
       ],
-      "@bstudio/exporter": [
+      "@kiki-studio/exporter": [
         "./src/studio/exporter/index.tsx"
       ]
     }

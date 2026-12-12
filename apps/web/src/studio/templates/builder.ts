@@ -3,7 +3,7 @@
  *   col([h("Hello", 1), p("World"), btn("Go")])
  * `buildDocument` flattens the tree into the editor's flat node map with fresh IDs.
  */
-import { createId, type DesignDocument, type DesignNode, type NodeType, type Style } from "@bstudio/schema";
+import { createId, type DesignDocument, type DesignNode, type NodeType, type Style } from "@kiki-studio/schema";
 
 type ContainerProps = Extract<DesignNode, { type: "container" }>["props"];
 

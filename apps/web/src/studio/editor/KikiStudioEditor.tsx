@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { createEmptyDocument, type DesignDocument } from "@bstudio/schema";
-import { templates as defaultTemplates, type Template } from "@bstudio/templates";
+import { createEmptyDocument, type DesignDocument } from "@kiki-studio/schema";
+import { templates as defaultTemplates, type Template } from "@kiki-studio/templates";
 import { EditorContext, HostContext, type HostFeatures } from "./context";
 import { createEditorStore } from "./store";
 import { Toolbar } from "./components/Toolbar";
@@ -11,12 +11,12 @@ import { Inspector } from "./components/Inspector";
 import { TemplateGallery } from "./components/TemplateGallery";
 import "./editor.css";
 
-export interface BStudioEditorProps extends HostFeatures {
+export interface KikiStudioEditorProps extends HostFeatures {
   /** The design to start with. Defaults to an empty project. */
   initialDocument?: DesignDocument;
   /** Called whenever the design changes, so the host app can save it anywhere. */
   onChange?: (doc: DesignDocument) => void;
-  /** Templates offered in the gallery. Defaults to BStudio's 20 built-in templates. */
+  /** Templates offered in the gallery. Defaults to KIKI Studio's 20 built-in templates. */
   templates?: Template[];
   /** Open the template gallery as soon as the editor appears (great for new users). */
   openTemplatesOnStart?: boolean;
@@ -26,9 +26,9 @@ export interface BStudioEditorProps extends HostFeatures {
 
 /**
  * The complete no-code studio as ONE component.
- * Any React app can embed it:  <BStudioEditor initialDocument={doc} onChange={save} />
+ * Any React app can embed it:  <KikiStudioEditor initialDocument={doc} onChange={save} />
  */
-export function BStudioEditor({
+export function KikiStudioEditor({
   initialDocument,
   onChange,
   templates = defaultTemplates,
@@ -38,7 +38,7 @@ export function BStudioEditor({
   pluginsTitle,
   className,
   style,
-}: BStudioEditorProps) {
+}: KikiStudioEditorProps) {
   const [store] = useState(() => {
     const s = createEditorStore(initialDocument ?? createEmptyDocument());
     if (openTemplatesOnStart) s.getState().setTemplatesOpen(true);

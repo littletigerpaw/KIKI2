@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { RenderNode } from "@bstudio/renderer";
-import type { DesignDocument } from "@bstudio/schema";
+import { RenderNode } from "@kiki-studio/renderer";
+import type { DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -26,7 +26,7 @@ export function exportHtml(doc: DesignDocument): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BStudio">
+<meta name="generator" content="KIKI Studio">
 <title>${escapeHtml(doc.name)}</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
@@ -64,6 +64,6 @@ export function exportJson(doc: DesignDocument): string {
 
 /** Makes a safe file name from a project name. */
 export function fileNameFor(doc: DesignDocument, extension: string): string {
-  const base = doc.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "bstudio-project";
+  const base = doc.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "kiki-studio-project";
   return `${base}.${extension}`;
 }

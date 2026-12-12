@@ -1,4 +1,4 @@
-import { FONTS } from "@bstudio/schema";
+import { FONTS } from "@kiki-studio/schema";
 import { col, h, p, row } from "./builder";
 import * as B from "./blocks";
 import type { Palette } from "./blocks";

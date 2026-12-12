@@ -1,4 +1,4 @@
-import { parseDocument } from "@bstudio/schema";
+import { parseDocument } from "@kiki-studio/schema";
 import { useState } from "react";
 import { useEditor, useHost } from "../context";
 import { downloadFile, pickTextFile } from "../download";
@@ -29,9 +29,9 @@ export function Toolbar() {
 
   // The exporter (and React's server renderer) is only loaded when the user exports
   const exportWith = async (kind: "html" | "json") => {
-    const { exportHtml, exportJson, fileNameFor } = await import("@bstudio/exporter");
+    const { exportHtml, exportJson, fileNameFor } = await import("@kiki-studio/exporter");
     if (kind === "html") downloadFile(fileNameFor(doc, "html"), exportHtml(doc), "text/html");
-    else downloadFile(fileNameFor(doc, "bstudio.json"), exportJson(doc), "application/json");
+    else downloadFile(fileNameFor(doc, "kiki-studio.json"), exportJson(doc), "application/json");
   };
 
   const openProject = async () => {
@@ -46,7 +46,7 @@ export function Toolbar() {
     }
     const result = parseDocument(data);
     if (!result.success) {
-      alert("That file isn't a BStudio project.\n\n" + result.error.issues.slice(0, 3).map((i) => `• ${i.path.join(".")}: ${i.message}`).join("\n"));
+      alert("That file isn't a KIKI Studio project.\n\n" + result.error.issues.slice(0, 3).map((i) => `• ${i.path.join(".")}: ${i.message}`).join("\n"));
       return;
     }
     load(result.data);
@@ -55,7 +55,7 @@ export function Toolbar() {
   return (
     <header className="bs-toolbar">
       <div className="bs-toolbar-group">
-        <span className="bs-logo">BStudio</span>
+        <span className="bs-logo">KIKI Studio</span>
         <input
           className="bs-project-name"
           aria-label="Project name"

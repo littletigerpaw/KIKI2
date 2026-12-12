@@ -71,12 +71,12 @@ PostgreSQL row-level security enforces the same rule inside the database. The ap
 
 ## KIKI Studio
 
-The site editor at `/studio/<businessId>` is BSTUDIO's editor, embedded. Its core (document format, renderer,
-editor, templates) is copied into `apps/web/src/studio/` from the BSTUDIO project; BSTUDIO stays the master copy.
-After changing BSTUDIO, pull the changes in with:
+The site editor at `/studio/<businessId>` is the KIKI Studio editor, embedded. Its core (document format, renderer,
+editor, templates) is copied into `apps/web/src/studio/` from the KIKI Studio project (its own repo, `kiki-studio`); that project stays the master copy.
+After changing it, pull the changes in with:
 
 ```bash
-./scripts/sync-studio.sh            # from ~/Desktop/BSTUDIO (or pass its path)
+./scripts/sync-studio.sh            # from ~/Desktop/KIKI-STUDIO or ~/Desktop/BSTUDIO (or pass its path)
 ```
 
 Don't edit `apps/web/src/studio/` directly; the next sync replaces it. Stores draw published designs with the same

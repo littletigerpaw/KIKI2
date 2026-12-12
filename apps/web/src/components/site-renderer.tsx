@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
-import { DesignRenderer } from "@bstudio/renderer";
-import { parseDocument, type DesignDocument, type PluginNode } from "@bstudio/schema";
+import { DesignRenderer } from "@kiki-studio/renderer";
+import { parseDocument, type DesignDocument, type PluginNode } from "@kiki-studio/schema";
 import type { Design, DesignNode } from "@/lib/types";
 
 // Draws a business's published KIKI Studio design on its store. Designs in Studio's format go through

@@ -1,4 +1,4 @@
-import { FONT_OPTIONS, isRootNode, type DesignNode, type PluginNode, type Style } from "@bstudio/schema";
+import { FONT_OPTIONS, isRootNode, type DesignNode, type PluginNode, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";

@@ -1,7 +1,7 @@
 import { useState, type DragEvent, type MouseEvent } from "react";
-import { DesignRenderer, type NodeAttributes } from "@bstudio/renderer";
-import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@bstudio/schema";
-import { PluginPlaceholder } from "@bstudio/renderer";
+import { DesignRenderer, type NodeAttributes } from "@kiki-studio/renderer";
+import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
+import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { useEditor, useHost } from "../context";
 import type { DragItem } from "../store";
 

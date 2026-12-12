@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { DesignRenderer } from "@bstudio/renderer";
-import { createEmptyDocument, type DesignDocument } from "@bstudio/schema";
-import type { Template } from "@bstudio/templates";
+import { DesignRenderer } from "@kiki-studio/renderer";
+import { createEmptyDocument, type DesignDocument } from "@kiki-studio/schema";
+import type { Template } from "@kiki-studio/templates";
 import { useEditor } from "../context";
 
 const THUMB_WIDTH = 280;

@@ -2,7 +2,7 @@
  * Reusable page sections. Every block takes a Palette, so the same "pricing"
  * or "hero" block looks native in a dark agency site or a soft wedding page.
  */
-import type { Style } from "@bstudio/schema";
+import type { Style } from "@kiki-studio/schema";
 import { btn, col, h, img, p, row, type Child, type Spec } from "./builder";
 
 export interface Palette {

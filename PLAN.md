@@ -32,7 +32,7 @@ modules that each business switches on.
 | Database | PostgreSQL 17 (local) → Google Cloud SQL (production) |
 | Logins | Firebase Authentication (a local "dev" sign-in until Firebase is connected) |
 | Web | Next.js + React + TypeScript: merchant dashboard and storefronts |
-| Builder | KIKI Studio, carried over from BSTUDIO (schema, renderer, editor, templates) |
+| Builder | KIKI Studio, carried over from the KIKI Studio project (formerly BStudio) (schema, renderer, editor, templates) |
 | Payments | Stripe Connect (merchants get paid) + Stripe Billing (KIKI subscriptions) |
 | Apps | Tauri (desktop) and Capacitor (iPhone/Android) |
 | Hosting | Vercel (web), Google Cloud Run (API), Cloudflare (domains, security) |
@@ -141,7 +141,7 @@ modules that each business switches on.
    - **Code & secrets**: GitHub secret scanning and Dependabot, dependency audits in CI, an
      outside penetration test before launch, then a bug-report address (security.txt).
 9. **KIKI Studio** (last, while the Studio itself is being finished): design and publish the
-   business's site; industry templates (carried over from BSTUDIO).
+   business's site; industry templates (carried over from the KIKI Studio project (formerly BStudio)).
    - Integrated into every module: each module's store pages become Studio blocks that show
      live data (product grid, menu, booking widget, our team, reserve a table, property grid),
      with industry starter templates per module. Today's pages stay as the defaults.

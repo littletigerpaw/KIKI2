@@ -12,7 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // KIKI Studio core, copied from BSTUDIO by scripts/sync-studio.sh (linted there).
+    // KIKI Studio core, copied from the KIKI Studio project by scripts/sync-studio.sh (linted there).
     "src/studio/**",
   ]),
 ]);
