@@ -133,6 +133,8 @@ export interface PublicBusiness {
   has_loyalty?: boolean;
   has_galleries?: boolean;
   takes_design_requests?: boolean;
+  app_icon?: string | null; // the installed app's icon (designed in the dashboard)
+  app_name?: string | null; // the short name under it
   tax_rate: number;
   tax_label: string;
   tax_on: string[];

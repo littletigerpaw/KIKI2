@@ -187,6 +187,8 @@ class PublicBusiness(BaseModel):
     has_loyalty: bool = False  # Loyalty & rewards is switched on
     has_galleries: bool = False  # Client galleries is switched on
     takes_design_requests: bool = False  # Custom design requests is switched on
+    app_icon: str | None = None  # the installed app's icon picture (designed in the dashboard)
+    app_name: str | None = None  # the short name under the icon
     tax_rate: float = 0  # sales tax percent (0 = none)
     tax_label: str = "Sales tax"
     tax_on: list[str] = []  # products | food | rentals | tickets

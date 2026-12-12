@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { SiteMenu, pageMenu } from "@/components/site-renderer";
 import { StoreFrame, StoreMenuExtras, StoreNotFound } from "@/components/store-frame";
 import { storeMetadata, type PageSeo } from "@/lib/seo";
-import { loadBusiness, loadSite, storeBase, toHost } from "@/lib/store";
+import { appIconUrl, loadBusiness, loadSite, storeBase, toHost } from "@/lib/store";
 import type { PublicBusiness, PublicSite } from "@/lib/types";
 
 export interface StoreContext {
@@ -51,7 +51,7 @@ export async function storeTitle(hostParam: string, page?: string, seo: Omit<Pag
   return {
     ...storeMetadata(business, { ...seo, page }),
     manifest: `${base}/manifest.webmanifest`,
-    icons: { apple: `${base}/app-icon/180` },
-    appleWebApp: { capable: true, title: business.name, statusBarStyle: "default" as const },
+    icons: { apple: appIconUrl(business, base, 180) },
+    appleWebApp: { capable: true, title: business.app_name || business.name, statusBarStyle: "default" as const },
   };
 }

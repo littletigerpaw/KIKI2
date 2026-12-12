@@ -3,6 +3,7 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useBusiness } from "@/components/business-context";
+import { AppIconDesigner } from "@/components/app/icon-designer";
 import { Card } from "@/components/ui";
 import { siteUrl } from "@/lib/industries";
 
@@ -52,6 +53,8 @@ export default function AppPage() {
           <p className="text-sm text-slate-500">Set up your site address first.</p>
         )}
       </Card>
+
+      <AppIconDesigner businessId={business.id} businessName={business.name} host={primary?.hostname ?? null} />
 
       <Card title="Works on" description="The same app, everywhere, with nothing to download from a store.">
         <ul className="grid gap-3 text-sm sm:grid-cols-2">

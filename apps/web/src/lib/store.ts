@@ -38,6 +38,12 @@ export async function loadBusiness(host: string): Promise<PublicBusiness | null>
   }
 }
 
+/** The app icon's address; changes when a new icon is saved, so phones and browsers fetch the new one. */
+export function appIconUrl(b: PublicBusiness, base: string, size: number): string {
+  const version = b.app_icon ? b.app_icon.replace(/^.*\//, "").replace(/\.[a-z]+$/i, "").slice(-10) : "";
+  return `${base}/app-icon/${size}${version ? `?v=${version}` : ""}`;
+}
+
 /** The business's published KIKI Studio site (null if it hasn't published one). */
 export async function loadSite(host: string): Promise<PublicSite | null> {
   try {
