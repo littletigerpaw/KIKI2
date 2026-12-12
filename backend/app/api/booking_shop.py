@@ -21,7 +21,7 @@ from app.models import StaffProfile
 from app import profiles
 from app.api import profiles as profile_api
 from app.api.home_visits import check_zip
-from app.scheduling import add_on_cents, add_on_minutes, book, bookable_staff, by_size, day_slots, module_of, pick_add_ons, zone
+from app.scheduling import add_on_cents, add_on_minutes, book, bookable_staff, by_size, day_slots, module_of, party_cents, pick_add_ons, zone
 from app.staff import cards
 
 router = APIRouter(prefix="/shop", tags=["bookings (store)"])
@@ -50,6 +50,9 @@ class PublicService(BaseModel):
     staff_needed: int = 1  # 2 = side by side (a couples massage): booked for 2 people, priced per person
     size_options: list[dict] = []  # price (and length) by pet size: [{size, price_cents, minutes}]
     at_customer: bool = False  # we come to you: the customer gives their address
+    included_guests: int | None = None  # a party: guests included in the price
+    extra_guest_cents: int = 0
+    max_guests: int | None = None
 
 
 class SlotOut(BaseModel):
@@ -84,6 +87,7 @@ class BookingIn(BaseModel):
     payment_intent_id: str | None = Field(default=None, max_length=64)  # from /shop/bookings/pay, when the service is paid online
     discount_code: str | None = Field(default=None, max_length=40)
     add_ons: list[str] = Field(default=[], max_length=20)  # names of the service's add-ons
+    guests: int | None = Field(default=None, ge=1, le=1000)  # parties: how many are coming
     address: str | None = Field(default=None, max_length=280)  # services at the customer's: street, city
     zip: str | None = Field(default=None, max_length=10)
     profile_id: uuid.UUID | None = None  # the pet, vehicle, child or student it's for (one of theirs)
@@ -130,6 +134,7 @@ def services(session: SessionDep, host: HostQuery) -> list[PublicService]:
             PublicService(
                 id=s.id, name=s.name, description=s.description, duration_minutes=s.duration_minutes,
                 price_cents=s.price_cents, capacity=s.capacity, pay_mode=s.pay_mode, deposit_cents=s.deposit_cents, add_ons=s.add_ons or [], staff_needed=s.staff_needed, size_options=s.size_options or [], at_customer=s.at_customer,
+                included_guests=s.included_guests, extra_guest_cents=s.extra_guest_cents, max_guests=s.max_guests,
                 staff=[StaffOption(**vars(found[i])) for i in staff if i in found],
             )
         )
@@ -215,6 +220,7 @@ def availability(
 def _priced(session: Session, business: Business, service: Service, data: BookingIn) -> tuple[int, Sale | None]:
     """(price after any discount code, the code). Class pack bookings don't use codes."""
     full = (by_size(service, _size(session, business, data))[0] + add_on_cents(pick_add_ons(service, data.add_ons))) * data.party_size
+    full += party_cents(service, data.guests)
     if data.pack_id is not None or not data.discount_code:
         return full, None
     sale = pricing.find_code(session, business.id, data.discount_code, "bookings")
@@ -296,7 +302,7 @@ def create_booking(
             session, business, service, data.start,
             staff_id=data.staff_id, party_size=data.party_size, name=data.name, email=str(data.email),
             phone=data.phone, notes=data.notes, customer_id=customer.id if customer else None,
-            add_ons=pick_add_ons(service, data.add_ons), size=_size(session, business, data),
+            add_ons=pick_add_ons(service, data.add_ons), size=_size(session, business, data), guests=data.guests,
         )
     except HTTPException:
         if card is not None:

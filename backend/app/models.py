@@ -396,6 +396,9 @@ class Service(Base):
     staff_needed: Mapped[int] = mapped_column(Integer, nullable=False, default=1)  # 2 = side by side (a couples massage), for 2 people
     size_options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # [{size, price_cents, minutes}] by pet size
     at_customer: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # done at the customer's address (home services)
+    included_guests: Mapped[int | None] = mapped_column(Integer)  # a party: this many guests at the price (None = not a party)
+    extra_guest_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # each guest over that
+    max_guests: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _created()
 
 
@@ -608,6 +611,7 @@ class Booking(Base):
     track_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # the customer's tracking link
     address: Mapped[str | None] = mapped_column(String(300))  # visits at the customer's: where
     zip: Mapped[str | None] = mapped_column(String(10))
+    guests: Mapped[int | None] = mapped_column(Integer)  # parties: how many are coming
     photos: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)  # the team's job photos: [{url, caption, at}]
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed")
     sms_ok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # agreed to text reminders

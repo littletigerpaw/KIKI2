@@ -113,6 +113,10 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
   const [roomIds, setRoomIds] = useState<string[]>(service?.room_ids ?? []);
   const [together, setTogether] = useState(service?.staff_needed ?? 1);
   const [atCustomer, setAtCustomer] = useState(service?.at_customer ?? false);
+  const [party, setParty] = useState({
+    on: service?.included_guests != null, included: String(service?.included_guests ?? 10),
+    extra: service?.extra_guest_cents ? toDollars(service.extra_guest_cents) : "", most: service?.max_guests ? String(service.max_guests) : "",
+  });
   const { business } = useBusiness();
   const [sizes, setSizes] = useState<Record<string, { price: string; minutes: string }>>(
     Object.fromEntries((service?.size_options ?? []).map((o) => [o.size, { price: toDollars(o.price_cents), minutes: o.minutes ? String(o.minutes) : "" }])),
@@ -172,6 +176,9 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
       room_ids: group || roomIds.length === 0 ? null : roomIds,
       staff_needed: group ? 1 : together,
       at_customer: group ? false : atCustomer,
+      included_guests: !group && party.on ? Number(party.included) || 1 : null,
+      extra_guest_cents: !group && party.on && party.extra.trim() ? toCents(party.extra) ?? 0 : 0,
+      max_guests: !group && party.on && party.most ? Number(party.most) : null,
       size_options: group ? [] : sizeOptions,
       active,
       class_times: group && timetable ? times : [],
@@ -236,6 +243,24 @@ function ServiceForm({ path, service, team, rooms, onDone }: { path: string; ser
         Description
         <textarea rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's included" className={`mt-1 ${inputClass}`} />
       </label>
+      {!group && (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={party.on} onChange={(e) => setParty({ ...party, on: e.target.checked })} /> A party package (priced by headcount)
+          </label>
+          {party.on && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+              The price includes
+              <input type="number" min={1} value={party.included} onChange={(e) => setParty({ ...party, included: e.target.value })} aria-label="Guests included" className="w-16 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+              guests; each extra $
+              <input inputMode="decimal" value={party.extra} onChange={(e) => setParty({ ...party, extra: e.target.value })} placeholder="0" aria-label="Price per extra guest" className="w-20 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+              ; up to
+              <input type="number" min={1} value={party.most} onChange={(e) => setParty({ ...party, most: e.target.value })} placeholder="any" aria-label="Most guests" className="w-16 rounded-md border-0 px-2 py-1 ring-1 ring-slate-300" />
+              guests
+            </div>
+          )}
+        </div>
+      )}
       {!group && (
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={atCustomer} onChange={(e) => setAtCustomer(e.target.checked)} />

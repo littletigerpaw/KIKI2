@@ -381,8 +381,11 @@ TEMPLATES: dict[str, dict[str, dict]] = {
     },
     "kids": {
         "": {
+            "add_ons": [("Pizza for the group", 6000, 0), ("Goody bags (per 10)", 3000, 0), ("Extra 30 minutes", 7500, 30)],
+            "rooms": [("Party room 1", "party"), ("Party room 2", "party")],
             "hours": "kids",
-            "services": [("Birthday party package", "2 hours, private room, host, activities for up to 15 kids. Pizza add-on available.", 120, 35000, 1, None),
+            "services": [("Birthday party package", "2 hours in a private party room with a host and games. Price includes 10 kids; add more and pizza when you book.", 120, 35000, 1, None,
+                          {"party": (10, 1500, 25), "deposit": 10000}),
                          ("Open play", "Drop in and play. Grown-ups stay with kids under 6.", 90, 1500, 30, [(0, "10:00"), (2, "10:00"), (4, "10:00"), (5, "10:00"), (6, "13:00")]),
                          ("After-school club", "Games, crafts and homework time, ages 5 to 11.", 150, 3500, 20, [(0, "15:30"), (1, "15:30"), (2, "15:30"), (3, "15:30"), (4, "15:30")])],
             "packs": [("10 open play visits", 10, 12000, 180, "Ten open play visits, use within 6 months.")],
@@ -448,7 +451,10 @@ def seed_template(session: Session, business_id: uuid.UUID, business_name: str, 
         low = name.lower()
         needs = [r.id for r, word, not_word in rooms if word in low and not (not_word and not_word in low)] if spots == 1 else []
         sizes = [{"size": z, "price_cents": p, "minutes": m} for z, p, m in options.get("size_options", [])]
+        party = options.get("party")  # (included guests, each extra, most)
         session.add(Service(room_ids=needs or None, staff_needed=options.get("staff_needed", 1), size_options=sizes,
+                            included_guests=party[0] if party else None, extra_guest_cents=party[1] if party else 0, max_guests=party[2] if party else None,
+                            pay_mode="deposit" if options.get("deposit") else "visit", deposit_cents=options.get("deposit", 0),
                             at_customer=bool(t.get("at_customer")) and spots == 1, business_id=business_id, name=name, description=description, duration_minutes=minutes, price_cents=price,
                             capacity=spots, buffer_minutes=10 if spots == 1 else 0,
                             class_times=[{"weekday": d, "start": s, "instructor_id": None} for d, s in times or []],

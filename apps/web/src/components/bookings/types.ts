@@ -31,6 +31,9 @@ export interface Service {
   staff_needed: number; // 2 = side by side (a couples treatment), for 2 people
   size_options: { size: string; price_cents: number; minutes: number | null }[]; // price (and length) by pet size
   at_customer: boolean; // done at the customer's address
+  included_guests: number | null; // a party: guests included in the price
+  extra_guest_cents: number;
+  max_guests: number | null;
 }
 
 /** A treatment room, studio or bay. */

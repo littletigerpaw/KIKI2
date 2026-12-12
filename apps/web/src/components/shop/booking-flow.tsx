@@ -61,6 +61,9 @@ export function BookingFlow({
   const [payment, setPayment] = useState<PaymentStart>();
   const [discount, setDiscount] = useState<AppliedCode | null>(null);
   const [addOns, setAddOns] = useState<string[]>([]); // chosen extras: longer and pricier, so times are re-checked
+  const isParty = service.included_guests != null; // priced by headcount
+  const [guests, setGuests] = useState(service.included_guests ?? 1);
+  const extraGuests = isParty ? Math.max(0, guests - service.included_guests!) * (service.extra_guest_cents ?? 0) : 0;
   const [address, setAddress] = useState(""); // we come to you: where
   const [zip, setZip] = useState("");
   const [zipNote, setZipNote] = useState<string | null>(null); // "Sorry, we don't go to 10001 yet"
@@ -141,7 +144,7 @@ export function BookingFlow({
 
   const together = !group && (service.staff_needed ?? 1) > 1; // a couples treatment: booked for that many people at once
   const people = group ? party : together ? service.staff_needed! : 1;
-  const listPrice = ((sizeRule?.price_cents ?? service.price_cents) + chosenAddOns.reduce((n, a) => n + a.price_cents, 0)) * people;
+  const listPrice = ((sizeRule?.price_cents ?? service.price_cents) + chosenAddOns.reduce((n, a) => n + a.price_cents, 0)) * people + extraGuests;
   const off = packId ? 0 : codeOff(listPrice, discount);
   const fullPrice = listPrice - off;
   const payNow = packId || service.pay_mode === "visit" ? 0 : service.pay_mode === "full" ? fullPrice : Math.min(service.deposit_cents * people, fullPrice);
@@ -153,6 +156,7 @@ export function BookingFlow({
       add_ons: addOns,
       ...(profile.choice ?? {}),
       ...(service.at_customer ? { address: address.trim(), zip: zip.trim() } : {}),
+      ...(isParty ? { guests } : {}),
     });
   }
 
@@ -244,6 +248,19 @@ export function BookingFlow({
           {service.description && <p className="mt-3 text-slate-600">{service.description}</p>}
         </div>
 
+        {isParty && (
+          <section>
+            <h2 className="font-semibold text-slate-900">How many guests?</h2>
+            <div className="mt-2 flex items-center gap-3 text-sm">
+              <input type="number" min={1} max={service.max_guests ?? undefined} value={guests} onChange={(e) => setGuests(Math.max(1, Number(e.target.value) || 1))}
+                aria-label="Guests" className="w-24 rounded-lg border-0 px-3 py-2 ring-1 ring-slate-300" />
+              <span className="text-slate-600">
+                Includes {service.included_guests}{service.extra_guest_cents ? `, then ${money(service.extra_guest_cents)} each` : ""}{service.max_guests ? ` (up to ${service.max_guests})` : ""}
+                {extraGuests > 0 && <b className="text-slate-900"> · +{money(extraGuests)}</b>}
+              </span>
+            </div>
+          </section>
+        )}
         {!group && (service.add_ons?.length ?? 0) > 0 && (
           <section>
             <h2 className="font-semibold text-slate-900">Add something extra?</h2>

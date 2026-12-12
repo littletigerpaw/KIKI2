@@ -347,6 +347,9 @@ export interface PublicService {
   staff_needed?: number; // 2 = side by side (a couples massage): booked for 2, priced per person
   size_options?: { size: string; price_cents: number; minutes: number | null }[]; // price (and length) by pet size
   at_customer?: boolean; // we come to you: the customer gives their address
+  included_guests?: number | null; // a party: guests included in the price
+  extra_guest_cents?: number;
+  max_guests?: number | null;
 }
 
 export interface StaffOption {
@@ -380,6 +383,7 @@ export interface Booking {
   address?: string | null; // visits at the customer's
   zip?: string | null;
   photos?: { url: string; caption: string; at: string }[]; // the team's job photos
+  guests?: number | null; // parties: how many are coming
   forms_needed?: number; // people who must sign the waiver / intake form (0 = none)
   forms_signed?: number;
   staff_user_id: string | null;

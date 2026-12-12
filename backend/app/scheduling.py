@@ -90,6 +90,17 @@ def by_size(service: Service, size: str | None) -> tuple[int, int]:
     return int(rule.get("price_cents", service.price_cents)), int(minutes) - service.duration_minutes
 
 
+def party_cents(service: Service, guests: int | None) -> int:
+    """A party's extra-guest charge (guests over what the package includes). 422 over the most guests."""
+    if service.included_guests is None:
+        return 0
+    if not guests:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "How many guests are coming?")
+    if service.max_guests and guests > service.max_guests:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Up to {service.max_guests} guests")
+    return max(0, guests - service.included_guests) * (service.extra_guest_cents or 0)
+
+
 def add_on_minutes(add_ons: list[dict]) -> int:
     return sum(int(a.get("minutes") or 0) for a in add_ons)
 
@@ -252,6 +263,7 @@ def book(
     walk_in: bool = False,
     add_ons: list[dict] | None = None,
     size: str | None = None,
+    guests: int | None = None,
 ) -> Booking:
     """Books the time if it's still free. Raises 409 if someone just took it."""
     # One booking at a time per business, so the check below can't race another booking.
@@ -304,7 +316,8 @@ def book(
         starts_at=local_start,
         ends_at=local_start + length,
         blocked_until=local_start + length + timedelta(minutes=service.buffer_minutes),
-        price_cents=(base_price + add_on_cents(add_ons)) * party_size,
+        price_cents=(base_price + add_on_cents(add_ons)) * party_size + party_cents(service, guests),
+        guests=guests if service.included_guests is not None else None,
         size=size if service.size_options else None,
         add_ons=add_ons,
         room_id=slot.rooms[0] if slot.rooms else None,  # the first free room, in the service's order

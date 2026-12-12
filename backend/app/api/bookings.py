@@ -66,6 +66,9 @@ class ServiceIn(BaseModel):
     staff_needed: int = Field(default=1, ge=1, le=4, description="Appointments: team members at once (2 = a couples treatment, for 2 people)")
     size_options: list[SizeOption] = Field(default=[], max_length=10, description="Price (and length) by pet size")
     at_customer: bool = Field(default=False, description="Done at the customer's address (they give it when booking)")
+    included_guests: int | None = Field(default=None, ge=1, le=1000, description="A party: guests included in the price")
+    extra_guest_cents: int = Field(default=0, ge=0, le=1_000_000)
+    max_guests: int | None = Field(default=None, ge=1, le=1000)
 
     @field_validator("add_ons")
     @classmethod
@@ -185,7 +188,8 @@ class BookingOut(BaseModel):
     job_status: str | None = None  # job tracking: the step it's at
     address: str | None = None  # visits at the customer's
     zip: str | None = None
-    photos: list[dict] = []  # the team's job photos  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
+    photos: list[dict] = []  # the team's job photos
+    guests: int | None = None  # parties: how many are coming  # "Buddy · Golden retriever · Large · vaccines due Mar 3, 2027"
     status: str
     pack_credits: int = 0  # paid with class pack credits
     paid_cents: int = 0  # paid online
