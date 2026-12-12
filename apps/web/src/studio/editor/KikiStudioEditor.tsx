@@ -9,6 +9,8 @@ import { Layers } from "./components/Layers";
 import { Canvas } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
 import { TemplateGallery } from "./components/TemplateGallery";
+import { SectionGallery } from "./components/SectionGallery";
+import { Dialog } from "./components/Dialog";
 import "./editor.css";
 
 export interface KikiStudioEditorProps extends HostFeatures {
@@ -34,6 +36,7 @@ export function KikiStudioEditor({
   templates = defaultTemplates,
   openTemplatesOnStart = false,
   onExportApp,
+  onUploadImage,
   plugins,
   pluginsTitle,
   className,
@@ -64,7 +67,7 @@ export function KikiStudioEditor({
       const inEditor = !active || active === document.body || rootRef.current?.contains(active);
       const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement;
       const s = store.getState();
-      if (!inEditor || typing || s.templatesOpen) return;
+      if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z") {
@@ -90,11 +93,14 @@ export function KikiStudioEditor({
 
   return (
     <EditorContext.Provider value={store}>
-      <HostContext.Provider value={{ onExportApp, plugins, pluginsTitle }}>
+      <HostContext.Provider value={{ onExportApp, onUploadImage, plugins, pluginsTitle }}>
         <div ref={rootRef} className={`bs-editor${className ? ` ${className}` : ""}`} style={style}>
           <Toolbar />
           <div className="bs-workspace">
             <aside className="bs-panel bs-left">
+              <button type="button" className="bs-add-section" onClick={() => store.getState().setSectionsOpen(true)}>
+                ＋ Add section
+              </button>
               <h2 className="bs-panel-title">Blocks</h2>
               <Palette />
               <h2 className="bs-panel-title">Layers</h2>
@@ -106,6 +112,8 @@ export function KikiStudioEditor({
             </aside>
           </div>
           <TemplateGallery templates={templates} />
+          <SectionGallery />
+          <Dialog />
         </div>
       </HostContext.Provider>
     </EditorContext.Provider>

@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { DesignRenderer, type NodeAttributes } from "@kiki-studio/renderer";
 import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
@@ -75,7 +75,38 @@ export function Canvas() {
     const def = plugins?.find((p) => p.kind === node.props.kind);
     return def?.render ? def.render(node) : <PluginPlaceholder node={node} />;
   };
+  const setProps = useEditor((s) => s.setProps);
   const [hoverId, setHoverId] = useState<string | null>(null);
+  // Editing text right on the page (double-click a heading, paragraph or button)
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const cancelled = useRef(false);
+  const textOf = (node: DesignNode) =>
+    node.type === "heading" || node.type === "text" ? node.props.text : node.type === "button" ? node.props.label : null;
+
+  useEffect(() => {
+    if (!editingId) return;
+    const el = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(editingId)}"]`);
+    if (!el) return;
+    el.focus();
+    const range = document.createRange(); // caret at the end
+    range.selectNodeContents(el);
+    range.collapse(false);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+  }, [editingId]);
+
+  useEffect(() => {
+    if (preview) setEditingId(null);
+  }, [preview]);
+
+  const finishEditing = (node: DesignNode, el: HTMLElement) => {
+    const before = textOf(node) ?? "";
+    const after = cancelled.current ? before : el.innerText.replace(/\n{3,}/g, "\n\n").trim();
+    cancelled.current = false;
+    el.textContent = after || before; // put the DOM back in step with what React will render
+    setEditingId(null);
+    if (after && after !== before) setProps(node.id, node.type === "button" ? { label: after } : { text: after });
+  };
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
@@ -105,7 +136,9 @@ export function Canvas() {
       else if (dropTarget.index === siblings.length && index === siblings.length - 1) insert = "after";
     }
 
+    const editing = node.id === editingId;
     const classes = ["bs-node"];
+    if (editing) classes.push("is-editing");
     if (node.id === selectedId) classes.push("is-selected");
     if (node.id === hoverId && !drag) classes.push("is-hover");
     if (dropTarget?.parentId === node.id) classes.push("is-drop-target");
@@ -115,7 +148,32 @@ export function Canvas() {
       "data-node-id": node.id,
       "data-insert": insert,
       "data-dir": parent?.type === "container" ? parent.props.direction : undefined,
-      draggable: !root,
+      draggable: !root && !editing,
+      ...(editing
+        ? {
+            contentEditable: "plaintext-only" as const,
+            suppressContentEditableWarning: true,
+            spellCheck: true,
+            onBlur: (e: FocusEvent) => finishEditing(node, e.currentTarget as HTMLElement),
+            onKeyDown: (e: KeyboardEvent) => {
+              e.stopPropagation();
+              if (e.key === "Escape") {
+                cancelled.current = true;
+                (e.currentTarget as HTMLElement).blur();
+              } else if (e.key === "Enter" && !(e.shiftKey && node.type === "text")) {
+                e.preventDefault();
+                (e.currentTarget as HTMLElement).blur();
+              }
+            },
+          }
+        : {}),
+      onDoubleClick: (e: MouseEvent) => {
+        if (textOf(node) === null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        select(node.id);
+        setEditingId(node.id);
+      },
       onClick: (e: MouseEvent) => {
         e.preventDefault(); // stop buttons/links from navigating while editing
         e.stopPropagation();

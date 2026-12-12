@@ -1,0 +1,136 @@
+/**
+ * Ready-made page sections people add one at a time ("Add section"). Each one is built with the page's own
+ * colors and font (see paletteFor), so it looks native in any design.
+ */
+import type { DesignDocument } from "@kiki-studio/schema";
+import {
+  contact, cta, features, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
+  type Palette,
+} from "./blocks";
+import type { Spec } from "./builder";
+
+export type SectionCategory = "Header" | "Intro" | "About" | "Services" | "Gallery" | "Social proof" | "Pricing" | "Contact" | "Footer";
+
+export interface SectionPreset {
+  id: string;
+  name: string;
+  category: SectionCategory;
+  build: (c: Palette, brand: string) => Spec;
+}
+
+const photo = (seed: string) => `https://picsum.photos/seed/${seed}/1200/800`;
+
+/** The page's look as a palette: its brand color and font, on its own light or dark background. */
+export function paletteFor(doc: DesignDocument, pageId?: string): Palette {
+  const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0];
+  const root = page ? doc.nodes[page.rootId] : undefined;
+  const bg = root?.style.backgroundColor ?? "#ffffff";
+  const dark = luminance(bg) < 0.4;
+  return {
+    primary: doc.theme.primaryColor,
+    onPrimary: luminance(doc.theme.primaryColor) > 0.6 ? "#111111" : "#ffffff",
+    bg,
+    surface: dark ? mix(bg, "#ffffff", 0.06) : mix(bg, "#0f172a", 0.035),
+    text: root?.style.color ?? (dark ? "#f8fafc" : "#111827"),
+    muted: dark ? "#a1a1aa" : "#6b7280",
+    font: doc.theme.fontFamily,
+    radius: 10,
+  };
+}
+
+function rgb(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((x) => x + x).join("") : h.padEnd(6, "0").slice(0, 6);
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0) as [number, number, number];
+}
+function luminance(hex: string): number {
+  const [r, g, b] = rgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+function mix(a: string, b: string, t: number): string {
+  const [x, y] = [rgb(a), rgb(b)];
+  return "#" + x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, "0")).join("");
+}
+
+export const sectionPresets: SectionPreset[] = [
+  // Header
+  { id: "nav", name: "Menu bar", category: "Header",
+    build: (c, brand) => nav(c, brand, [["About", "#/"], ["Services", "#/"], ["Contact", "#/"]], ["Book now", "#/"]) },
+
+  // Intro
+  { id: "hero-center", name: "Big headline", category: "Intro",
+    build: (c) => hero(c, { eyebrow: "Welcome", title: "A headline that says what you do", text: "One or two sentences about who you help and why people love coming to you.",
+      actions: [primaryBtn(c, "Get started"), ghostBtn(c, "Learn more")] }) },
+  { id: "hero-split", name: "Headline with photo", category: "Intro",
+    build: (c) => hero(c, { layout: "split", title: "Made for you, by people who care", text: "Tell visitors what makes you different, in plain words.",
+      actions: [primaryBtn(c, "Book now")], image: photo("kiki-hero") }) },
+  { id: "hero-photo", name: "Headline over a big photo", category: "Intro",
+    build: (c) => hero(c, { title: "Your best photo, front and center", text: "A short line that invites people in.", actions: [primaryBtn(c, "See what we offer")],
+      image: photo("kiki-wide") }) },
+
+  // About
+  { id: "about-split", name: "Story with photo", category: "About",
+    build: (c) => split(c, { eyebrow: "Our story", title: "How we got started", text: "Share where you began, what you believe in and the people behind the business. Visitors love a real story.",
+      image: photo("kiki-story") }) },
+  { id: "about-split-rev", name: "Photo with story", category: "About",
+    build: (c) => split(c, { title: "What we stand for", text: "Write about your values, your craft or your community.", image: photo("kiki-values"), reverse: true, bg: c.surface }) },
+  { id: "about-text", name: "Text only", category: "About",
+    build: (c) => textBlock(c, { eyebrow: "About us", title: "A few words about us", paragraphs: ["Tell your story in a couple of short paragraphs.", "Keep it friendly and simple."] }) },
+  { id: "stats", name: "Numbers", category: "About",
+    build: (c) => stats(c, { items: [["10+", "Years in business"], ["2,000", "Happy customers"], ["4.9★", "Average rating"]], bg: c.surface }) },
+
+  // Services
+  { id: "features", name: "Three highlights", category: "Services",
+    build: (c) => features(c, { title: "Why people choose us", items: [
+      { icon: "★", title: "Quality first", text: "Explain what you do better than anyone." },
+      { icon: "♥", title: "Friendly team", text: "Introduce the people customers will meet." },
+      { icon: "⏱", title: "Easy booking", text: "Book online in a minute, any time." },
+    ] }) },
+  { id: "cards", name: "Service cards", category: "Services",
+    build: (c) => cards(c, { title: "What we offer", items: [
+      { image: photo("kiki-s1"), title: "First service", text: "A short description.", meta: "From $40" },
+      { image: photo("kiki-s2"), title: "Second service", text: "A short description.", meta: "From $60" },
+      { image: photo("kiki-s3"), title: "Third service", text: "A short description.", meta: "From $80" },
+    ] }) },
+  { id: "menu-list", name: "Price list", category: "Services",
+    build: (c) => list(c, { title: "Prices", groups: [{ name: "Popular", rows: [
+      { title: "First item", text: "What's included", right: "$25" },
+      { title: "Second item", text: "What's included", right: "$40" },
+      { title: "Third item", text: "What's included", right: "$55" },
+    ] }] }) },
+
+  // Gallery
+  { id: "gallery", name: "Photo grid", category: "Gallery",
+    build: (c) => gallery(c, { title: "Gallery", images: ["kiki-g1", "kiki-g2", "kiki-g3", "kiki-g4", "kiki-g5", "kiki-g6"].map(photo) }) },
+
+  // Social proof
+  { id: "testimonials", name: "Customer quotes", category: "Social proof",
+    build: (c) => testimonials(c, { title: "What customers say", items: [
+      { quote: "The best experience I've had. I'll be back!", name: "A happy customer" },
+      { quote: "Friendly, professional and easy to book.", name: "A regular" },
+      { quote: "I recommend them to everyone I know.", name: "A loyal fan" },
+    ], bg: c.surface }) },
+  { id: "logos", name: "As seen in", category: "Social proof",
+    build: (c) => logos(c, { label: "As featured in", names: ["Local News", "City Magazine", "Best of 2026", "Neighborhood Guide"] }) },
+
+  // Pricing
+  { id: "pricing", name: "Price plans", category: "Pricing",
+    build: (c) => pricing(c, { title: "Simple pricing", subtitle: "Pick what suits you.", tiers: [
+      { name: "Basic", price: "$29", period: "/month", features: ["One thing", "Another thing"], cta: "Choose Basic" },
+      { name: "Popular", price: "$59", period: "/month", features: ["Everything in Basic", "More things", "Priority booking"], featured: true, cta: "Choose Popular" },
+      { name: "Premium", price: "$99", period: "/month", features: ["Everything in Popular", "The best extras"], cta: "Choose Premium" },
+    ] }) },
+
+  // Contact
+  { id: "cta", name: "Call to action", category: "Contact",
+    build: (c) => cta(c, { title: "Ready when you are", text: "Book online in a minute.", button: ["Book now", "#/"], bg: c.primary, color: c.onPrimary }) },
+  { id: "contact", name: "Contact details", category: "Contact",
+    build: (c) => contact(c, { title: "Visit us", text: "We'd love to see you.", lines: ["123 Main Street, Your City", "(555) 123-4567", "hello@yourbusiness.com", "Open Tuesday to Saturday, 9am to 6pm"],
+      button: ["Get directions", "#/"] }) },
+
+  // Footer
+  { id: "footer", name: "Footer", category: "Footer",
+    build: (c, brand) => footer(c, { text: `© ${new Date().getFullYear()} ${brand}. All rights reserved.`, links: [["Privacy", "#/"], ["Contact", "#/"]], bg: c.surface }) },
+];
+
+export const sectionCategories: SectionCategory[] = ["Header", "Intro", "About", "Services", "Gallery", "Social proof", "Pricing", "Contact", "Footer"];

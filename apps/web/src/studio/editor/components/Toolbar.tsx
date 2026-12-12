@@ -11,7 +11,8 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, addPage, setDevice, setPreview, load, commit, setTemplatesOpen } = useEditor((s) => s);
+  const { undo, redo, setPage, addPage, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog } = useEditor((s) => s);
+  const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
 
@@ -21,7 +22,7 @@ export function Toolbar() {
     try {
       await onExportApp(doc);
     } catch (error) {
-      alert(`Couldn't build the app.\n\n${error instanceof Error ? error.message : String(error)}`);
+      say(`Couldn't build the app.\n\n${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setBuildingApp(false);
     }
@@ -41,12 +42,12 @@ export function Toolbar() {
     try {
       data = JSON.parse(text);
     } catch {
-      alert("That file isn't valid JSON.");
+      say("That file isn't valid JSON.");
       return;
     }
     const result = parseDocument(data);
     if (!result.success) {
-      alert("That file isn't a KIKI Studio project.\n\n" + result.error.issues.slice(0, 3).map((i) => `• ${i.path.join(".")}: ${i.message}`).join("\n"));
+      say("That file isn't a KIKI Studio project.\n\n" + result.error.issues.slice(0, 3).map((i) => `• ${i.path.join(".")}: ${i.message}`).join("\n"));
       return;
     }
     load(result.data);
@@ -78,10 +79,7 @@ export function Toolbar() {
         <button
           type="button"
           className="bs-btn"
-          onClick={() => {
-            const name = prompt("New page name", "About");
-            if (name?.trim()) addPage(name.trim());
-          }}
+          onClick={() => showDialog({ message: "Name the new page", input: "About", okLabel: "Add page", onOk: (name) => addPage(name) })}
         >
           + Page
         </button>

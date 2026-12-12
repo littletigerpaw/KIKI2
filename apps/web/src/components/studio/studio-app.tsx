@@ -7,7 +7,7 @@ import { KikiStudioEditor, type PluginDefinition } from "@kiki-studio/editor";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, uploadPhoto } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
 import { KIKI_BLOCKS } from "@/lib/kiki-blocks";
@@ -172,7 +172,8 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
         </p>
       )}
       <div className="min-h-0 flex-1">
-        <KikiStudioEditor initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI" openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
+        <KikiStudioEditor initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI"
+          onUploadImage={(file) => uploadPhoto(business.id, file)} openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
       </div>
     </div>
   );

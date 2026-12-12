@@ -13,6 +13,7 @@ import {
   updateStyle,
   type DesignDocument,
   type NodeType,
+  type DesignNode,
   type PluginInit,
   type Style,
 } from "@kiki-studio/schema";
@@ -34,6 +35,9 @@ export interface EditorState {
   device: Device;
   preview: boolean;
   templatesOpen: boolean;
+  sectionsOpen: boolean;
+  /** A question or message shown in the editor's own dialog (browsers in some apps block confirm/alert). */
+  dialog: { message: string; okLabel?: string; danger?: boolean; input?: string; onOk?: (value: string) => void } | null;
 
   /**
    * Applies a change to the document and records it for undo.
@@ -47,6 +51,11 @@ export interface EditorState {
   /** Swaps in a whole new design (e.g. a template) as an undoable step. */
   replaceDocument: (doc: DesignDocument) => void;
   setTemplatesOpen: (open: boolean) => void;
+  setSectionsOpen: (open: boolean) => void;
+  /** Asks first (onOk runs if they agree); without onOk it's just a message with an OK button. */
+  showDialog: (dialog: EditorState["dialog"]) => void;
+  /** Adds a ready-made section (already turned into nodes) to the current page, after the selected section. */
+  insertSection: (rootId: string, nodes: Record<string, DesignNode>) => void;
 
   select: (id: string | null) => void;
   setPage: (pageId: string) => void;
@@ -81,6 +90,8 @@ export function createEditorStore(initial: DesignDocument) {
     device: "desktop",
     preview: false,
     templatesOpen: false,
+    sectionsOpen: false,
+    dialog: null,
 
     commit: (change, mergeKey) => {
       const { doc, past } = get();
@@ -126,6 +137,28 @@ export function createEditorStore(initial: DesignDocument) {
       set({ pageId: doc.pages[0]!.id, selectedId: null, preview: false, templatesOpen: false });
     },
     setTemplatesOpen: (templatesOpen) => set({ templatesOpen }),
+    setSectionsOpen: (sectionsOpen) => set({ sectionsOpen }),
+    showDialog: (dialog) => set({ dialog }),
+
+    insertSection: (rootId, nodes) => {
+      const { doc, pageId, selectedId } = get();
+      const pageRoot = doc.pages.find((p) => p.id === pageId)!.rootId;
+      // After the top-level section that holds the selection, else at the end of the page
+      let index: number | undefined;
+      let id = selectedId;
+      while (id && id !== pageRoot) {
+        const parent = findParentId(doc, id);
+        if (parent === pageRoot) {
+          index = doc.nodes[pageRoot]!.children.indexOf(id) + 1;
+          break;
+        }
+        id = parent;
+      }
+      const { [rootId]: root, ...rest } = nodes;
+      if (!root) return;
+      get().commit((d) => insertNode({ ...d, nodes: { ...d.nodes, ...rest } }, root, pageRoot, index));
+      set({ selectedId: rootId, sectionsOpen: false });
+    },
 
     select: (id) => set({ selectedId: id }),
     setPage: (pageId) => set({ pageId, selectedId: null }),

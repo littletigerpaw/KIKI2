@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { FONT_OPTIONS, isRootNode, type DesignNode, type PluginNode, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
@@ -60,6 +61,9 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "text" && (
           <TextField label="Text" multiline value={node.props.text} onChange={(text) => props({ text })} />
         )}
+        {(node.type === "text" || node.type === "heading" || node.type === "button") && (
+          <p className="bs-hint">Tip: double-click the text on the page to edit it right there.</p>
+        )}
         {node.type === "button" && (
           <>
             <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />
@@ -75,6 +79,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         )}
         {node.type === "image" && (
           <>
+            <ImageUpload src={node.props.src} onChange={(src) => props({ src })} />
             <TextField label="Image URL" value={node.props.src} onChange={(src) => props({ src })} />
             <TextField label="Alt text (for accessibility)" value={node.props.alt} onChange={(alt) => props({ alt })} />
           </>
@@ -198,6 +203,7 @@ function ProjectInspector() {
   const pageId = useEditor((s) => s.pageId);
   const commit = useEditor((s) => s.commit);
   const removePage = useEditor((s) => s.removePage);
+  const showDialog = useEditor((s) => s.showDialog);
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
 
   const updatePage = (patch: { name?: string; path?: string }) =>
@@ -220,7 +226,7 @@ function ProjectInspector() {
           <button
             type="button"
             className="bs-btn is-danger"
-            onClick={() => confirm(`Delete page "${page.name}"?`) && removePage(page.id)}
+            onClick={() => showDialog({ message: `Delete the page "${page.name}"? You can undo with ⌘Z.`, okLabel: "Delete page", danger: true, onOk: () => removePage(page.id) })}
           >
             Delete page
           </button>
@@ -294,5 +300,37 @@ function PluginFields({ node }: { node: PluginNode }) {
         }
       })}
     </>
+  );
+}
+
+
+/** Pick a photo from the computer; the host app stores it (only shown when the host can upload). */
+function ImageUpload({ src, onChange }: { src: string; onChange: (src: string) => void }) {
+  const { onUploadImage } = useHost();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  if (!onUploadImage) return null;
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      onChange(await onUploadImage(file));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't upload that image");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="bs-upload">
+      {src && <img src={src} alt="" className="bs-upload-preview" />}
+      <label className={`bs-btn is-primary bs-upload-btn${busy ? " is-busy" : ""}`}>
+        {busy ? "Uploading…" : src ? "Replace image" : "Upload image"}
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={busy}
+          onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {error && <p className="bs-upload-error">{error}</p>}
+    </div>
   );
 }

@@ -61,6 +61,12 @@ function stripUndefined(style: Style): Style {
   return out as Style;
 }
 
+/** Turns one section (a Spec tree) into editor nodes with fresh IDs, for inserting into a page. */
+export function specToNodes(spec: Spec): { rootId: string; nodes: Record<string, DesignNode> } {
+  const nodes: Record<string, DesignNode> = {};
+  return { rootId: flatten(spec, nodes), nodes };
+}
+
 function flatten(spec: Spec, nodes: Record<string, DesignNode>): string {
   const id = createId(spec.type);
   const children = spec.children.map((child) => flatten(child, nodes));
