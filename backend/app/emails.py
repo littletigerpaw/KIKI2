@@ -1022,6 +1022,17 @@ def job_update(store: str, to: str, name: str, what: str, step: str, note: str |
                  text=f"{what} is now: {step}. {note or ''}\n{link or ''}", kind="job_update", business=store)
 
 
+def progress_note(store: str, to: str, name: str, student: str, topic: str, body: str, homework: str, link: str) -> Email:
+    """A teacher's note after a lesson."""
+    html = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, here are today\'s notes for <strong>{escape(student)}</strong>.</p>'
+            + (f'<p style="margin:0 0 6px;color:#0f172a"><strong>What we covered:</strong> {escape(topic)}</p>' if topic else "")
+            + (_paragraphs(body) if body else "")
+            + (f'<p style="margin:12px 0 6px;color:#0f172a"><strong>To practise:</strong></p>{_paragraphs(homework)}' if homework else ""))
+    text = "\n\n".join(x for x in [f"Notes for {student}", f"What we covered: {topic}" if topic else "", body, f"To practise: {homework}" if homework else "", link] if x)
+    return Email(to=[to], subject=f"Lesson notes for {student} – {store}", html=_layout(store, f"Notes for {student}", html, link, "See all notes"),
+                 text=text, kind="progress_note", business=store)
+
+
 def class_off(store: str, to: str, name: str, course: str, when: str) -> Email:
     """One class of a term course is cancelled (the enrolment stays)."""
     body = (f'<p style="margin:0 0 12px;color:#475569">Hi {escape(name)}, the <strong>{escape(course)}</strong> class on {escape(when)} is cancelled.</p>'

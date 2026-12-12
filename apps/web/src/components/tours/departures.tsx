@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressNotes } from "@/components/progress/progress-notes";
 import { useState, type FormEvent } from "react";
 import { useBusiness } from "@/components/business-context";
 import { GuestLists } from "@/components/events/guest-lists";
@@ -97,7 +98,7 @@ export function Departures({ businessId, tour, event, manager }: { businessId: s
                   </span>
                 )}
               </div>
-              {openId === d.id && <Manifest businessId={businessId} sessionId={d.id} />}
+              {openId === d.id && <Manifest businessId={businessId} sessionId={d.id} lessons={!!event && (event.course || event.category === "class" || event.category === "workshop")} />}
               {guestsId === d.id && <GuestLists businessId={businessId} sessionId={d.id} storeAddress={address} manager={manager} />}
             </li>
           ))}
@@ -182,7 +183,7 @@ function AddDepartures({ path, words: w, onDone }: { path: string; words: typeof
 }
 
 /** Who's booked on a departure, with one-tap check-in per ticket. */
-export function Manifest({ businessId, sessionId }: { businessId: string; sessionId: string }) {
+export function Manifest({ businessId, sessionId, lessons = false }: { businessId: string; sessionId: string; lessons?: boolean }) {
   const { data: orders, reload } = useApi<TicketOrder[]>(`/businesses/${businessId}/sessions/${sessionId}/manifest`);
   const [error, setError] = useState<string>();
   if (!orders) return <Loading />;
@@ -250,6 +251,7 @@ export function Manifest({ businessId, sessionId }: { businessId: string; sessio
                   </button>
                 ))}
               </div>
+              {lessons && <ProgressNotes businessId={businessId} target={{ order_id: o.id }} />}
             </li>
           ))}
         </ul>

@@ -5,6 +5,7 @@ import { CheckOut } from "@/components/bookings/check-out";
 import { MoveBooking } from "@/components/bookings/move-booking";
 import { VisitDetails } from "@/components/bookings/home-visit";
 import { type JobSettings, JobTracker } from "@/components/jobs/jobs";
+import { ProgressNotes } from "@/components/progress/progress-notes";
 import { NewBooking } from "@/components/bookings/new-booking";
 import { ErrorNote, Loading } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -33,6 +34,8 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
   const [day, setDay] = useState(() => todayIn(timeZone));
   const { data: bookings, error, setData } = useApi<Booking[]>(`/businesses/${businessId}/bookings?start=${day}`);
   const { data: jobs } = useApi<JobSettings>(`/businesses/${businessId}/job-tracking`);
+  const { data: profileCfg } = useApi<{ kind: string | null }>(`/businesses/${businessId}/profiles/settings`);
+  const lessons = profileCfg?.kind === "student" || profileCfg?.kind === "child"; // tutoring, music, swim school...
   const [actionError, setActionError] = useState<string>();
   const [moving, setMoving] = useState<string>();
   const [adding, setAdding] = useState(false);
@@ -184,6 +187,7 @@ export function Schedule({ businessId, timeZone, inStore = false }: { businessId
                       <JobTracker businessId={businessId} bookingId={b.id} settings={jobs} />
                     </>
                   )}
+                  {lessons && b.status !== "cancelled" && <ProgressNotes businessId={businessId} target={{ booking_id: b.id }} />}
                   {b.notes && <p className="mt-1 text-slate-600">“{b.notes}”</p>}
                 </div>
                 <div className="flex flex-col items-end gap-2">

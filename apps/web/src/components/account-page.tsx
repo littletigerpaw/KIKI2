@@ -14,13 +14,14 @@ import { ApiError } from "@/lib/api";
 import { setCustomerEmail, useCustomerEmail } from "@/lib/session";
 import { MyPacks } from "@/components/packs/store-packs";
 import { MyLoyalty } from "@/components/loyalty/my-loyalty";
+import { MyProfiles, useProfileConfig } from "@/components/profiles/my-profiles";
 import { shopApi } from "@/lib/shop-api";
 import type { Customer, Order, PublicBusiness } from "@/lib/types";
 import { confirmAction } from "@/lib/dialog";
 
 interface Upcoming { at: string; kind: string; title: string; detail: string; path: string; status: string }
 interface Summary { timezone: string; upcoming: Upcoming[]; pack_credits: number }
-type Tab = "upcoming" | "orders" | "passes" | "homes" | "details";
+type Tab = "upcoming" | "orders" | "passes" | "homes" | "profiles" | "details";
 
 const KIND_ICON: Record<string, string> = { booking: "📅", ticket: "🎟️", rental: "🔑", food: "🍽️" };
 
@@ -89,6 +90,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
   const [orders, setOrders] = useState<Order[]>();
   const [summary, setSummary] = useState<Summary>();
   const [tab, setTab] = useState<Tab>("upcoming");
+  const profileConfig = useProfileConfig(host);
 
   useEffect(() => {
     if (!email) return;
@@ -106,6 +108,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
     ...(business.sells_online || business.takes_orders ? [["orders", "Orders"] as [Tab, string]] : []),
     ...(business.has_memberships || business.has_packs ? [["passes", "Memberships & passes"] as [Tab, string]] : []),
     ...(business.has_listings ? [["homes", "Saved homes"] as [Tab, string]] : []),
+    ...(profileConfig?.kind ? [["profiles", `Your ${profileConfig.plural!.toLowerCase()}`] as [Tab, string]] : []),
     ["details", "Your details"],
   ];
   const signOut = () => {
@@ -172,6 +175,7 @@ export function CustomerAccount({ business, host, base }: StoreContext) {
             )}
           </>
         )}
+        {tab === "profiles" && profileConfig?.kind && <MyProfiles host={host} email={email} config={profileConfig} />}
         {tab === "passes" && (
           <>
             {business.has_memberships && <MyMemberships host={host} base={base} email={email} />}

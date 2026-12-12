@@ -1880,3 +1880,25 @@ class JobUpdate(Base):
     by_email: Mapped[str | None] = mapped_column(String(320))
     notified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = _created()
+
+
+class ProgressNote(Base):
+    """After a lesson: what was covered, how it went and what to practise (app/api/progress.py)."""
+
+    __tablename__ = "progress_notes"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    student: Mapped[str] = mapped_column(String(120), nullable=False)
+    profile_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("profiles.id", ondelete="SET NULL"))
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bookings.id", ondelete="SET NULL"))
+    order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ticket_orders.id", ondelete="SET NULL"))
+    lesson_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    topic: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    homework: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
+    shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    by_email: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()

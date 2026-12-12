@@ -1,6 +1,7 @@
 "use client";
 
 import { PersonProfiles } from "@/components/profiles/team-profiles";
+import { ProgressNotes } from "@/components/progress/progress-notes";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -146,6 +147,7 @@ function PersonPanel({ businessId, email, owner, onClose, onSaved }: { businessI
 
       <NotesBox businessId={businessId} email={email} detail={data} onSaved={(d) => { setData(d); onSaved(); }} />
       <PersonProfiles businessId={businessId} email={email} />
+      <ProgressNotes businessId={businessId} target={{ email, student: data.person.name }} />
 
       <div>
         <h3 className="text-sm font-semibold text-slate-900">History</h3>
