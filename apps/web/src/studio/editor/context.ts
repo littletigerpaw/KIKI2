@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo } from "react";
 import { translateDoc } from "@kiki-studio/schema";
 import { useStore } from "zustand";
 import type { ReactNode } from "react";
-import type { DesignDocument, Fragment, PluginNode, PluginSettings } from "@kiki-studio/schema";
+import type { DesignDocument, Fragment, PluginNode, PluginSettings, VariantStats } from "@kiki-studio/schema";
 import type { AiPagePlan } from "@kiki-studio/templates";
 
 /** A section someone saved to reuse. */
@@ -85,6 +85,8 @@ export interface HostFeatures {
   plugins?: PluginDefinition[];
   /** The palette heading for the host's blocks. */
   pluginsTitle?: string;
+  /** A/B test results counted on the live site, by test: views and goals reached for A and B. */
+  abStats?: () => Promise<Record<string, { a: VariantStats; b: VariantStats }>>;
   /** Version history (published versions, checkpoints). Without it, checkpoints are kept in this browser. */
   versions?: VersionHost;
   /** Builds a downloadable desktop app from the design. Resolve when done; throw to show an error. */

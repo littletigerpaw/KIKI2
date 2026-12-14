@@ -148,6 +148,7 @@ export function translatable(doc: DesignDocument): { nodeId?: string; pageId?: s
     walk(p.rootId);
   }
   for (const c of doc.components ?? []) walk(c.rootId);
+  for (const e of doc.experiments ?? []) walk(e.variantId); // B versions of A/B tests
   return out;
 }
 

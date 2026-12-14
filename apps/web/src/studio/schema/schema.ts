@@ -334,6 +334,17 @@ export const DesignDocumentSchema = z.object({
   pages: z.array(PageSchema).min(1),
   // Reusable components: each original's blocks live in `nodes` (not on any page); pages hold copies
   components: z.array(z.object({ id: z.string(), name: z.string().max(60), rootId: z.string() })).max(200).optional(),
+  // A/B tests: a block (nodeId, on a page) and its B version (variantId, kept off the page like a component original);
+  // visitors see one or the other, and the goal (clicks in the block, a form sent, or reaching a page) is counted
+  experiments: z.array(z.object({
+    id: z.string().max(40),
+    name: z.string().max(80),
+    nodeId: z.string(),
+    variantId: z.string(),
+    goal: z.enum(["click", "form", "page"]),
+    goalPage: z.string().max(200).optional(), // the page's address, for "page"
+    startedAt: z.string().max(40),
+  })).max(20).optional(),
   // Languages: the main one (what the design is written in) and up to 10 more, served at /<code>/…
   languages: z.object({ main: z.string().max(10), others: z.array(z.string().max(10)).max(10) }).optional(),
   // Each language's words, by block ID and field ("items.2.q"), and pages' names and search texts
@@ -368,6 +379,7 @@ export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 export type Sound = (typeof SOUNDS)[number];
 export type FormNode = Extract<DesignNode, { type: "form" }>;
 export type FormField = FormNode["props"]["fields"][number];
+export type Experiment = NonNullable<DesignDocument["experiments"]>[number];
 export type Component = NonNullable<DesignDocument["components"]>[number];
 export type ComponentNode = Extract<DesignNode, { type: "component" }>;
 export type Override = z.infer<typeof OverrideSchema>;

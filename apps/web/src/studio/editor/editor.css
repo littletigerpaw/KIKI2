@@ -587,3 +587,14 @@ textarea.bs-input { resize: vertical; }
 .bs-history-changes { min-width: 0; flex: 1; overflow-y: auto; max-height: 170px; }
 .bs-history-changes ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .bs-history-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+
+/* ---------- A/B tests ---------- */
+.bs-ab-results table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.bs-ab-results th, .bs-ab-results td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--bs-border); }
+.bs-ab-results th:first-child { text-align: left; }
+.bs-ab-results tr.is-winner { background: rgba(16, 185, 129, .15); }
+.bs-ab-verdict { margin: 6px 0 0; font-size: 12px; }
+.bs-tests { width: min(760px, 94vw); }
+.bs-test-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: var(--bs-panel-2); border: 1px solid var(--bs-border); }
+.bs-test-card header { display: flex; flex-direction: column; gap: 2px; }
+.bs-test-card em { font-style: normal; font-size: 12px; color: var(--bs-muted); }

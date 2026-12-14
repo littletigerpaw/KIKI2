@@ -41,12 +41,13 @@ class Rule:
 RULES = [
     Rule("code_guessing", "Checking discount or gift card codes", "POST", re.compile(r"^/shop/(discount-codes|gift-cards?)/(check|balance)"), 15, 600),
     Rule("customer_uploads", "Customer photo uploads", "POST", re.compile(r"^/shop/uploads$"), 20, 3600),
-    Rule("store_forms", "Store checkouts, bookings and forms", "POST", re.compile(r"^/shop/"), 40, 600),
+    Rule("ab_events", "A/B test counts", "POST", re.compile(r"^/shop/ab$"), 60, 600),
+    Rule("store_forms", "Store checkouts, bookings and forms", "POST", re.compile(r"^/shop/(?!ab$)"), 40, 600),
     Rule("error_reports", "Browser error reports", "POST", re.compile(r"^/errors$"), 30, 600),
     Rule("everything", "All requests", None, None, 1200, 60),
 ]
 FAILED_SIGN_IN = Rule("failed_sign_in", "Failed sign-ins", None, None, 30, 600)  # counted from 401 answers
-STRICT_CHECKOUT = Rule("store_strict", "Store's strict checkout limit", "POST", re.compile(r"^/shop/"), 10, 600)  # Advanced protection
+STRICT_CHECKOUT = Rule("store_strict", "Store's strict checkout limit", "POST", re.compile(r"^/shop/(?!ab$)"), 10, 600)  # Advanced protection
 LABELS = {r.name: r.label for r in [*RULES, FAILED_SIGN_IN]} | {
     "blocked": "Blocked network", "store_ip": "Blocked by the store (IP)", "store_country": "Blocked by the store (country)",
     "store_strict": "Store's strict checkout limit"}

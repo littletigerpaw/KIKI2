@@ -13,7 +13,7 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen, editComponent, finishComponent, setMapOpen, lang, setLang, setLanguagesOpen, setHistoryOpen } = useEditor((s) => s);
+  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen, editComponent, finishComponent, setMapOpen, lang, setLang, setLanguagesOpen, setHistoryOpen, setTestsOpen } = useEditor((s) => s);
   const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
@@ -108,6 +108,7 @@ export function Toolbar() {
         <button type="button" className="bs-btn" disabled={!canUndo} onClick={undo} title="Undo (⌘Z)">↶</button>
         <button type="button" className="bs-btn" disabled={!canRedo} onClick={redo} title="Redo (⇧⌘Z)">↷</button>
         <button type="button" className="bs-btn" onClick={() => setHistoryOpen(true)} title="History: compare with earlier versions and bring them back">🕘</button>
+        {!!doc.experiments?.length && <button type="button" className="bs-btn" onClick={() => setTestsOpen(true)} title="A/B tests and their results">🧪 {doc.experiments.length}</button>}
         <span className="bs-divider" />
         <div className="bs-segmented" role="group" aria-label="Device">
           {(["desktop", "tablet", "mobile"] as Device[]).map((d) => (

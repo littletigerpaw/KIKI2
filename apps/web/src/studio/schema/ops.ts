@@ -159,7 +159,7 @@ export function parseDocument(data: unknown) {
 
 /** A page's top block, or a component original's top block (neither can be moved or deleted on its own). */
 export function isRootNode(doc: DesignDocument, id: string): boolean {
-  return doc.pages.some((p) => p.rootId === id) || !!doc.components?.some((c) => c.rootId === id);
+  return doc.pages.some((p) => p.rootId === id) || !!doc.components?.some((c) => c.rootId === id) || !!doc.experiments?.some((e) => e.variantId === id);
 }
 
 export function findParentId(doc: DesignDocument, id: string): string | null {

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { SiteRenderer, hasLiveBlocks, messagesEndpoint, splitLanguage } from "@/components/site-renderer";
+import { SiteRenderer, abEndpoint, hasLiveBlocks, messagesEndpoint, splitLanguage } from "@/components/site-renderer";
 import { LiveBlock } from "@/components/studio/live-block";
 import { ActionBar, StoreHome } from "@/components/shop/store-home";
 import { JsonLd } from "@/components/json-ld";
@@ -45,7 +45,7 @@ async function Storefront({ params }: Props) {
         return (
           <>
             {site ? (
-              <SiteRenderer design={site.design} path={pagePath} base={base} lang={lang} menuExtras={<StoreMenuExtras business={business} base={base} />} formEndpoint={messagesEndpoint(host)}
+              <SiteRenderer design={site.design} path={pagePath} base={base} lang={lang} abUrl={abEndpoint(host)} menuExtras={<StoreMenuExtras business={business} base={base} />} formEndpoint={messagesEndpoint(host)}
                 renderPlugin={(node) => <LiveBlock kind={node.props.kind} settings={node.props.settings} business={business} host={host} base={base} />} />
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 pt-32 pb-12 text-center">

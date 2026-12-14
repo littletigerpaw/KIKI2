@@ -145,10 +145,12 @@ export function hasLiveBlocks(design: Design, path: string): boolean {
   return walk(page.rootId);
 }
 
-export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras, formEndpoint, lang = null }: {
+export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras, formEndpoint, lang = null, abUrl }: {
   design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode; menuExtras?: ReactNode; formEndpoint?: string;
   /** Another of the site's languages (its words are shown; the main language when null). */
   lang?: string | null;
+  /** Where A/B test counts go (see abEndpoint). */
+  abUrl?: string;
 }) {
   const page = design.pages.find((pg) => pg.path === path);
   if (!page) return null;
@@ -157,7 +159,7 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menu
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
         <DesignRenderer doc={translateDoc(studio.data, lang)} pageId={page.id} renderPlugin={renderPlugin} formEndpoint={formEndpoint}
-          lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)}
+          lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)} abEndpoint={abUrl}
           menuExtras={<>{design.languages?.others.length ? <LanguageSwitcher design={design} path={path} lang={lang} base={base} /> : null}{menuExtras}</>} />
       </div>
     );
@@ -193,6 +195,9 @@ export function SiteMenu({ design, menuId, base, extras, audio = false }: { desi
   const withPages = audio ? { ...header, pages: [{ ...header.pages[0]!, music: studio.data.pages.find((p) => p.path === "/")?.music }] } : header;
   return <DesignRenderer doc={withPages} menuExtras={extras} linkTo={storeLink(base)} audio={audio} />;
 }
+
+/** Where a store's A/B test views and goals are counted. */
+export const abEndpoint = (host: string) => `${API_URL}/shop/ab?host=${encodeURIComponent(host)}`;
 
 /** Where a store's contact forms send their messages (the business's KIKI inbox). */
 export const messagesEndpoint = (host: string) => `${API_URL}/shop/messages?host=${encodeURIComponent(host)}`;

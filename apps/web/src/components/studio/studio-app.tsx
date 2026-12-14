@@ -225,6 +225,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
           onDescribeImage={aiOn ? (src) => describeImage(business.id, src) : undefined}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
           versions={versions}
+          abStats={() => api(`/businesses/${business.id}/ab`)}
           savedSections={saved}
           onSaveSection={(name, fragment) => api<SavedSection>(`/businesses/${business.id}/saved-sections`, { method: "POST", body: JSON.stringify({ name, fragment }) })}
           onDeleteSection={(id) => api<void>(`/businesses/${business.id}/saved-sections/${id}`, { method: "DELETE" })}

@@ -60,6 +60,7 @@ function computeDropTarget(
 export function Canvas() {
   const doc = useViewDoc(); // the words in the language being edited
   const lang = useEditor((s) => s.lang);
+  const abView = useEditor((s) => s.abView);
   const pageId = useEditor((s) => s.pageId);
   const selectedId = useEditor((s) => s.selectedId);
   const drag = useEditor((s) => s.drag);
@@ -258,13 +259,14 @@ export function Canvas() {
       <div className="bs-frame" style={{ width: DEVICE_WIDTH[device] }}>
         {preview ? (
           <div onClick={onPreviewClick}>
-            <DesignRenderer doc={doc} pageId={page.id} renderPlugin={renderPlugin} lang={lang ?? undefined} />
+            <DesignRenderer doc={doc} pageId={page.id} renderPlugin={renderPlugin} lang={lang ?? undefined} abView={abView} />
           </div>
         ) : (
           <DesignRenderer
             doc={doc}
             pageId={page.id}
             lang={lang ?? undefined}
+            abView={abView}
             editing
             getNodeProps={getNodeProps}
             renderPlugin={renderPlugin}

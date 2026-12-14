@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, designFontsHref, safeFont, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, designFontsHref, runningExperiments, safeFont, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -26,6 +26,10 @@ export interface RenderOptions {
   audio?: boolean;
   /** Where contact forms send their messages (the host's inbox, which gets JSON). Without it, forms say so. */
   formEndpoint?: string;
+  /** In the editor and its preview: which version of each A/B test to show ("b" shows B in place of the block). */
+  abView?: Record<string, "a" | "b">;
+  /** Where A/B test views and goals are counted (the host; it gets JSON as text/plain). Without it nothing is counted. */
+  abEndpoint?: string;
 }
 
 /** What a plugin block looks like when no host draws it (plain KIKI Studio, exports). */
@@ -132,6 +136,7 @@ export function responsiveCss(doc: DesignDocument): string {
     heading ? `h1[data-ks],h2[data-ks],h3[data-ks]{font-family:${heading}}` : "",
     animationCss(doc),
     effectsCss(doc),
+    abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
     Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown") ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
@@ -644,6 +649,34 @@ function effectsCss(doc: DesignDocument): string {
   return always.join("") + (hover.length ? `@media (hover:hover) and (prefers-reduced-motion:no-preference){${hover.join("")}}` : "");
 }
 
+/** A/B tests: B hidden unless the visitor got B (then A hidden). Without the script, everyone sees A. */
+function abCss(doc: DesignDocument): string {
+  return runningExperiments(doc).map((e) => {
+    const x = safeId(e.id);
+    return `html:not(.ksab-${x}) [data-ksx="${x}"][data-ksv="b"],html.ksab-${x} [data-ksx="${x}"][data-ksv="a"]{display:none!important}`;
+  }).join("");
+}
+
+/**
+ * Picks each visitor's version (half each, kept for later visits) before the page draws, then counts a view
+ * when the test is on the page and the goal once (clicking in the block, sending a form, or reaching a page).
+ * Reads its settings from the JSON placed before it ({to, here, exps}).
+ */
+export const AB_SCRIPT = `(function(){var s=document.currentScript,c;try{c=JSON.parse(s.getAttribute("data-ks-ab"))}catch(e){return}
+var ls=null;try{ls=window.localStorage}catch(e){}
+function get(k){try{return ls?ls.getItem(k):null}catch(e){return null}}function put(k,v){try{if(ls)ls.setItem(k,v)}catch(e){}}
+c.exps.forEach(function(x){var v=get("ks-ab-"+x.id);if(v!=="a"&&v!=="b"){v=Math.random()<.5?"a":"b";put("ks-ab-"+x.id,v)}x.v=v;
+if(v==="b")document.documentElement.classList.add("ksab-"+x.id)});
+if(window.__ksAb)return;window.__ksAb=1;
+function send(x,ev){var k="ks-ab-"+ev+"-"+x.id;if(get(k))return;put(k,"1");if(!c.to)return;
+try{fetch(c.to,{method:"POST",keepalive:true,headers:{"Content-Type":"text/plain"},body:JSON.stringify({exp:x.id,variant:x.v,event:ev})})}catch(e){}}
+function ready(){c.exps.forEach(function(x){var on=document.querySelector('[data-ksx="'+x.id+'"]');if(on)send(x,"view");
+if(!get("ks-ab-view-"+x.id))return;
+if(x.goal==="page"&&x.page&&c.here===x.page)send(x,"convert");
+if(x.goal==="click"&&on)document.addEventListener("click",function(e){var t=e.target&&e.target.closest&&e.target.closest("a,button");if(t&&t.closest('[data-ksx="'+x.id+'"]'))send(x,"convert")});
+if(x.goal==="form")document.addEventListener("submit",function(){send(x,"convert")},true)})}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ready);else ready()})();`;
+
 /** Whether a page needs the motion script (tilting cards, headline effects). */
 /** The tilting blocks, for the motion script (an attribute on a hidden element). */
 export const tiltIds = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).filter((n) => n.style.hover === "tilt").map((n) => safeId(n.id));
@@ -712,13 +745,33 @@ interface RenderNodeProps extends RenderOptions {
   parentAlign?: string;
 }
 
-export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign }: RenderNodeProps) {
+/**
+ * A block, or an A/B test: on the live site both versions are drawn (marked for the test's style rules and
+ * script, which show one); in the editor the version picked in abView.
+ */
+export function RenderNode(props: RenderNodeProps & { abSkip?: boolean }) {
+  const { id, doc, abSkip } = props;
+  const exp = abSkip ? undefined : doc.experiments?.find((e) => e.nodeId === id);
+  if (!exp || !doc.nodes[exp.variantId]) return <RenderBlock {...props} />;
+  if (props.editing || props.abView) return props.abView?.[exp.id] === "b" ? <RenderBlock {...props} id={exp.variantId} /> : <RenderBlock {...props} />;
+  const outer = props.getNodeProps;
+  const tag = (which: "a" | "b", top: string) => (n: DesignNode): NodeAttributes =>
+    n.id === top ? { ...(outer?.(n) ?? {}), "data-ksx": safeId(exp.id), "data-ksv": which } : (outer?.(n) ?? {});
+  return (
+    <>
+      <RenderBlock {...props} getNodeProps={tag("a", id)} />
+      <RenderBlock {...props} id={exp.variantId} getNodeProps={tag("b", exp.variantId)} />
+    </>
+  );
+}
+
+function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(node.style);
-  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint };
 
   switch (node.type) {
     case "container": {
@@ -936,6 +989,12 @@ export function DesignRenderer({ doc, pageId, lang, ...options }: DesignRenderer
     <div lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
       {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
+      {!options.editing && runningExperiments(doc).length > 0 && (
+        <script data-ks-ab={JSON.stringify({
+          to: options.abEndpoint ?? "", here: page.path,
+          exps: runningExperiments(doc).map((e) => ({ id: safeId(e.id), goal: e.goal, page: e.goalPage })),
+        })} dangerouslySetInnerHTML={{ __html: AB_SCRIPT }} />
+      )}
       {!options.editing && doc.theme.loader === "bar" && <div className="ksl-bar" style={{ background: doc.theme.primaryColor }} aria-hidden />}
       {!options.editing && doc.theme.loader === "splash" && (
         <div className="ksl-splash" aria-hidden><span style={{ color: doc.theme.primaryColor }}>{doc.name}</span><i style={{ background: doc.theme.primaryColor }} /></div>

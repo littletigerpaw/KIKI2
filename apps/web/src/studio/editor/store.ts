@@ -32,6 +32,8 @@ import {
   isCyclic,
   isComponentNode,
   type Override,
+  startExperiment,
+  endExperiment,
   mainLanguage,
   translateNode,
   textFields,
@@ -134,6 +136,15 @@ export interface EditorState {
   setLang: (lang: string | null) => void;
   languagesOpen: boolean;
   setLanguagesOpen: (open: boolean) => void;
+  /** A/B tests: which version the canvas shows, per test; and the tests panel. */
+  abView: Record<string, "a" | "b">;
+  setAbView: (experimentId: string, v: "a" | "b") => void;
+  testsOpen: boolean;
+  setTestsOpen: (open: boolean) => void;
+  /** Starts an A/B test on the selected block and shows its B version to edit. */
+  startTest: (name: string) => void;
+  /** Ends a test, keeping A or B on the page. */
+  endTest: (experimentId: string, keep: "a" | "b") => void;
   /** Version history and compare. */
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
@@ -191,6 +202,30 @@ export function createEditorStore(initial: DesignDocument) {
     commandOpen: false,
     mapOpen: false,
     historyOpen: false,
+    abView: {},
+    setAbView: (id, v) => set({ abView: { ...get().abView, [id]: v }, selectedId: null }),
+    testsOpen: false,
+    setTestsOpen: (testsOpen) => set({ testsOpen }),
+    startTest: (name) => {
+      const { selectedId } = get();
+      if (!selectedId) return;
+      let made: { id: string; variantId: string } | null = null;
+      get().commit((d) => {
+        const r = startExperiment(d, selectedId, name);
+        if (r) made = { id: r.experiment.id, variantId: r.experiment.variantId };
+        return r?.doc ?? d;
+      });
+      if (made) {
+        const m = made as { id: string; variantId: string };
+        set({ abView: { ...get().abView, [m.id]: "b" }, selectedId: m.variantId });
+      }
+    },
+    endTest: (experimentId, keep) => {
+      const e = get().doc.experiments?.find((x) => x.id === experimentId);
+      get().commit((d) => endExperiment(d, experimentId, keep));
+      const { [experimentId]: _gone, ...abView } = get().abView;
+      set({ abView, selectedId: e ? (keep === "b" ? e.variantId : e.nodeId) : null });
+    },
     setHistoryOpen: (historyOpen) => set({ historyOpen }),
     lang: null,
     setLang: (lang) => set({ lang: lang && lang !== mainLanguage(get().doc) ? lang : null }),

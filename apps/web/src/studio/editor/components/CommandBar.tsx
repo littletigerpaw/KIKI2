@@ -77,6 +77,8 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
     if (!open) return [];
     const list: Command[] = [
       { id: "page", group: "Do", icon: "＋", label: "Add a page", keywords: "new page about services contact", run: (s) => s.setPagesOpen(true) },
+      { id: "tests", group: "Do", icon: "🧪", label: "A/B tests and results", keywords: "experiment split test conversion compare headline", run: (s) => s.setTestsOpen(true) },
+      ...(selectedId && !doc.experiments?.some((e) => e.nodeId === selectedId || e.variantId === selectedId) ? [{ id: "abstart", group: "Selected block", icon: "🧪", label: "Test a B version of it (A/B test)", keywords: "experiment split", run: (s: EditorState) => s.showDialog({ message: "Name this test", input: "My A/B test", okLabel: "Start test", onOk: (name) => s.startTest(name) }) }] : []),
       { id: "history", group: "Do", icon: "🕘", label: "History: compare and bring back versions", keywords: "versions restore compare backup earlier undo published checkpoint", run: (s) => s.setHistoryOpen(true) },
       { id: "languages", group: "Do", icon: "🌐", label: "Languages: translate the site", keywords: "multilingual translation international french spanish locale", run: (s) => s.setLanguagesOpen(true) },
       ...(doc.languages?.others ?? []).map((c) => ({ id: `lang:${c}`, group: "Languages", icon: "🌐", label: `Edit in ${languageNative(c)}`, keywords: `translate ${languageName(c)}`, run: (s: EditorState) => s.setLang(c) })),

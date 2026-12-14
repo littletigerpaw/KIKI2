@@ -3,6 +3,7 @@ import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
 import { changePath, copyFragment, expandCopies, findParentId, pageOrComponent } from "@kiki-studio/schema";
 import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { PageTranslation } from "./Languages";
+import { TestSection } from "./ABTests";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
@@ -245,6 +246,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
       </Section>
 
       {!root && <AnimationSection node={node} />}
+      <TestSection node={node} />
       <PhoneSection node={node} root={root} hasText={hasText} />
 
       <Section title="Size">
