@@ -4,6 +4,7 @@ import { useEditor, useHost } from "../context";
 import { downloadFile, pickTextFile } from "../download";
 import type { Device } from "../store";
 import { MOD } from "./CommandBar";
+import { languageNative, mainLanguage, otherLanguages } from "@kiki-studio/schema";
 
 export function Toolbar() {
   const doc = useEditor((s) => s.doc);
@@ -12,7 +13,7 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen, editComponent, finishComponent, setMapOpen } = useEditor((s) => s);
+  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen, editComponent, finishComponent, setMapOpen, lang, setLang, setLanguagesOpen } = useEditor((s) => s);
   const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
@@ -90,6 +91,16 @@ export function Toolbar() {
           + Page
         </button>
         <button type="button" className="bs-btn" onClick={() => setMapOpen(true)} title="See all pages as a map; drag to reorder">🗺 Map</button>
+        {otherLanguages(doc).length > 0 ? (
+          <select className="bs-input bs-lang-select" aria-label="Language being edited" value={lang ?? ""}
+            onChange={(e) => (e.target.value === "__manage" ? setLanguagesOpen(true) : setLang(e.target.value || null))}>
+            <option value="">🌐 {languageNative(mainLanguage(doc))} (main)</option>
+            {otherLanguages(doc).map((c) => <option key={c} value={c}>🌐 {languageNative(c)}</option>)}
+            <option value="__manage">Languages…</option>
+          </select>
+        ) : (
+          <button type="button" className="bs-btn" onClick={() => setLanguagesOpen(true)} title="Make the site multilingual">🌐</button>
+        )}
         <button type="button" className={`bs-btn${styleOpen ? " is-active" : ""}`} onClick={() => setStyleOpen(!styleOpen)} title="Colors and fonts for the whole site">🎨 Style</button>
         <span className="bs-divider" />
         <button type="button" className={`bs-btn${checkOpen ? " is-active" : ""}`} onClick={() => setCheckOpen(!checkOpen)} title="Check the site for things to fix">✓ Check</button>

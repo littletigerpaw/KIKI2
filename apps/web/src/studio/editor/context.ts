@@ -1,4 +1,5 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
+import { translateDoc } from "@kiki-studio/schema";
 import { useStore } from "zustand";
 import type { ReactNode } from "react";
 import type { DesignDocument, Fragment, PluginNode, PluginSettings } from "@kiki-studio/schema";
@@ -50,6 +51,8 @@ export interface AiHelp {
   page?: (description: string, siteText: string) => Promise<AiPagePlan>;
   /** The pages a site should have (besides those it has), each with a description to build it from. */
   sitemap?: (wishes: string, siteText: string) => Promise<{ pages: { name: string; description: string }[] }>;
+  /** Translates website words into a language (same ids back). */
+  translate?: (language: string, items: { id: string; text: string }[]) => Promise<{ id: string; text: string }[]>;
 }
 
 /** Features the HOST app provides (the editor itself never talks to a server). */
@@ -98,4 +101,11 @@ export function useEditor<T>(selector: (state: EditorState) => T): T {
   const store = useContext(EditorContext);
   if (!store) throw new Error("useEditor must be used inside <KikiStudioEditor>");
   return useStore(store, selector);
+}
+
+/** The design as it shows in the language being edited (the same blocks, translated words). */
+export function useViewDoc(): DesignDocument {
+  const doc = useEditor((s) => s.doc);
+  const lang = useEditor((s) => s.lang);
+  return useMemo(() => translateDoc(doc, lang), [doc, lang]);
 }

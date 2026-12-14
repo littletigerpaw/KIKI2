@@ -1,5 +1,5 @@
 import { componentUses, editableInside, findComponent, pageOrComponent, type ComponentNode, type DesignNode } from "@kiki-studio/schema";
-import { useEditor } from "../context";
+import { useEditor, useViewDoc } from "../context";
 import { ImageUpload } from "./ImageFields";
 import { Section, TextField } from "./fields";
 
@@ -95,7 +95,7 @@ const blockName = (n: DesignNode, i: number) =>
 
 /** A copy: which component, its own words/links/photos, edit the original, or make it separate. */
 export function CopyFields({ node }: { node: ComponentNode }) {
-  const doc = useEditor((s) => s.doc);
+  const doc = useViewDoc();
   const editComponent = useEditor((s) => s.editComponent);
   const detachSelected = useEditor((s) => s.detachSelected);
   const setOverride = useEditor((s) => s.setOverride);

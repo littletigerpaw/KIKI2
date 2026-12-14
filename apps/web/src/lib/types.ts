@@ -87,6 +87,9 @@ export interface Design {
   theme?: { primaryColor?: string; fontFamily?: string };
   pages: { id: string; name: string; path: string; rootId: string; seo?: { title?: string; description?: string; image?: string } }[];
   nodes: Record<string, DesignNode>;
+  /** KIKI Studio languages: the main one and more, served at /<code>/… */
+  languages?: { main: string; others: string[] };
+  translations?: Record<string, { nodes?: Record<string, Record<string, string>>; pages?: Record<string, { name?: string; title?: string; description?: string }> }>;
 }
 
 export interface Member {

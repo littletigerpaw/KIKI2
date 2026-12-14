@@ -34,6 +34,8 @@ def fake_ai(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
             return {"alt": "A loaf of sourdough on a wooden board"}
         if "values" in props:
             return {"headline": "Baked fresh", "intro": "Hi.", "story": ["One", "Two"], "values": [{"title": "Local", "text": "Flour from nearby."}]}
+        if "items" in props:
+            return {"items": [{"id": "0", "text": "Pain frais"}, {"id": "9", "text": "not asked"}, {"id": "1", "text": " "}]}
         if "pages" in props:
             return {"pages": [{"name": "Services", "description": "What we bake"}, {"name": " ", "description": "dropped"}, {"name": "Visit us", "description": "Hours"}]}
         if "sections" in props:
@@ -79,6 +81,10 @@ def test_ai_writing(client: TestClient, fake_ai: list[dict], monkeypatch: pytest
     assert "<site>\nSite: Crumb" in fake_ai[-1]["content"][0]["text"]
     assert client.post(f"{url}/write", json={"task": "page", "text": "camp"}, headers=OWNER).status_code == 422
     monkeypatch.setattr(get_settings(), "ai_daily_limit", 8)
+    monkeypatch.setattr(get_settings(), "ai_daily_limit", 9)
+    tr = client.post(f"{url}/translate", json={"language": "French", "items": [{"id": "0", "text": "Fresh bread"}, {"id": "1", "text": "Order"}]}, headers=OWNER).json()
+    assert tr["items"] == [{"id": "0", "text": "Pain frais"}] and "into French" in fake_ai[-1]["content"][0]["text"]
+    assert client.post(f"{url}/translate", json={"language": "French", "items": []}, headers=OWNER).status_code == 422
     plan = client.post(f"{url}/write", json={"task": "sitemap", "text": "a bakery", "notes": "Pages already: Home, About"}, headers=OWNER).json()
     assert [p["name"] for p in plan["pages"]] == ["Services", "Visit us"] and "Pages already: Home, About" in fake_ai[-1]["content"][0]["text"]
 

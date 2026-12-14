@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { designFontsHref, safeFont, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, designFontsHref, safeFont, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -919,19 +919,21 @@ function Copy({ node, doc, options, extra, parentAlign }: { node: ComponentNode;
 }
 
 interface DesignRendererProps extends RenderOptions {
+  /** The page's language (sets lang, and right-to-left for Arabic, Hebrew and Urdu). Translate the design first (translateDoc). */
+  lang?: string;
   doc: DesignDocument;
   /** Which page to draw; defaults to the first page. */
   pageId?: string;
 }
 
 /** Renders one page of a design document. */
-export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps) {
+export function DesignRenderer({ doc, pageId, lang, ...options }: DesignRendererProps) {
   const original = doc.components?.find((c) => c.id === pageId);
   const page = doc.pages.find((p) => p.id === pageId) ?? (original ? { id: original.id, name: original.name, path: "", rootId: original.rootId } : doc.pages[0]);
   if (!page) return null;
   const fonts = designFontsHref(doc);
   return (
-    <div style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
+    <div lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
       {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
       {!options.editing && doc.theme.loader === "bar" && <div className="ksl-bar" style={{ background: doc.theme.primaryColor }} aria-hidden />}

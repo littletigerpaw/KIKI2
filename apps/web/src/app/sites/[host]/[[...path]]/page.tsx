@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { SiteRenderer, hasLiveBlocks, messagesEndpoint } from "@/components/site-renderer";
+import { SiteRenderer, hasLiveBlocks, messagesEndpoint, splitLanguage } from "@/components/site-renderer";
 import { LiveBlock } from "@/components/studio/live-block";
 import { ActionBar, StoreHome } from "@/components/shop/store-home";
 import { JsonLd } from "@/components/json-ld";
@@ -13,25 +13,39 @@ type Props = PageProps<"/sites/[host]/[[...path]]">;
 
 export async function generateMetadata({ params }: Props) {
   const { host, path } = await params;
-  const pagePath = path?.length ? `/${path.join("/")}` : "";
-  // The page's own search and sharing settings from KIKI Studio, if the owner set them
+  // The page's own search and sharing settings from KIKI Studio, if the owner set them (in the page's language)
   const site = await loadSite(toHost(host));
-  const seo = site?.design.pages.find((p) => p.path === (pagePath || "/"))?.seo;
-  return storeTitle(host, undefined, { path: pagePath, title: seo?.title, description: seo?.description, image: seo?.image });
+  const { lang, path: designPath } = splitLanguage(site?.design, path);
+  const page = site?.design.pages.find((p) => p.path === designPath);
+  const words = lang && page ? site?.design.translations?.[lang]?.pages?.[page.id] : undefined;
+  const seo = page?.seo;
+  const ownPath = path?.length ? `/${path.join("/")}` : "";
+  const meta = await storeTitle(host, undefined, { path: ownPath, title: words?.title || seo?.title, description: words?.description || seo?.description, image: seo?.image });
+  // Tell search engines about the same page in the site's other languages
+  const languages = site?.design.languages;
+  if (!languages?.others.length || !page || !("alternates" in meta)) return meta;
+  const origin = String(meta.alternates?.canonical ?? "").slice(0, -ownPath.length || undefined);
+  const at = (code: string) => `${origin}${code === languages.main ? "" : `/${code}`}${designPath === "/" ? "" : designPath}`;
+  return {
+    ...meta,
+    alternates: { ...meta.alternates, languages: Object.fromEntries([[languages.main, at(languages.main)], ...languages.others.map((c) => [c, at(c)]), ["x-default", at(languages.main)]]) },
+  };
 }
 
 async function Storefront({ params }: Props) {
-  const { host: hostParam, path } = await params;
-  const isHome = !path || path.length === 0;
+  const { host: hostParam, path: segments } = await params;
+  // "/fr/about" is the About page in French when the site has French
+  const { lang, path: designPath } = splitLanguage((await loadSite(toHost(hostParam)))?.design, segments);
+  const isHome = designPath === "/";
   return (
-    <StoreShell hostParam={hostParam} designPath={"/" + (path ?? []).join("/")}>
+    <StoreShell hostParam={hostParam} designPath={designPath}>
       {async ({ business, host, base, site }) => {
-        const pagePath = "/" + (path ?? []).join("/");
+        const pagePath = designPath;
         const ownLayout = !!site && hasLiveBlocks(site.design, pagePath); // they placed live blocks themselves
         return (
           <>
             {site ? (
-              <SiteRenderer design={site.design} path={pagePath} base={base} menuExtras={<StoreMenuExtras business={business} base={base} />} formEndpoint={messagesEndpoint(host)}
+              <SiteRenderer design={site.design} path={pagePath} base={base} lang={lang} menuExtras={<StoreMenuExtras business={business} base={base} />} formEndpoint={messagesEndpoint(host)}
                 renderPlugin={(node) => <LiveBlock kind={node.props.kind} settings={node.props.settings} business={business} host={host} base={base} />} />
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 pt-32 pb-12 text-center">

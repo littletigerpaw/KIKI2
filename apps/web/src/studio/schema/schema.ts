@@ -334,6 +334,13 @@ export const DesignDocumentSchema = z.object({
   pages: z.array(PageSchema).min(1),
   // Reusable components: each original's blocks live in `nodes` (not on any page); pages hold copies
   components: z.array(z.object({ id: z.string(), name: z.string().max(60), rootId: z.string() })).max(200).optional(),
+  // Languages: the main one (what the design is written in) and up to 10 more, served at /<code>/…
+  languages: z.object({ main: z.string().max(10), others: z.array(z.string().max(10)).max(10) }).optional(),
+  // Each language's words, by block ID and field ("items.2.q"), and pages' names and search texts
+  translations: z.record(z.string().max(10), z.object({
+    nodes: z.record(z.string(), z.record(z.string().max(200), z.string().max(5000))),
+    pages: z.record(z.string(), z.object({ name: z.string().max(60), title: z.string().max(70), description: z.string().max(170) }).partial()),
+  })).optional(),
   nodes: z.record(z.string(), NodeSchema), // every node, looked up by ID
 });
 

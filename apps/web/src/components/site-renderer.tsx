@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import { API_URL } from "@/lib/config";
-import { parseDocument, type DesignDocument, type PluginNode } from "@kiki-studio/schema";
+import { languageNative, parseDocument, translateDoc, type DesignDocument, type PluginNode } from "@kiki-studio/schema";
 import type { Design, DesignNode } from "@/lib/types";
 
 // Draws a business's published KIKI Studio design on its store. Designs in Studio's format go through
@@ -82,13 +82,46 @@ function Node({ id, design }: { id: string; design: Design }): ReactNode {
   }
 }
 
-/** Studio links pages as "#/about" (for exported sites); on the store they're real addresses under `base`. */
-export function storeLink(base: string) {
+/**
+ * Studio links pages as "#/about" (for exported sites); on the store they're real addresses under `base`.
+ * In another language, links to the design's own pages stay in that language (/fr/about); KIKI's pages don't change.
+ */
+export function storeLink(base: string, lang?: string | null, design?: { pages: { path: string }[] }) {
   return (href: string) => {
     if (!href.startsWith("#/")) return href;
     const path = href.slice(1);
-    return `${base}${path === "/" ? "" : path}` || "/";
+    const pagePath = path.split(/[?#]/)[0] || "/";
+    const prefix = lang && design?.pages.some((p) => p.path === pagePath) ? `/${lang}` : "";
+    return `${base}${prefix}${path === "/" ? "" : path}` || "/";
   };
+}
+
+/** The language an address is in: "/fr/about" → fr and "/about" (when the site has French); else the main language. */
+export function splitLanguage(design: Design | undefined, segments: string[] | undefined): { lang: string | null; path: string } {
+  const parts = segments ?? [];
+  const lang = parts[0] && design?.languages?.others.includes(parts[0]) ? parts[0] : null;
+  return { lang, path: "/" + (lang ? parts.slice(1) : parts).join("/") };
+}
+
+/** Links to this page in each of the site's languages (in the menu). */
+export function LanguageSwitcher({ design, path, lang, base }: { design: Design; path: string; lang: string | null; base: string }) {
+  const others = design.languages?.others ?? [];
+  if (!others.length) return null;
+  const main = design.languages?.main ?? "en";
+  const href = (code: string) => `${base}${code === main ? "" : `/${code}`}${path === "/" ? "" : path}` || "/";
+  return (
+    <nav aria-label="Language" className="flex items-center gap-1 text-sm [&_a]:!text-inherit">
+      {[main, ...others].map((code) => {
+        const current = (lang ?? main) === code;
+        return (
+          <a key={code} href={href(code)} hrefLang={code} lang={code} aria-current={current ? "true" : undefined} title={languageNative(code)}
+            className={`rounded px-1.5 py-0.5 uppercase ${current ? "font-bold underline underline-offset-4" : "opacity-70 hover:opacity-100"}`}>
+            {code}
+          </a>
+        );
+      })}
+    </nav>
+  );
 }
 
 /** The menu at the top of a design page (a Menu block placed directly on the page), if any. */
@@ -112,8 +145,10 @@ export function hasLiveBlocks(design: Design, path: string): boolean {
   return walk(page.rootId);
 }
 
-export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras, formEndpoint }: {
+export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras, formEndpoint, lang = null }: {
   design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode; menuExtras?: ReactNode; formEndpoint?: string;
+  /** Another of the site's languages (its words are shown; the main language when null). */
+  lang?: string | null;
 }) {
   const page = design.pages.find((pg) => pg.path === path);
   if (!page) return null;
@@ -121,7 +156,9 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menu
   if (studio.success) {
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
-        <DesignRenderer doc={studio.data} pageId={page.id} renderPlugin={renderPlugin} menuExtras={menuExtras} linkTo={storeLink(base)} formEndpoint={formEndpoint} />
+        <DesignRenderer doc={translateDoc(studio.data, lang)} pageId={page.id} renderPlugin={renderPlugin} formEndpoint={formEndpoint}
+          lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)}
+          menuExtras={<>{design.languages?.others.length ? <LanguageSwitcher design={design} path={path} lang={lang} base={base} /> : null}{menuExtras}</>} />
       </div>
     );
   }

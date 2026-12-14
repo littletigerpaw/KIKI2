@@ -121,6 +121,16 @@ class WriteIn(BaseModel):
     notes: str = Field(default="", max_length=4000)  # anything else the AI should know (tone, facts, who it's for, the site's words)
 
 
+class TranslateItem(BaseModel):
+    id: str = Field(max_length=20)
+    text: str = Field(max_length=5000)
+
+
+class TranslateIn(BaseModel):
+    language: str = Field(min_length=2, max_length=40)  # e.g. "French"
+    items: list[TranslateItem] = Field(min_length=1, max_length=80)
+
+
 class DescribeIn(BaseModel):
     src: str = Field(max_length=1000)
 
@@ -285,3 +295,30 @@ def describe_image(business_id: uuid.UUID, data: DescribeIn, user: CurrentUser, 
     out = _ask(GUIDE, [image, {"type": "text", "text": prompt}],
                {"type": "object", "properties": {"alt": {"type": "string"}}, "required": ["alt"], "additionalProperties": False}, 1000)
     return {"alt": str(out.get("alt", "")).strip()[:250], "left": _count(session, business.id)}
+
+
+TRANSLATED = {"type": "object", "properties": {"items": {"type": "array", "items": {
+    "type": "object", "properties": {"id": {"type": "string"}, "text": {"type": "string"}}, "required": ["id", "text"], "additionalProperties": False}}},
+    "required": ["items"], "additionalProperties": False}
+
+
+@router.post("/translate")
+def translate(business_id: uuid.UUID, data: TranslateIn, user: CurrentUser, session: SessionDep) -> dict:
+    """Translates a batch of the website's words (headings, buttons, menu links…) into another language."""
+    business = _business(session, user, business_id)
+    _check(session, business)
+    language = re.sub(r"[^\w\s()-]", "", data.language).strip()[:40]
+    if not language:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which language?")
+    if sum(len(i.text) for i in data.items) > 40_000:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Too much text at once")
+    lines = "\n".join(f'<item id="{i.id}">{i.text}</item>' for i in data.items)
+    prompt = (f"{_about_business(business)}\n\nTranslate these pieces of the business's website into {language}. Write naturally, the way a "
+              f"local business in a {language}-speaking place would, not word for word. Keep the business name, brand and product names, "
+              "[placeholders] in square brackets, prices, emoji and line breaks as they are. Keep button and menu words short. "
+              "Answer with every id and its translation.\n\n" + lines)
+    out = _ask(GUIDE.replace("plain, warm, confident English", "plain, warm, confident language"), [{"type": "text", "text": prompt}], TRANSLATED, 8000)
+    wanted = {i.id for i in data.items}
+    items = [{"id": str(o.get("id")), "text": str(o.get("text", "")).strip()[:5000]} for o in (out.get("items") or [])
+             if isinstance(o, dict) and str(o.get("id")) in wanted and str(o.get("text", "")).strip()]
+    return {"items": items, "left": _count(session, business.id)}

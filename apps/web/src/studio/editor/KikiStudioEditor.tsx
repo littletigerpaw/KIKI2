@@ -17,6 +17,7 @@ import { StylePanel } from "./components/StylePanel";
 import { CommandBar } from "./components/CommandBar";
 import { ComponentBanner, ComponentsPanel } from "./components/ComponentsPanel";
 import { SiteMap } from "./components/SiteMap";
+import { LanguageBanner, LanguagesPanel } from "./components/Languages";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -86,7 +87,7 @@ export function KikiStudioEditor({
         s.setCommandOpen(!s.commandOpen);
         return;
       }
-      if (s.commandOpen || s.pagesOpen || s.mapOpen) return;
+      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -136,6 +137,7 @@ export function KikiStudioEditor({
             </aside>
             <div className="bs-canvas-wrap">
               <ComponentBanner />
+              <LanguageBanner />
               <Canvas />
             </div>
             <CheckPanel />
@@ -147,6 +149,7 @@ export function KikiStudioEditor({
           <TemplateGallery templates={templates} initialCategory={templateCategory} />
           <SectionGallery />
           <SiteMap />
+          <LanguagesPanel />
           <PageGallery />
           <CommandBar templatesAvailable={templates.length > 0} />
           <Dialog />

@@ -3,6 +3,7 @@
  * Pure: give it a design, get a list of issues, each pointing at a page and (usually) a block.
  */
 import type { DesignDocument, DesignNode } from "./schema";
+import { languageName, translationProgress } from "./i18n";
 
 export type Severity = "error" | "warning" | "tip";
 export interface Issue {
@@ -143,6 +144,11 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     if (h1 > 1) issues.push({ severity: "warning", pageId: page.id, message: `This page has ${h1} main headlines; keep one and make the others Section-size` });
     if (!page.seo?.title) issues.push({ severity: "tip", pageId: page.id, message: "Add a title for Google (Project → This page → Search and sharing)" });
     if (!page.seo?.description) issues.push({ severity: "tip", pageId: page.id, message: "Add a description for Google and link previews" });
+  }
+  for (const lang of doc.languages?.others ?? []) {
+    const p = translationProgress(doc, lang);
+    const left = p.total - p.done;
+    if (left) issues.push({ severity: "tip", pageId: doc.pages[0]!.id, message: `${languageName(lang)}: ${left} thing${left === 1 ? "" : "s"} not translated yet, so ${left === 1 ? "it shows" : "they show"} in your main language (🌐 → Translate the rest)` });
   }
   const order: Record<Severity, number> = { error: 0, warning: 1, tip: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);

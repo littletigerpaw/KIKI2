@@ -32,11 +32,23 @@ import {
   isCyclic,
   isComponentNode,
   type Override,
+  mainLanguage,
+  translateNode,
+  textFields,
+  withoutWords,
+  setTranslations,
+  languageName,
   applyMotion,
   type MotionLevel,
 } from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
+
+/** Settings that hold a block's words (in another language they become translations). */
+const WORD_KEYS: Partial<Record<DesignNode["type"], string[]>> = {
+  heading: ["text"], text: ["text"], button: ["label"], image: ["alt"], menu: ["brand", "items", "cta"], form: ["fields", "button", "success"],
+  faq: ["items"], slideshow: ["slides"], countdown: ["label", "done"], progress: ["label"], video: ["title"], plugin: ["settings"], component: ["overrides"],
+};
 
 /** The top block of the page (or component original) being edited. */
 export const rootOf = (doc: DesignDocument, pageId: string) => (pageOrComponent(doc, pageId) ?? doc.pages[0]!).rootId;
@@ -117,6 +129,11 @@ export interface EditorState {
   /** A page described in the ⌘K bar, for the AI to build when the page gallery opens. */
   pageIdea: string;
   setPageIdea: (idea: string) => void;
+  /** The language being edited (null = the main language). In another language, typing saves translations. */
+  lang: string | null;
+  setLang: (lang: string | null) => void;
+  languagesOpen: boolean;
+  setLanguagesOpen: (open: boolean) => void;
   /** The site map (pages as a tree). */
   mapOpen: boolean;
   setMapOpen: (open: boolean) => void;
@@ -170,6 +187,10 @@ export function createEditorStore(initial: DesignDocument) {
     setStyleOpen: (styleOpen) => set({ styleOpen }),
     commandOpen: false,
     mapOpen: false,
+    lang: null,
+    setLang: (lang) => set({ lang: lang && lang !== mainLanguage(get().doc) ? lang : null }),
+    languagesOpen: false,
+    setLanguagesOpen: (languagesOpen) => set({ languagesOpen }),
     setMapOpen: (mapOpen) => set({ mapOpen }),
     pageIdea: "",
     setPageIdea: (pageIdea) => set({ pageIdea }),
@@ -343,7 +364,34 @@ export function createEditorStore(initial: DesignDocument) {
       get().commit((d) => moveNode(d, selectedId, parentId, target));
     },
 
-    setProps: (id, props) => get().commit((d) => updateProps(d, id, props), `props:${id}:${Object.keys(props).join()}`),
+    setProps: (id, props) => {
+      const { lang, doc } = get();
+      if (!lang) return get().commit((d) => updateProps(d, id, props), `props:${id}:${Object.keys(props).join()}`);
+      // Another language: words become translations; other settings change the shared design
+      const original = doc.nodes[id];
+      if (!original) return;
+      const shown = translateNode(original, doc.translations?.[lang]?.nodes?.[id]);
+      const wordKeys = new Set(textFields(original).map((f) => f.key.split(".")[0]!).concat(WORD_KEYS[original.type] ?? []));
+      const design: Record<string, unknown> = {};
+      const words: { nodeId: string; key: string; text: string }[] = [];
+      for (const [k, v] of Object.entries(props)) {
+        if (!wordKeys.has(k)) { design[k] = v; continue; }
+        const next = { ...shown, props: { ...shown.props, [k]: v } } as DesignNode;
+        if (withoutWords(next) !== withoutWords(shown)) {
+          get().showDialog({ message: `You're editing ${languageName(lang)}, where only words change. Switch to ${languageName(mainLanguage(doc))} (🌐 in the toolbar) to add, remove or move items or change links.` });
+          return;
+        }
+        const before = new Map(textFields(shown).map((f) => [f.key, f.value]));
+        for (const f of textFields(next)) if (f.key.split(".")[0] === k && before.get(f.key) !== f.value) words.push({ nodeId: id, key: f.key, text: f.value });
+        // A field emptied completely: back to the main language's words
+        for (const [key] of before) if (key.split(".")[0] === k && !textFields(next).some((f) => f.key === key)) words.push({ nodeId: id, key, text: "" });
+      }
+      get().commit((d) => {
+        let out = Object.keys(design).length ? updateProps(d, id, design) : d;
+        if (words.length) out = setTranslations(out, lang, words);
+        return out;
+      }, `props:${lang}:${id}:${Object.keys(props).join()}`);
+    },
     setStyle: (id, style) => get().commit((d) => updateStyle(d, id, style), `style:${id}:${Object.keys(style).join()}`),
 
     addBuiltPage: (page, nodes) => {
@@ -417,7 +465,23 @@ export function createEditorStore(initial: DesignDocument) {
       if (get().pageId === componentId) get().finishComponent();
     },
     renameComponent: (componentId, name) => get().commit((d) => renameComponent(d, componentId, name), `component-name:${componentId}`),
-    setOverride: (copyId, nodeId, patch) =>
+    setOverride: (copyId, nodeId, patch) => {
+      const { lang, doc } = get();
+      const asked = patch;
+      if (lang && asked) {
+        // Another language: a copy's own words become translations (its own links and photos are shared)
+        const copy = doc.nodes[copyId];
+        const own = isComponentNode(copy) ? copy.props.overrides?.[nodeId] ?? {} : {};
+        const words = (["text", "label", "alt"] as const).filter((k) => asked[k] !== undefined);
+        if (words.some((k) => own[k] === undefined)) {
+          get().showDialog({ message: `In ${languageName(lang)} this copy uses the original's words. Translate them in the original (✎ Edit the original), or give this copy its own words in ${languageName(mainLanguage(doc))} first.` });
+          return;
+        }
+        if (words.length) get().commit((d) => setTranslations(d, lang, words.map((k) => ({ nodeId: copyId, key: `overrides.${nodeId}.${k}`, text: asked[k]! }))), `override:${lang}:${copyId}:${nodeId}`);
+        const rest = Object.fromEntries(Object.entries(asked).filter(([k]) => !(words as string[]).includes(k)));
+        if (!Object.keys(rest).length) return;
+        patch = rest;
+      }
       get().commit((d) => {
         const copy = d.nodes[copyId];
         if (!isComponentNode(copy)) return d;
@@ -427,7 +491,8 @@ export function createEditorStore(initial: DesignDocument) {
         if (!merged || !Object.keys(merged).length) delete overrides[nodeId];
         else overrides[nodeId] = merged;
         return updateProps(d, copyId, { overrides: Object.keys(overrides).length ? overrides : undefined });
-      }, `override:${copyId}:${nodeId}:${patch ? Object.keys(patch).join() : "reset"}`),
+      }, `override:${copyId}:${nodeId}:${patch ? Object.keys(patch).join() : "reset"}`);
+    },
 
     removePage: (pageId) => {
       get().commit((d) => removePage(d, pageId));

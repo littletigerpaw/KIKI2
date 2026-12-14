@@ -2,20 +2,21 @@ import { useState } from "react";
 import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
 import { changePath, copyFragment, expandCopies, findParentId, pageOrComponent } from "@kiki-studio/schema";
 import { ComponentInspector, CopyFields } from "./ComponentsPanel";
+import { PageTranslation } from "./Languages";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
 import { CountdownFields, FaqFields, SlideshowFields } from "./WidgetFields";
 import { FocusPicker, ImageFields, ImageUpload } from "./ImageFields";
 import { ANIMATIONS, HOVER_EFFECTS, TEXT_EFFECTS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
-import { useEditor, useHost } from "../context";
+import { useEditor, useHost, useViewDoc } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
 
 
 /** Right panel: edits the selected block, or the page/project when nothing is selected. */
 export function Inspector() {
-  const doc = useEditor((s) => s.doc);
+  const doc = useViewDoc(); // fields show the words in the language being edited
   const selectedId = useEditor((s) => s.selectedId);
   const node = selectedId ? doc.nodes[selectedId] : undefined;
   return node ? <NodeInspector node={node} /> : <ProjectInspector />;
@@ -296,6 +297,7 @@ function PageInspector() {
       <Section title="This page">
         <TextField label="Page name" value={page.name} onChange={(name) => updatePage({ name })} />
         {page.id !== doc.pages[0]!.id ? <PathField pageId={page.id} path={page.path} /> : <p className="bs-hint" style={{ marginTop: 0 }}>Address: / (the home page)</p>}
+        <PageTranslation pageId={page.id} />
         <PageMusic pageId={page.id} />
         <h4 className="bs-subhead">Search and sharing</h4>
         <TextField label={`Title in Google (${(page.seo?.title ?? "").length}/60)`} value={page.seo?.title ?? ""}
