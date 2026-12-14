@@ -2,7 +2,7 @@
 // and colors and the business's own name, and built around KIKI live blocks (real services, classes, events,
 // products, rooms...). The gallery opens on the business's industry. Photos are placeholders to replace.
 
-import { FONTS, contrast, type DesignDocument } from "@kiki-studio/schema";
+import { FONTS, FONT_OPTIONS, contrast, type DesignDocument } from "@kiki-studio/schema";
 import { blocks, buildDocument, col, type Child, type PageSpec, type Spec, type Template } from "@kiki-studio/templates";
 import type { BlockKind } from "@/lib/kiki-blocks";
 
@@ -206,18 +206,21 @@ function readable(muted: string, backgrounds: string[]): string {
   return toHex(c);
 }
 
-interface Look { bg: string; surface: string; text: string; muted: string; font: string; radius: number; primary?: string }
+interface Look { bg: string; surface: string; text: string; muted: string; font: string; radius: number; primary?: string; heading?: string }
+
+/** A web font's stack by its name (see FONT_OPTIONS in KIKI Studio). */
+const web = (name: string) => FONT_OPTIONS.find((f) => f.label === name)!.value;
 const LOOKS: Record<string, Look> = {
-  classic: { bg: "#ffffff", surface: "#f6f7f9", text: "#111827", muted: "#6b7280", font: FONTS.system, radius: 10 },
-  bold: { bg: "#0b0b0f", surface: "#17171d", text: "#f5f5f7", muted: "#a1a1aa", font: FONTS.futura, radius: 0 },
-  warm: { bg: "#fbf6ef", surface: "#f3e9dc", text: "#3b2a1e", muted: "#7a6656", font: FONTS.palatino, radius: 14 },
-  minimal: { bg: "#ffffff", surface: "#fafafa", text: "#0a0a0a", muted: "#737373", font: FONTS.helvetica, radius: 0 },
-  luxe: { bg: "#0f0d0b", surface: "#1b1815", text: "#f4ede4", muted: "#b8ab9a", font: FONTS.didot, radius: 2, primary: "#c9a45c" },
-  fresh: { bg: "#f4fbf8", surface: "#e6f5ee", text: "#12332a", muted: "#4b6b61", font: FONTS.avenir, radius: 18 },
-  vibrant: { bg: "#ffffff", surface: "#fff4e8", text: "#1a1a2e", muted: "#5c5c74", font: FONTS.avenir, radius: 22 },
-  modern: { bg: "#f8fafc", surface: "#eef2f7", text: "#0f172a", muted: "#64748b", font: FONTS.system, radius: 12 },
-  cozy: { bg: "#fffaf3", surface: "#f6ecdf", text: "#2d2416", muted: "#7d6e5b", font: FONTS.serif, radius: 16 },
-  editorial: { bg: "#ffffff", surface: "#f2f2f0", text: "#111111", muted: "#6b6b6b", font: FONTS.serif, radius: 0 },
+  classic: { bg: "#ffffff", surface: "#f6f7f9", text: "#111827", muted: "#6b7280", font: FONTS.system, radius: 10, heading: web("Poppins") },
+  bold: { bg: "#0b0b0f", surface: "#17171d", text: "#f5f5f7", muted: "#a1a1aa", font: FONTS.futura, radius: 0, heading: web("Oswald") },
+  warm: { bg: "#fbf6ef", surface: "#f3e9dc", text: "#3b2a1e", muted: "#7a6656", font: FONTS.palatino, radius: 14, heading: web("Lora") },
+  minimal: { bg: "#ffffff", surface: "#fafafa", text: "#0a0a0a", muted: "#737373", font: FONTS.helvetica, radius: 0, heading: web("Inter") },
+  luxe: { bg: "#0f0d0b", surface: "#1b1815", text: "#f4ede4", muted: "#b8ab9a", font: FONTS.didot, radius: 2, primary: "#c9a45c", heading: web("Cormorant Garamond") },
+  fresh: { bg: "#f4fbf8", surface: "#e6f5ee", text: "#12332a", muted: "#4b6b61", font: FONTS.avenir, radius: 18, heading: web("Nunito") },
+  vibrant: { bg: "#ffffff", surface: "#fff4e8", text: "#1a1a2e", muted: "#5c5c74", font: FONTS.avenir, radius: 22, heading: web("Outfit") },
+  modern: { bg: "#f8fafc", surface: "#eef2f7", text: "#0f172a", muted: "#64748b", font: FONTS.system, radius: 12, heading: web("Manrope") },
+  cozy: { bg: "#fffaf3", surface: "#f6ecdf", text: "#2d2416", muted: "#7d6e5b", font: FONTS.serif, radius: 16, heading: web("Fraunces") },
+  editorial: { bg: "#ffffff", surface: "#f2f2f0", text: "#111111", muted: "#6b6b6b", font: FONTS.serif, radius: 0, heading: web("Playfair Display") },
 };
 
 /** Each design's menu style. */
@@ -329,7 +332,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
   }
   const built = polish(buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages }), style.id);
   // Search titles and descriptions, written from the industry's words (owners can change them)
-  return { ...built, pages: built.pages.map((pg) => ({ ...pg, seo: pg.path === "/"
+  return { ...built, theme: { ...built.theme, headingFont: look.heading }, pages: built.pages.map((pg) => ({ ...pg, seo: pg.path === "/"
     ? { title: `${name} | ${ind.headline}`.slice(0, 60), description: ind.intro.slice(0, 160) }
     : { title: `${pg.name} | ${name}`.slice(0, 60), description: (pg.path === "/contact" ? `Visit or contact ${name}. ${ind.intro}` : ind.about).slice(0, 160) } })) };
 }

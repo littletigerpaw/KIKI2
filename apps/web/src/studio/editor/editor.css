@@ -393,3 +393,11 @@ textarea.bs-input { resize: vertical; }
 .bs-check-item { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; padding: 8px; border-radius: 8px; background: var(--bs-panel-2); }
 .bs-check-item .bs-chip { grid-column: 2; justify-self: start; }
 .bs-check-msg { line-height: 1.4; }
+
+/* Font picker */
+.bs-font-current { display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; font-size: 15px; }
+.bs-font-list { margin-top: 6px; max-height: 320px; overflow-y: auto; border: 1px solid var(--bs-border, #e5e7eb); border-radius: 8px; padding: 4px; background: var(--bs-panel, #fff); }
+.bs-font-list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 6px; font-size: 17px; cursor: pointer; color: inherit; min-height: 36px; }
+.bs-font-list button:hover { background: rgba(79, 107, 255, 0.08); }
+.bs-font-list button.is-on { background: rgba(79, 107, 255, 0.16); font-weight: 600; }
+.bs-font-group { font: 600 11px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; opacity: .6; padding: 10px 10px 4px; }

@@ -1,4 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
+import { designFontsHref, safeFont } from "@kiki-studio/schema";
 import type { ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
@@ -120,8 +121,10 @@ export function responsiveCss(doc: DesignDocument): string {
     if (s.hideOnDesktop) desktop.push(`${sel}{display:none!important}`);
   }
   const hasMenu = Object.values(doc.nodes).some((n) => n.type === "menu");
+  const heading = safeFont(doc.theme.headingFont);
   return [
     BASE_CSS,
+    heading ? `h1[data-ks],h2[data-ks],h3[data-ks]{font-family:${heading}}` : "",
     animationCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
@@ -735,8 +738,10 @@ interface DesignRendererProps extends RenderOptions {
 export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps) {
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0];
   if (!page) return null;
+  const fonts = designFontsHref(doc);
   return (
-    <div style={{ fontFamily: doc.theme.fontFamily, minHeight: "100%", ...PAGE_CONTAINER }}>
+    <div style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
+      {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
       {!options.editing && doc.theme.loader === "bar" && <div className="ksl-bar" style={{ background: doc.theme.primaryColor }} aria-hidden />}
       {!options.editing && doc.theme.loader === "splash" && (

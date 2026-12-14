@@ -2,7 +2,8 @@ import { useState } from "react";
 import { SYNTH_JS } from "@kiki-studio/renderer";
 import { copyFragment, findParentId } from "@kiki-studio/schema";
 import { newLocal, saveLocal } from "../saved";
-import { ANIMATIONS, FONT_OPTIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
+import { FontField } from "./FontField";
+import { ANIMATIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -186,6 +187,8 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {hasText && (
           <>
             <ColorField label="Text color" value={node.style.color} onChange={(color) => style({ color })} />
+            <FontField label="Font" value={node.style.fontFamily} defaultLabel={node.type === "heading" ? "Site's headings font" : "Site's font"}
+              onChange={(fontFamily) => style({ fontFamily })} />
             <div className="bs-row">
               <NumberField label="Font size" min={8} value={node.style.fontSize} onChange={(fontSize) => style({ fontSize })} />
               <SelectField
@@ -315,16 +318,10 @@ function ProjectInspector() {
             commit((d) => ({ ...d, theme: { ...d.theme, primaryColor: primaryColor ?? "#4f6bff" } }), "theme:color")
           }
         />
-        <SelectField
-          label="Font"
-          value={doc.theme.fontFamily}
-          options={
-            FONT_OPTIONS.some((f) => f.value === doc.theme.fontFamily)
-              ? FONT_OPTIONS
-              : [...FONT_OPTIONS, { value: doc.theme.fontFamily, label: "Custom" }]
-          }
-          onChange={(fontFamily) => commit((d) => ({ ...d, theme: { ...d.theme, fontFamily } }))}
-        />
+        <FontField label="Main font" value={doc.theme.fontFamily}
+          onChange={(fontFamily) => commit((d) => ({ ...d, theme: { ...d.theme, fontFamily: fontFamily ?? "system-ui, sans-serif" } }))} />
+        <FontField label="Headings font" value={doc.theme.headingFont} defaultLabel="Same as main font"
+          onChange={(headingFont) => commit((d) => ({ ...d, theme: { ...d.theme, headingFont } }))} />
       </Section>
 
       <Section title="Publish to">

@@ -12,6 +12,7 @@ export const StyleSchema = z.object({
     backgroundColor: z.string().optional(),
     fontSize: z.number().optional(),
     fontWeight: z.number().optional(),
+    fontFamily: z.string().max(300).optional(), // this block's own font (blank = the site's font)
     lineHeight: z.number().optional(),
     textAlign: z.enum(["left", "right", "center", "justify"]).optional(),
     // Spacing
@@ -227,7 +228,8 @@ export const DesignDocumentSchema = z.object({
   name: z.string(),
   theme: z.object({
     primaryColor: z.string(),
-    fontFamily: z.string(),
+    fontFamily: z.string(), // the main (body) font
+    headingFont: z.string().max(300).optional(), // headings' font (blank = the main font)
     loader: z.enum(["none", "bar", "splash"]).optional(), // a loading bar, or a splash screen with the name, as pages open
     // Background music: starts on the visitor's first tap (browsers don't allow sound before that) or only from
     // the ♪ button, which is always there to pause it. On every page, or only the pages listed.

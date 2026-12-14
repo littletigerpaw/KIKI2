@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { AUDIO_SCRIPT, FORM_SCRIPT, POPUP_SCRIPT, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
-import type { DesignDocument } from "@kiki-studio/schema";
+import { designFontsHref, safeFont, type DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -35,9 +35,10 @@ export function exportHtml(doc: DesignDocument): string {
 <meta name="generator" content="KIKI Studio">
 <title>${escapeHtml(doc.pages[0]?.seo?.title || doc.name)}</title>
 ${doc.pages[0]?.seo?.description ? `<meta name="description" content="${escapeHtml(doc.pages[0].seo.description)}">` : ""}
+${designFontsHref(doc) ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link rel="stylesheet" href="${escapeHtml(designFontsHref(doc))}">` : ""}
 <style>
   *, *::before, *::after { box-sizing: border-box; }
-  body { margin: 0; font-family: ${doc.theme.fontFamily.replace(/[<>;{}]/g, "")}; }
+  body { margin: 0; font-family: ${safeFont(doc.theme.fontFamily)}; }
   main { container-type: inline-size; container-name: ks; }
   ${responsiveCss(doc)}
 </style>
