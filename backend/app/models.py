@@ -2060,3 +2060,25 @@ class SavedSection(Base):
     fragment: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_by: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
+
+
+class Post(Base):
+    """A news or blog post on the business's site (/news), written in the dashboard (app/api/posts.py)."""
+
+    __tablename__ = "posts"
+    __table_args__ = (UniqueConstraint("business_id", "slug", name="uq_posts_business_slug"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    title: Mapped[str] = mapped_column(String(140), nullable=False)
+    slug: Mapped[str] = mapped_column(String(80), nullable=False)  # its address: /news/<slug>
+    excerpt: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")  # plain text: ## headings, - lists, **bold**, [links](https://...)
+    cover_image: Mapped[str | None] = mapped_column(String(1000))
+    cover_alt: Mapped[str] = mapped_column(String(250), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="draft")  # draft | published
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # in the future = scheduled
+    pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    author: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())

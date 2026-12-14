@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EventCard } from "@/components/events/event-card";
+import { PostCard } from "@/components/posts/post-body";
 import { PropertyCard } from "@/components/listings/property-card";
 import { rate } from "@/components/rentals/rate";
 import { Stars } from "@/components/reviews/stars";
@@ -10,13 +11,13 @@ import { ServiceList } from "@/components/shop/service-list";
 import { TourCard } from "@/components/tours/tour-card";
 import { money } from "@/lib/money";
 import {
-  loadEvents, loadListings, loadMemberPlans, loadPacks, loadProducts, loadRentalItems, loadReviews, loadSchedule, loadServices, loadTours,
+  loadEvents, loadListings, loadMemberPlans, loadPacks, loadPosts, loadProducts, loadRentalItems, loadReviews, loadSchedule, loadServices, loadTours,
 } from "@/lib/store";
 import type { PublicBusiness } from "@/lib/types";
 import { actions } from "@/lib/store-links";
 import { timeIn } from "@/lib/when";
 
-export type Section = "schedule" | "events" | "tours" | "services" | "rentals" | "products" | "listings" | "plans" | "reviews" | "gift";
+export type Section = "schedule" | "events" | "tours" | "services" | "rentals" | "products" | "listings" | "plans" | "reviews" | "news" | "gift";
 
 // What each kind of business leads with; anything else it offers follows.
 const ORDER: Record<string, Section[]> = {
@@ -32,7 +33,7 @@ const ORDER: Record<string, Section[]> = {
   real_estate: ["listings"],
   retail: ["products"],
 };
-const ALL: Section[] = ["schedule", "events", "services", "tours", "rentals", "products", "listings", "plans", "reviews", "gift"];
+const ALL: Section[] = ["schedule", "events", "services", "tours", "rentals", "products", "listings", "plans", "reviews", "news", "gift"];
 
 export function ActionBar({ business, base }: { business: PublicBusiness; base: string }) {
   const list = actions(business, base);
@@ -72,7 +73,7 @@ export type SectionData = Awaited<ReturnType<typeof loadSection>>;
 /** The live data one section needs (works on the server and in the browser). */
 export async function loadSection(section: Section, b: PublicBusiness, host: string) {
   const want = (s: Section, on: boolean | undefined) => section === s && !!on;
-  const [schedule, events, services, tours, rentals, products, listings, plans, packs, reviews] = await Promise.all([
+  const [schedule, events, services, tours, rentals, products, listings, plans, packs, reviews, news] = await Promise.all([
     want("schedule", b.has_schedule) ? loadSchedule(host) : null,
     want("events", b.has_events) ? loadEvents(host) : null,
     want("services", b.takes_bookings) ? loadServices(host) : null,
@@ -83,8 +84,9 @@ export async function loadSection(section: Section, b: PublicBusiness, host: str
     want("plans", b.has_memberships) ? loadMemberPlans(host) : null,
     want("plans", b.has_packs) ? loadPacks(host) : null,
     want("reviews", b.has_reviews) ? loadReviews(host) : null,
+    section === "news" ? loadPosts(host, 24) : null,
   ]);
-  return { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews };
+  return { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews, news };
 }
 
 /** One live section of the store: on the store home, and as a KIKI Studio block. */
@@ -101,7 +103,7 @@ export function SectionView({ section, data, business: b, host, base, options = 
   const n = (fallback: number) => Math.max(1, Math.min(Math.round(options.count ?? fallback), 24));
   const t = (fallback: string) => options.title?.trim() || fallback;
   const link = (href: string) => (options.link === false ? undefined : href);
-  const { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews } = data;
+  const { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews, news } = data;
   const tz = b.timezone;
   const upcoming = (schedule?.sessions ?? []).filter((s) => s.status !== "cancelled").slice(0, n(6));
 
@@ -216,6 +218,11 @@ export function SectionView({ section, data, business: b, host, base, options = 
             ))}
           </ul>
         </div>
+      </Block>
+    ),
+    news: () => news && news.posts.length > 0 && (
+      <Block title={t("Latest news")} href={link(`${base}/news`)} more="All news">
+        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{news.posts.slice(0, n(3)).map((p) => <li key={p.slug}><PostCard post={p} base={base} timeZone={tz} /></li>)}</ul>
       </Block>
     ),
     gift: () => b.has_gift_cards && (

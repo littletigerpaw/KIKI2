@@ -125,3 +125,9 @@ export interface StoreReviews {
   reviews: { id: string; subject_name: string; rating: number; body: string; display_name: string; created_at: string }[];
 }
 export const loadReviews = (host: string) => getJson<StoreReviews>(`/shop/reviews?host=${encodeURIComponent(host)}`);
+
+export const loadPosts = (host: string, limit = 12, offset = 0) =>
+  getJson<import("./types").PostPage>(`/shop/posts?host=${encodeURIComponent(host)}&limit=${limit}&offset=${offset}`);
+
+export const loadPost = (host: string, slug: string) =>
+  getJson<import("./types").PublicPostFull>(`/shop/posts/${encodeURIComponent(slug)}?host=${encodeURIComponent(host)}`);

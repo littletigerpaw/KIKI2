@@ -1,18 +1,19 @@
 import { storeOrigin } from "@/lib/seo";
-import { loadBusiness, loadEvents, loadListings, loadProducts, loadRentalItems, loadServices, loadTours, toHost } from "@/lib/store";
+import { loadBusiness, loadEvents, loadListings, loadPosts, loadProducts, loadRentalItems, loadServices, loadTours, toHost } from "@/lib/store";
 
 // A store's sitemap for search engines: its public pages and everything it sells.
 export async function GET(_: Request, { params }: { params: Promise<{ host: string }> }) {
   const host = toHost((await params).host);
   const b = await loadBusiness(host);
   if (!b) return new Response("Not found", { status: 404 });
-  const [products, events, tours, listings, rentals, services] = await Promise.all([
+  const [products, events, tours, listings, rentals, services, news] = await Promise.all([
     b.sells_online ? loadProducts(host) : null,
     b.has_events ? loadEvents(host) : null,
     b.has_tours ? loadTours(host) : null,
     b.has_listings ? loadListings(host, "") : null,
     b.has_rentals ? loadRentalItems(host) : null,
     b.takes_bookings ? loadServices(host) : null,
+    loadPosts(host, 50),
   ]);
   const pages: [boolean, string][] = [
     [true, ""], [b.sells_online, "/products"], [b.takes_orders, "/menu"], [b.takes_reservations, "/reserve"], [b.has_schedule, "/schedule"],
@@ -27,6 +28,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ host: stri
     ...(listings ?? []).map((p) => `/listings/${p.id}`),
     ...(rentals ?? []).map((i) => `/rentals/${i.id}`),
     ...(services ?? []).map((s) => `/book/${s.id}`),
+    ...(news?.posts.length ? ["/news", ...news.posts.map((p) => `/news/${p.slug}`)] : []),
   ];
   const origin = storeOrigin(b.hostname);
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");

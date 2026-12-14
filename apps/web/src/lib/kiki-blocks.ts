@@ -1,7 +1,7 @@
 // KIKI's live blocks for KIKI Studio: each one is a live section of the store (see components/shop/store-home).
 // Studio stores them as plugin nodes { kind, settings: { title, count, link } }.
 
-export type BlockKind = "actions" | "schedule" | "services" | "events" | "tours" | "rentals" | "products" | "listings" | "plans" | "reviews" | "gift";
+export type BlockKind = "actions" | "schedule" | "services" | "events" | "tours" | "rentals" | "products" | "listings" | "plans" | "reviews" | "news" | "gift";
 
 export interface KikiBlock {
   kind: BlockKind;
@@ -24,6 +24,7 @@ export const KIKI_BLOCKS: KikiBlock[] = [
   { kind: "listings", label: "Homes for sale", icon: "🏠", description: "Your featured listings.", count: 6, modules: ["listings"] },
   { kind: "plans", label: "Memberships & passes", icon: "⭐", description: "Memberships and class packs people can buy.", modules: ["memberships", "packs"] },
   { kind: "reviews", label: "Reviews", icon: "★", description: "Your rating and recent reviews.", count: 3, modules: ["reviews"] },
+  { kind: "news", label: "Latest news", icon: "📰", description: "Your newest posts from News & blog, with photos.", count: 3, modules: [] },
   { kind: "gift", label: "Gift cards", icon: "🎁", description: "A banner for buying gift cards.", modules: ["gift_cards"] },
 ];
 

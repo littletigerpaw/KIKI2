@@ -19,7 +19,7 @@ type SaveState = "saved" | "unsaved" | "saving" | "error";
 
 /** Store pages KIKI serves itself, so the site check doesn't call links to them broken. */
 const KIKI_PATHS = ["/products", "/menu", "/reserve", "/schedule", "/book", "/events", "/tours", "/rentals", "/listings", "/memberships", "/packs",
-  "/gift-cards", "/reviews", "/team", "/account", "/app", "/cart", "/design-request", "/private-events", "/checkout", "/staff"];
+  "/gift-cards", "/reviews", "/team", "/account", "/app", "/cart", "/design-request", "/private-events", "/checkout", "/staff", "/news"];
 
 /** KIKI's live blocks for this business (only for the tools it uses), as Studio plugins. */
 function livePlugins(business: BusinessDetail, host: string | undefined): PluginDefinition[] {

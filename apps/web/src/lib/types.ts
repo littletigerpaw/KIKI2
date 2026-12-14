@@ -967,3 +967,17 @@ export interface Rental {
   returned_at: string | null;
   created_at: string;
 }
+
+/** A published news / blog post (the store's /news pages and KIKI Studio's "Latest news" block). */
+export interface PublicPost {
+  title: string;
+  slug: string;
+  excerpt: string;
+  cover_image: string | null;
+  cover_alt: string;
+  published_at: string | null;
+  pinned: boolean;
+  author: string;
+}
+export interface PublicPostFull extends PublicPost { body: string }
+export interface PostPage { posts: PublicPost[]; more: boolean }
