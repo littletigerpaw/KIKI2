@@ -42,6 +42,9 @@ export interface EditorState {
   /** The text block being edited right on the page (double-click, or "Edit text on the page"). */
   editingId: string | null;
   setEditingId: (id: string | null) => void;
+  /** Sections saved to reuse (from the host app, or this browser). */
+  saved: { id: string; name: string; fragment: Fragment }[];
+  setSaved: (saved: { id: string; name: string; fragment: Fragment }[]) => void;
   /** A copied block (and what's inside it), ready to paste, on any page. */
   clipboard: Fragment | null;
   copySelected: () => void;
@@ -104,6 +107,8 @@ export function createEditorStore(initial: DesignDocument) {
     editingId: null,
     setEditingId: (editingId) => set({ editingId }),
     clipboard: null,
+    saved: [],
+    setSaved: (saved) => set({ saved }),
     copySelected: () => {
       const { selectedId, doc } = get();
       if (!selectedId || isRootNode(doc, selectedId)) return;

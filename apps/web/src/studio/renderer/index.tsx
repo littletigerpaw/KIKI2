@@ -427,6 +427,27 @@ function AudioPieces({ doc, pageId }: { doc: DesignDocument; pageId: string }) {
   );
 }
 
+/** The Home page's sections set to show on every page (e.g. a shared footer): for any page but Home itself. */
+export function shared(doc: DesignDocument, pageId: string, where: "top" | "bottom"): string[] {
+  const home = doc.pages[0];
+  if (!home || home.id === pageId) return [];
+  return (doc.nodes[home.rootId]?.children ?? []).filter((id) => {
+    const n = doc.nodes[id];
+    return n?.type === "container" && n.props.everyPage === where;
+  });
+}
+
+function SharedSection({ id, doc, options }: { id: string; doc: DesignDocument; options: RenderOptions }) {
+  if (!options.editing) return <RenderNode id={id} doc={doc} {...options} />;
+  // In the editor: a reminder that it's edited on Home (and changes show on every page)
+  return (
+    <div style={{ position: "relative" }}>
+      <div className="ksx-tag">Shown on every page · edit it on Home</div>
+      <div style={{ pointerEvents: "none", opacity: 0.85 }}><RenderNode id={id} doc={doc} {...options} getNodeProps={undefined} /></div>
+    </div>
+  );
+}
+
 export const hasAutoPopups = (doc: DesignDocument) =>
   Object.values(doc.nodes).some((n) => n.type === "container" && n.props.popup && n.props.popup.opens !== "button");
 
@@ -501,6 +522,7 @@ export const BASE_CSS = `.ksb{transition:transform .15s ease,box-shadow .15s eas
 .ksp[data-pos=bottom]{margin:auto auto 0;border-radius:16px 16px 0 0}.ksp[data-pos=corner]{margin:auto 20px 20px auto;--kpw:360px}.ksp[data-pos=corner]::backdrop{background:transparent}
 .ksp:popover-open{animation:ks-pop .3s cubic-bezier(.2,.7,.2,1)}@keyframes ks-pop{from{opacity:0;transform:translateY(16px) scale(.97)}}
 .ksp-close{position:sticky;float:right;top:10px;margin:10px 10px -54px 0;z-index:2;width:44px;height:44px;border-radius:999px;border:0;background:rgba(255,255,255,.92);color:#111;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.ksx-tag{position:absolute;top:6px;right:8px;z-index:2;font:600 11px/1.4 system-ui,sans-serif;color:#3730a3;background:#e0e7ff;border-radius:6px;padding:3px 8px}
 .ksp-tag{align-self:stretch;font:600 12px/1.4 system-ui,sans-serif;color:#b45309;background:#fef3c7;border:1px dashed #f59e0b;border-radius:6px;padding:6px 10px}
 .ksg{display:flex;flex-direction:column;gap:8px}.ksg-top{display:flex;justify-content:space-between;font-weight:600}
 .ksg-track{height:10px;border-radius:999px;background:rgba(127,127,127,.2);overflow:hidden}.ksg-fill{height:100%;border-radius:999px;transform-origin:left;animation:ks-fill 1.2s cubic-bezier(.2,.7,.2,1) both}
@@ -720,7 +742,9 @@ export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps)
       {!options.editing && doc.theme.loader === "splash" && (
         <div className="ksl-splash" aria-hidden><span style={{ color: doc.theme.primaryColor }}>{doc.name}</span><i style={{ background: doc.theme.primaryColor }} /></div>
       )}
+      {shared(doc, page.id, "top").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       <RenderNode id={page.rootId} doc={doc} {...options} />
+      {shared(doc, page.id, "bottom").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
       {!options.editing && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}
       {!options.editing && options.audio !== false && <AudioPieces doc={doc} pageId={page.id} />}

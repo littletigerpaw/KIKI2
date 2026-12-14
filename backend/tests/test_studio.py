@@ -44,3 +44,17 @@ def test_version_history(client: TestClient) -> None:
 
     client.post(f"/businesses/{bid}/members", json={"email": "staff@studio.com", "role": "staff"}, headers=OWNER)
     assert client.get(f"{url}/versions", headers=auth("staff@studio.com")).status_code == 403
+
+
+def test_saved_sections(client: TestClient) -> None:
+    bid = client.post("/businesses", json={"name": "Saver", "slug": "saver", "industry": "retail"}, headers=OWNER).json()["id"]
+    url = f"/businesses/{bid}/saved-sections"
+    fragment = {"rootId": "a", "nodes": {"a": {"id": "a", "type": "container", "props": {"direction": "column", "gap": 8}, "style": {}, "children": []}}}
+    assert client.post(url, json={"name": "Bad", "fragment": {"rootId": "x", "nodes": {}}}, headers=OWNER).status_code == 422
+    made = client.post(url, json={"name": "Spring promo", "fragment": fragment}, headers=OWNER).json()
+    assert made["name"] == "Spring promo" and made["fragment"]["rootId"] == "a"
+    assert [s["name"] for s in client.get(url, headers=OWNER).json()] == ["Spring promo"]
+    client.post(f"/businesses/{bid}/members", json={"email": "staff@studio.com", "role": "staff"}, headers=OWNER)
+    assert client.get(url, headers=auth("staff@studio.com")).status_code == 403
+    assert client.delete(f"{url}/{made['id']}", headers=OWNER).status_code == 204
+    assert client.get(url, headers=OWNER).json() == []

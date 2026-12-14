@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { AUDIO_SCRIPT, FORM_SCRIPT, POPUP_SCRIPT, RenderNode, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, FORM_SCRIPT, POPUP_SCRIPT, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
 import type { DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -14,7 +14,13 @@ function escapeHtml(text: string): string {
 export function exportHtml(doc: DesignDocument): string {
   const pages = doc.pages
     .map((page) => {
-      const body = renderToStaticMarkup(<RenderNode id={page.rootId} doc={doc} />);
+      const body = renderToStaticMarkup(
+        <>
+          {shared(doc, page.id, "top").map((id) => <RenderNode key={id} id={id} doc={doc} />)}
+          <RenderNode id={page.rootId} doc={doc} />
+          {shared(doc, page.id, "bottom").map((id) => <RenderNode key={id} id={id} doc={doc} />)}
+        </>,
+      );
       return `<main data-bs-page="${escapeHtml(page.path)}" hidden>${body}</main>`;
     })
     .join("\n");

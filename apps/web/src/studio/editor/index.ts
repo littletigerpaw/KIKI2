@@ -1,4 +1,4 @@
 export { KikiStudioEditor, type KikiStudioEditorProps } from "./KikiStudioEditor";
 export { createEditorStore, type EditorState, type EditorStore } from "./store";
 export { templates, categories, type Template } from "@kiki-studio/templates";
-export type { HostFeatures, PluginDefinition, PluginField } from "./context";
+export type { HostFeatures, PluginDefinition, PluginField, SavedSection } from "./context";

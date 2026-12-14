@@ -1,7 +1,10 @@
 import { createContext, useContext } from "react";
 import { useStore } from "zustand";
 import type { ReactNode } from "react";
-import type { DesignDocument, PluginNode, PluginSettings } from "@kiki-studio/schema";
+import type { DesignDocument, Fragment, PluginNode, PluginSettings } from "@kiki-studio/schema";
+
+/** A section someone saved to reuse. */
+export interface SavedSection { id: string; name: string; fragment: Fragment }
 import type { EditorState, EditorStore } from "./store";
 
 /**
@@ -38,6 +41,10 @@ export interface HostFeatures {
   onUploadImage?: (file: File) => Promise<string>;
   /** Stores a music file (MP3, M4A…) and resolves with its address. Without it, music is added by link. */
   onUploadAudio?: (file: File) => Promise<string>;
+  /** Sections saved to reuse ("Saved by you" in Add section). Without these, they're kept in this browser. */
+  savedSections?: SavedSection[];
+  onSaveSection?: (name: string, fragment: Fragment) => Promise<SavedSection>;
+  onDeleteSection?: (id: string) => Promise<void>;
   /** Extra blocks from the host app, listed under their own heading in the palette. */
   plugins?: PluginDefinition[];
   /** The palette heading for the host's blocks. */

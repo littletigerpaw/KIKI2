@@ -11,6 +11,7 @@ import { Inspector } from "./components/Inspector";
 import { TemplateGallery } from "./components/TemplateGallery";
 import { SectionGallery } from "./components/SectionGallery";
 import { Dialog } from "./components/Dialog";
+import { loadLocal } from "./saved";
 import "./editor.css";
 
 export interface KikiStudioEditorProps extends HostFeatures {
@@ -41,6 +42,9 @@ export function KikiStudioEditor({
   onExportApp,
   onUploadImage,
   onUploadAudio,
+  savedSections,
+  onSaveSection,
+  onDeleteSection,
   plugins,
   pluginsTitle,
   className,
@@ -52,6 +56,10 @@ export function KikiStudioEditor({
     return s;
   });
   const rootRef = useRef<HTMLDivElement>(null);
+  // Saved sections: the host's, or this browser's
+  useEffect(() => {
+    store.getState().setSaved(onSaveSection ? savedSections ?? [] : loadLocal());
+  }, [store, savedSections, onSaveSection]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -103,7 +111,7 @@ export function KikiStudioEditor({
 
   return (
     <EditorContext.Provider value={store}>
-      <HostContext.Provider value={{ onExportApp, onUploadImage, onUploadAudio, plugins, pluginsTitle }}>
+      <HostContext.Provider value={{ onExportApp, onUploadImage, onUploadAudio, savedSections, onSaveSection, onDeleteSection, plugins, pluginsTitle }}>
         <div ref={rootRef} className={`bs-editor${className ? ` ${className}` : ""}`} style={style}>
           <Toolbar />
           <div className="bs-workspace">

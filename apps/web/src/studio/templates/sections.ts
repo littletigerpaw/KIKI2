@@ -220,7 +220,10 @@ export const sectionPresets: SectionPreset[] = [
 
   // Footer
   { id: "footer", name: "Footer", category: "Footer",
-    build: (c, brand) => footer(c, { text: `© ${new Date().getFullYear()} ${brand}. All rights reserved.`, links: [["Privacy", "#/"], ["Contact", "#/"]], bg: c.surface }) },
+    build: (c, brand) => {
+      const f = footer(c, { text: `© ${new Date().getFullYear()} ${brand}. All rights reserved.`, links: [["Privacy", "#/"], ["Contact", "#/"]], bg: c.surface });
+      return { ...f, props: { ...f.props, everyPage: "bottom" } }; // a shared footer: on every page once it's on Home
+    } },
 ];
 
 export const sectionCategories: SectionCategory[] = ["Header", "Pop-ups", "Intro", "About", "Services", "Gallery", "Social proof", "Pricing", "Contact", "Footer"];

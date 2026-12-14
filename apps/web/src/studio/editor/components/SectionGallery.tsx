@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import type { DesignDocument } from "@kiki-studio/schema";
+import { cloneFragment, type Fragment } from "@kiki-studio/schema";
 import { paletteFor, sectionCategories, sectionPresets, specToNodes, type SectionPreset } from "@kiki-studio/templates";
-import { useEditor } from "../context";
+import { useEditor, useHost } from "../context";
+import { saveLocal } from "../saved";
 
 const THUMB_WIDTH = 280;
 const PAGE_WIDTH = 1280;
@@ -13,6 +15,11 @@ function previewDoc(doc: DesignDocument, preset: SectionPreset, pageId: string):
   return { ...doc, pages: [{ id: "preview", name: preset.name, path: "/", rootId }], nodes };
 }
 
+/** A one-section document for a saved section's preview. */
+function fragmentDoc(doc: DesignDocument, fragment: Fragment): DesignDocument {
+  return { ...doc, pages: [{ id: "preview", name: "Saved", path: "/", rootId: fragment.rootId }], nodes: fragment.nodes };
+}
+
 /** "Add section": ready-made sections in the page's own colors and font. */
 export function SectionGallery() {
   const open = useEditor((s) => s.sectionsOpen);
@@ -20,14 +27,22 @@ export function SectionGallery() {
   const insertSection = useEditor((s) => s.insertSection);
   const doc = useEditor((s) => s.doc);
   const pageId = useEditor((s) => s.pageId);
-  const [category, setCategory] = useState<string>("All");
+  const saved = useEditor((s) => s.saved);
+  const setSaved = useEditor((s) => s.setSaved);
+  const showDialog = useEditor((s) => s.showDialog);
+  const { onDeleteSection } = useHost();
+  const [category, setCategory] = useState<string>(saved.length ? "Saved by you" : "All");
 
   // Previews follow the current colors and font; built only while the gallery is open
   const previews = useMemo(
     () => (open ? sectionPresets.map((preset) => ({ preset, doc: previewDoc(doc, preset, pageId) })) : []),
     [open, doc, pageId],
   );
-  const shown = previews.filter((x) => category === "All" || x.preset.category === category);
+  const shown = category === "Saved by you" ? [] : previews.filter((x) => category === "All" || x.preset.category === category);
+  const savedPreviews = useMemo(
+    () => (open && (category === "Saved by you" || category === "All") ? saved.map((x) => ({ saved: x, doc: fragmentDoc(doc, x.fragment) })) : []),
+    [open, category, saved, doc],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -37,6 +52,22 @@ export function SectionGallery() {
   }, [open, setOpen]);
 
   if (!open) return null;
+
+  const addSaved = (fragment: Fragment) => {
+    const fresh = cloneFragment(fragment);
+    insertSection(fresh.rootId, fresh.nodes);
+  };
+  const removeSaved = (id: string, name: string) =>
+    showDialog({ message: `Delete the saved section "${name}"? Pages that already use it keep their copy.`, okLabel: "Delete", danger: true, onOk: async () => {
+      try {
+        if (onDeleteSection) await onDeleteSection(id);
+        const next = saved.filter((x) => x.id !== id);
+        setSaved(next);
+        if (!onDeleteSection) saveLocal(next);
+      } catch (e) {
+        showDialog({ message: e instanceof Error ? e.message : "Couldn't delete it" });
+      }
+    } });
 
   const add = (preset: SectionPreset) => {
     // Build again so the section gets brand-new IDs
@@ -55,13 +86,26 @@ export function SectionGallery() {
           <button type="button" className="bs-btn" onClick={() => setOpen(false)} aria-label="Close">✕</button>
         </header>
         <div className="bs-chips bs-modal-filters">
-          {["All", ...sectionCategories].map((cat) => (
+          {[...(saved.length ? ["Saved by you"] : []), "All", ...sectionCategories].map((cat) => (
             <button key={cat} type="button" className={`bs-chip${category === cat ? " is-active" : ""}`} onClick={() => setCategory(cat)}>
               {cat}
             </button>
           ))}
         </div>
         <div className="bs-template-grid">
+          {savedPreviews.map(({ saved: x, doc: preview }) => (
+            <div key={x.id} className="bs-template-card bs-saved-card">
+              <button type="button" className="bs-saved-pick" onClick={() => addSaved(x.fragment)}>
+                <div className="bs-thumb bs-thumb-section" aria-hidden>
+                  <div className="bs-thumb-inner" style={{ width: PAGE_WIDTH, transform: `scale(${THUMB_WIDTH / PAGE_WIDTH})` }}>
+                    <DesignRenderer doc={preview} editing />
+                  </div>
+                </div>
+                <div className="bs-template-info"><strong>{x.name}</strong><em>Saved by you</em></div>
+              </button>
+              <button type="button" className="bs-saved-delete" title="Delete this saved section" onClick={() => removeSaved(x.id, x.name)}>✕</button>
+            </div>
+          ))}
           {shown.map(({ preset, doc: preview }) => (
             <button key={preset.id} type="button" className="bs-template-card" onClick={() => add(preset)}>
               <div className="bs-thumb bs-thumb-section" aria-hidden>

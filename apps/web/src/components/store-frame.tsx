@@ -22,7 +22,7 @@ export function StoreMenuExtras({ business, base }: { business: PublicBusiness; 
 }
 
 /** `header`: the site's own menu instead of KIKI's bar (null: none, the page draws its own). */
-export function StoreFrame({ business, base, header, children }: { business: PublicBusiness; base: string; header?: ReactNode; children: ReactNode }) {
+export function StoreFrame({ business, base, header, footer, children }: { business: PublicBusiness; base: string; header?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-white" style={{ "--store": business.primary_color } as CSSProperties}>
       {header !== undefined ? header : <StoreNav
@@ -36,8 +36,12 @@ export function StoreFrame({ business, base, header, children }: { business: Pub
       />}
       <div className="flex-1">{children}</div>
       <footer className="border-t border-slate-100 print:hidden">
-        <NewsSignup host={business.hostname} storeName={business.name} />
-        <StoreHours business={business} />
+        {footer ?? (
+          <>
+            <NewsSignup host={business.hostname} storeName={business.name} />
+            <StoreHours business={business} />
+          </>
+        )}
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 text-xs text-slate-400">
           <span>
             © {business.name} · Made with <span className="font-semibold text-indigo-500">KIKI</span>

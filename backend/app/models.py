@@ -2047,3 +2047,16 @@ class SiteVersion(Base):
     design: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     published_by: Mapped[str | None] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
+
+
+class SavedSection(Base):
+    """A section saved in KIKI Studio to reuse on any page (app/api/sites.py)."""
+
+    __tablename__ = "saved_sections"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    fragment: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()

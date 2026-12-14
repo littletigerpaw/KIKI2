@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { SYNTH_JS } from "@kiki-studio/renderer";
+import { copyFragment, findParentId } from "@kiki-studio/schema";
+import { newLocal, saveLocal } from "../saved";
 import { ANIMATIONS, FONT_OPTIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
@@ -97,6 +99,8 @@ function NodeInspector({ node }: { node: DesignNode }) {
           </>
         )}
         {node.type === "container" && !root && <PopupFields node={node} />}
+        {node.type === "container" && !root && <EveryPage node={node} />}
+        {node.type === "container" && !root && <SaveSection id={node.id} />}
         {node.type === "spacer" && (
           <NumberField label="Height (px)" min={4} max={400} value={node.props.height} onChange={(height) => props({ height: Math.min(400, Math.max(4, height ?? 48)) })} />
         )}
@@ -924,4 +928,42 @@ function FormFields({ node }: { node: FormNode }) {
       <p className="bs-hint" style={{ marginTop: 0 }}>Messages arrive in your inbox, and you get an email. A hidden trap catches spam bots.</p>
     </>
   );
+}
+
+
+/** Home-page sections can show on every page (e.g. a shared footer). */
+function EveryPage({ node }: { node: ContainerNode }) {
+  const doc = useEditor((s) => s.doc);
+  const setProps = useEditor((s) => s.setProps);
+  const home = doc.pages[0];
+  if (!home || findParentId(doc, node.id) !== home.rootId || node.props.popup) return null;
+  return (
+    <SelectField label="Show on every page" value={node.props.everyPage ?? "no"}
+      options={[{ value: "no", label: "No, just Home" }, { value: "bottom", label: "Yes, at the bottom (a shared footer)" }, { value: "top", label: "Yes, at the top" }]}
+      onChange={(v) => setProps(node.id, { everyPage: v === "no" ? undefined : (v as "top" | "bottom") })} />
+  );
+}
+
+/** Saves a section to reuse on any page (Add section → Saved by you). */
+function SaveSection({ id }: { id: string }) {
+  const doc = useEditor((s) => s.doc);
+  const saved = useEditor((s) => s.saved);
+  const setSaved = useEditor((s) => s.setSaved);
+  const showDialog = useEditor((s) => s.showDialog);
+  const { onSaveSection } = useHost();
+  const save = () =>
+    showDialog({ message: "Name this section, to find it in Add section → Saved by you", input: "My section", okLabel: "Save it", onOk: async (name) => {
+      const fragment = copyFragment(doc, id);
+      if (!fragment) return;
+      try {
+        const item = onSaveSection ? await onSaveSection(name.slice(0, 60), fragment) : newLocal(name.slice(0, 60), fragment);
+        const next = [item, ...saved];
+        setSaved(next);
+        if (!onSaveSection) saveLocal(next);
+        showDialog({ message: `Saved. Find "${item.name}" in Add section → Saved by you.` });
+      } catch (e) {
+        showDialog({ message: e instanceof Error ? e.message : "Couldn't save it" });
+      }
+    } });
+  return <button type="button" className="bs-btn bs-btn-small" onClick={save}>★ Save as a section to reuse</button>;
 }

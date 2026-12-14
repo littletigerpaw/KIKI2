@@ -377,3 +377,9 @@ textarea.bs-input { resize: vertical; }
   .bs-editor .bs-btn, .bs-editor .bs-chip, .bs-editor .bs-palette-item, .bs-editor .bs-layer, .bs-editor .bs-input { min-height: 40px; }
   .bs-editor .bs-actions button { min-width: 40px; min-height: 40px; }
 }
+
+/* ---------- Saved sections ---------- */
+.bs-saved-card { position: relative; padding: 0; }
+.bs-saved-pick { all: unset; display: block; cursor: pointer; width: 100%; }
+.bs-saved-delete { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(0,0,0,.6); color: #fff; }
+.bs-saved-delete:hover { background: var(--bs-danger); }

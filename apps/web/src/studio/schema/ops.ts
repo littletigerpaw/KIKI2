@@ -287,3 +287,15 @@ export function pasteFragment(doc: DesignDocument, fragment: Fragment, parentId:
   });
   return { doc: next, newId };
 }
+
+/** A fresh copy of a fragment (new IDs), ready to insert. */
+export function cloneFragment(fragment: Fragment): Fragment {
+  const nodes: Record<string, DesignNode> = {};
+  const copy = (nid: string): string => {
+    const original = fragment.nodes[nid]!;
+    const newId = createId(original.type);
+    nodes[newId] = { ...original, id: newId, children: original.children.filter((c) => fragment.nodes[c]).map(copy) } as DesignNode;
+    return newId;
+  };
+  return { rootId: copy(fragment.rootId), nodes };
+}

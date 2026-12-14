@@ -159,3 +159,28 @@ export function SiteMenu({ design, menuId, base, extras, audio = false }: { desi
 
 /** Where a store's contact forms send their messages (the business's KIKI inbox). */
 export const messagesEndpoint = (host: string) => `${API_URL}/shop/messages?host=${encodeURIComponent(host)}`;
+
+/** The site's shared footer (Home sections set to show at the bottom of every page), for KIKI's own store pages. */
+export function SiteFooter({ design, base, formEndpoint }: { design: Design; base: string; formEndpoint?: string }) {
+  const studio = parseDocument(design);
+  if (!studio.success) return null;
+  const home = studio.data.pages[0];
+  const ids = home ? (studio.data.nodes[home.rootId]?.children ?? []).filter((id) => {
+    const n = studio.data.nodes[id];
+    return n?.type === "container" && n.props.everyPage === "bottom";
+  }) : [];
+  if (!ids.length) return null;
+  const rootId = "kiki-shared-footer";
+  const doc: DesignDocument = {
+    ...studio.data,
+    pages: [{ id: "footer", name: "Footer", path: "/", rootId }],
+    nodes: { ...studio.data.nodes, [rootId]: { id: rootId, type: "container", props: { direction: "column", gap: 0 }, style: {}, children: ids } },
+  };
+  return <DesignRenderer doc={doc} linkTo={storeLink(base)} formEndpoint={formEndpoint} audio={false} />;
+}
+
+/** Whether the site has a shared footer. */
+export const hasSharedFooter = (design: Design) => {
+  const home = design.pages[0];
+  return !!home && (design.nodes[home.rootId]?.children ?? []).some((id) => (design.nodes[id]?.props as { everyPage?: string } | undefined)?.everyPage === "bottom");
+};

@@ -87,6 +87,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
       justify: z.enum(["start", "center", "end", "between"]).optional(), // main axis
       wrap: z.boolean().optional(), // let row items flow onto new lines on small screens
       stackOnMobile: z.boolean().optional(), // rows: put items under each other on phones
+      // A section on the Home page shown on every page too (e.g. a shared footer), at the top or the bottom
+      everyPage: z.enum(["top", "bottom"]).optional(),
       // A pop-up: hidden until a button opens it, or it opens by itself after a delay
       popup: z
         .object({

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition } from "@kiki-studio/editor";
+import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection } from "@kiki-studio/editor";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
@@ -47,7 +47,7 @@ export function StudioApp({ businessId }: { businessId: string }) {
   return <Loaded businessId={businessId} />;
 }
 
-interface Loaded { business: BusinessDetail; site: Site | null; billing: Billing | null; doc: DesignDocument | null }
+interface Loaded { business: BusinessDetail; site: Site | null; billing: Billing | null; doc: DesignDocument | null; saved: SavedSection[] }
 
 function Loaded({ businessId }: { businessId: string }) {
   const [data, setData] = useState<Loaded>();
@@ -58,16 +58,17 @@ function Loaded({ businessId }: { businessId: string }) {
       api<BusinessDetail>(`/businesses/${businessId}`),
       api<Site[]>(`/businesses/${businessId}/sites`),
       api<Billing>(`/businesses/${businessId}/billing`).catch(() => null),
-    ]).then(([business, sites, billing]) => {
+      api<SavedSection[]>(`/businesses/${businessId}/saved-sections`).catch(() => []),
+    ]).then(([business, sites, billing, saved]) => {
       const site = sites[0] ?? null;
       const parsed = site ? parseDocument(site.design) : null;
-      setData({ business, site, billing, doc: parsed?.success ? parsed.data : null });
+      setData({ business, site, billing, doc: parsed?.success ? parsed.data : null, saved });
     }, (err: Error) => setProblem(err.message));
   }, [businessId]);
 
   if (problem) return <Message title="Can't open KIKI Studio" body={problem} businessId={businessId} />;
   if (!data) return <Loading label="Opening KIKI Studio…" />;
-  const { business, site, billing, doc } = data;
+  const { business, site, billing, doc, saved } = data;
   if (business.role === "staff") return <Message title="Ask an owner or manager" body="Only owners and managers can design the site." businessId={businessId} />;
   if (billing?.studio_live && !billing.studio_access) {
     return <Message title="Get KIKI Studio" businessId={businessId}
@@ -75,12 +76,12 @@ function Loaded({ businessId }: { businessId: string }) {
       action={{ href: `/dashboard/${businessId}/billing`, label: "See the options" }} />;
   }
   if (!site) return <Message title="No site yet" body="This business doesn't have a site to design yet." businessId={businessId} />;
-  return <Editor business={business} site={site} doc={doc} />;
+  return <Editor business={business} site={site} doc={doc} saved={saved} />;
 }
 
 interface Version { id: string; published_by: string | null; created_at: string; pages: number; live: boolean }
 
-function Editor({ business, site, doc: startDoc }: { business: BusinessDetail; site: Site; doc: DesignDocument | null }) {
+function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDetail; site: Site; doc: DesignDocument | null; saved: SavedSection[] }) {
   // The design in the editor, and a key that starts the editor afresh when an earlier version is brought back
   const [doc, setDoc] = useState(startDoc);
   const [editorKey, setEditorKey] = useState(0);
@@ -243,6 +244,9 @@ function Editor({ business, site, doc: startDoc }: { business: BusinessDetail; s
         <KikiStudioEditor key={editorKey} initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI"
           onUploadImage={(file) => uploadPhoto(business.id, file)}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
+          savedSections={saved}
+          onSaveSection={(name, fragment) => api<SavedSection>(`/businesses/${business.id}/saved-sections`, { method: "POST", body: JSON.stringify({ name, fragment }) })}
+          onDeleteSection={(id) => api<void>(`/businesses/${business.id}/saved-sections/${id}`, { method: "DELETE" })}
           templates={templates} templateCategory={templateCategory(business.industry) ?? undefined} openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />
       </div>
     </div>
