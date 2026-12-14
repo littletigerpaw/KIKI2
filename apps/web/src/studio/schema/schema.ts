@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom", "blur"] as const;
+export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
+export const SoundSchema = z.enum(SOUNDS);
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
 export const BUTTON_VARIANTS = ["solid", "outline", "soft", "ghost", "gradient", "link"] as const;
 
@@ -124,6 +126,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
       hover: z.enum(["none", "lift", "grow", "glow", "shine"]).optional(),
       fullWidth: z.boolean().optional(),
       opens: z.string().max(60).optional(), // the id of a pop-up section this button opens
+      sound: z.union([SoundSchema, z.literal("none")]).optional(), // its own click sound (else the site's)
     }),
   }),
   z.object({
@@ -194,6 +197,8 @@ export const PageSchema = z.object({
   rootId: z.string(), // the top container node of this page
   // How the page shows in search results and link previews (blank = the site's usual title and description)
   seo: z.object({ title: z.string().max(70).optional(), description: z.string().max(170).optional(), image: z.string().max(1000).optional() }).optional(),
+  // This page's music: its own song, or none (blank = the site's music, if it plays on this page)
+  music: z.union([z.literal("off"), z.object({ src: z.string().max(1000) })]).optional(),
 });
 
 export const DesignDocumentSchema = z.object({
@@ -204,6 +209,21 @@ export const DesignDocumentSchema = z.object({
     primaryColor: z.string(),
     fontFamily: z.string(),
     loader: z.enum(["none", "bar", "splash"]).optional(), // a loading bar, or a splash screen with the name, as pages open
+    // Background music: starts on the visitor's first tap (browsers don't allow sound before that) or only from
+    // the ♪ button, which is always there to pause it. On every page, or only the pages listed.
+    music: z
+      .object({
+        src: z.string().max(1000),
+        volume: z.number().min(0).max(100),
+        loop: z.boolean(),
+        start: z.enum(["tap", "button"]),
+        pages: z.union([z.literal("all"), z.array(z.string()).max(100)]),
+      })
+      .optional(),
+    // Sound effects, made in the browser (no files): on clicks, on hovering buttons, when pop-ups open
+    sounds: z
+      .object({ click: SoundSchema.optional(), hover: SoundSchema.optional(), popup: SoundSchema.optional(), volume: z.number().min(0).max(100) })
+      .optional(),
   }),
   targets: z.object({ web: z.boolean(), desktop: z.boolean(), mobile: z.boolean() }),
   pages: z.array(PageSchema).min(1),
@@ -227,4 +247,7 @@ export type Popup = NonNullable<ContainerNode["props"]["popup"]>;
 export type Animation = NonNullable<Style["animate"]>;
 export type SocialNode = Extract<DesignNode, { type: "social" }>;
 export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
+export type Sound = (typeof SOUNDS)[number];
+export type Music = NonNullable<DesignDocument["theme"]["music"]>;
+export type Sounds = NonNullable<DesignDocument["theme"]["sounds"]>;
 export type PluginSettings = PluginNode["props"]["settings"];

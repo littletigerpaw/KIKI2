@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { POPUP_SCRIPT, RenderNode, hasAutoPopups, responsiveCss } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, POPUP_SCRIPT, RenderNode, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
 import type { DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -40,6 +40,7 @@ ${doc.pages[0]?.seo?.description ? `<meta name="description" content="${escapeHt
 ${loader(doc)}
 ${pages}
 ${hasAutoPopups(doc) ? `<script>${POPUP_SCRIPT}</script>` : ""}
+${audio(doc)}
 <script>
   (function () {
     var pages = document.querySelectorAll("[data-bs-page]");
@@ -60,6 +61,17 @@ ${hasAutoPopups(doc) ? `<script>${POPUP_SCRIPT}</script>` : ""}
 </body>
 </html>
 `;
+}
+
+/** Music (the first page's) and sound effects, if the design has them. */
+function audio(doc: DesignDocument): string {
+  const first = doc.pages[0];
+  const music = first ? pageMusic(doc, first.id) : null;
+  const sounds = doc.theme.sounds && (doc.theme.sounds.click || doc.theme.sounds.hover || doc.theme.sounds.popup) ? doc.theme.sounds : null;
+  if (!music && !sounds) return "";
+  const m = doc.theme.music;
+  const cfg = escapeHtml(JSON.stringify({ music: music ? { src: music, volume: m?.volume ?? 40, loop: m?.loop ?? true, start: m?.start ?? "tap" } : null, sounds }));
+  return `<div hidden data-ks-audio="${cfg}"></div><button type="button" class="ksa-btn"${music ? " data-music" : ""} data-on="0" aria-pressed="false" aria-label="Turn sound on"><span class="ksa-icon" aria-hidden="true">${music ? "♪" : "🔊"}</span><i></i><i></i><i></i></button><script>${AUDIO_SCRIPT}</script>`;
 }
 
 /** The loading bar or splash screen, if the design has one. */

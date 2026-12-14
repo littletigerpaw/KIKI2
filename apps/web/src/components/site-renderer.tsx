@@ -142,7 +142,7 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menu
 
 
 /** The site's own menu (from its home page) as the store's header on every page, always across the top. */
-export function SiteMenu({ design, menuId, base, extras }: { design: Design; menuId: string; base: string; extras?: ReactNode }) {
+export function SiteMenu({ design, menuId, base, extras, audio = false }: { design: Design; menuId: string; base: string; extras?: ReactNode; audio?: boolean }) {
   const studio = parseDocument(design);
   const node = studio.success ? studio.data.nodes[menuId] : undefined;
   if (!studio.success || node?.type !== "menu") return null;
@@ -151,5 +151,7 @@ export function SiteMenu({ design, menuId, base, extras }: { design: Design; men
     pages: [{ id: "header", name: "Header", path: "/", rootId: menuId }],
     nodes: { [menuId]: { ...node, props: { ...node.props, placement: "top" } } },
   };
-  return <DesignRenderer doc={header} menuExtras={extras} linkTo={storeLink(base)} />;
+  // On KIKI's own store pages (booking, shop…) the header also carries the site's music and sound effects
+  const withPages = audio ? { ...header, pages: [{ ...header.pages[0]!, music: studio.data.pages.find((p) => p.path === "/")?.music }] } : header;
+  return <DesignRenderer doc={withPages} menuExtras={extras} linkTo={storeLink(base)} audio={audio} />;
 }

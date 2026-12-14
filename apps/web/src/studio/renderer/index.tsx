@@ -17,6 +17,8 @@ export interface RenderOptions {
   linkTo?: (href: string) => string;
   /** In the editor: pop-ups show in the page (so they can be edited) and there's no loading screen. */
   editing?: boolean;
+  /** Music and sound effects (default on). Hosts turn it off for extra pieces, like a header drawn on its own. */
+  audio?: boolean;
 }
 
 /** What a plugin block looks like when no host draws it (plain KIKI Studio, exports). */
@@ -169,7 +171,7 @@ function Button({ node, doc, extra, style, parentAlign, href }: { node: ButtonNo
       {p.icon && p.iconAfter && <span aria-hidden>{p.icon}</span>}
     </>
   );
-  const common = { ...extra, "data-ks": node.id, "data-hover": p.hover && p.hover !== "none" ? p.hover : undefined, className: ["ksb", extra.className].filter(Boolean).join(" "), style: css };
+  const common = { ...extra, "data-ks": node.id, "data-sound": p.sound, "data-hover": p.hover && p.hover !== "none" ? p.hover : undefined, className: ["ksb", extra.className].filter(Boolean).join(" "), style: css };
   if (p.opens) {
     return <button type="button" {...common} popoverTarget={`kp-${safeId(p.opens)}`} style={{ ...css, border: css.border ?? 0, cursor: "pointer", font: "inherit" }}>{inner}</button>;
   }
@@ -351,6 +353,24 @@ function sideMenuCss(doc: DesignDocument): string {
   return rules.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${rules.join("")}}` : "";
 }
 
+/** The page's music and sound effects: settings for the script, the ♪ button, and the script. */
+function AudioPieces({ doc, pageId }: { doc: DesignDocument; pageId: string }) {
+  const music = pageMusic(doc, pageId);
+  const sounds = doc.theme.sounds && (doc.theme.sounds.click || doc.theme.sounds.hover || doc.theme.sounds.popup) ? doc.theme.sounds : null;
+  if (!music && !sounds) return null;
+  const m = doc.theme.music;
+  const cfg = { music: music ? { src: music, volume: m?.volume ?? 40, loop: m?.loop ?? true, start: m?.start ?? "tap" } : null, sounds };
+  return (
+    <>
+      <div hidden data-ks-audio={JSON.stringify(cfg)} />
+      <button type="button" className="ksa-btn" data-music={music ? "" : undefined} data-on="0" aria-pressed="false" aria-label="Turn sound on">
+        <span className="ksa-icon" aria-hidden>{music ? "♪" : "🔊"}</span><i aria-hidden /><i aria-hidden /><i aria-hidden />
+      </button>
+      <script dangerouslySetInnerHTML={{ __html: AUDIO_SCRIPT }} />
+    </>
+  );
+}
+
 export const hasAutoPopups = (doc: DesignDocument) =>
   Object.values(doc.nodes).some((n) => n.type === "container" && n.props.popup && n.props.popup.opens !== "button");
 
@@ -360,6 +380,59 @@ try{if(p.dataset.once&&sessionStorage.getItem(k))return}catch(e){}
 function show(){try{if(!p.matches(":popover-open"))p.showPopover();if(p.dataset.once)sessionStorage.setItem(k,"1")}catch(e){}}
 if(p.dataset.opens==="delay")setTimeout(show,(+p.dataset.delay||0)*1000);
 else document.addEventListener("mouseout",function h(e){if(!e.relatedTarget&&e.clientY<12){show();document.removeEventListener("mouseout",h)}})})})();`;
+
+/** The sound effects, made in the browser with the Web Audio API (no sound files, nothing to license).
+ * Defines window.__ksSynth(name, volume 0..1). Editors can run it to preview sounds. */
+export const SYNTH_JS = `window.__ksSynth=window.__ksSynth||(function(){var ctx=null;
+function ac(){if(!ctx){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C()}if(ctx.state==="suspended")ctx.resume();return ctx}
+function tone(c,o){var t=c.currentTime+(o.delay||0),g=c.createGain(),s=c.createOscillator();s.type=o.type||"sine";s.frequency.setValueAtTime(o.f1,t);
+if(o.f2)s.frequency.exponentialRampToValueAtTime(o.f2,t+o.dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,o.vol),t+0.008);
+g.gain.exponentialRampToValueAtTime(0.0001,t+o.dur);s.connect(g);g.connect(c.destination);s.start(t);s.stop(t+o.dur+0.02)}
+function noise(c,o){var t=c.currentTime,len=Math.floor(c.sampleRate*o.dur),b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<len;i++)d[i]=Math.random()*2-1;
+var n=c.createBufferSource();n.buffer=b;var f=c.createBiquadFilter();f.type="bandpass";f.Q.value=1.2;f.frequency.setValueAtTime(o.f1,t);f.frequency.exponentialRampToValueAtTime(o.f2,t+o.dur);
+var g=c.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,o.vol),t+o.dur*0.3);g.gain.exponentialRampToValueAtTime(0.0001,t+o.dur);
+n.connect(f);f.connect(g);g.connect(c.destination);n.start(t);n.stop(t+o.dur)}
+var S={pop:function(c,v){tone(c,{f1:520,f2:1100,dur:0.09,vol:0.35*v})},tick:function(c,v){tone(c,{type:"square",f1:2200,dur:0.018,vol:0.08*v})},
+click:function(c,v){tone(c,{type:"triangle",f1:1300,f2:700,dur:0.045,vol:0.3*v})},
+chime:function(c,v){tone(c,{f1:880,dur:0.6,vol:0.22*v});tone(c,{f1:1320,dur:0.5,vol:0.12*v,delay:0.04})},
+bubble:function(c,v){tone(c,{f1:260,f2:880,dur:0.14,vol:0.3*v})},whoosh:function(c,v){noise(c,{f1:400,f2:2400,dur:0.32,vol:0.25*v})},
+success:function(c,v){[523,659,784].forEach(function(f,i){tone(c,{type:"triangle",f1:f,dur:0.18,vol:0.22*v,delay:i*0.08})})},
+soft:function(c,v){tone(c,{f1:440,f2:420,dur:0.07,vol:0.18*v})}};
+return function(name,vol){var c=ac();if(!c||!S[name])return;S[name](c,vol==null?0.5:vol)}})();`;
+
+/** Music and sound effects on a live page: music starts on the first tap (or only from the ♪ button, which
+ * always pauses it and is remembered), carries on across pages, and click / hover / pop-up sounds play. */
+export const AUDIO_SCRIPT = SYNTH_JS + `(function(){var el=document.querySelector("[data-ks-audio]");if(!el||window.__ksAudio)return;window.__ksAudio=1;
+var cfg={};try{cfg=JSON.parse(el.getAttribute("data-ks-audio"))}catch(e){return}
+var muted=false;try{muted=localStorage.getItem("ks-sound-off")==="1"}catch(e){}
+var btn=document.querySelector(".ksa-btn"),sv=cfg.sounds?(cfg.sounds.volume==null?50:cfg.sounds.volume)/100:0;
+function play(n,v){if(!muted&&n&&n!=="none")window.__ksSynth(n,v)}
+if(cfg.sounds){document.addEventListener("click",function(e){var t=e.target&&e.target.closest&&e.target.closest("[data-sound],a,button,summary");
+if(!t||t===btn)return;play(t.getAttribute("data-sound")||cfg.sounds.click,sv)},true);
+if(cfg.sounds.hover&&window.matchMedia&&matchMedia("(hover:hover)").matches)document.addEventListener("mouseover",function(e){var t=e.target&&e.target.closest&&e.target.closest(".ksb");
+if(t&&!t.__ksh){t.__ksh=1;play(cfg.sounds.hover,sv*0.6);t.addEventListener("mouseleave",function(){t.__ksh=0},{once:true})}});
+if(cfg.sounds.popup)document.addEventListener("toggle",function(e){if(e.newState==="open"&&e.target&&e.target.classList&&e.target.classList.contains("ksp"))play(cfg.sounds.popup,sv)},true)}
+var a=null;function ui(){if(!btn)return;var on=a?!a.paused:!muted;btn.dataset.on=on?"1":"0";btn.setAttribute("aria-pressed",String(on));btn.setAttribute("aria-label",on?"Turn sound off":"Turn sound on")}
+if(cfg.music&&cfg.music.src){a=new Audio(cfg.music.src);a.loop=cfg.music.loop!==false;a.volume=Math.max(0,Math.min(1,(cfg.music.volume==null?40:cfg.music.volume)/100));a.preload="auto";
+var key="ks-music:"+cfg.music.src;try{var at=+sessionStorage.getItem(key);if(at)a.currentTime=at}catch(e){}
+addEventListener("pagehide",function(){try{sessionStorage.setItem(key,String(a.currentTime))}catch(e){}});
+a.addEventListener("play",ui);a.addEventListener("pause",ui);
+var go=function(){if(!muted&&a.paused)a.play().then(ui).catch(function(){})};
+if(cfg.music.start!=="button"){go();var first=function(){go();removeEventListener("pointerdown",first,true);removeEventListener("keydown",first,true)};
+addEventListener("pointerdown",first,true);addEventListener("keydown",first,true)}}
+if(btn)btn.addEventListener("click",function(e){e.stopPropagation();if(a){if(a.paused){muted=false;a.play().then(ui).catch(function(){})}else{a.pause();muted=true}}else{muted=!muted}
+try{localStorage.setItem("ks-sound-off",muted?"1":"0")}catch(x){}ui()});
+ui()})();`;
+
+/** The music for a page: its own song, none, or the site's (if it plays there). */
+export function pageMusic(doc: DesignDocument, pageId: string): string | null {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page || page.music === "off") return null;
+  if (page.music && typeof page.music === "object") return safeUrl(page.music.src);
+  const m = doc.theme.music;
+  if (!m || !m.src || (m.pages !== "all" && !m.pages.includes(pageId))) return null;
+  return safeUrl(m.src);
+}
 
 /** Buttons, pop-ups, progress bars, loading screens and animations (one small style sheet). */
 export const BASE_CSS = `.ksb{transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -384,6 +457,13 @@ export const BASE_CSS = `.ksb{transition:transform .15s ease,box-shadow .15s eas
 @keyframes ks-fade{from{opacity:0}}@keyframes ks-slide-up{from{opacity:0;transform:translateY(48px)}}@keyframes ks-slide-down{from{opacity:0;transform:translateY(-48px)}}
 @keyframes ks-slide-left{from{opacity:0;transform:translateX(48px)}}@keyframes ks-slide-right{from{opacity:0;transform:translateX(-48px)}}
 @keyframes ks-zoom{from{opacity:0;transform:scale(.88)}}@keyframes ks-blur{from{opacity:0;filter:blur(12px)}}@keyframes ks-out{to{opacity:0}}
+.ksa-btn{position:fixed;left:16px;bottom:16px;z-index:60;width:48px;height:48px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:2px;
+background:rgba(255,255,255,.95);color:#111;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:20px;-webkit-tap-highlight-color:transparent}
+.ksa-btn i{display:none;width:3px;height:14px;border-radius:2px;background:currentColor;transform-origin:bottom;animation:ks-eq 1s ease-in-out infinite}
+.ksa-btn i:nth-child(2){animation-delay:-.4s}.ksa-btn i:nth-child(3){animation-delay:-.7s}
+.ksa-btn[data-on="1"][data-music] i{display:block}.ksa-btn[data-on="1"][data-music] .ksa-icon{display:none}
+.ksa-btn[data-on="0"] .ksa-icon{opacity:.45;text-decoration:line-through}
+@keyframes ks-eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){[data-ks],.ksp,.ksl-bar,.ksl-splash,.ksg-fill{animation:none!important;transition:none!important}.ksl-bar,.ksl-splash{display:none}}`;
 
 /** Each animated block's own rule: plays as it scrolls into view where browsers support it, else on page load. */
@@ -576,6 +656,7 @@ export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps)
       )}
       <RenderNode id={page.rootId} doc={doc} {...options} />
       {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
+      {!options.editing && options.audio !== false && <AudioPieces doc={doc} pageId={page.id} />}
     </div>
   );
 }

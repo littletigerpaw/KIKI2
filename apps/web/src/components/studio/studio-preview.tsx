@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
-import { DesignRenderer, POPUP_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, DesignRenderer, POPUP_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
@@ -57,6 +57,14 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
     return () => clearTimeout(timer);
   }, [pageKey]);
 
+  // Music and sound effects: the page draws in the browser here, so start them once it's on screen
+  const hasDoc = !!doc;
+  useEffect(() => {
+    if (!hasDoc) return;
+    const timer = setTimeout(() => { if (document.querySelector("[data-ks-audio]")) new Function(AUDIO_SCRIPT)(); }, 50);
+    return () => clearTimeout(timer);
+  }, [hasDoc]);
+
   if (status.problem && !doc) return <p className="p-10 text-center text-slate-600">{status.problem}</p>;
   if (!business || doc === undefined) return <Loading label="Loading your preview…" />;
   const host = business.domains.find((d) => d.is_primary)?.hostname;
@@ -83,8 +91,8 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
         {doc && doc.pages.length > 1 && (
           <span className="flex gap-1">
             {doc.pages.map((p) => (
-              <Link key={p.id} href={p.path === "/" ? base : `${base}${p.path}`}
-                className={`rounded px-2 py-1 text-xs ${p.path === path ? "bg-white/15 text-white" : "text-slate-300 hover:bg-white/10"}`}>{p.name}</Link>
+              <a key={p.id} href={p.path === "/" ? base : `${base}${p.path}`}
+                className={`rounded px-2 py-1 text-xs ${p.path === path ? "bg-white/15 text-white" : "text-slate-300 hover:bg-white/10"}`}>{p.name}</a>
             ))}
           </span>
         )}

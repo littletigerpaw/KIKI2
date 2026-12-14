@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     s3_public_url: str = ""  # where the bucket's files are served, e.g. https://media.yourkikidomain
     public_api_url: str = "http://localhost:8000"
     max_upload_bytes: int = 10_000_000
+    max_audio_bytes: int = 20_000_000  # background music for KIKI Studio sites
 
     # "outbox" = emails are saved as files in outbox_dir and shown at /dev/outbox (local only).
     # A real email service is connected for production in a later step.

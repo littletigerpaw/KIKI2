@@ -33,7 +33,8 @@ export async function StoreShell({
   // The site's own menu is the header everywhere; a design page with its own menu draws it itself.
   const homeMenu = site ? pageMenu(site.design, "/") : null;
   const header = designPath !== undefined && site && pageMenu(site.design, designPath) ? null
-    : site && homeMenu ? <SiteMenu design={site.design} menuId={homeMenu} base={store.base} extras={<StoreMenuExtras business={business} base={store.base} />} />
+    : site && homeMenu ? <SiteMenu design={site.design} menuId={homeMenu} base={store.base} audio={designPath === undefined}
+        extras={<StoreMenuExtras business={business} base={store.base} />} />
     : undefined;
   return (
     <StoreFrame business={business} base={store.base} header={header}>

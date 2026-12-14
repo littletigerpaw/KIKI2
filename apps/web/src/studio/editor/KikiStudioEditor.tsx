@@ -40,6 +40,7 @@ export function KikiStudioEditor({
   templateCategory,
   onExportApp,
   onUploadImage,
+  onUploadAudio,
   plugins,
   pluginsTitle,
   className,
@@ -102,7 +103,7 @@ export function KikiStudioEditor({
 
   return (
     <EditorContext.Provider value={store}>
-      <HostContext.Provider value={{ onExportApp, onUploadImage, plugins, pluginsTitle }}>
+      <HostContext.Provider value={{ onExportApp, onUploadImage, onUploadAudio, plugins, pluginsTitle }}>
         <div ref={rootRef} className={`bs-editor${className ? ` ${className}` : ""}`} style={style}>
           <Toolbar />
           <div className="bs-workspace">

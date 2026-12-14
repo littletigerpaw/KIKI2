@@ -60,3 +60,35 @@ async def upload(
     except images.BadImage as e:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(e)) from None
     return UploadOut(url=storage.save(business_id, cleaned, kind, images.CONTENT_TYPES[kind]))
+
+
+AUDIO_TYPES = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "ogg": "audio/ogg", "wav": "audio/wav"}
+
+
+def audio_kind(head: bytes) -> str | None:
+    """The audio type from the file's first bytes (not its name), or None if it isn't supported audio."""
+    if head.startswith(b"ID3") or (len(head) > 1 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0):
+        return "mp3"
+    if head[4:8] == b"ftyp" and head[8:12] in (b"M4A ", b"mp42", b"isom", b"M4B ", b"mp41", b"dash"):
+        return "m4a"
+    if head.startswith(b"OggS"):
+        return "ogg"
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "wav"
+    return None
+
+
+@router.post("/audio", status_code=status.HTTP_201_CREATED, response_model=UploadOut)
+async def upload_audio(
+    business_id: uuid.UUID, file: UploadFile, user: CurrentUser, session: Annotated[Session, Depends(get_session)]
+) -> UploadOut:
+    """Background music for the business's KIKI Studio site (MP3, M4A, OGG or WAV). Owners and admins."""
+    require_member(session, user, business_id, "admin")
+    limit = get_settings().max_audio_bytes
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"Music files can be up to {limit // 1_000_000} MB")
+    kind = audio_kind(data[:16])
+    if kind is None:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Please upload an MP3, M4A, OGG or WAV file")
+    return UploadOut(url=storage.save(business_id, data, kind, AUDIO_TYPES[kind]))

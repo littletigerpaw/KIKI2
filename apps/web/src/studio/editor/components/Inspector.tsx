@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ANIMATIONS, FONT_OPTIONS, SOCIAL_NETWORKS, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
+import { SYNTH_JS } from "@kiki-studio/renderer";
+import { ANIMATIONS, FONT_OPTIONS, SOCIAL_NETWORKS, SOUNDS, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -275,6 +276,7 @@ function ProjectInspector() {
           value={page.path}
           onChange={(path) => updatePage({ path: "/" + path.replace(/^\/+/, "").replace(/\s+/g, "-") })}
         />
+        <PageMusic pageId={page.id} />
         <h4 className="bs-subhead">Search and sharing</h4>
         <TextField label={`Title in Google (${(page.seo?.title ?? "").length}/60)`} value={page.seo?.title ?? ""}
           onChange={(title) => updateSeo({ title: title.slice(0, 70) || undefined })} />
@@ -293,6 +295,7 @@ function ProjectInspector() {
         )}
       </Section>
 
+      <MusicAndSounds />
       <Section title="Loading screen">
         <SelectField label="While a page opens" value={doc.theme.loader ?? "none"}
           options={[{ value: "none", label: "Nothing" }, { value: "bar", label: "Loading bar along the top" }, { value: "splash", label: "Splash screen with your name" }]}
@@ -595,6 +598,9 @@ function ButtonLook({ node }: { node: ButtonNode }) {
       </div>
       {p.icon && <CheckField label="Icon after the text" checked={!!p.iconAfter} onChange={(iconAfter) => props({ iconAfter: iconAfter || undefined })} />}
       <CheckField label="Full width" checked={!!p.fullWidth} onChange={(fullWidth) => props({ fullWidth: fullWidth || undefined })} />
+      <SoundPicker label="Sound when clicked" value={p.sound ?? ""} allowNone
+        defaultLabel={doc.theme.sounds?.click ? `The site's (${doc.theme.sounds.click})` : "The site's (none set)"}
+        onChange={(sound) => props({ sound: (sound || undefined) as ButtonNode["props"]["sound"] })} />
       <SelectField label="Opens a pop-up instead" value={p.opens ?? ""}
         options={[{ value: "", label: popups.length ? "No, it's a link" : "No pop-ups yet (add one from Blocks)" }, ...popups.map((n) => ({ value: n.id, label: n.props.popup!.name || "Pop-up" }))]}
         onChange={(opens) => props({ opens: opens || undefined })} />
@@ -724,6 +730,141 @@ function SocialFields({ node }: { node: SocialNode }) {
         </div>
       ))}
       {p.links.length < 12 && <button type="button" className="bs-btn" onClick={() => links([...p.links, { network: "website", url: "https://" }])}>＋ Add a link</button>}
+    </>
+  );
+}
+
+
+/** Plays a sound effect in the editor (the same sounds the live site makes). */
+function preview(sound: string, volume = 0.6) {
+  const w = window as unknown as { __ksSynth?: (n: string, v: number) => void };
+  if (!w.__ksSynth) new Function(SYNTH_JS)();
+  w.__ksSynth?.(sound, volume);
+}
+
+const SOUND_LABELS: Record<Sound, string> = {
+  pop: "Pop", tick: "Tick", click: "Click", chime: "Chime", bubble: "Bubble", whoosh: "Whoosh", success: "Success", soft: "Soft tap",
+};
+
+function SoundPicker({ label, value, onChange, allowNone, defaultLabel }: {
+  label: string; value: string; onChange: (v: string) => void; allowNone?: boolean; defaultLabel?: string;
+}) {
+  return (
+    <div className="bs-row" style={{ alignItems: "flex-end" }}>
+      <SelectField label={label} value={value}
+        options={[{ value: "", label: defaultLabel ?? "No sound" }, ...(allowNone ? [{ value: "none", label: "No sound" }] : []), ...SOUNDS.map((x) => ({ value: x, label: SOUND_LABELS[x] }))]}
+        onChange={onChange} />
+      <button type="button" className="bs-btn" title="Hear it" disabled={!value || value === "none"} onClick={() => preview(value)} style={{ flex: "0 0 auto", marginBottom: 8 }}>▶</button>
+    </div>
+  );
+}
+
+/** Pick a music file: upload it (when the host can) or paste a link. */
+function MusicFile({ src, onChange }: { src: string; onChange: (src: string) => void }) {
+  const { onUploadAudio } = useHost();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [playing, setPlaying] = useState<HTMLAudioElement | null>(null);
+  const pick = async (file: File | undefined) => {
+    if (!file || !onUploadAudio) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      onChange(await onUploadAudio(file));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't upload that file");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggle = () => {
+    if (playing) {
+      playing.pause();
+      setPlaying(null);
+      return;
+    }
+    const a = new window.Audio(src);
+    a.volume = 0.6;
+    a.play().then(() => setPlaying(a)).catch(() => setError("Couldn't play that file"));
+    a.onended = () => setPlaying(null);
+  };
+  return (
+    <div className="bs-upload">
+      {onUploadAudio && (
+        <label className={`bs-btn is-primary bs-upload-btn${busy ? " is-busy" : ""}`}>
+          {busy ? "Uploading…" : src ? "Replace the song" : "Upload a song (MP3, M4A)"}
+          <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" hidden disabled={busy}
+            onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+      )}
+      <TextField label="Or a link to a music file" value={src} onChange={onChange} />
+      {src && <button type="button" className="bs-btn" onClick={toggle}>{playing ? "⏸ Stop" : "▶ Listen"}</button>}
+      {error && <p className="bs-upload-error">{error}</p>}
+    </div>
+  );
+}
+
+/** Background music and sound effects for the whole site. */
+function MusicAndSounds() {
+  const doc = useEditor((s) => s.doc);
+  const commit = useEditor((s) => s.commit);
+  const music = doc.theme.music;
+  const sounds = doc.theme.sounds;
+  const setMusic = (patch: Partial<Music> | null) =>
+    commit((d) => ({ ...d, theme: { ...d.theme, music: patch === null ? undefined : { src: "", volume: 40, loop: true, start: "tap", pages: "all", ...d.theme.music, ...patch } } }), "music");
+  const setSounds = (patch: Partial<Sounds>) => commit((d) => ({ ...d, theme: { ...d.theme, sounds: { volume: 50, ...d.theme.sounds, ...patch } } }), "sounds");
+  const pages = music?.pages ?? "all";
+  return (
+    <Section title="Music and sounds">
+      <h4 className="bs-subhead" style={{ marginTop: 0 }}>Background music</h4>
+      {!music ? (
+        <button type="button" className="bs-btn" onClick={() => setMusic({})}>＋ Add background music</button>
+      ) : (
+        <>
+          <MusicFile src={music.src} onChange={(src) => setMusic({ src })} />
+          <NumberField label="Volume (%)" min={0} max={100} step={5} value={music.volume} onChange={(volume) => setMusic({ volume: volume ?? 40 })} />
+          <SelectField label="Starts" value={music.start}
+            options={[{ value: "tap", label: "On the visitor's first tap or click" }, { value: "button", label: "Only when they press ♪" }]}
+            onChange={(start) => setMusic({ start })} />
+          <CheckField label="Play on repeat" checked={music.loop} onChange={(loop) => setMusic({ loop })} />
+          <SelectField label="Plays on" value={pages === "all" ? "all" : "some"}
+            options={[{ value: "all", label: "Every page" }, { value: "some", label: "Only the pages I choose" }]}
+            onChange={(v) => setMusic({ pages: v === "all" ? "all" : [doc.pages[0]!.id] })} />
+          {pages !== "all" && doc.pages.map((pg) => (
+            <CheckField key={pg.id} label={pg.name} checked={pages.includes(pg.id)}
+              onChange={(on) => setMusic({ pages: on ? [...pages, pg.id] : pages.filter((x) => x !== pg.id) })} />
+          ))}
+          <p className="bs-hint" style={{ marginTop: 0 }}>Browsers only allow sound after a visitor taps or clicks, so music starts then. A ♪ button lets them pause it.
+            Only use music you have the rights to (your own, licensed, or royalty-free).</p>
+          <button type="button" className="bs-btn is-danger" onClick={() => setMusic(null)}>Remove the music</button>
+        </>
+      )}
+      <h4 className="bs-subhead">Sound effects</h4>
+      <SoundPicker label="When something is clicked" value={sounds?.click ?? ""} onChange={(v) => setSounds({ click: (v || undefined) as Sound | undefined })} />
+      <SoundPicker label="When a button is hovered (mouse)" value={sounds?.hover ?? ""} onChange={(v) => setSounds({ hover: (v || undefined) as Sound | undefined })} />
+      <SoundPicker label="When a pop-up opens" value={sounds?.popup ?? ""} onChange={(v) => setSounds({ popup: (v || undefined) as Sound | undefined })} />
+      {(sounds?.click || sounds?.hover || sounds?.popup) && (
+        <NumberField label="Sound volume (%)" min={0} max={100} step={5} value={sounds?.volume ?? 50} onChange={(volume) => setSounds({ volume: volume ?? 50 })} />
+      )}
+      <p className="bs-hint" style={{ marginTop: 0 }}>Visitors can turn all sound off with the speaker button. Check them with Preview.</p>
+    </Section>
+  );
+}
+
+/** This page's music: the site's, its own song, or none. */
+function PageMusic({ pageId }: { pageId: string }) {
+  const doc = useEditor((s) => s.doc);
+  const commit = useEditor((s) => s.commit);
+  const page = doc.pages.find((p) => p.id === pageId)!;
+  const mode = page.music === "off" ? "off" : page.music ? "own" : "site";
+  const set = (music: (typeof page)["music"]) => commit((d) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? { ...p, music } : p)) }), `pagemusic:${pageId}`);
+  return (
+    <>
+      <h4 className="bs-subhead">Music on this page</h4>
+      <SelectField label="This page plays" value={mode}
+        options={[{ value: "site", label: doc.theme.music ? "The site's music (if it plays here)" : "No music (the site has none)" }, { value: "own", label: "Its own song" }, { value: "off", label: "No music" }]}
+        onChange={(v) => set(v === "off" ? "off" : v === "own" ? { src: typeof page.music === "object" ? page.music.src : "" } : undefined)} />
+      {typeof page.music === "object" && <MusicFile src={page.music.src} onChange={(src) => set({ src })} />}
     </>
   );
 }
