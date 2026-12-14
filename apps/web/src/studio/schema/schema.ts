@@ -7,6 +7,10 @@ export const SoundSchema = z.enum(SOUNDS);
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
 export const BUTTON_VARIANTS = ["solid", "outline", "soft", "ghost", "gradient", "link"] as const;
 
+/** Image crop shapes ("circle" is a square drawn round). */
+export const IMAGE_RATIOS = ["1:1", "4:3", "3:2", "16:9", "21:9", "3:4", "2:3", "9:16", "circle"] as const;
+export type ImageRatio = (typeof IMAGE_RATIOS)[number];
+
 export const StyleSchema = z.object({
     color: z.string().optional(),
     backgroundColor: z.string().optional(),
@@ -47,6 +51,7 @@ export const StyleSchema = z.object({
     hideOnDesktop: z.boolean().optional(),
     // Backgrounds beyond a color: a photo (with a darkening overlay so text stays readable) or a gradient
     backgroundImage: z.string().max(1000).optional(),
+    backgroundFocus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(), // the photo's point kept in view
     overlay: z.number().min(0).max(90).optional(), // % darkness over the photo
     gradient: z.object({ from: z.string(), to: z.string(), angle: z.number().min(0).max(360) }).optional(),
     // Fade/slide/zoom in as it scrolls into view (and optionally out as it leaves)
@@ -136,7 +141,17 @@ export const NodeSchema = z.discriminatedUnion("type", [
   z.object({
     ...base,
     type: z.literal("image"),
-    props: z.object({ src: z.string(), alt: z.string() }),
+    props: z.object({
+      src: z.string(),
+      alt: z.string(),
+      // Purely decorative (no alt text needed: screen readers skip it)
+      decorative: z.boolean().optional(),
+      // Crop without changing the file: a shape, the point that stays in view, and zoom
+      ratio: z.enum(IMAGE_RATIOS).optional(),
+      focus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(),
+      zoom: z.number().min(100).max(400).optional(),
+      fit: z.enum(["cover", "contain"]).optional(), // "contain" shows the whole photo inside the shape
+    }),
   }),
   // The site's menu: drop-downs, a hamburger on phones, across the top or down the side, in 5 styles.
   z.object({
@@ -261,6 +276,7 @@ export type Page = z.infer<typeof PageSchema>;
 export type DesignDocument = z.infer<typeof DesignDocumentSchema>;
 export type PluginNode = Extract<DesignNode, { type: "plugin" }>;
 export type MenuNode = Extract<DesignNode, { type: "menu" }>;
+export type ImageNode = Extract<DesignNode, { type: "image" }>;
 export type MenuItem = z.infer<typeof MenuItemSchema>;
 export type MenuVariant = (typeof MENU_VARIANTS)[number];
 export type ButtonNode = Extract<DesignNode, { type: "button" }>;

@@ -401,3 +401,14 @@ textarea.bs-input { resize: vertical; }
 .bs-font-list button:hover { background: rgba(79, 107, 255, 0.08); }
 .bs-font-list button.is-on { background: rgba(79, 107, 255, 0.16); font-weight: 600; }
 .bs-font-group { font: 600 11px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; opacity: .6; padding: 10px 10px 4px; }
+
+/* Image crop + focus point */
+.bs-crop { display: grid; gap: 4px; margin: 6px 0; }
+.bs-focus { position: relative; display: block; touch-action: none; cursor: crosshair; border-radius: 6px; overflow: hidden; background: var(--bs-bg, #111); }
+.bs-focus img { display: block; width: 100%; max-height: 220px; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.bs-focus i { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 2px 8px rgba(0,0,0,.4); pointer-events: none; }
+.bs-crop-result { display: grid; gap: 4px; margin: 4px 0 6px; }
+.bs-crop-frame { width: 100%; overflow: hidden; background: var(--bs-bg, #111); }
+.bs-crop-frame img { display: block; width: 100%; height: 100%; }
+.bs-range { width: 100%; accent-color: var(--bs-accent, #4f8bff); }
+.bs-alt { display: grid; gap: 4px; }

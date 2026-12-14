@@ -48,7 +48,7 @@ const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
   const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a,
-    backgroundImage, overlay, gradient, ...rest } = style;
+    backgroundImage, backgroundFocus, overlay, gradient, ...rest } = style;
   const css: CSSProperties = { ...rest };
   // Photo (with its darkening overlay) and/or gradient backgrounds, layered over the background color
   const layers: string[] = [];
@@ -60,7 +60,7 @@ export function toCss(style: Style): CSSProperties {
     css.backgroundImage = layers.join(",");
     if (photo) {
       css.backgroundSize = "cover";
-      css.backgroundPosition = "center";
+      css.backgroundPosition = backgroundFocus ? `${backgroundFocus.x}% ${backgroundFocus.y}%` : "center";
     }
   }
 
@@ -700,21 +700,43 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
     case "button":
       return <Button node={node} doc={doc} extra={extra} style={style} parentAlign={parentAlign} href={linkTo ? linkTo(node.props.href) : node.props.href} />;
 
-    case "image":
+    case "image": {
+      const p = node.props;
+      const circle = p.ratio === "circle";
+      const ratio = p.ratio ? (circle ? "1 / 1" : p.ratio.replace(":", " / ")) : undefined;
+      const pos = p.focus ? `${p.focus.x}% ${p.focus.y}%` : undefined;
+      const sized = !!ratio || node.style.height !== undefined;
+      const fit = p.fit ?? (sized ? "cover" : undefined);
+      const zoom = p.zoom && p.zoom > 100 ? p.zoom / 100 : 0;
+      const shape: CSSProperties = { aspectRatio: ratio, borderRadius: circle ? "50%" : undefined };
+      const alt = p.decorative ? "" : p.alt;
+      if (zoom) {
+        // Zoomed in: the photo is scaled inside a frame that hides the edges, keeping the focus point in view
+        return (
+          <div {...extra} data-ks={node.id} style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
+            <img src={p.src} alt={alt} loading="lazy" draggable={false}
+              style={{ display: "block", width: "100%", height: sized ? "100%" : "auto", objectFit: fit ?? "cover", objectPosition: pos, transform: `scale(${zoom})`, transformOrigin: pos ?? "center" }} />
+          </div>
+        );
+      }
       return (
         <img
           {...extra} data-ks={node.id}
-          src={node.props.src}
-          alt={node.props.alt}
+          src={p.src}
+          alt={alt}
           loading="lazy"
           style={{
             maxWidth: "100%",
             display: "block",
-            ...(node.style.height !== undefined ? { width: "100%", objectFit: "cover" } : {}),
+            ...(sized ? { width: "100%", objectFit: fit } : {}),
+            objectPosition: pos,
+            ...shape,
             ...style,
+            ...(circle ? { borderRadius: "50%" } : {}),
           }}
         />
       );
+    }
 
     case "menu":
       return <Menu node={node} doc={doc} extra={extra} extras={menuExtras} to={linkTo ?? ((h) => h)} />;

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { SYNTH_JS } from "@kiki-studio/renderer";
+import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
 import { copyFragment, findParentId } from "@kiki-studio/schema";
 import { newLocal, saveLocal } from "../saved";
 import { FontField } from "./FontField";
+import { FocusPicker, ImageFields, ImageUpload } from "./ImageFields";
 import { ANIMATIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
@@ -133,9 +134,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "form" && <FormFields node={node} />}
         {node.type === "image" && (
           <>
-            <ImageUpload src={node.props.src} onChange={(src) => props({ src })} />
-            <TextField label="Image URL" value={node.props.src} onChange={(src) => props({ src })} />
-            <TextField label="Alt text (for accessibility)" value={node.props.alt} onChange={(alt) => props({ alt })} />
+            <ImageFields node={node} />
           </>
         )}
         {node.type === "container" && (
@@ -371,38 +370,6 @@ function PluginFields({ node }: { node: PluginNode }) {
         }
       })}
     </>
-  );
-}
-
-
-/** Pick a photo from the computer; the host app stores it (only shown when the host can upload). */
-function ImageUpload({ src, onChange }: { src: string; onChange: (src: string) => void }) {
-  const { onUploadImage } = useHost();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  if (!onUploadImage) return null;
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      onChange(await onUploadImage(file));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't upload that image");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="bs-upload">
-      {src && <img src={src} alt="" className="bs-upload-preview" />}
-      <label className={`bs-btn is-primary bs-upload-btn${busy ? " is-busy" : ""}`}>
-        {busy ? "Uploading…" : src ? "Replace image" : "Upload image"}
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={busy}
-          onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-      </label>
-      {error && <p className="bs-upload-error">{error}</p>}
-    </div>
   );
 }
 
@@ -682,6 +649,9 @@ function BackgroundFields({ node }: { node: DesignNode }) {
       <h4 className="bs-subhead">Background photo or gradient</h4>
       <ImageUpload src={st.backgroundImage ?? ""} onChange={(backgroundImage) => setStyle(node.id, { backgroundImage, overlay: st.overlay ?? 35 })} />
       <TextField label="Photo URL" value={st.backgroundImage ?? ""} onChange={(v) => setStyle(node.id, { backgroundImage: v || undefined })} />
+      {safeUrl(st.backgroundImage) && (
+        <FocusPicker src={st.backgroundImage!} value={st.backgroundFocus} onChange={(backgroundFocus) => setStyle(node.id, { backgroundFocus })} />
+      )}
       {st.backgroundImage && (
         <NumberField label="Darken the photo (%)" min={0} max={90} step={5} value={st.overlay ?? 0} onChange={(overlay) => setStyle(node.id, { overlay: overlay || undefined })} />
       )}

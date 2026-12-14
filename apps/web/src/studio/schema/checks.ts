@@ -68,7 +68,11 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       const photo = overPhoto || !!n.style.backgroundImage || !!n.style.gradient;
       const at = (severity: Severity, message: string) => issues.push({ severity, pageId: page.id, nodeId: n.id, message });
 
-      if (n.type === "image" && !n.props.alt.trim()) at("error", "This image has no description (alt text): screen readers and Google need one");
+      if (n.type === "image" && !n.props.decorative) {
+        const alt = n.props.alt.trim();
+        if (!alt) at("error", "This image has no description (alt text): screen readers and Google need one, or mark it decorative");
+        else if (looksLikeFileName(alt)) at("warning", `"${alt.slice(0, 40)}" looks like a file name: describe what the photo shows instead`);
+      }
       if (n.type === "button") {
         if (!n.props.label.trim()) at("error", "This button has no text");
         const bad = n.props.opens ? (popups.has(n.props.opens) ? null : "opens a pop-up that's been deleted") : badLink(n.props.href);
@@ -105,4 +109,18 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
   }
   const order: Record<Severity, number> = { error: 0, warning: 1, tip: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
+}
+
+/** "IMG_1234.jpg", "DSC0042", "photo-1.png": alt text that is really a file name. */
+export function looksLikeFileName(text: string): boolean {
+  return /\.(jpe?g|png|webp|gif|heic|avif|svg)$/i.test(text) || /^(img|dsc|dscn|pxl|photo|image|screenshot)[\s_-]?\d/i.test(text) || /^[\w-]*\d{4,}[\w-]*$/.test(text);
+}
+
+/** A first guess at alt text from a file name ("yoga-class_sunrise.jpg" → "Yoga class sunrise"), or "" when the name says nothing. */
+export function altFromFileName(name: string): string {
+  const base = name.replace(/\.[a-z0-9]+$/i, "");
+  if (looksLikeFileName(base) || /^[0-9a-f-]{12,}$/i.test(base)) return "";
+  const words = base.replace(/[_-]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim();
+  if (words.length < 3 || !/[a-z]{3}/i.test(words)) return "";
+  return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
 }
