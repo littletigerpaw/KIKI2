@@ -6,14 +6,16 @@ GPS location and other metadata removed, turned upright, shrunk if huge; see ima
 stored under a random name, locally or in cloud storage (see storage.py).
 """
 
+import re
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app import images, storage
+from app import cleanup, images, storage
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
@@ -92,3 +94,43 @@ async def upload_audio(
     if kind is None:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Please upload an MP3, M4A, OGG or WAV file")
     return UploadOut(url=storage.save(business_id, data, kind, AUDIO_TYPES[kind]))
+
+
+class MediaOut(BaseModel):
+    url: str
+    name: str
+    kind: str  # image | audio
+    size: int
+    uploaded_at: datetime
+    used: bool  # anything (a page, product, post, setting…) still uses it
+
+
+MEDIA_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp|gif|mp3|m4a|ogg|wav)$")
+
+
+@router.get("", response_model=list[MediaOut])
+def media(business_id: uuid.UUID, user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> list[MediaOut]:
+    """Every photo and music file the business uploaded (newest first), and whether it's still used: KIKI Studio's
+    media library. Owners and admins."""
+    require_member(session, user, business_id, "admin")
+    used = cleanup.used_files(session, business_id)
+    out = []
+    for name, size, modified in storage.list_files(business_id):
+        if not MEDIA_NAME.match(name):
+            continue
+        kind = "audio" if name.rsplit(".", 1)[1] in AUDIO_TYPES else "image"
+        out.append(MediaOut(url=storage.url_for(business_id, name), name=name, kind=kind, size=size,
+                            uploaded_at=datetime.fromtimestamp(modified, UTC), used=name in used))
+    return sorted(out, key=lambda m: m.uploaded_at, reverse=True)
+
+
+@router.delete("/{name}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_media(business_id: uuid.UUID, name: str, user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> None:
+    """Deletes an uploaded file nothing uses any more (one still in use is refused, so nothing breaks)."""
+    require_member(session, user, business_id, "admin")
+    if not MEDIA_NAME.match(name):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    if name in cleanup.used_files(session, business_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This file is still used (on your site, a product, a post or a setting). Remove it there first.")
+    if not storage.delete_files(business_id, [name]) and get_settings().storage_mode == "local":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")

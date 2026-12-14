@@ -50,6 +50,14 @@ def save(business_id: uuid.UUID, data: bytes, ext: str, content_type: str) -> st
 
 # ---------- Listing and removing a business's photos and files (the storage cleaner, app/cleanup.py) ----------
 
+def url_for(business_id: uuid.UUID, name: str) -> str:
+    """The public address an uploaded file is served at."""
+    s = get_settings()
+    if s.storage_mode == "s3":
+        return f"{s.s3_public_url.rstrip('/')}/businesses/{business_id}/{name}"
+    return f"{s.public_api_url}/uploads/{business_id}/{name}"
+
+
 def list_files(business_id: uuid.UUID) -> list[tuple[str, int, float]]:
     """Every file the business uploaded: (name, bytes, modified time as a UNIX timestamp)."""
     s = get_settings()

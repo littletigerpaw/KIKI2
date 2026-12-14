@@ -57,6 +57,15 @@ export interface AiHelp {
   translate?: (language: string, items: { id: string; text: string }[]) => Promise<{ id: string; text: string }[]>;
 }
 
+/** A photo or music file the business uploaded (the media library). */
+export interface MediaItem { url: string; name: string; kind: "image" | "audio"; size: number; uploadedAt: string; used: boolean }
+export interface MediaHost {
+  /** Everything uploaded, newest first; `used` = something (a page, product, setting…) uses it, anywhere. */
+  list: () => Promise<MediaItem[]>;
+  /** Deletes a file nothing uses. Throw to show why it can't be deleted. */
+  remove?: (item: MediaItem) => Promise<void>;
+}
+
 /** A kept version of the design: published, or a checkpoint someone saved. */
 export interface VersionInfo { id: string; createdAt: string; kind: "publish" | "checkpoint"; label?: string | null; by?: string | null; live?: boolean }
 /** Version history the host keeps (e.g. every publish). */
@@ -109,6 +118,8 @@ export interface HostFeatures {
   pluginsTitle?: string;
   /** A/B test results counted on the live site, by test: views and goals reached for A and B. */
   abStats?: () => Promise<Record<string, { a: VariantStats; b: VariantStats }>>;
+  /** The media library: every uploaded photo and music file, to reuse or clear out. */
+  media?: MediaHost;
   /** Live editing with others (presence and changes as they happen). */
   live?: LiveHost;
   /** Version history (published versions, checkpoints). Without it, checkpoints are kept in this browser. */

@@ -157,6 +157,11 @@ export interface EditorState {
   applyRemote: (patch: Patch) => void;
   /** Addresses the host serves itself (its knownPaths): new pages steer clear of them. */
   reserved: string[];
+  /** The media library; `mediaPick` set = choosing a photo for a field (the library calls it with the address). */
+  mediaOpen: boolean;
+  mediaPick: ((url: string) => void) | null;
+  openMedia: (pick?: (url: string) => void) => void;
+  closeMedia: () => void;
   /** Rebuild an old website from screenshots. */
   rebuildOpen: boolean;
   setRebuildOpen: (open: boolean) => void;
@@ -232,6 +237,10 @@ export function createEditorStore(initial: DesignDocument) {
         selectedId: selectedId && next.nodes[selectedId] ? selectedId : null,
       });
     },
+    mediaOpen: false,
+    mediaPick: null,
+    openMedia: (pick) => set({ mediaOpen: true, mediaPick: pick ?? null }),
+    closeMedia: () => set({ mediaOpen: false, mediaPick: null }),
     rebuildOpen: false,
     setRebuildOpen: (rebuildOpen) => set({ rebuildOpen, templatesOpen: false }),
     abView: {},

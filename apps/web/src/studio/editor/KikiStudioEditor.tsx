@@ -22,6 +22,7 @@ import { HistoryPanel } from "./components/History";
 import { TestsPanel } from "./components/ABTests";
 import { RebuildDialog } from "./components/Rebuild";
 import { PeerSelections, useLive } from "./components/Live";
+import { MediaLibrary } from "./components/MediaLibrary";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -93,7 +94,7 @@ export function KikiStudioEditor({
         s.setCommandOpen(!s.commandOpen);
         return;
       }
-      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen || s.rebuildOpen) return;
+      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen || s.rebuildOpen || s.mediaOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -134,6 +135,9 @@ export function KikiStudioEditor({
               <button type="button" className="bs-add-section" onClick={() => store.getState().setSectionsOpen(true)}>
                 ＋ Add section
               </button>
+              {host.media && (
+                <button type="button" className="bs-btn bs-media-open" onClick={() => store.getState().openMedia()}>🖼 Media library</button>
+              )}
               <h2 className="bs-panel-title">Blocks</h2>
               <Palette />
               <h2 className="bs-panel-title">Components</h2>
@@ -160,6 +164,7 @@ export function KikiStudioEditor({
           <HistoryPanel />
           <TestsPanel />
           <RebuildDialog />
+          <MediaLibrary />
           <PageGallery />
           <CommandBar templatesAvailable={templates.length > 0} />
           <Dialog />

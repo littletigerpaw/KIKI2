@@ -5,7 +5,8 @@ import { CheckField, Field, SelectField, TextField } from "./fields";
 
 /** Pick a photo from the computer; the host app stores it (only shown when the host can upload). */
 export function ImageUpload({ src, onChange, onFile }: { src: string; onChange: (src: string) => void; onFile?: (file: File) => void }) {
-  const { onUploadImage } = useHost();
+  const { onUploadImage, media } = useHost();
+  const openMedia = useEditor((s) => s.openMedia);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!onUploadImage) return null;
@@ -30,6 +31,7 @@ export function ImageUpload({ src, onChange, onFile }: { src: string; onChange: 
         <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={busy}
           onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
+      {media && <button type="button" className="bs-btn bs-upload-btn" disabled={busy} onClick={() => openMedia(onChange)} title="Pick a photo you uploaded before">🖼 Library</button>}
       {error && <p className="bs-upload-error">{error}</p>}
     </div>
   );

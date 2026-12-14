@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection, type VersionHost } from "@kiki-studio/editor";
+import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection, type VersionHost, type MediaHost } from "@kiki-studio/editor";
 import { checkDocument, parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
@@ -174,6 +174,13 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
     }
   }
 
+  // The media library: every photo and music file the business uploaded (and whether anything still uses it)
+  const media = useMemo<MediaHost>(() => ({
+    list: async () => (await api<{ url: string; name: string; kind: "image" | "audio"; size: number; uploaded_at: string; used: boolean }[]>(`/businesses/${business.id}/uploads`))
+      .map((m) => ({ url: m.url, name: m.name, kind: m.kind, size: m.size, uploadedAt: m.uploaded_at, used: m.used })),
+    remove: (m) => api(`/businesses/${business.id}/uploads/${encodeURIComponent(m.name)}`, { method: "DELETE" }),
+  }), [business.id]);
+
   // Live editing with the rest of the team (others in Studio on this site at the same time)
   const team = useMemo(() => liveHost(path), [path]);
 
@@ -230,6 +237,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
           onUploadAudio={(file) => uploadAudio(business.id, file)}
           versions={versions}
           live={team}
+          media={media}
           abStats={() => api(`/businesses/${business.id}/ab`)}
           savedSections={saved}
           onSaveSection={(name, fragment) => api<SavedSection>(`/businesses/${business.id}/saved-sections`, { method: "POST", body: JSON.stringify({ name, fragment }) })}

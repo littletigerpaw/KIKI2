@@ -65,3 +65,21 @@ def test_cleaner(client: TestClient) -> None:
     client.post(f"{url}/members", json={"email": "staff@clean.com", "role": "staff"}, headers=OWNER)
     assert client.get(f"{url}/storage", headers=auth("staff@clean.com")).status_code == 403
     assert client.post(f"{url}/storage/clean", json={"category": "carts"}, headers=auth("staff@clean.com")).status_code == 403
+
+
+def test_media_library(client: TestClient) -> None:
+    bid = client.post("/businesses", json={"name": "Media Shop", "slug": "mediashop", "industry": "retail"}, headers=OWNER).json()["id"]
+    url = f"/businesses/{bid}"
+    a = client.post(f"{url}/uploads", files={"file": ("a.png", _png(), "image/png")}, headers=OWNER).json()["url"]
+    b = client.post(f"{url}/uploads", files={"file": ("b.png", _png(), "image/png")}, headers=OWNER).json()["url"]
+    site = client.get(f"{url}/sites", headers=OWNER).json()[0]
+    client.put(f"{url}/sites/{site['id']}/design", json={"design": {**site["design"], "photo": a}}, headers=OWNER)
+    media = client.get(f"{url}/uploads", headers=OWNER).json()
+    assert {(m["url"], m["used"], m["kind"]) for m in media} == {(a, True, "image"), (b, False, "image")}
+    assert client.delete(f"{url}/uploads/{a.rsplit('/', 1)[1]}", headers=OWNER).status_code == 409  # still used
+    assert client.delete(f"{url}/uploads/{b.rsplit('/', 1)[1]}", headers=OWNER).status_code == 204
+    for bad in ("..%2F..%2Fetc%2Fpasswd", "notes.txt", "x" * 32 + ".exe"):
+        assert client.delete(f"{url}/uploads/{bad}", headers=OWNER).status_code == 404
+    assert [m["url"] for m in client.get(f"{url}/uploads", headers=OWNER).json()] == [a]
+    client.post(f"{url}/members", json={"email": "staff@media.com", "role": "staff"}, headers=OWNER)
+    assert client.get(f"{url}/uploads", headers=auth("staff@media.com")).status_code == 403
