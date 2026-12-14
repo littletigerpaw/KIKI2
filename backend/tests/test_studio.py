@@ -25,3 +25,22 @@ def test_save_and_publish_rules(client: TestClient, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(get_settings(), "studio_live", True)  # after launch, Studio is a purchase
     res = client.put(f"{url}/design", json={"design": design}, headers=OWNER)
     assert res.status_code == 402 and "KIKI Studio" in res.json()["detail"]
+
+
+def test_version_history(client: TestClient) -> None:
+    bid = client.post("/businesses", json={"name": "History Shop", "slug": "historyshop", "industry": "retail"}, headers=OWNER).json()["id"]
+    site = client.get(f"/businesses/{bid}/sites", headers=OWNER).json()[0]
+    url = f"/businesses/{bid}/sites/{site['id']}"
+    for name in ["First look", "Second look"]:
+        client.put(f"{url}/design", json={"design": {**site["design"], "name": name}}, headers=OWNER)
+        client.post(f"{url}/publish", headers=OWNER)
+    client.put(f"{url}/design", json={"design": {**site["design"], "name": "Work in progress"}}, headers=OWNER)
+    history = client.get(f"{url}/versions", headers=OWNER).json()
+    assert len(history) == 2 and history[0]["live"] and not history[1]["live"] and history[0]["published_by"] == "owner@studio.com"
+
+    back = client.post(f"{url}/versions/{history[1]['id']}/restore", headers=OWNER).json()
+    assert back["design"]["name"] == "First look" and back["has_changes"] is True  # in the editor, not live yet
+    assert client.get("/public/site", params={"host": "historyshop.kiki.localhost"}).json()["design"]["name"] == "Second look"
+
+    client.post(f"/businesses/{bid}/members", json={"email": "staff@studio.com", "role": "staff"}, headers=OWNER)
+    assert client.get(f"{url}/versions", headers=auth("staff@studio.com")).status_code == 403

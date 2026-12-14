@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,7 +14,7 @@ from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
 from app.designs import check_design
-from app.models import Business, Site
+from app.models import Business, Site, SiteVersion
 from app.schemas import DesignUpdate, SiteOut
 
 router = APIRouter(prefix="/businesses/{business_id}/sites", tags=["sites"])
@@ -64,6 +65,49 @@ def publish(business_id: uuid.UUID, site_id: uuid.UUID, user: CurrentUser, sessi
     site = _get_site(session, business_id, site_id)
     site.published_design = site.design
     site.published_at = datetime.now(UTC)
+    # Keep this version (the last KEEP_VERSIONS) so it can be brought back later
+    session.add(SiteVersion(business_id=business_id, site_id=site.id, design=site.design, published_by=user.email))
+    session.flush()
+    old = session.scalars(select(SiteVersion.id).where(SiteVersion.site_id == site.id).order_by(SiteVersion.created_at.desc()).offset(KEEP_VERSIONS))
+    for vid in list(old):
+        session.delete(session.get(SiteVersion, vid))
+    session.commit()
+    session.refresh(site)
+    return site
+
+
+KEEP_VERSIONS = 50
+
+
+class VersionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    published_by: str | None
+    created_at: datetime
+    pages: int = 0
+    live: bool = False  # what visitors see now
+
+
+@router.get("/{site_id}/versions", response_model=list[VersionOut])
+def versions(business_id: uuid.UUID, site_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[VersionOut]:
+    """Published versions, newest first."""
+    require_member(session, user, business_id, minimum_role="admin")
+    site = _get_site(session, business_id, site_id)
+    rows = list(session.scalars(select(SiteVersion).where(SiteVersion.site_id == site.id).order_by(SiteVersion.created_at.desc())))
+    return [VersionOut(id=v.id, published_by=v.published_by, created_at=v.created_at, pages=len(v.design.get("pages") or []),
+                       live=(i == 0 and v.design == site.published_design)) for i, v in enumerate(rows)]
+
+
+@router.post("/{site_id}/versions/{version_id}/restore", response_model=SiteOut)
+def restore(business_id: uuid.UUID, site_id: uuid.UUID, version_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Site:
+    """Brings an earlier version back into the editor (visitors see no change until it's published)."""
+    require_member(session, user, business_id, minimum_role="admin")
+    site = _get_site(session, business_id, site_id)
+    version = session.scalar(select(SiteVersion).where(SiteVersion.id == version_id, SiteVersion.site_id == site.id))
+    if version is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Version not found")
+    site.design = version.design
     session.commit()
     session.refresh(site)
     return site

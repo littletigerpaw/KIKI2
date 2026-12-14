@@ -78,7 +78,13 @@ function Loaded({ businessId }: { businessId: string }) {
   return <Editor business={business} site={site} doc={doc} />;
 }
 
-function Editor({ business, site, doc }: { business: BusinessDetail; site: Site; doc: DesignDocument | null }) {
+interface Version { id: string; published_by: string | null; created_at: string; pages: number; live: boolean }
+
+function Editor({ business, site, doc: startDoc }: { business: BusinessDetail; site: Site; doc: DesignDocument | null }) {
+  // The design in the editor, and a key that starts the editor afresh when an earlier version is brought back
+  const [doc, setDoc] = useState(startDoc);
+  const [editorKey, setEditorKey] = useState(0);
+  const [history, setHistory] = useState<Version[] | null>(null);
   const path = `/businesses/${business.id}/sites/${site.id}`;
   const [state, setState] = useState<SaveState>("saved");
   const [live, setLive] = useState({ changes: site.has_changes ?? !site.published_at, publishedAt: site.published_at });
@@ -148,9 +154,37 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
     }
   }
 
+  async function openHistory() {
+    if (history) return setHistory(null);
+    try {
+      setHistory(await api<Version[]>(`${path}/versions`));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function restore(v: Version) {
+    clearTimeout(timer.current);
+    if (!(await save())) return;
+    const when = new Date(v.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    if (!(await confirmAction(`Bring back the version published ${when}? It replaces what's in the editor now; visitors see no change until you publish.`, { okLabel: "Bring it back" }))) return;
+    try {
+      const out = await api<Site>(`${path}/versions/${v.id}/restore`, { method: "POST" });
+      const parsed = parseDocument(out.design);
+      if (!parsed.success) return setError("That version can't be opened in this editor");
+      setDoc(parsed.data);
+      setEditorKey((k) => k + 1);
+      setLive((l) => ({ ...l, changes: out.has_changes ?? true }));
+      setHistory(null);
+      setState("saved");
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   const label = { saved: "All changes saved", unsaved: "Unsaved changes…", saving: "Saving…", error: "Couldn't save" }[state];
   return (
-    <div className="flex h-screen flex-col bg-[#1c1c1f]">
+    <div className="relative flex h-screen flex-col bg-[#1c1c1f]">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 bg-slate-950 px-3 text-sm text-white">
         <Link href={`/dashboard/${business.id}`} className="rounded px-2 py-1 text-slate-300 hover:bg-white/10 hover:text-white">← Dashboard</Link>
         <span className="rounded bg-indigo-500 px-2 py-0.5 text-xs font-bold tracking-wide">KIKI STUDIO</span>
@@ -161,6 +195,7 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
         <span className="hidden text-xs text-slate-400 lg:inline">
           {live.changes ? (live.publishedAt ? "Changes not live yet" : "Not published yet") : "Live ✓"}
         </span>
+        <button type="button" onClick={openHistory} className="rounded-md px-3 py-1.5 font-semibold text-slate-200 ring-1 ring-white/20 hover:bg-white/10">History</button>
         <a href={`/studio/${business.id}/preview`} target="kiki-studio-preview"
           title="Opens the design you're working on, full page. It updates by itself as you edit."
           onClick={() => { clearTimeout(timer.current); void save(); }}
@@ -175,13 +210,37 @@ function Editor({ business, site, doc }: { business: BusinessDetail; site: Site;
           {publishing ? "Publishing…" : "Publish"}
         </button>
       </header>
+      {history && (
+        <div className="absolute top-12 right-3 z-50 max-h-[70vh] w-80 overflow-auto rounded-xl bg-white p-3 text-sm shadow-2xl ring-1 ring-slate-200">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="font-semibold text-slate-900">Published versions</p>
+            <button type="button" onClick={() => setHistory(null)} className="text-slate-400 hover:text-slate-700" aria-label="Close">✕</button>
+          </div>
+          {history.length === 0 ? (
+            <p className="text-slate-500">Nothing published yet. Each time you publish, that version is kept here.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {history.map((v) => (
+                <li key={v.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-slate-800">{new Date(v.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}{v.live && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 text-xs text-emerald-700">Live</span>}</span>
+                    <span className="block truncate text-xs text-slate-500">{v.published_by ?? "Published"} · {v.pages} page{v.pages === 1 ? "" : "s"}</span>
+                  </span>
+                  <button type="button" onClick={() => restore(v)} className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50">Bring back</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-slate-500">The last 50 versions are kept. Bringing one back puts it in the editor; publish to make it live again.</p>
+        </div>
+      )}
       {!doc && (
         <p className="bg-amber-100 px-4 py-2 text-sm text-amber-900">
           Your current homepage was made before KIKI Studio, so the editor starts fresh. Pick a template to begin; nothing changes for visitors until you publish.
         </p>
       )}
       <div className="min-h-0 flex-1">
-        <KikiStudioEditor initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI"
+        <KikiStudioEditor key={editorKey} initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI"
           onUploadImage={(file) => uploadPhoto(business.id, file)}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
           templates={templates} templateCategory={templateCategory(business.industry) ?? undefined} openTemplatesOnStart={!doc || !site.published_at} style={{ height: "100%" }} />

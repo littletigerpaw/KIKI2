@@ -2034,3 +2034,16 @@ class SiteMessage(Base):
     page: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="new")
     created_at: Mapped[datetime] = _created()
+
+
+class SiteVersion(Base):
+    """A published version of a KIKI Studio site, kept so it can be brought back (app/api/sites.py)."""
+
+    __tablename__ = "site_versions"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    site_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"), nullable=False)
+    design: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    published_by: Mapped[str | None] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
