@@ -13,7 +13,7 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
   const path = `/businesses/${businessId}/members`;
   const { data: members, error: loadError, setData } = useApi<Member[]>(path);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"staff" | "admin">("staff");
+  const [role, setRole] = useState<"staff" | "admin" | "bookkeeper">("staff");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const canAdd = myRole !== "staff";
@@ -130,6 +130,7 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
                 >
                   <option value="admin">Admin</option>
                   <option value="staff">Staff</option>
+                  <option value="bookkeeper">Bookkeeper</option>
                 </select>
               ) : (
                 <span className="text-sm text-slate-500 capitalize">{m.role}</span>
@@ -173,11 +174,12 @@ export function TeamCard({ businessId, myRole, myId, staffLoginUrl }: { business
           <select
             aria-label="Role"
             value={role}
-            onChange={(e) => setRole(e.target.value as "staff" | "admin")}
+            onChange={(e) => setRole(e.target.value as "staff" | "admin" | "bookkeeper")}
             className="rounded-lg border-0 py-2 pl-3 pr-8 text-sm ring-1 ring-slate-300"
           >
             <option value="staff">Staff</option>
             {myRole === "owner" && <option value="admin">Admin</option>}
+            <option value="bookkeeper">Bookkeeper (sees only sales, tax and records)</option>
           </select>
           <Button type="submit" disabled={busy}>
             Add to team

@@ -20,4 +20,6 @@ __pycache__/
 
 # Photos uploaded while developing
 backend/uploads/
+# Bookkeeping archives made while developing
+backend/records/
 backend/outbox/

@@ -2106,3 +2106,24 @@ class AbStat(Base):
     variant: Mapped[str] = mapped_column(String(1), primary_key=True)
     views: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     conversions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class BookPeriod(Base):
+    """One month of a business's books (app/books.py): its archive file (every sale, refund and KIKI bill, kept in
+    records storage), and whether it's closed, when tax was filed, and notes."""
+
+    __tablename__ = "book_periods"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    period: Mapped[str] = mapped_column(String(7), primary_key=True)  # YYYY-MM
+    file_key: Mapped[str | None] = mapped_column(String(300))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    lines: Mapped[int | None] = mapped_column(Integer)
+    built_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    built_by: Mapped[str | None] = mapped_column(String(320))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_by: Mapped[str | None] = mapped_column(String(320))
+    tax_filed_at: Mapped[date | None] = mapped_column(Date)
+    tax_filed_ref: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")

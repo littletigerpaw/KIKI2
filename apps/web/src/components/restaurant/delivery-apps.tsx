@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Card, ErrorNote } from "@/components/ui";
 import { API_URL } from "@/lib/config";
-import { getEmail } from "@/lib/session";
+import { authHeaders } from "@/lib/api";
 
 const APPS = [
   { name: "Uber Eats", how: "Your menu and orders sync with KIKI once KIKI is an approved Uber Eats integration partner." },
@@ -16,7 +16,7 @@ export function DeliveryApps({ businessId }: { businessId: string }) {
 
   async function download() {
     setError(undefined);
-    const res = await fetch(`${API_URL}/businesses/${businessId}/menu/export.csv`, { headers: { Authorization: `Bearer dev:${getEmail()}` } });
+    const res = await fetch(`${API_URL}/businesses/${businessId}/menu/export.csv`, { headers: authHeaders() });
     if (!res.ok) return setError("Couldn't download the menu. Please try again.");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await res.blob());

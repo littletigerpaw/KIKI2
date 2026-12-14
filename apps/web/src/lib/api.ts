@@ -9,16 +9,49 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The signed-in team member's token for KIKI's API ("Bearer …"), used by every request, upload, download and
+ * KIKI Studio's live editing. This is the one place to change when Firebase sign-in is connected (send the Firebase
+ * ID token instead of the development token).
+ */
+export function authToken(): string | null {
+  const email = getEmail();
+  return email ? `Bearer dev:${email}` : null;
+}
+
+export function authHeaders(): Record<string, string> {
+  const token = authToken();
+  return token ? { Authorization: token } : {};
+}
+
+/** Downloads a file from the KIKI API as the signed-in user (CSV exports, records archives…). */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { headers: authHeaders() });
+  } catch {
+    throw new ApiError(0, "Can't reach the KIKI API to download the file.");
+  }
+  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** Calls the KIKI API as the signed-in user. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const email = getEmail();
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
       headers: {
         "Content-Type": "application/json",
-        ...(email ? { Authorization: `Bearer dev:${email}` } : {}),
+        ...authHeaders(),
         ...init.headers,
       },
     });
@@ -46,12 +79,11 @@ async function errorMessage(res: Response): Promise<string> {
 /** Uploads one photo for a business and returns its web address. */
 /** Uploads a music file for KIKI Studio (MP3, M4A, OGG or WAV) and returns its address. */
 export async function uploadAudio(businessId: string, file: File): Promise<string> {
-  const email = getEmail();
   const body = new FormData();
   body.append("file", file);
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/businesses/${businessId}/uploads/audio`, { method: "POST", body, headers: email ? { Authorization: `Bearer dev:${email}` } : {} });
+    res = await fetch(`${API_URL}/businesses/${businessId}/uploads/audio`, { method: "POST", body, headers: authHeaders() });
   } catch {
     throw new ApiError(0, "Can't reach the KIKI API to upload the music.");
   }
@@ -60,7 +92,6 @@ export async function uploadAudio(businessId: string, file: File): Promise<strin
 }
 
 export async function uploadPhoto(businessId: string, file: File): Promise<string> {
-  const email = getEmail();
   const body = new FormData();
   body.append("file", file);
   let res: Response;
@@ -68,7 +99,7 @@ export async function uploadPhoto(businessId: string, file: File): Promise<strin
     res = await fetch(`${API_URL}/businesses/${businessId}/uploads`, {
       method: "POST",
       body,
-      headers: email ? { Authorization: `Bearer dev:${email}` } : {},
+      headers: authHeaders(),
     });
   } catch {
     throw new ApiError(0, "Can't reach the KIKI API to upload the photo.");

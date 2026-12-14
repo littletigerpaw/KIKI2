@@ -27,7 +27,8 @@ from app.models import Membership, SupportGrant, User
 
 _email = TypeAdapter(EmailStr)
 
-ROLE_RANK = {"staff": 1, "admin": 2, "owner": 3}
+ROLE_RANK = {"bookkeeper": 0, "staff": 1, "admin": 2, "owner": 3}  # bookkeepers only reach the books (require_books)
+BOOKS_ROLES = ("owner", "admin", "bookkeeper")
 
 # The HTTP method of the request being handled (set in app/main.py). Support views may only read.
 REQUEST_METHOD: ContextVar[str] = ContextVar("request_method", default="")
@@ -85,6 +86,14 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_books(session: Session, user: User, business_id: UUID) -> Membership:
+    """For the books (sales records, tax, monthly archives): owners, admins and the business's bookkeepers."""
+    m = require_member(session, user, business_id, minimum_role="bookkeeper")
+    if m.role not in BOOKS_ROLES:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This needs the owner, an admin or the bookkeeper")
+    return m
 
 
 def require_member(session: Session, user: User, business_id: UUID, minimum_role: str = "staff") -> Membership:

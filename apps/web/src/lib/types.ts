@@ -1,6 +1,6 @@
 // The shapes the KIKI API returns (see backend/app/schemas.py).
 
-export type Role = "owner" | "admin" | "staff";
+export type Role = "owner" | "admin" | "staff" | "bookkeeper"; // bookkeepers only see the books
 
 export interface MyBusiness {
   id: string;

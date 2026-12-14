@@ -46,11 +46,11 @@ interface NavGroup { title: string | null; items: NavItem[] }
 export function useNav(workspace: Workspace): NavGroup[] {
   const { business } = useBusiness();
   const on = (module: string) => business.modules.some((m) => m.module === module && m.enabled);
-  const manager = business.role !== "staff";
+  const manager = business.role === "owner" || business.role === "admin";
   const root = `/dashboard/${business.id}`;
   const shared: NavGroup[] = [
     { title: "Team", items: [{ href: `${root}/timeclock`, label: "Time clock" }] },
-    { title: "Business", items: manager ? [{ href: `${root}/reports`, label: "Reports" }, { href: `${root}/settings`, label: "Store settings" }, { href: `${root}/security`, label: "Security" }, { href: `${root}/billing`, label: "Plan & billing" }] : [] },
+    { title: "Business", items: manager ? [{ href: `${root}/reports`, label: "Reports" }, { href: `/dashboard/books/${business.id}`, label: "Books & tax" }, { href: `${root}/storage`, label: "Storage & cleanup" }, { href: `${root}/settings`, label: "Store settings" }, { href: `${root}/security`, label: "Security" }, { href: `${root}/billing`, label: "Plan & billing" }] : [] },
     { title: "Help", items: [{ href: `${root}/help`, label: "Help & support" }] },
   ];
   if (workspace === "in_store") {

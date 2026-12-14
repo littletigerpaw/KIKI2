@@ -7,7 +7,7 @@ Industry = Literal[
     "stays", "creative", "tattoo", "kids", "real_estate", "travel", "services", "other",
 ]
 Module = Literal["products", "bookings", "tours", "menu", "reservations", "listings", "memberships", "packs", "events", "gift_cards", "reviews", "invoices", "waivers", "rentals", "reminders", "waitlist", "loyalty", "galleries", "requests"]
-Role = Literal["owner", "admin", "staff"]
+Role = Literal["owner", "admin", "staff", "bookkeeper"]
 
 INDUSTRIES: dict[str, str] = {
     "retail": "Clothing & retail",

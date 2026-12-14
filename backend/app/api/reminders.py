@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import carts, loyalty, ops, platform_stats, payments, reminders, reviews, stock_alerts, waitlist
+from app import books, carts, loyalty, ops, platform_stats, payments, reminders, reviews, stock_alerts, waitlist
 from app.api import documents
 from app.auth import CurrentUser, require_member
 from app.config import get_settings
@@ -119,6 +119,18 @@ def _release_abandoned(session: Session) -> int:
     return released
 
 
+def _monthly_records(session: Session) -> int:
+    """Makes any missing monthly records archive (finished months only; nothing to do most of the time)."""
+    made = 0
+    for business_id in list(session.scalars(select(Business.id).where(Business.status == "active"))):
+        session.rollback()
+        use_tenant(session, business_id=business_id)
+        business = session.get(Business, business_id)
+        if business is not None:
+            made += books.sweep(session, business)
+    return made
+
+
 @router.post("/cron/run", include_in_schema=False)
 def cron_all(session: SessionDep, x_cron_secret: Annotated[str | None, Header()] = None) -> dict:
     """Everything that's due: reminders, review requests, releasing abandoned card holds and waitlist offers.
@@ -137,6 +149,7 @@ JOBS: dict[str, Callable[[Session], int]] = {
     "cart_reminders": lambda s: _each(s, "products", carts.sweep)[1],
     "back_in_stock": lambda s: _each(s, "products", stock_alerts.sweep)[1],
     "repeat_invoices": lambda s: _each(s, "invoices", documents.send_repeats)[1],
+    "monthly_records": _monthly_records,  # each finished month's books archive, for every active business
     "growth_snapshot": lambda s: platform_stats.snapshot(s),  # once a day: KIKI's totals for the admin's growth charts
 }
 

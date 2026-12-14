@@ -1,8 +1,8 @@
 "use client";
 
 import type { LiveHost } from "@kiki-studio/editor";
+import { authToken } from "./api";
 import { API_URL } from "./config";
-import { getEmail } from "./session";
 
 /**
  * KIKI Studio live editing over a WebSocket to KIKI's API: signs in with the first message (never in the address),
@@ -23,8 +23,7 @@ export function liveHost(sitePath: string): LiveHost {
         const socket = new WebSocket(url);
         ws = socket;
         socket.onopen = () => {
-          const email = getEmail();
-          socket.send(JSON.stringify({ type: "auth", token: email ? `Bearer dev:${email}` : "" }));
+          socket.send(JSON.stringify({ type: "auth", token: authToken() ?? "" })); // the same sign-in as every API call
           ping = setInterval(() => socket.readyState === WebSocket.OPEN && socket.send('{"type":"ping"}'), 25_000);
         };
         socket.onmessage = (e) => {

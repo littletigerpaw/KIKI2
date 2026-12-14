@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # "s3": cloud storage (Cloudflare R2 recommended; Amazon S3 and Backblaze B2 also work).
     storage_mode: Literal["local", "s3"] = "local"
     upload_dir: str = "uploads"
+    # Bookkeeping records (monthly archive files): kept privately, never served at a public address. "local": in
+    # records_dir; "s3": in s3_records_bucket (a PRIVATE bucket; blank = the photos bucket, under records/).
+    records_dir: str = "records"
+    s3_records_bucket: str = ""
     s3_endpoint_url: str = ""  # R2: https://<account id>.r2.cloudflarestorage.com (empty for Amazon S3)
     s3_region: str = "auto"  # R2 uses "auto"; Amazon S3 e.g. "us-east-1"
     s3_bucket: str = ""

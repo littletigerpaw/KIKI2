@@ -53,11 +53,16 @@ export default function DashboardHome() {
           New business
         </Link>
       </div>
+      {me.businesses.some((b) => b.role !== "staff") && (
+        <p className="mt-4 text-sm">
+          <Link href="/dashboard/books" className="font-medium text-indigo-600 hover:underline">📒 Books for all your companies (sales, tax and monthly records) →</Link>
+        </p>
+      )}
       <ul className="mt-6 grid gap-4 sm:grid-cols-2">
         {me.businesses.map((b) => (
           <li key={b.id}>
             <Link
-              href={`/dashboard/${b.id}`}
+              href={b.role === "bookkeeper" ? `/dashboard/books/${b.id}` : `/dashboard/${b.id}`}
               className="flex items-center gap-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition hover:ring-indigo-300"
             >
               <span className="flex size-12 items-center justify-center rounded-lg bg-slate-100 text-2xl">

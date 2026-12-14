@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 from app.starters import INDUSTRY_STYLES
 from app.catalog import Industry, Module, Role
 
-TeamRole = Literal["admin", "staff"]
+TeamRole = Literal["admin", "staff", "bookkeeper"]  # bookkeepers see only the books (sales, refunds, tax, records)
 
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
 

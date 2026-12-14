@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Button, ErrorNote } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, authHeaders } from "@/lib/api";
 import { API_URL } from "@/lib/config";
-import { getEmail } from "@/lib/session";
 
 interface Build { id: string; platform: string; status: "queued" | "building" | "ready" | "failed"; version_code: number; version_name: string; package: string; size_bytes: number | null; error: string | null; created_at: string; finished_at: string | null }
 
@@ -43,7 +42,7 @@ export function AndroidBuild({ businessId, manager }: { businessId: string; mana
 
   async function download(b: Build) {
     setError(undefined);
-    const res = await fetch(`${API_URL}/businesses/${businessId}/app-builds/${b.id}/download`, { headers: { Authorization: `Bearer dev:${getEmail()}` } });
+    const res = await fetch(`${API_URL}/businesses/${businessId}/app-builds/${b.id}/download`, { headers: authHeaders() });
     if (!res.ok) return setError("Couldn't download the app file. Please try again.");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await res.blob());

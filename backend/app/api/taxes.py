@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, require_member
+from app.auth import CurrentUser, require_books, require_member
 from app.db import get_session
 from app.models import Business, FoodOrder, Order, Rental, TicketOrder
 
@@ -69,8 +69,8 @@ def put_tax(business_id: uuid.UUID, data: TaxSettings, user: CurrentUser, sessio
 def tax_report(business_id: uuid.UUID, user: CurrentUser, session: SessionDep,
                start: Annotated[date | None, Query()] = None, end: Annotated[date | None, Query()] = None) -> TaxReport:
     """Sales tax collected between two dates (inclusive, in the business's time zone), by where it
-    was sold, with refunds taken off. Defaults to this month so far. Owners and admins."""
-    require_member(session, user, business_id, minimum_role="admin")
+    was sold, with refunds taken off. Defaults to this month so far. Owners, admins and bookkeepers."""
+    require_books(session, user, business_id)
     b = _business(session, business_id)
     zone = ZoneInfo(b.timezone)
     today = datetime.now(zone).date()
