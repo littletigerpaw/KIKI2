@@ -40,7 +40,7 @@ export const h = (text: string, level: 1 | 2 | 3 = 2, style: Style = {}): Spec =
 
 export const p = (text: string, style: Style = {}): Spec => ({ type: "text", props: { text }, style, children: [] });
 
-export const btn = (label: string, href = "#", style: Style = {}): Spec => ({
+export const btn = (label: string, href = "#/", style: Style = {}): Spec => ({
   type: "button",
   props: { label, href },
   style,

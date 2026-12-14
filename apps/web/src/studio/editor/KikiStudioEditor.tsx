@@ -10,6 +10,7 @@ import { Canvas } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
 import { TemplateGallery } from "./components/TemplateGallery";
 import { SectionGallery } from "./components/SectionGallery";
+import { PageGallery } from "./components/PageGallery";
 import { Dialog } from "./components/Dialog";
 import { CheckPanel } from "./components/CheckPanel";
 import { loadLocal } from "./saved";
@@ -134,6 +135,7 @@ export function KikiStudioEditor({
           </div>
           <TemplateGallery templates={templates} initialCategory={templateCategory} />
           <SectionGallery />
+          <PageGallery />
           <Dialog />
         </div>
       </HostContext.Provider>

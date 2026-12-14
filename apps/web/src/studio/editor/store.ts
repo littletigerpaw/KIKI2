@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import {
   addPage,
+  makeReadable,
   createNode,
   duplicateNode,
   findParentId,
@@ -17,6 +18,7 @@ import {
   pasteFragment,
   type DesignNode,
   type Fragment,
+  type Page,
   type PluginInit,
   type Style,
 } from "@kiki-studio/schema";
@@ -86,6 +88,10 @@ export interface EditorState {
   setProps: (id: string, props: Record<string, unknown>) => void;
   setStyle: (id: string, style: Partial<Style>) => void;
   addPage: (name: string) => void;
+  /** Adds a page that's already built (e.g. a ready-made page) and opens it. */
+  addBuiltPage: (page: Page, nodes: Record<string, DesignNode>) => void;
+  pagesOpen: boolean;
+  setPagesOpen: (open: boolean) => void;
   removePage: (pageId: string) => void;
 }
 
@@ -106,6 +112,7 @@ export function createEditorStore(initial: DesignDocument) {
     preview: false,
     templatesOpen: false,
     sectionsOpen: false,
+    pagesOpen: false,
     checkOpen: false,
     setCheckOpen: (checkOpen) => set({ checkOpen }),
     editingId: null,
@@ -187,6 +194,7 @@ export function createEditorStore(initial: DesignDocument) {
     },
     setTemplatesOpen: (templatesOpen) => set({ templatesOpen }),
     setSectionsOpen: (sectionsOpen) => set({ sectionsOpen }),
+    setPagesOpen: (pagesOpen) => set({ pagesOpen }),
     showDialog: (dialog) => set({ dialog }),
 
     insertSection: (rootId, nodes) => {
@@ -203,7 +211,9 @@ export function createEditorStore(initial: DesignDocument) {
         }
         id = parent;
       }
-      const { [rootId]: root, ...rest } = nodes;
+      // Text readable on the page's own background, whatever section it is
+      const readable = makeReadable(nodes, rootId, doc.nodes[pageRoot]?.style.backgroundColor);
+      const { [rootId]: root, ...rest } = readable;
       if (!root) return;
       get().commit((d) => insertNode({ ...d, nodes: { ...d.nodes, ...rest } }, root, pageRoot, index));
       set({ selectedId: rootId, sectionsOpen: false });
@@ -269,6 +279,10 @@ export function createEditorStore(initial: DesignDocument) {
     setProps: (id, props) => get().commit((d) => updateProps(d, id, props), `props:${id}:${Object.keys(props).join()}`),
     setStyle: (id, style) => get().commit((d) => updateStyle(d, id, style), `style:${id}:${Object.keys(style).join()}`),
 
+    addBuiltPage: (page, nodes) => {
+      get().commit((d) => ({ ...d, pages: [...d.pages, page], nodes: { ...d.nodes, ...nodes } }));
+      set({ pageId: page.id, selectedId: null, pagesOpen: false });
+    },
     addPage: (name) => {
       let pageId = "";
       get().commit((d) => {

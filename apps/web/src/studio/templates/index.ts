@@ -21,3 +21,4 @@ export const templates: Template[] = [
 export const categories: Category[] = ["Business", "Portfolio", "Shop", "Food & Drink", "Events", "Personal", "App"];
 
 export { sectionPresets, sectionCategories, paletteFor, type SectionPreset, type SectionCategory } from "./sections";
+export { pagePresets, buildPage, freePath, type PagePreset } from "./pages";

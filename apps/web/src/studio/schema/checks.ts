@@ -138,3 +138,35 @@ export function altFromFileName(name: string): string {
   if (words.length < 3 || !/[a-z]{3}/i.test(words)) return "";
   return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
 }
+
+const hex = (c: [number, number, number]) => "#" + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("");
+
+/**
+ * Makes every heading and text block under `rootId` readable on its own background (WCAG AA, as the checker
+ * measures it): a failing color is nudged lighter or darker until it passes, else becomes black or white.
+ * Text over photos and gradients is left alone. Returns new nodes (the given ones aren't changed).
+ */
+export function makeReadable(nodes: Record<string, DesignNode>, rootId: string, background: string | undefined): Record<string, DesignNode> {
+  const out = { ...nodes };
+  const fix = (id: string, bg: [number, number, number] | null, photo: boolean) => {
+    const n = out[id];
+    if (!n) return;
+    const here = rgb(n.style.backgroundColor) ?? bg;
+    const overPhoto = photo || !!n.style.backgroundImage || !!n.style.gradient;
+    const fg = rgb(n.style.color);
+    if ((n.type === "heading" || n.type === "text") && fg && here && !overPhoto) {
+      const size = n.style.fontSize ?? (n.type === "heading" ? 28 : 16);
+      const need = size >= 24 || ((n.style.fontWeight ?? 400) >= 700 && size >= 18.66) ? 3.1 : 4.6;
+      if (contrast(fg, here) < need) {
+        const darkBg = contrast([255, 255, 255], here) > contrast([0, 0, 0], here);
+        let c = fg;
+        for (let i = 0; i < 40 && contrast(c, here) < need; i++) c = c.map((v) => (darkBg ? v + (255 - v) * 0.1 : v * 0.9)) as [number, number, number];
+        if (contrast(c, here) < need) c = darkBg ? [255, 255, 255] : [17, 17, 17];
+        out[id] = { ...n, style: { ...n.style, color: hex(c) } } as DesignNode;
+      }
+    }
+    n.children.forEach((ch) => fix(ch, here, overPhoto));
+  };
+  fix(rootId, rgb(background) ?? [255, 255, 255], false);
+  return out;
+}

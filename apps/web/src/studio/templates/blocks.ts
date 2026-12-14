@@ -21,7 +21,7 @@ type Link = [label: string, href: string];
 
 /* ---------- Building pieces ---------- */
 
-export const primaryBtn = (c: Palette, label: string, href = "#", style: Style = {}) =>
+export const primaryBtn = (c: Palette, label: string, href = "#/", style: Style = {}) =>
   btn(label, href, {
     backgroundColor: c.primary,
     color: c.onPrimary,
@@ -32,7 +32,7 @@ export const primaryBtn = (c: Palette, label: string, href = "#", style: Style =
     ...style,
   });
 
-export const ghostBtn = (c: Palette, label: string, href = "#", style: Style = {}) =>
+export const ghostBtn = (c: Palette, label: string, href = "#/", style: Style = {}) =>
   btn(label, href, {
     backgroundColor: "transparent",
     color: c.text,
@@ -45,7 +45,7 @@ export const ghostBtn = (c: Palette, label: string, href = "#", style: Style = {
     ...style,
   });
 
-export const linkBtn = (c: Palette, label: string, href = "#", style: Style = {}) =>
+export const linkBtn = (c: Palette, label: string, href = "#/", style: Style = {}) =>
   btn(label, href, { backgroundColor: "transparent", color: c.text, padding: 0, fontWeight: 500, ...style });
 
 /** A full-width band with centered, width-limited content. */
@@ -226,7 +226,7 @@ export function cards(
               h(item.title, 3, { fontSize: 20, fontWeight: 700, color: c.text }),
               item.text && p(item.text, { color: c.muted }),
               item.meta && p(item.meta, { color: c.primary, fontWeight: 700 }),
-              item.button && primaryBtn(c, item.button, "#", { paddingY: 10, paddingX: 18 }),
+              item.button && primaryBtn(c, item.button, "#/", { paddingY: 10, paddingX: 18 }),
             ],
             { flex: 1, minWidth: o.minWidth ?? 260 },
             { gap: 10 },
@@ -285,7 +285,7 @@ export function pricing(
               tier.period && p(tier.period, { color: sub, fontSize: 14 }),
               ...tier.features.map((f) => p(`✓  ${f}`, { color: fg })),
               tier.featured
-                ? btn(tier.cta ?? "Get started", "#", {
+                ? btn(tier.cta ?? "Get started", "#/", {
                     backgroundColor: c.onPrimary,
                     color: c.primary,
                     paddingY: 14,

@@ -11,7 +11,7 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, addPage, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen } = useEditor((s) => s);
+  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen } = useEditor((s) => s);
   const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
@@ -79,7 +79,7 @@ export function Toolbar() {
         <button
           type="button"
           className="bs-btn"
-          onClick={() => showDialog({ message: "Name the new page", input: "About", okLabel: "Add page", onOk: (name) => addPage(name) })}
+          onClick={() => setPagesOpen(true)}
         >
           + Page
         </button>
