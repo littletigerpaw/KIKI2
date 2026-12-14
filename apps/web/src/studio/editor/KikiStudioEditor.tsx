@@ -13,6 +13,8 @@ import { SectionGallery } from "./components/SectionGallery";
 import { PageGallery } from "./components/PageGallery";
 import { Dialog } from "./components/Dialog";
 import { CheckPanel } from "./components/CheckPanel";
+import { StylePanel } from "./components/StylePanel";
+import { CommandBar } from "./components/CommandBar";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -41,18 +43,11 @@ export function KikiStudioEditor({
   templates = defaultTemplates,
   openTemplatesOnStart = false,
   templateCategory,
-  onExportApp,
-  onUploadImage,
-  onUploadAudio,
-  knownPaths,
-  savedSections,
-  onSaveSection,
-  onDeleteSection,
-  plugins,
-  pluginsTitle,
   className,
   style,
+  ...host
 }: KikiStudioEditorProps) {
+  const { savedSections, onSaveSection } = host;
   const [store] = useState(() => {
     const s = createEditorStore(initialDocument ?? createEmptyDocument());
     if (openTemplatesOnStart) s.getState().setTemplatesOpen(true);
@@ -82,6 +77,14 @@ export function KikiStudioEditor({
       const inEditor = !active || active === document.body || rootRef.current?.contains(active);
       const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement;
       const s = store.getState();
+      const mod0 = e.metaKey || e.ctrlKey;
+      // ⌘K opens the command bar from anywhere in the editor, even while typing
+      if (mod0 && e.key.toLowerCase() === "k" && inEditor && !s.dialog) {
+        e.preventDefault();
+        s.setCommandOpen(!s.commandOpen);
+        return;
+      }
+      if (s.commandOpen || s.pagesOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -114,7 +117,7 @@ export function KikiStudioEditor({
 
   return (
     <EditorContext.Provider value={store}>
-      <HostContext.Provider value={{ onExportApp, onUploadImage, onUploadAudio, knownPaths, savedSections, onSaveSection, onDeleteSection, plugins, pluginsTitle }}>
+      <HostContext.Provider value={host}>
         <div ref={rootRef} className={`bs-editor${className ? ` ${className}` : ""}`} style={style}>
           <Toolbar />
           <div className="bs-workspace">
@@ -132,10 +135,12 @@ export function KikiStudioEditor({
             <aside className="bs-panel bs-right">
               <Inspector />
             </aside>
+            <StylePanel />
           </div>
           <TemplateGallery templates={templates} initialCategory={templateCategory} />
           <SectionGallery />
           <PageGallery />
+          <CommandBar templatesAvailable={templates.length > 0} />
           <Dialog />
         </div>
       </HostContext.Provider>

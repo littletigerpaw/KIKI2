@@ -25,7 +25,28 @@ from app.models import AiUsage, Business
 router = APIRouter(prefix="/businesses/{business_id}/ai", tags=["ai"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
-Task = Literal["headline", "friendlier", "shorter", "longer", "professional", "fix", "about", "post", "excerpt", "seo"]
+Task = Literal["headline", "friendlier", "shorter", "longer", "professional", "fix", "about", "post", "excerpt", "seo", "page"]
+
+# Sections an AI-built page can use in KIKI Studio (AI_SECTION_GUIDE in @kiki-studio/templates): kind -> what it is
+PAGE_SECTIONS = {
+    "hero": "big headline with a short line, a button and a photo (good first section)",
+    "story": "a heading and a paragraph next to a photo",
+    "text": "a heading and 1 to 3 paragraphs (separate them with a blank line)",
+    "highlights": "a heading and 3 or 4 short points (items: a 2 to 4 word title and one sentence)",
+    "cards": "a heading and 3 to 6 things offered, each with a photo (items: name and one sentence)",
+    "prices": "a heading and a price list (items: name and what's included; the owner fills in prices)",
+    "faq": "a heading and 4 to 8 questions (items: title = the question, text = the answer)",
+    "cta": "a short invitation in the brand color with a button",
+    "contact-form": "a contact form",
+    "map": "a map with the address and directions",
+    "contact": "address, phone, email and opening hours (the owner fills them in)",
+    "social": "links to social media",
+    "gallery": "a grid of photos",
+    "slideshow": "a photo slideshow",
+    "video": "a video",
+    "testimonials": "customer quotes (the owner fills in real ones; never write quotes)",
+    "pricing": "plans side by side (the owner fills in prices)",
+}
 
 GUIDE = (
     "You write website copy for a small business on KIKI, a platform for websites, online stores and bookings. "
@@ -63,13 +84,33 @@ SCHEMAS: dict[str, dict[str, Any]] = {
              "required": ["title", "excerpt", "body"], "additionalProperties": False},
     "seo": {"type": "object", "properties": {"title": {"type": "string"}, "description": {"type": "string"}},
             "required": ["title", "description"], "additionalProperties": False},
+    "page": {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string"},
+            "intro": {"type": "string"},
+            "sections": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": list(PAGE_SECTIONS)},
+                    "title": {"type": "string"}, "text": {"type": "string"}, "button": {"type": "string"},
+                    "items": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string"}, "text": {"type": "string"}},
+                                                         "required": ["title", "text"], "additionalProperties": False}},
+                },
+                "required": ["kind", "title", "text", "button", "items"],
+                "additionalProperties": False,
+            }},
+        },
+        "required": ["name", "intro", "sections"],
+        "additionalProperties": False,
+    },
 }
 
 
 class WriteIn(BaseModel):
     task: Task
     text: str = Field(default="", max_length=20_000)  # the text to work on, or the topic
-    notes: str = Field(default="", max_length=1000)  # anything else the AI should know (tone, facts, who it's for)
+    notes: str = Field(default="", max_length=4000)  # anything else the AI should know (tone, facts, who it's for, the site's words)
 
 
 class DescribeIn(BaseModel):
@@ -154,11 +195,40 @@ def write(business_id: uuid.UUID, data: WriteIn, user: CurrentUser, session: Ses
                   "and you may use these marks only: '## ' at the start of a line for a heading, '- ' for bullet points, **bold**."
                   f"\n\n<topic>\n{text}\n</topic>")
         result = _ask(GUIDE, [{"type": "text", "text": prompt}], SCHEMAS["post"], 4000)
+    elif data.task == "page":
+        if len(text.split()) < 2:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Say a little more about the page")
+        kinds = "\n".join(f"- {k}: {v}" for k, v in PAGE_SECTIONS.items())
+        prompt = (f"{_about_business(business)}\n\nPlan and write a new page for this business's website, built from these kinds of section:\n{kinds}\n\n"
+                  "Choose 3 to 7 sections that suit the page, in a sensible order, usually ending with a cta or contact-form. "
+                  "Give the page a short name for the menu (1 to 3 words) and a one-sentence intro. For each section write its title, "
+                  "a short text (\"\" when the kind doesn't need one), a button label (\"\" for none) and items only where the kind uses them "
+                  "([] otherwise). Keep words short enough for a web page."
+                  + (f"\n\nWhat's already on the site, for tone and facts (don't repeat it):\n<site>\n{notes[:3000]}\n</site>" if notes else "")
+                  + f"\n\nThe page the owner wants:\n<page>\n{text[:1000]}\n</page>")
+        out = _ask(GUIDE, [{"type": "text", "text": prompt}], SCHEMAS["page"], 6000)
+        result = _clean_page(out)
     else:  # seo
         prompt = (f"{context}\n\nWrite this web page's search result: a title (under 60 characters, ending with the business name if it fits) "
                   "and a description (under 155 characters) that makes people want to click.\n\n<page>\n" + (text or "(the home page)") + "\n</page>")
         result = _ask(GUIDE, [{"type": "text", "text": prompt}], SCHEMAS["seo"], 1500)
     return {**result, "left": _count(session, business.id)}
+
+
+def _clean_page(out: dict[str, Any]) -> dict[str, Any]:
+    """Only the section kinds Studio knows, with sensible lengths, whatever came back."""
+    def s(v: Any, n: int) -> str:
+        return str(v or "").strip()[:n]
+
+    sections = []
+    for sec in (out.get("sections") or [])[:12]:
+        if not isinstance(sec, dict) or sec.get("kind") not in PAGE_SECTIONS:
+            continue
+        items = [{"title": s(i.get("title"), 120), "text": s(i.get("text"), 600)} for i in (sec.get("items") or [])[:8] if isinstance(i, dict) and s(i.get("title"), 1)]
+        sections.append({"kind": sec["kind"], "title": s(sec.get("title"), 120), "text": s(sec.get("text"), 2000), "button": s(sec.get("button"), 40), "items": items})
+    if not sections:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The AI couldn't plan that page. Try describing it differently")
+    return {"name": s(out.get("name"), 40) or "New page", "intro": s(out.get("intro"), 300), "sections": sections}
 
 
 UPLOAD_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp|gif)$")

@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { useStore } from "zustand";
 import type { ReactNode } from "react";
 import type { DesignDocument, Fragment, PluginNode, PluginSettings } from "@kiki-studio/schema";
+import type { AiPagePlan } from "@kiki-studio/templates";
 
 /** A section someone saved to reuse. */
 export interface SavedSection { id: string; name: string; fragment: Fragment }
@@ -45,6 +46,8 @@ export interface AiHelp {
   about: (notes: string) => Promise<AboutCopy>;
   /** A page's search title and description, from the words on the page. */
   seo: (pageText: string) => Promise<{ title: string; description: string }>;
+  /** A whole page planned from a description ("a page for our summer camp with prices and FAQs"). */
+  page?: (description: string, siteText: string) => Promise<AiPagePlan>;
 }
 
 /** Features the HOST app provides (the editor itself never talks to a server). */

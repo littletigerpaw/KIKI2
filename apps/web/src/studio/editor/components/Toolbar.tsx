@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useEditor, useHost } from "../context";
 import { downloadFile, pickTextFile } from "../download";
 import type { Device } from "../store";
+import { MOD } from "./CommandBar";
 
 export function Toolbar() {
   const doc = useEditor((s) => s.doc);
@@ -11,7 +12,7 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen } = useEditor((s) => s);
+  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen } = useEditor((s) => s);
   const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
@@ -83,6 +84,7 @@ export function Toolbar() {
         >
           + Page
         </button>
+        <button type="button" className={`bs-btn${styleOpen ? " is-active" : ""}`} onClick={() => setStyleOpen(!styleOpen)} title="Colors and fonts for the whole site">🎨 Style</button>
         <span className="bs-divider" />
         <button type="button" className={`bs-btn${checkOpen ? " is-active" : ""}`} onClick={() => setCheckOpen(!checkOpen)} title="Check the site for things to fix">✓ Check</button>
         <span className="bs-divider" />
@@ -102,6 +104,9 @@ export function Toolbar() {
       </div>
 
       <div className="bs-toolbar-group">
+        <button type="button" className="bs-btn bs-search-btn" onClick={() => setCommandOpen(true)} title="Find and do anything by typing">
+          ⌕ Search <kbd>{MOD}K</kbd>
+        </button>
         <button type="button" className="bs-btn" onClick={() => setTemplatesOpen(true)}>
           ▦ Templates
         </button>

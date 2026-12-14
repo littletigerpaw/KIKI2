@@ -21,6 +21,8 @@ import {
   type Page,
   type PluginInit,
   type Style,
+  restyle,
+  type RestyleOptions,
 } from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
@@ -92,6 +94,17 @@ export interface EditorState {
   addBuiltPage: (page: Page, nodes: Record<string, DesignNode>) => void;
   pagesOpen: boolean;
   setPagesOpen: (open: boolean) => void;
+  /** The Site style panel (colors and fonts for the whole site). */
+  styleOpen: boolean;
+  setStyleOpen: (open: boolean) => void;
+  /** A page described in the ⌘K bar, for the AI to build when the page gallery opens. */
+  pageIdea: string;
+  setPageIdea: (idea: string) => void;
+  /** The ⌘K command bar. */
+  commandOpen: boolean;
+  setCommandOpen: (open: boolean) => void;
+  /** Restyles the whole site (new colors and/or fonts) as one undo step. */
+  restyleSite: (options: RestyleOptions) => void;
   removePage: (pageId: string) => void;
 }
 
@@ -113,6 +126,13 @@ export function createEditorStore(initial: DesignDocument) {
     templatesOpen: false,
     sectionsOpen: false,
     pagesOpen: false,
+    styleOpen: false,
+    setStyleOpen: (styleOpen) => set({ styleOpen }),
+    commandOpen: false,
+    pageIdea: "",
+    setPageIdea: (pageIdea) => set({ pageIdea }),
+    setCommandOpen: (commandOpen) => set({ commandOpen }),
+    restyleSite: (options) => get().commit((d) => restyle(d, options)),
     checkOpen: false,
     setCheckOpen: (checkOpen) => set({ checkOpen }),
     editingId: null,

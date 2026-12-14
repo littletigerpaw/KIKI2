@@ -1,4 +1,5 @@
 import type { AboutCopy, AiHelp, AiRewrite } from "@kiki-studio/editor";
+import type { AiPagePlan } from "@kiki-studio/templates";
 import { api } from "./api";
 
 /** Whether AI writing help works for this business (Growth plan and up, once KIKI switches it on). */
@@ -15,6 +16,7 @@ export function aiHelp(businessId: string): AiHelp {
     rewrite: async (task: AiRewrite, text: string, notes?: string) => (await write<{ options: string[] }>(businessId, task, text, notes)).options,
     about: (notes: string) => write<AboutCopy>(businessId, "about", notes),
     seo: (pageText: string) => write<{ title: string; description: string }>(businessId, "seo", pageText),
+    page: (description: string, siteText: string) => write<AiPagePlan>(businessId, "page", description, siteText.slice(0, 4000)),
   };
 }
 

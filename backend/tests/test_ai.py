@@ -34,6 +34,12 @@ def fake_ai(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
             return {"alt": "A loaf of sourdough on a wooden board"}
         if "values" in props:
             return {"headline": "Baked fresh", "intro": "Hi.", "story": ["One", "Two"], "values": [{"title": "Local", "text": "Flour from nearby."}]}
+        if "sections" in props:
+            return {"name": "Summer camp", "intro": "Fun days.", "sections": [
+                {"kind": "hero", "title": "Camp", "text": "Join us", "button": "Sign up", "items": []},
+                {"kind": "nope", "title": "x", "text": "", "button": "", "items": []},
+                {"kind": "faq", "title": "Questions", "text": "", "button": "", "items": [{"title": "Ages?", "text": "5-12"}, {"title": "", "text": "dropped"}]},
+            ]}
         if "body" in props:
             return {"title": "Fall menu", "excerpt": "New things.", "body": "## Hello\n\nText."}
         return {"title": "Crumb Bakery | Fresh bread", "description": "Bread."}
@@ -63,6 +69,13 @@ def test_ai_writing(client: TestClient, fake_ai: list[dict], monkeypatch: pytest
     assert client.post(f"{url}/write", json={"task": "about"}, headers=OWNER).json()["values"][0]["title"] == "Local"
     assert client.post(f"{url}/write", json={"task": "post", "text": "our fall menu"}, headers=OWNER).json()["body"].startswith("## ")
     assert client.post(f"{url}/write", json={"task": "seo", "text": "Home"}, headers=OWNER).json()["title"].startswith("Crumb")
+    monkeypatch.setattr(get_settings(), "ai_daily_limit", 7)
+    page = client.post(f"{url}/write", json={"task": "page", "text": "kids summer camp", "notes": "Site: Crumb"}, headers=OWNER).json()
+    assert page["name"] == "Summer camp" and [x["kind"] for x in page["sections"]] == ["hero", "faq"]
+    assert page["sections"][1]["items"] == [{"title": "Ages?", "text": "5-12"}]
+    assert "contact-form" in fake_ai[-1]["schema"]["properties"]["sections"]["items"]["properties"]["kind"]["enum"]
+    assert "<site>\nSite: Crumb" in fake_ai[-1]["content"][0]["text"]
+    assert client.post(f"{url}/write", json={"task": "page", "text": "camp"}, headers=OWNER).status_code == 422
 
     # Photos: the business's own upload goes as image data; other https photos by address; nothing else
     photo = client.post(f"/businesses/{bid}/uploads", files={"file": ("bread.png", _png(), "image/png")}, headers=OWNER).json()["url"]
