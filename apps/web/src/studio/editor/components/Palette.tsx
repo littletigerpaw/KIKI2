@@ -9,6 +9,11 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "image", label: "Image", icon: "▨" },
   { type: "menu", label: "Menu", icon: "☰" },
   { type: "progress", label: "Progress bar", icon: "▬" },
+  { type: "video", label: "Video", icon: "▶" },
+  { type: "map", label: "Map", icon: "⌖" },
+  { type: "social", label: "Social links", icon: "@" },
+  { type: "divider", label: "Divider", icon: "—" },
+  { type: "spacer", label: "Spacer", icon: "↕" },
 ];
 
 export function blockLabel(type: NodeType): string {

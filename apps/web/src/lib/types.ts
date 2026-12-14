@@ -85,7 +85,7 @@ export interface Design {
   version: number;
   name?: string;
   theme?: { primaryColor?: string; fontFamily?: string };
-  pages: { id: string; name: string; path: string; rootId: string }[];
+  pages: { id: string; name: string; path: string; rootId: string; seo?: { title?: string; description?: string; image?: string } }[];
   nodes: Record<string, DesignNode>;
 }
 

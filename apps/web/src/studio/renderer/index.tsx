@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import type { ButtonNode, DesignDocument, DesignNode, MenuNode, PluginNode, Style } from "@kiki-studio/schema";
+import type { ButtonNode, DesignDocument, DesignNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
 export type NodeAttributes = HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined };
@@ -31,10 +31,33 @@ export function PluginPlaceholder({ node }: { node: PluginNode }) {
 const ALIGN = { start: "flex-start", center: "center", end: "flex-end", stretch: "stretch" } as const;
 const JUSTIFY = { start: "flex-start", center: "center", end: "flex-end", between: "space-between" } as const;
 
+/** A web address that's safe inside CSS url("…") (http(s), or a path). */
+export function safeUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  const u = url.trim();
+  if (!/^(https?:\/\/|\/)/i.test(u)) return null;
+  return u.replace(/["\\\n\r()]/g, (c) => encodeURIComponent(c));
+}
+const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|rgba?\([0-9.,\s%]+\))$/.test(c.trim());
+
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a, ...rest } = style;
+  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a,
+    backgroundImage, overlay, gradient, ...rest } = style;
   const css: CSSProperties = { ...rest };
+  // Photo (with its darkening overlay) and/or gradient backgrounds, layered over the background color
+  const layers: string[] = [];
+  const photo = safeUrl(backgroundImage);
+  if (photo && overlay) layers.push(`linear-gradient(rgba(0,0,0,${Math.min(90, overlay) / 100}),rgba(0,0,0,${Math.min(90, overlay) / 100}))`);
+  if (photo) layers.push(`url("${photo}")`);
+  if (gradient && safeColor(gradient.from) && safeColor(gradient.to)) layers.push(`linear-gradient(${Math.round(gradient.angle)}deg,${gradient.from},${gradient.to})`);
+  if (layers.length) {
+    css.backgroundImage = layers.join(",");
+    if (photo) {
+      css.backgroundSize = "cover";
+      css.backgroundPosition = "center";
+    }
+  }
 
   if (paddingX !== undefined || paddingY !== undefined) {
     css.padding = `${paddingY ?? padding ?? 0}px ${paddingX ?? padding ?? 0}px`;
@@ -151,6 +174,50 @@ function Button({ node, doc, extra, style, parentAlign, href }: { node: ButtonNo
     return <button type="button" {...common} popoverTarget={`kp-${safeId(p.opens)}`} style={{ ...css, border: css.border ?? 0, cursor: "pointer", font: "inherit" }}>{inner}</button>;
   }
   return <a {...common} href={href}>{inner}</a>;
+}
+
+/** YouTube / Vimeo links become their privacy-friendly players; .mp4/.webm links play as files. */
+export function videoEmbed(url: string): { kind: "embed" | "file"; src: string } | null {
+  const u = url.trim();
+  const yt = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  if (yt) return { kind: "embed", src: `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0` };
+  const vimeo = u.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeo) return { kind: "embed", src: `https://player.vimeo.com/video/${vimeo[1]}?dnt=1` };
+  if (/^https?:\/\/.+\.(mp4|webm|mov)(\?.*)?$/i.test(u)) return { kind: "file", src: u };
+  return null;
+}
+
+const SOCIAL: Record<SocialNetwork, [label: string, short: string, color: string]> = {
+  instagram: ["Instagram", "IG", "#E4405F"], facebook: ["Facebook", "f", "#1877F2"], tiktok: ["TikTok", "TT", "#111111"],
+  x: ["X", "X", "#111111"], youtube: ["YouTube", "▶", "#FF0000"], linkedin: ["LinkedIn", "in", "#0A66C2"],
+  whatsapp: ["WhatsApp", "WA", "#25D366"], pinterest: ["Pinterest", "P", "#E60023"], email: ["Email", "✉", "#475569"],
+  phone: ["Call", "☎", "#16a34a"], website: ["Website", "↗", "#4f46e5"],
+};
+
+/** Links to social profiles, as round icons or labelled pills, in brand colors, one color, or outlines. */
+function Social({ node, doc, extra, style }: { node: SocialNode; doc: DesignDocument; extra: NodeAttributes; style: CSSProperties }) {
+  const { links, look, shape } = node.props;
+  const href = (network: SocialNetwork, url: string) =>
+    network === "email" && !url.startsWith("mailto:") ? `mailto:${url}` : network === "phone" && !url.startsWith("tel:") ? `tel:${url.replace(/[^+\d]/g, "")}` : url;
+  return (
+    <div {...extra} data-ks={node.id} className={["kss", extra.className].filter(Boolean).join(" ")} style={{ display: "flex", flexWrap: "wrap", gap: 10, ...style }}>
+      {links.map((l, i) => {
+        const [label, short, brand] = SOCIAL[l.network] ?? ["Link", "↗", doc.theme.primaryColor];
+        const color = look === "brand" ? brand : doc.theme.primaryColor;
+        const css: CSSProperties = look === "outline"
+          ? { color, boxShadow: `inset 0 0 0 2px ${color}`, background: "transparent" }
+          : { color: "#ffffff", background: color };
+        return (
+          <a key={i} href={href(l.network, l.url)} target={l.network === "email" || l.network === "phone" ? undefined : "_blank"} rel="noreferrer"
+            aria-label={label} title={label} className="ksb kss-link" data-shape={shape}
+            style={{ ...css, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, textDecoration: "none", fontWeight: 700,
+              ...(shape === "circle" ? { width: 44, height: 44, borderRadius: 999, fontSize: 15 } : { height: 44, padding: "0 16px", borderRadius: 999, fontSize: 14 }) }}>
+            <span aria-hidden>{short}</span>{shape === "pill" && <span>{label}</span>}
+          </a>
+        );
+      })}
+    </div>
+  );
 }
 
 /** The site menu: 5 styles, top or side, drop-downs and a ☰ menu, all without scripts (CSS and <details>). */
@@ -389,6 +456,51 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
         </div>
       );
     }
+
+    case "spacer":
+      return <div {...extra} data-ks={node.id} aria-hidden style={{ height: node.props.height, ...style }} />;
+
+    case "divider":
+      return (
+        <div {...extra} data-ks={node.id} style={style}>
+          <hr style={{ border: 0, margin: "0 auto", width: `${node.props.width}%`, borderTop: `${node.props.thickness}px ${node.props.lineStyle} ${safeColor(node.props.color) ? node.props.color : "rgba(127,127,127,.35)"}` }} />
+        </div>
+      );
+
+    case "video": {
+      const embed = videoEmbed(node.props.url);
+      return (
+        <div {...extra} data-ks={node.id} style={{ width: "100%", ...style }}>
+          {embed?.kind === "file" ? (
+            <video src={embed.src} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: "inherit", display: "block" }} />
+          ) : embed ? (
+            <div style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "inherit", overflow: "hidden" }}>
+              <iframe src={embed.src} title={node.props.title || "Video"} loading="lazy" allowFullScreen
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
+            </div>
+          ) : (
+            <div style={{ aspectRatio: "16 / 9", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(127,127,127,.12)", color: "#6b7280", fontSize: 14 }}>
+              Paste a YouTube or Vimeo link
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    case "map":
+      return (
+        <div {...extra} data-ks={node.id} style={{ width: "100%", overflow: "hidden", height: node.style.height ?? 360, ...style }}>
+          {node.props.address.trim() ? (
+            <iframe title={`Map: ${node.props.address}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade"
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(node.props.address)}&z=${Math.round(node.props.zoom)}&output=embed`}
+              style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
+          ) : null}
+        </div>
+      );
+
+    case "social":
+      return <Social node={node} doc={doc} extra={extra} style={style} />;
 
     case "progress":
       return (

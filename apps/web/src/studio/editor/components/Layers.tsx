@@ -19,6 +19,16 @@ function describe(node: DesignNode): string {
       return node.props.brand || `${node.props.items.length} links`;
     case "progress":
       return `${node.props.label} ${node.props.value}%`;
+    case "spacer":
+      return `${node.props.height}px`;
+    case "divider":
+      return node.props.lineStyle;
+    case "video":
+      return node.props.title;
+    case "map":
+      return node.props.address;
+    case "social":
+      return node.props.links.map((l) => l.network).join(", ");
   }
 }
 

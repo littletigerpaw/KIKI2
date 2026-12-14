@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ANIMATIONS, FONT_OPTIONS, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
+import { ANIMATIONS, FONT_OPTIONS, SOCIAL_NETWORKS, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -22,6 +22,9 @@ function NodeInspector({ node }: { node: DesignNode }) {
   const nudgeSelected = useEditor((s) => s.nudgeSelected);
   const { plugins } = useHost();
   const setEditingId = useEditor((s) => s.setEditingId);
+  const copySelected = useEditor((s) => s.copySelected);
+  const paste = useEditor((s) => s.paste);
+  const hasClipboard = useEditor((s) => !!s.clipboard);
 
   const root = isRootNode(doc, node.id);
   const style = (patch: Partial<Style>) => setStyle(node.id, patch);
@@ -37,6 +40,8 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <button type="button" title="Move up" onClick={() => nudgeSelected(-1)}>↑</button>
             <button type="button" title="Move down" onClick={() => nudgeSelected(1)}>↓</button>
             <button type="button" title="Duplicate (⌘D)" onClick={duplicateSelected}>⧉</button>
+            <button type="button" title="Copy (⌘C), then paste anywhere, even on another page" onClick={copySelected}>⎘</button>
+            {hasClipboard && <button type="button" title="Paste (⌘V) after this" onClick={paste}>📋</button>}
             <button type="button" title="Delete (⌫)" className="is-danger" onClick={deleteSelected}>✕</button>
           </div>
         )}
@@ -91,6 +96,34 @@ function NodeInspector({ node }: { node: DesignNode }) {
           </>
         )}
         {node.type === "container" && !root && <PopupFields node={node} />}
+        {node.type === "spacer" && (
+          <NumberField label="Height (px)" min={4} max={400} value={node.props.height} onChange={(height) => props({ height: Math.min(400, Math.max(4, height ?? 48)) })} />
+        )}
+        {node.type === "divider" && (
+          <>
+            <div className="bs-row">
+              <NumberField label="Thickness" min={1} max={12} value={node.props.thickness} onChange={(thickness) => props({ thickness: thickness ?? 1 })} />
+              <NumberField label="Width (%)" min={5} max={100} value={node.props.width} onChange={(width) => props({ width: width ?? 100 })} />
+            </div>
+            <SelectField label="Line" value={node.props.lineStyle} options={[{ value: "solid", label: "Solid" }, { value: "dashed", label: "Dashed" }, { value: "dotted", label: "Dotted" }]}
+              onChange={(lineStyle) => props({ lineStyle })} />
+            <ColorField label="Color" value={node.props.color} onChange={(color) => props({ color })} />
+          </>
+        )}
+        {node.type === "video" && (
+          <>
+            <TextField label="YouTube or Vimeo link (or a video file link)" value={node.props.url} onChange={(url) => props({ url })} />
+            <TextField label="Title (for screen readers)" value={node.props.title} onChange={(title) => props({ title })} />
+            <p className="bs-hint" style={{ marginTop: 0 }}>YouTube plays without tracking cookies until someone presses play.</p>
+          </>
+        )}
+        {node.type === "map" && (
+          <>
+            <TextField label="Address" value={node.props.address} onChange={(address) => props({ address })} />
+            <NumberField label="Zoom (3 = far, 20 = close)" min={3} max={20} value={node.props.zoom} onChange={(zoom) => props({ zoom: zoom ?? 15 })} />
+          </>
+        )}
+        {node.type === "social" && <SocialFields node={node} />}
         {node.type === "image" && (
           <>
             <ImageUpload src={node.props.src} onChange={(src) => props({ src })} />
@@ -177,6 +210,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
           </>
         )}
         <ColorField label="Background" value={node.style.backgroundColor} onChange={(backgroundColor) => style({ backgroundColor })} />
+        {(node.type === "container" || node.type === "text" || node.type === "heading") && <BackgroundFields node={node} />}
         <NumberField label="Padding (all sides)" min={0} value={node.style.padding} onChange={(padding) => style({ padding })} />
         <div className="bs-row">
           <NumberField label="Padding left/right" min={0} value={node.style.paddingX} onChange={(paddingX) => style({ paddingX })} />
@@ -223,6 +257,8 @@ function ProjectInspector() {
   const showDialog = useEditor((s) => s.showDialog);
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
 
+  const updateSeo = (patch: { title?: string; description?: string; image?: string }) =>
+    commit((d) => ({ ...d, pages: d.pages.map((p) => (p.id === page.id ? { ...p, seo: { ...p.seo, ...patch } } : p)) }), `seo:${page.id}:${Object.keys(patch).join()}`);
   const updatePage = (patch: { name?: string; path?: string }) =>
     commit((d) => ({ ...d, pages: d.pages.map((p) => (p.id === page.id ? { ...p, ...patch } : p)) }), `page:${page.id}:${Object.keys(patch).join()}`);
 
@@ -239,6 +275,13 @@ function ProjectInspector() {
           value={page.path}
           onChange={(path) => updatePage({ path: "/" + path.replace(/^\/+/, "").replace(/\s+/g, "-") })}
         />
+        <h4 className="bs-subhead">Search and sharing</h4>
+        <TextField label={`Title in Google (${(page.seo?.title ?? "").length}/60)`} value={page.seo?.title ?? ""}
+          onChange={(title) => updateSeo({ title: title.slice(0, 70) || undefined })} />
+        <TextField label={`Description (${(page.seo?.description ?? "").length}/160)`} multiline value={page.seo?.description ?? ""}
+          onChange={(description) => updateSeo({ description: description.slice(0, 170) || undefined })} />
+        <ImageUpload src={page.seo?.image ?? ""} onChange={(image) => updateSeo({ image })} />
+        <p className="bs-hint" style={{ marginTop: 0 }}>Blank = your site's usual title and description. The picture shows when someone shares the page.</p>
         {doc.pages.length > 1 && (
           <button
             type="button"
@@ -618,5 +661,69 @@ function AnimationSection({ node }: { node: DesignNode }) {
         </>
       )}
     </Section>
+  );
+}
+
+
+/** A photo behind the section (darkened so text stays readable) or a gradient. */
+function BackgroundFields({ node }: { node: DesignNode }) {
+  const setStyle = useEditor((s) => s.setStyle);
+  const st = node.style;
+  return (
+    <>
+      <h4 className="bs-subhead">Background photo or gradient</h4>
+      <ImageUpload src={st.backgroundImage ?? ""} onChange={(backgroundImage) => setStyle(node.id, { backgroundImage, overlay: st.overlay ?? 35 })} />
+      <TextField label="Photo URL" value={st.backgroundImage ?? ""} onChange={(v) => setStyle(node.id, { backgroundImage: v || undefined })} />
+      {st.backgroundImage && (
+        <NumberField label="Darken the photo (%)" min={0} max={90} step={5} value={st.overlay ?? 0} onChange={(overlay) => setStyle(node.id, { overlay: overlay || undefined })} />
+      )}
+      <CheckField label="Gradient" checked={!!st.gradient}
+        onChange={(on) => setStyle(node.id, { gradient: on ? { from: "#6366f1", to: "#ec4899", angle: 135 } : undefined })} />
+      {st.gradient && (
+        <>
+          <div className="bs-row">
+            <ColorField label="From" value={st.gradient.from} onChange={(from) => setStyle(node.id, { gradient: { ...st.gradient!, from: from ?? "#6366f1" } })} />
+            <ColorField label="To" value={st.gradient.to} onChange={(to) => setStyle(node.id, { gradient: { ...st.gradient!, to: to ?? "#ec4899" } })} />
+          </div>
+          <NumberField label="Angle (°)" min={0} max={360} step={15} value={st.gradient.angle} onChange={(angle) => setStyle(node.id, { gradient: { ...st.gradient!, angle: angle ?? 135 } })} />
+        </>
+      )}
+    </>
+  );
+}
+
+const NETWORK_LABELS: Record<string, string> = {
+  instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", x: "X (Twitter)", youtube: "YouTube", linkedin: "LinkedIn",
+  whatsapp: "WhatsApp", pinterest: "Pinterest", email: "Email", phone: "Phone", website: "Website",
+};
+
+/** Social links: which profiles, and how they look. */
+function SocialFields({ node }: { node: SocialNode }) {
+  const setProps = useEditor((s) => s.setProps);
+  const p = node.props;
+  const links = (next: SocialNode["props"]["links"]) => setProps(node.id, { links: next });
+  return (
+    <>
+      <div className="bs-row">
+        <SelectField label="Look" value={p.look} options={[{ value: "brand", label: "Brand colors" }, { value: "mono", label: "My brand color" }, { value: "outline", label: "Outline" }]}
+          onChange={(look) => setProps(node.id, { look })} />
+        <SelectField label="Shape" value={p.shape} options={[{ value: "circle", label: "Round icons" }, { value: "pill", label: "With names" }]}
+          onChange={(shape) => setProps(node.id, { shape })} />
+      </div>
+      {p.links.map((l, i) => (
+        <div key={i} className="bs-menu-item">
+          <div className="bs-row">
+            <SelectField label="Network" value={l.network} options={SOCIAL_NETWORKS.map((n) => ({ value: n, label: NETWORK_LABELS[n] ?? n }))}
+              onChange={(network) => links(p.links.map((x, k) => (k === i ? { ...x, network } : x)))} />
+            <div className="bs-actions" style={{ alignSelf: "flex-end" }}>
+              <button type="button" title="Remove" className="is-danger" onClick={() => links(p.links.filter((_, k) => k !== i))}>✕</button>
+            </div>
+          </div>
+          <TextField label={l.network === "email" ? "Email address" : l.network === "phone" ? "Phone number" : "Link to your profile"} value={l.url}
+            onChange={(url) => links(p.links.map((x, k) => (k === i ? { ...x, url } : x)))} />
+        </div>
+      ))}
+      {p.links.length < 12 && <button type="button" className="bs-btn" onClick={() => links([...p.links, { network: "website", url: "https://" }])}>＋ Add a link</button>}
+    </>
   );
 }

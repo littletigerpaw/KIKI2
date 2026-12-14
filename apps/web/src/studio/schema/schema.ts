@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom", "blur"] as const;
+export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
 export const BUTTON_VARIANTS = ["solid", "outline", "soft", "ghost", "gradient", "link"] as const;
 
 export const StyleSchema = z.object({
@@ -40,6 +41,10 @@ export const StyleSchema = z.object({
       .optional(),
     hideOnMobile: z.boolean().optional(),
     hideOnDesktop: z.boolean().optional(),
+    // Backgrounds beyond a color: a photo (with a darkening overlay so text stays readable) or a gradient
+    backgroundImage: z.string().max(1000).optional(),
+    overlay: z.number().min(0).max(90).optional(), // % darkness over the photo
+    gradient: z.object({ from: z.string(), to: z.string(), angle: z.number().min(0).max(360) }).optional(),
     // Fade/slide/zoom in as it scrolls into view (and optionally out as it leaves)
     animate: z
       .object({
@@ -141,6 +146,28 @@ export const NodeSchema = z.discriminatedUnion("type", [
       sticky: z.boolean().optional(), // top menus stay at the top while scrolling
     }),
   }),
+  // Space between blocks
+  z.object({ ...base, type: z.literal("spacer"), props: z.object({ height: z.number().min(4).max(400) }) }),
+  // A line between sections
+  z.object({
+    ...base,
+    type: z.literal("divider"),
+    props: z.object({ thickness: z.number().min(1).max(12), lineStyle: z.enum(["solid", "dashed", "dotted"]), color: z.string().optional(), width: z.number().min(5).max(100) }),
+  }),
+  // A YouTube or Vimeo video (privacy-friendly players), or a video file
+  z.object({ ...base, type: z.literal("video"), props: z.object({ url: z.string().max(1000), title: z.string().max(120) }) }),
+  // A map of an address
+  z.object({ ...base, type: z.literal("map"), props: z.object({ address: z.string().max(300), zoom: z.number().min(3).max(20) }) }),
+  // Links to social profiles
+  z.object({
+    ...base,
+    type: z.literal("social"),
+    props: z.object({
+      links: z.array(z.object({ network: z.enum(SOCIAL_NETWORKS), url: z.string().max(500) })).max(12),
+      look: z.enum(["brand", "mono", "outline"]),
+      shape: z.enum(["circle", "pill"]),
+    }),
+  }),
   // A progress bar ("Skills 80%", "Goal: 60% raised"), which fills as it scrolls into view
   z.object({
     ...base,
@@ -165,6 +192,8 @@ export const PageSchema = z.object({
   name: z.string(),
   path: z.string(),   // e.g. "/" or "/about"
   rootId: z.string(), // the top container node of this page
+  // How the page shows in search results and link previews (blank = the site's usual title and description)
+  seo: z.object({ title: z.string().max(70).optional(), description: z.string().max(170).optional(), image: z.string().max(1000).optional() }).optional(),
 });
 
 export const DesignDocumentSchema = z.object({
@@ -196,4 +225,6 @@ export type ButtonNode = Extract<DesignNode, { type: "button" }>;
 export type ContainerNode = Extract<DesignNode, { type: "container" }>;
 export type Popup = NonNullable<ContainerNode["props"]["popup"]>;
 export type Animation = NonNullable<Style["animate"]>;
+export type SocialNode = Extract<DesignNode, { type: "social" }>;
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 export type PluginSettings = PluginNode["props"]["settings"];

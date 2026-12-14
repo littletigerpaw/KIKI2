@@ -6,14 +6,18 @@ import { JsonLd } from "@/components/json-ld";
 import { StoreShell, storeTitle } from "@/components/store-shell";
 import { StoreMenuExtras } from "@/components/store-frame";
 import { businessLd } from "@/lib/seo";
-import { loadReviews } from "@/lib/store";
+import { loadReviews, loadSite, toHost } from "@/lib/store";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
 
 
 export async function generateMetadata({ params }: Props) {
   const { host, path } = await params;
-  return storeTitle(host, undefined, { path: path?.length ? `/${path.join("/")}` : "" });
+  const pagePath = path?.length ? `/${path.join("/")}` : "";
+  // The page's own search and sharing settings from KIKI Studio, if the owner set them
+  const site = await loadSite(toHost(host));
+  const seo = site?.design.pages.find((p) => p.path === (pagePath || "/"))?.seo;
+  return storeTitle(host, undefined, { path: pagePath, title: seo?.title, description: seo?.description, image: seo?.image });
 }
 
 async function Storefront({ params }: Props) {

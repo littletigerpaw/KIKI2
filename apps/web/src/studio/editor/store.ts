@@ -13,7 +13,10 @@ import {
   updateStyle,
   type DesignDocument,
   type NodeType,
+  copyFragment,
+  pasteFragment,
   type DesignNode,
+  type Fragment,
   type PluginInit,
   type Style,
 } from "@kiki-studio/schema";
@@ -39,6 +42,10 @@ export interface EditorState {
   /** The text block being edited right on the page (double-click, or "Edit text on the page"). */
   editingId: string | null;
   setEditingId: (id: string | null) => void;
+  /** A copied block (and what's inside it), ready to paste, on any page. */
+  clipboard: Fragment | null;
+  copySelected: () => void;
+  paste: () => void;
   /** A question or message shown in the editor's own dialog (browsers in some apps block confirm/alert). */
   dialog: { message: string; okLabel?: string; danger?: boolean; input?: string; onOk?: (value: string) => void } | null;
 
@@ -96,6 +103,34 @@ export function createEditorStore(initial: DesignDocument) {
     sectionsOpen: false,
     editingId: null,
     setEditingId: (editingId) => set({ editingId }),
+    clipboard: null,
+    copySelected: () => {
+      const { selectedId, doc } = get();
+      if (!selectedId || isRootNode(doc, selectedId)) return;
+      set({ clipboard: copyFragment(doc, selectedId) });
+    },
+    paste: () => {
+      const { clipboard, doc, selectedId, pageId } = get();
+      if (!clipboard) return;
+      // Into the selected section, after the selected block, or at the end of the page
+      const pageRoot = doc.pages.find((p) => p.id === pageId)!.rootId;
+      let parentId = pageRoot;
+      let index: number | undefined;
+      if (selectedId && doc.nodes[selectedId]) {
+        if (doc.nodes[selectedId]!.type === "container") parentId = selectedId;
+        else {
+          parentId = findParentId(doc, selectedId) ?? pageRoot;
+          index = doc.nodes[parentId]!.children.indexOf(selectedId) + 1;
+        }
+      }
+      let newId: string | null = null;
+      get().commit((d) => {
+        const r = pasteFragment(d, clipboard, parentId, index);
+        newId = r.newId;
+        return r.doc;
+      });
+      if (newId) set({ selectedId: newId });
+    },
     dialog: null,
 
     commit: (change, mergeKey) => {

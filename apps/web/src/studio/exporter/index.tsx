@@ -27,7 +27,8 @@ export function exportHtml(doc: DesignDocument): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="KIKI Studio">
-<title>${escapeHtml(doc.name)}</title>
+<title>${escapeHtml(doc.pages[0]?.seo?.title || doc.name)}</title>
+${doc.pages[0]?.seo?.description ? `<meta name="description" content="${escapeHtml(doc.pages[0].seo.description)}">` : ""}
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; font-family: ${doc.theme.fontFamily.replace(/[<>;{}]/g, "")}; }

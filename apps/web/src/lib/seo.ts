@@ -22,6 +22,7 @@ const clip = (text: string, n = 160) => {
 
 export interface PageSeo {
   page?: string; // e.g. "Shop" -> "Shop · Luna Boutique"
+  title?: string; // a full title of the owner's own (KIKI Studio page settings), used as it is
   path?: string; // e.g. "/products" (for the canonical address and previews)
   description?: string;
   image?: string | null;
@@ -30,7 +31,7 @@ export interface PageSeo {
 }
 
 export function storeMetadata(business: PublicBusiness, seo: PageSeo = {}): Metadata {
-  const title = seo.page ? `${seo.page} · ${business.name}` : business.name;
+  const title = seo.title?.trim() || (seo.page ? `${seo.page} · ${business.name}` : business.name);
   const description = clip(seo.description || business.description || `${business.name}`);
   if (seo.private) return { title: { absolute: title }, robots: { index: false, follow: false } };
   const url = `${storeOrigin(business.hostname)}${seo.path ?? ""}`;

@@ -63,6 +63,20 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "spacer":
+      return { ...common, type, props: { height: 48 } };
+    case "divider":
+      return { ...common, type, props: { thickness: 1, lineStyle: "solid", width: 100 }, style: { paddingY: 16 } };
+    case "video":
+      return { ...common, type, props: { url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Video" } };
+    case "map":
+      return { ...common, type, props: { address: "Times Square, New York", zoom: 15 }, style: { height: 360, borderRadius: 12 } };
+    case "social":
+      return {
+        ...common,
+        type,
+        props: { links: [{ network: "instagram", url: "https://instagram.com/" }, { network: "facebook", url: "https://facebook.com/" }, { network: "tiktok", url: "https://tiktok.com/" }], look: "brand", shape: "circle" },
+      };
     case "plugin":
       return {
         ...common,
@@ -217,4 +231,43 @@ export function removePage(doc: DesignDocument, pageId: string): DesignDocument 
   };
   drop(page.rootId);
   return { ...doc, pages: doc.pages.filter((p) => p.id !== pageId), nodes };
+}
+
+
+/** A block (and everything inside it) lifted out, for copy and paste. */
+export interface Fragment {
+  rootId: string;
+  nodes: Record<string, DesignNode>;
+}
+
+export function copyFragment(doc: DesignDocument, id: string): Fragment | null {
+  if (!doc.nodes[id]) return null;
+  const nodes: Record<string, DesignNode> = {};
+  const take = (nid: string) => {
+    const n = doc.nodes[nid];
+    if (!n) return;
+    nodes[nid] = n;
+    n.children.forEach(take);
+  };
+  take(id);
+  return { rootId: id, nodes };
+}
+
+/** Puts a copied block into a container (fresh IDs every time, so it can be pasted again and again). */
+export function pasteFragment(doc: DesignDocument, fragment: Fragment, parentId: string, index?: number): { doc: DesignDocument; newId: string | null } {
+  const parent = doc.nodes[parentId];
+  if (!parent || parent.type !== "container" || !fragment.nodes[fragment.rootId]) return { doc, newId: null };
+  const nodes = { ...doc.nodes };
+  const copy = (nid: string): string => {
+    const original = fragment.nodes[nid]!;
+    const newId = createId(original.type);
+    nodes[newId] = { ...original, id: newId, children: original.children.filter((c) => fragment.nodes[c]).map(copy) } as DesignNode;
+    return newId;
+  };
+  const newId = copy(fragment.rootId);
+  const next = withChildren({ ...doc, nodes }, parentId, (c) => {
+    c.splice(index ?? c.length, 0, newId);
+    return c;
+  });
+  return { doc: next, newId };
 }

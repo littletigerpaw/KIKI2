@@ -80,6 +80,12 @@ export function KikiStudioEditor({
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         s.redo();
+      } else if (mod && e.key.toLowerCase() === "c" && s.selectedId && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        s.copySelected();
+      } else if (mod && e.key.toLowerCase() === "v" && s.clipboard) {
+        e.preventDefault();
+        s.paste();
       } else if (mod && e.key.toLowerCase() === "d") {
         e.preventDefault();
         s.duplicateSelected();

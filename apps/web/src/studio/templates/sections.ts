@@ -7,7 +7,7 @@ import {
   contact, cta, features, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
   type Palette,
 } from "./blocks";
-import { btn, col, h, p, type Spec } from "./builder";
+import { btn, col, h, p, row, type Spec } from "./builder";
 
 export type SectionCategory = "Pop-ups" | "Header" | "Intro" | "About" | "Services" | "Gallery" | "Social proof" | "Pricing" | "Contact" | "Footer";
 
@@ -111,6 +111,17 @@ export const sectionPresets: SectionPreset[] = [
     build: (c) => hero(c, { title: "Your best photo, front and center", text: "A short line that invites people in.", actions: [primaryBtn(c, "See what we offer")],
       image: photo("kiki-wide") }) },
 
+  { id: "hero-bg", name: "Headline over a photo background", category: "Intro",
+    build: (c) => col(
+      [col([
+        h("Your best photo, behind your words", 1, { fontSize: 54, fontWeight: 800, lineHeight: 1.1, color: "#ffffff", textAlign: "center" }),
+        p("A short line that invites people in.", { fontSize: 20, color: "#f1f5f9", textAlign: "center", maxWidth: 620 }),
+        { ...btn("Book now", "#/"), props: { label: "Book now", href: "#/", variant: "solid", shape: "pill", size: "large", hover: "lift" } },
+      ], { maxWidth: 900 }, { gap: 22, align: "center" })],
+      { backgroundImage: photo("kiki-bg-hero"), overlay: 45, paddingY: 140, paddingX: 24, minHeight: 520 },
+      { gap: 0, justify: "center" },
+    ) },
+
   // About
   { id: "about-split", name: "Story with photo", category: "About",
     build: (c) => split(c, { eyebrow: "Our story", title: "How we got started", text: "Share where you began, what you believe in and the people behind the business. Visitors love a real story.",
@@ -142,6 +153,13 @@ export const sectionPresets: SectionPreset[] = [
       { title: "Third item", text: "What's included", right: "$55" },
     ] }] }) },
 
+  { id: "video", name: "Video", category: "Gallery",
+    build: (c) => col([col([
+      h("See us in action", 2, { fontSize: 36, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p("A minute-long look behind the scenes.", { color: c.muted, textAlign: "center" }),
+      { type: "video", props: { url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Behind the scenes" }, style: { borderRadius: c.radius * 1.5 }, children: [] },
+    ], { maxWidth: 960 }, { gap: 18, align: "center" })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+
   // Gallery
   { id: "gallery", name: "Photo grid", category: "Gallery",
     build: (c) => gallery(c, { title: "Gallery", images: ["kiki-g1", "kiki-g2", "kiki-g3", "kiki-g4", "kiki-g5", "kiki-g6"].map(photo) }) },
@@ -167,6 +185,22 @@ export const sectionPresets: SectionPreset[] = [
   // Contact
   { id: "cta", name: "Call to action", category: "Contact",
     build: (c) => cta(c, { title: "Ready when you are", text: "Book online in a minute.", button: ["Book now", "#/"], bg: c.primary, color: c.onPrimary }) },
+  { id: "map", name: "Map with directions", category: "Contact",
+    build: (c) => col([row([
+      col([
+        h("Find us", 2, { fontSize: 34, fontWeight: 800, color: c.text }),
+        p("123 Main Street, Your City", { color: c.muted, fontSize: 18 }),
+        p("Tuesday to Saturday, 9am to 6pm", { color: c.muted }),
+        { ...btn("Get directions", "https://maps.google.com/?q=123+Main+Street"), props: { label: "Get directions", href: "https://maps.google.com/?q=123+Main+Street", variant: "outline", shape: "pill", icon: "↗", iconAfter: true } },
+      ], { flex: 1, minWidth: 280 }, { gap: 14, justify: "center" }),
+      { type: "map", props: { address: "123 Main Street", zoom: 15 }, style: { flex: 1.4, minWidth: 300, height: 380, borderRadius: c.radius * 1.5 }, children: [] },
+    ], { maxWidth: 1120 }, { gap: 40, align: "center", stackOnMobile: true })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+  { id: "social", name: "Follow us", category: "Contact",
+    build: (c) => col([
+      h("Follow along", 2, { fontSize: 30, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p("New work, offers and behind the scenes.", { color: c.muted, textAlign: "center" }),
+      { type: "social", props: { links: [{ network: "instagram", url: "https://instagram.com/" }, { network: "tiktok", url: "https://tiktok.com/" }, { network: "facebook", url: "https://facebook.com/" }, { network: "youtube", url: "https://youtube.com/" }], look: "brand", shape: "circle" }, style: {}, children: [] },
+    ], { backgroundColor: c.surface, paddingY: 64, paddingX: 24 }, { gap: 14, align: "center" }) },
   { id: "contact", name: "Contact details", category: "Contact",
     build: (c) => contact(c, { title: "Visit us", text: "We'd love to see you.", lines: ["123 Main Street, Your City", "(555) 123-4567", "hello@yourbusiness.com", "Open Tuesday to Saturday, 9am to 6pm"],
       button: ["Get directions", "#/"] }) },
