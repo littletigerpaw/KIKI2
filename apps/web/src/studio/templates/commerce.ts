@@ -37,7 +37,7 @@ export const commerceTemplates: Template[] = [
           name: "Shop",
           path: "/",
           body: [
-            B.nav(c, "FORME", [["New", "#"], ["Women", "#"], ["Men", "#"], ["Home", "#"]], ["Cart (0)", "#"]),
+            B.nav(c, "FORME", [["New", "#/"], ["Women", "#/"], ["Men", "#/"], ["Home", "#/"]], ["Cart (0)", "#/"]),
             B.hero(c, {
               layout: "split",
               eyebrow: "Autumn collection",
@@ -66,7 +66,7 @@ export const commerceTemplates: Template[] = [
                 { icon: "🌱", title: "Responsibly made", text: "Natural fibers and fair factories." },
               ],
             }),
-            B.footer(c, { text: "© Forme Goods", links: [["Shipping", "#"], ["Returns", "#"], ["Contact", "#"]] }),
+            B.footer(c, { text: "© Forme Goods", links: [["Shipping", "#/"], ["Returns", "#/"], ["Contact", "#/"]] }),
           ],
         },
       ]);
@@ -84,7 +84,7 @@ export const commerceTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "aura", [["Features", "#"], ["Reviews", "#"]], ["Pre-order", "#"]),
+            B.nav(c, "aura", [["Features", "#/"], ["Reviews", "#/"]], ["Pre-order", "#/"]),
             B.hero(c, {
               eyebrow: "Shipping in March",
               title: "The water bottle that cleans itself",
@@ -106,7 +106,7 @@ export const commerceTemplates: Template[] = [
                 { quote: "Finally a bottle that doesn't smell after a week.", name: "Tom W." },
               ],
             }),
-            B.cta(c, { title: "Be first in line", text: "Pre-order now and save 20%.", button: ["Pre-order Aura", "#"] }),
+            B.cta(c, { title: "Be first in line", text: "Pre-order now and save 20%.", button: ["Pre-order Aura", "#/"] }),
           ],
         },
       ]);
@@ -119,7 +119,7 @@ export const commerceTemplates: Template[] = [
     description: "Moody fine-dining site with a full menu page.",
     create: () => {
       const c = restaurant;
-      const navbar = B.nav(c, "OSTERIA LUNA", [["Home", "#/"], ["Menu", "#/menu"]], ["Reserve", "#"]);
+      const navbar = B.nav(c, "OSTERIA LUNA", [["Home", "#/"], ["Menu", "#/menu"]], ["Reserve", "#/"]);
       const foot = B.footer(c, { text: "Osteria Luna · 48 Vine Street · Tue–Sun 5pm–11pm" });
       return site(c, "Osteria Luna", [
         {
@@ -145,7 +145,7 @@ export const commerceTemplates: Template[] = [
             B.contact(c, {
               title: "Visit us",
               lines: ["48 Vine Street, Old Town", "Tuesday – Sunday · 5pm – 11pm", "(555) 012-3344"],
-              button: ["Reserve a table", "#"],
+              button: ["Reserve a table", "#/"],
             }),
             foot,
           ],
@@ -197,7 +197,7 @@ export const commerceTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "Little Bean", [["Menu", "#"], ["Visit", "#"]], ["Order ahead", "#"]),
+            B.nav(c, "Little Bean", [["Menu", "#/"], ["Visit", "#/"]], ["Order ahead", "#/"]),
             B.hero(c, {
               layout: "split",
               title: "Good coffee, slow mornings.",
@@ -245,7 +245,7 @@ export const commerceTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "IRONWORKS", [["Classes", "#"], ["Coaches", "#"], ["Pricing", "#"]], ["Free trial", "#"]),
+            B.nav(c, "IRONWORKS", [["Classes", "#/"], ["Coaches", "#/"], ["Pricing", "#/"]], ["Free trial", "#/"]),
             B.hero(c, {
               eyebrow: "First week free",
               title: "Stronger every single week.",
@@ -269,7 +269,7 @@ export const commerceTemplates: Template[] = [
                 { name: "Coaching", price: "$199", period: "per month", features: ["Everything in Unlimited", "Weekly 1:1 coaching", "Nutrition plan"] },
               ],
             }),
-            B.cta(c, { title: "Your first week is on us", button: ["Start free trial", "#"] }),
+            B.cta(c, { title: "Your first week is on us", button: ["Start free trial", "#/"] }),
           ],
         },
       ]);

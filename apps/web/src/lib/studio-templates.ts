@@ -2,9 +2,10 @@
 // and colors and the business's own name, and built around KIKI live blocks (real services, classes, events,
 // products, rooms...). The gallery opens on the business's industry. Photos are placeholders to replace.
 
-import { FONTS, FONT_OPTIONS, contrast, type DesignDocument } from "@kiki-studio/schema";
+import { FONTS, FONT_OPTIONS, contrast, readableDoc, type DesignDocument } from "@kiki-studio/schema";
 import { blocks, buildDocument, col, type Child, type PageSpec, type Spec, type Template } from "@kiki-studio/templates";
 import type { BlockKind } from "@/lib/kiki-blocks";
+import { NICHES } from "@/lib/studio-niches";
 
 type Palette = Parameters<typeof blocks.hero>[0];
 type Link = [label: string, href: string];
@@ -390,16 +391,51 @@ function polish(doc: DesignDocument, look: string): DesignDocument {
 /** The gallery category for an industry ("Salons & beauty"), or null for "something else". */
 export const templateCategory = (industry: string) => I[industry]?.label ?? null;
 
-/** Every industry's 10 designs, made for this business. */
+/** Every industry's 10 designs, then its specific kinds of business (a bakery, a barbershop…), made for this business. */
 export function industryTemplates(businessName: string): Template[] {
   const name = businessName.trim() || "Your business";
-  return Object.entries(I).flatMap(([key, ind]) =>
-    STYLES.map((style) => ({
+  return Object.entries(I).flatMap(([key, ind]) => [
+    ...STYLES.map((style) => ({
       id: `kiki-${key}-${style.id}`,
       name: style.name,
       category: ind.label,
       description: style.description,
-      create: () => design(key, ind, style, name),
+      create: () => readableDoc(design(key, ind, style, name)),
     })),
-  );
+    ...(NICHES[key] ?? []).flatMap((n) => n.styles.map((sid) => {
+      const style = STYLES.find((x) => x.id === sid)!;
+      const merged: Industry = { ...ind, ...n, label: ind.label, accents: n.accents ?? ind.accents, aboutTitle: n.aboutTitle ?? ind.aboutTitle,
+        stats: n.stats ?? ind.stats, mainTitle: n.mainTitle ?? ind.mainTitle, cta: n.cta ?? ind.cta, menu: n.menu ?? ind.menu };
+      return {
+        id: `kiki-${key}-${n.id}-${sid}`,
+        name: `${n.name} · ${style.name}`,
+        category: ind.label,
+        description: `${n.intro} ${style.description}`,
+        create: () => readableDoc(design(`${key}-${n.id}`, merged, style, name)),
+      };
+    })),
+  ]);
+}
+
+/**
+ * KIKI Studio's general layouts, placed with the matching KIKI industry (so a restaurant layout sits with
+ * "Restaurants & cafés", not in a second food category). They're simpler typed-in designs, not linked to KIKI's live
+ * tools (menu, bookings, shop), and their descriptions say so.
+ */
+const GENERAL_HOME: Record<string, string> = {
+  restaurant: "restaurant", cafe: "restaurant", fitness: "fitness", "real-estate": "real_estate",
+  photographer: "creative", "designer-portfolio": "creative", "creative-agency": "creative", consultant: "services",
+  "online-store": "retail", "product-launch": "retail",
+};
+const GENERAL_OTHER: Record<string, string> = {
+  "startup-landing": "Startups & apps", "saas-dark": "Startups & apps", "mobile-app": "Startups & apps", "coming-soon": "Startups & apps",
+  conference: "Events & weddings", wedding: "Events & weddings", nonprofit: "Nonprofits & community",
+  resume: "Personal & blogs", blog: "Personal & blogs", "link-in-bio": "Personal & blogs",
+};
+export function kikiGeneralTemplates(general: Template[]): Template[] {
+  return general.map((t) => {
+    const industry = GENERAL_HOME[t.id];
+    const category = industry ? I[industry]!.label : GENERAL_OTHER[t.id] ?? "More layouts";
+    return { ...t, id: `general-${t.id}`, category, description: industry ? `Simple layout: ${t.description} Its content is typed in, not linked to your KIKI tools.` : t.description };
+  });
 }

@@ -251,3 +251,14 @@ export function restyle(doc: DesignDocument, o: RestyleOptions): DesignDocument 
 
   return { ...doc, theme, nodes };
 }
+
+/** The whole design with hard-to-read text and buttons fixed on every page (templates use this when created). */
+export function readableDoc(doc: DesignDocument): DesignDocument {
+  let nodes = doc.nodes;
+  for (const page of doc.pages) {
+    const root = nodes[page.rootId];
+    const bg = root?.style.backgroundColor;
+    nodes = readableButtons(makeReadable(nodes, page.rootId, bg), page.rootId, bg, root?.style.color ?? "#111827");
+  }
+  return nodes === doc.nodes ? doc : { ...doc, nodes };
+}

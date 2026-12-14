@@ -2,6 +2,7 @@ import { businessTemplates } from "./business";
 import { commerceTemplates } from "./commerce";
 import { communityTemplates } from "./community";
 import { creativeTemplates } from "./creative";
+import { readableDoc } from "@kiki-studio/schema";
 import type { Category, Template } from "./site";
 
 export type { Category, Template } from "./site";
@@ -10,13 +11,13 @@ export type { Palette } from "./blocks";
 export * as blocks from "./blocks";
 export * from "./builder";
 
-/** All 20 premade templates. */
+/** All 20 premade templates (text and buttons are made readable as each is created). */
 export const templates: Template[] = [
   ...businessTemplates,
   ...creativeTemplates,
   ...commerceTemplates,
   ...communityTemplates,
-];
+].map((t) => ({ ...t, create: () => readableDoc(t.create()) }));
 
 export const categories: Category[] = ["Business", "Portfolio", "Shop", "Food & Drink", "Events", "Personal", "App"];
 

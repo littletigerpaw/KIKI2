@@ -13,7 +13,7 @@ import { api, uploadAudio, uploadPhoto } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
 import { KIKI_BLOCKS } from "@/lib/kiki-blocks";
-import { industryTemplates, templateCategory } from "@/lib/studio-templates";
+import { industryTemplates, kikiGeneralTemplates, templateCategory } from "@/lib/studio-templates";
 import { useEmail } from "@/lib/session";
 import type { Billing, BusinessDetail, Site } from "@/lib/types";
 
@@ -102,7 +102,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
   const primary = business.domains.find((d) => d.is_primary);
   const [plugins] = useState(() => livePlugins(business, primary?.hostname));
   // Every industry's designs (their own industry's open first), then Studio's general ones
-  const [templates] = useState(() => [...industryTemplates(business.name), ...generalTemplates]);
+  const [templates] = useState(() => [...industryTemplates(business.name), ...kikiGeneralTemplates(generalTemplates)]);
 
   const save = useCallback(async () => {
     const d = latest.current;

@@ -45,7 +45,7 @@ export const creativeTemplates: Template[] = [
               text: "Editorial, travel and portrait photography based in Lisbon.",
             }),
             B.gallery(c, { images: ["photo-a", "photo-b", "photo-c", "photo-d", "photo-e", "photo-f"], minWidth: 320, height: 380 }),
-            B.footer(c, { text: "© Elena Voss", links: [["Instagram", "#"], ["Email", "mailto:hello@example.com"]] }),
+            B.footer(c, { text: "© Elena Voss", links: [["Instagram", "#/"], ["Email", "mailto:hello@example.com"]] }),
           ],
         },
         {
@@ -90,7 +90,7 @@ export const creativeTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "sam rivera", [["Work", "#"], ["About", "#"]], ["Say hi", "mailto:sam@example.com"]),
+            B.nav(c, "sam rivera", [["Work", "#/"], ["About", "#/"]], ["Say hi", "mailto:sam@example.com"]),
             B.hero(c, {
               layout: "split",
               eyebrow: "Product designer",
@@ -178,7 +178,7 @@ export const creativeTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "The Slow Table", [["Recipes", "#"], ["Stories", "#"], ["About", "#"]], ["Subscribe", "#"]),
+            B.nav(c, "The Slow Table", [["Recipes", "#/"], ["Stories", "#/"], ["About", "#/"]], ["Subscribe", "#/"]),
             B.hero(c, {
               eyebrow: "Featured story",
               title: "What my grandmother taught me about bread",
@@ -194,7 +194,7 @@ export const creativeTemplates: Template[] = [
                 { image: "blog-cake", title: "The only lemon cake you need", text: "Bright, tender and foolproof.", meta: "Recipes · 5 min read" },
               ],
             }),
-            B.cta(c, { title: "Get new stories every Sunday", text: "Join 12,000 readers. No spam, ever.", button: ["Subscribe", "#"] }),
+            B.cta(c, { title: "Get new stories every Sunday", text: "Join 12,000 readers. No spam, ever.", button: ["Subscribe", "#/"] }),
             B.footer(c, { text: "© The Slow Table" }),
           ],
         },
@@ -209,7 +209,7 @@ export const creativeTemplates: Template[] = [
     create: () => {
       const c = bio;
       const link = (label: string) =>
-        btn(label, "#", { backgroundColor: c.surface, color: c.text, paddingY: 16, paddingX: 20, borderRadius: 14, fontWeight: 600 });
+        btn(label, "#/", { backgroundColor: c.surface, color: c.text, paddingY: 16, paddingX: 20, borderRadius: 14, fontWeight: 600 });
       return site(
         c,
         "@mayacreates",

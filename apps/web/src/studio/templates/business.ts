@@ -64,7 +64,7 @@ export const businessTemplates: Template[] = [
               ],
             }),
             B.cta(c, { title: "Ready to launch?", text: "Free for 14 days. No credit card required.", button: ["Get started", "#/pricing"] }),
-            B.footer(c, { text: "© Launchly", links: [["Privacy", "#"], ["Terms", "#"]] }),
+            B.footer(c, { text: "© Launchly", links: [["Privacy", "#/"], ["Terms", "#/"]] }),
           ],
         },
         {
@@ -99,7 +99,7 @@ export const businessTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "nimbus", [["Product", "#"], ["Docs", "#"], ["Pricing", "#"]], ["Sign in", "#"]),
+            B.nav(c, "nimbus", [["Product", "#/"], ["Docs", "#/"], ["Pricing", "#/"]], ["Sign in", "#/"]),
             B.hero(c, {
               layout: "split",
               eyebrow: "Cloud infrastructure",
@@ -125,7 +125,7 @@ export const businessTemplates: Template[] = [
                 { name: "Enterprise", price: "Custom", features: ["SLA", "Dedicated support", "Audit logs"], cta: "Contact sales" },
               ],
             }),
-            B.footer(c, { text: "© Nimbus Cloud Inc.", links: [["Status", "#"], ["Security", "#"]] }),
+            B.footer(c, { text: "© Nimbus Cloud Inc.", links: [["Status", "#/"], ["Security", "#/"]] }),
           ],
         },
       ]);
@@ -213,7 +213,7 @@ export const businessTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "Clara Hughes", [["Services", "#"], ["About", "#"]], ["Book a call", "#"]),
+            B.nav(c, "Clara Hughes", [["Services", "#/"], ["About", "#/"]], ["Book a call", "#/"]),
             B.hero(c, {
               layout: "split",
               title: "Clear strategy for growing businesses",
@@ -237,7 +237,7 @@ export const businessTemplates: Template[] = [
               ],
               bg: c.surface,
             }),
-            B.cta(c, { title: "Let's talk about your goals", button: ["Book a call", "#"] }),
+            B.cta(c, { title: "Let's talk about your goals", button: ["Book a call", "#/"] }),
             B.footer(c, { text: "© Clara Hughes Advisory" }),
           ],
         },
@@ -256,7 +256,7 @@ export const businessTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "Harbor Homes", [["Buy", "#"], ["Sell", "#"], ["Agents", "#"]], ["List your home", "#"]),
+            B.nav(c, "Harbor Homes", [["Buy", "#/"], ["Sell", "#/"], ["Agents", "#/"]], ["List your home", "#/"]),
             B.hero(c, {
               title: "Find the place you'll love coming home to",
               text: "Hand-picked homes in the neighborhoods people actually want to live in.",
@@ -275,7 +275,7 @@ export const businessTemplates: Template[] = [
             B.contact(c, {
               title: "Talk to a local agent",
               lines: ["(555) 019-7781", "hello@harborhomes.com"],
-              button: ["Schedule a viewing", "#"],
+              button: ["Schedule a viewing", "#/"],
             }),
             B.footer(c, { text: "© Harbor Homes Realty" }),
           ],

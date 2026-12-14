@@ -33,7 +33,7 @@ export const communityTemplates: Template[] = [
     description: "Tech event with speakers and a schedule page.",
     create: () => {
       const c = conference;
-      const navbar = B.nav(c, "FUTURE/26", [["Home", "#/"], ["Schedule", "#/schedule"]], ["Get tickets", "#"]);
+      const navbar = B.nav(c, "FUTURE/26", [["Home", "#/"], ["Schedule", "#/schedule"]], ["Get tickets", "#/"]);
       return site(c, "Future Conference 2026", [
         {
           name: "Home",
@@ -138,7 +138,7 @@ export const communityTemplates: Template[] = [
               bg: c.surface,
             }),
             B.gallery(c, { images: ["wedding-1", "wedding-2", "wedding-3"], height: 320 }),
-            B.cta(c, { title: "Will you join us?", text: "Please RSVP by August 1.", button: ["RSVP now", "#"] }),
+            B.cta(c, { title: "Will you join us?", text: "Please RSVP by August 1.", button: ["RSVP now", "#/"] }),
           ],
         },
       ]);
@@ -156,7 +156,7 @@ export const communityTemplates: Template[] = [
           name: "Home",
           path: "/",
           body: [
-            B.nav(c, "Clear Water", [["Our work", "#"], ["Impact", "#"], ["About", "#"]], ["Donate", "#"]),
+            B.nav(c, "Clear Water", [["Our work", "#/"], ["Impact", "#/"], ["About", "#/"]], ["Donate", "#/"]),
             B.hero(c, {
               layout: "split",
               title: "Clean water for every village",
@@ -173,7 +173,7 @@ export const communityTemplates: Template[] = [
                 { icon: "🛠️", title: "$5,000", text: "Builds a brand new water system." },
               ],
             }),
-            B.cta(c, { title: "Every drop counts", text: "100% of public donations fund water projects.", button: ["Give now", "#"] }),
+            B.cta(c, { title: "Every drop counts", text: "100% of public donations fund water projects.", button: ["Give now", "#/"] }),
             B.footer(c, { text: "© Clear Water Project · Registered charity" }),
           ],
         },
@@ -187,7 +187,7 @@ export const communityTemplates: Template[] = [
     description: "App showcase with features and download buttons.",
     create: () => {
       const c = mobileApp;
-      const store = (label: string) => B.primaryBtn(c, label, "#", { backgroundColor: c.text, color: "#ffffff" });
+      const store = (label: string) => B.primaryBtn(c, label, "#/", { backgroundColor: c.text, color: "#ffffff" });
       return site(
         c,
         "Habitly",
@@ -196,7 +196,7 @@ export const communityTemplates: Template[] = [
             name: "Home",
             path: "/",
             body: [
-              B.nav(c, "habitly", [["Features", "#"], ["Reviews", "#"]], ["Download", "#"]),
+              B.nav(c, "habitly", [["Features", "#/"], ["Reviews", "#/"]], ["Download", "#/"]),
               B.hero(c, {
                 layout: "split",
                 eyebrow: "#1 in Health & Fitness",
@@ -220,7 +220,7 @@ export const communityTemplates: Template[] = [
                   { quote: "Simple, beautiful and it just works.", name: "Carla, Android" },
                 ],
               }),
-              B.cta(c, { title: "Start your first streak today", button: ["Download free", "#"] }),
+              B.cta(c, { title: "Start your first streak today", button: ["Download free", "#/"] }),
             ],
           },
         ],
