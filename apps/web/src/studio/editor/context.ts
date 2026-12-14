@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo } from "react";
 import { translateDoc } from "@kiki-studio/schema";
 import { useStore } from "zustand";
 import type { ReactNode } from "react";
-import type { DesignDocument, Fragment, PluginNode, PluginSettings, VariantStats } from "@kiki-studio/schema";
+import type { DesignDocument, Fragment, Patch, PluginNode, PluginSettings, VariantStats } from "@kiki-studio/schema";
 import type { AiPagePlan, RebuildPlan } from "@kiki-studio/templates";
 
 /** A section someone saved to reuse. */
@@ -67,6 +67,26 @@ export interface VersionHost {
   checkpoint?: (label: string, doc: DesignDocument) => Promise<void>;
 }
 
+/** Someone else editing the same design. */
+export interface Peer { id: string; name: string; email?: string; color: string; pageId?: string; selectedId?: string }
+/** A live connection to the others editing this design (the host relays patches and whereabouts). */
+export interface LiveConnection {
+  /** Returns false when it couldn't be sent (offline): it's sent with the next one. */
+  sendPatch: (patch: Patch) => boolean;
+  sendWhere: (where: { pageId: string; selectedId: string | null }) => void;
+  close: () => void;
+}
+export interface LiveHost {
+  connect: (on: {
+    welcome: (you: Peer, people: Peer[]) => void;
+    joined: (p: Peer) => void;
+    where: (p: Peer) => void;
+    left: (id: string) => void;
+    patch: (patch: Patch) => void;
+    status: (s: "live" | "connecting" | "offline") => void;
+  }) => LiveConnection;
+}
+
 /** Features the HOST app provides (the editor itself never talks to a server). */
 export interface HostFeatures {
   /** Stores an image the user picked and resolves with its web address. Without it, images are added by URL. */
@@ -89,6 +109,8 @@ export interface HostFeatures {
   pluginsTitle?: string;
   /** A/B test results counted on the live site, by test: views and goals reached for A and B. */
   abStats?: () => Promise<Record<string, { a: VariantStats; b: VariantStats }>>;
+  /** Live editing with others (presence and changes as they happen). */
+  live?: LiveHost;
   /** Version history (published versions, checkpoints). Without it, checkpoints are kept in this browser. */
   versions?: VersionHost;
   /** Builds a downloadable desktop app from the design. Resolve when done; throw to show an error. */

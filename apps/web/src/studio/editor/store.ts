@@ -1,4 +1,5 @@
 import { createStore } from "zustand/vanilla";
+import type { Peer } from "./context";
 import {
   addPage,
   makeReadable,
@@ -35,6 +36,8 @@ import {
   startExperiment,
   endExperiment,
   avoidReserved,
+  applyPatch,
+  type Patch,
   mainLanguage,
   translateNode,
   textFields,
@@ -146,6 +149,12 @@ export interface EditorState {
   startTest: (name: string) => void;
   /** Ends a test, keeping A or B on the page. */
   endTest: (experimentId: string, keep: "a" | "b") => void;
+  /** Others editing the same design right now, and the live connection's state. */
+  peers: Peer[];
+  me: Peer | null;
+  liveStatus: "off" | "live" | "connecting" | "offline";
+  /** Applies someone else's change (not an undo step: undo only takes back your own changes). */
+  applyRemote: (patch: Patch) => void;
   /** Addresses the host serves itself (its knownPaths): new pages steer clear of them. */
   reserved: string[];
   /** Rebuild an old website from screenshots. */
@@ -209,6 +218,20 @@ export function createEditorStore(initial: DesignDocument) {
     mapOpen: false,
     historyOpen: false,
     reserved: [],
+    peers: [],
+    me: null,
+    liveStatus: "off",
+    applyRemote: (patch) => {
+      const { doc, past, future, pageId, selectedId } = get();
+      const next = applyPatch(doc, patch);
+      set({
+        doc: next,
+        past: past.map((d) => applyPatch(d, patch)),
+        future: future.map((d) => applyPatch(d, patch)),
+        pageId: stillThere(next, pageId),
+        selectedId: selectedId && next.nodes[selectedId] ? selectedId : null,
+      });
+    },
     rebuildOpen: false,
     setRebuildOpen: (rebuildOpen) => set({ rebuildOpen, templatesOpen: false }),
     abView: {},

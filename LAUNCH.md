@@ -42,6 +42,10 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
   Stripe secrets, `STORAGE_MODE=s3` + the R2 values, `SMS_MODE=twilio` + Twilio values, Vercel values,
   `CRON_SECRET`, `KIKI_ADMINS`, `FIREWALL_TRUST=cloudflare`, `WEB_SERVER_SECRET`, `ANTHROPIC_API_KEY`, `APP_SECRETS_KEY`.
 - ⬜ Only accept traffic through Cloudflare (otherwise people could skip the firewall and fake their IP).
+- ⬜ KIKI Studio live editing (several people in one site) uses WebSockets, and each site's "room" lives in one API
+  instance. Turn on Cloud Run **session affinity** (`gcloud run services update kiki-api --session-affinity`) and a
+  request timeout of 60 minutes, so a team's Studio connections land on the same instance. If KIKI ever runs many
+  instances under heavy load, move the rooms to a shared message bus (e.g. Redis pub/sub) in `app/api/studio_live.py`.
 - ✅ Browsers may call the API from KIKI's app, every store address and every connected domain (`app/cors.py`).
 
 ## 4. The web app (Vercel)

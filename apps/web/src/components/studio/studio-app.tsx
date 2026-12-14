@@ -8,6 +8,7 @@ import { checkDocument, parseDocument, type DesignDocument } from "@kiki-studio/
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
 import { aiHelp, aiStatus, describeImage } from "@/lib/ai";
+import { liveHost } from "@/lib/live";
 import { api, uploadAudio, uploadPhoto } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
@@ -173,6 +174,9 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
     }
   }
 
+  // Live editing with the rest of the team (others in Studio on this site at the same time)
+  const team = useMemo(() => liveHost(path), [path]);
+
   // Version history for Studio's 🕘 History: every publish, and checkpoints saved by name (the draft is saved first)
   const versions = useMemo<VersionHost>(() => ({
     list: async () => (await api<Version[]>(`${path}/versions`)).map((v) => ({
@@ -225,6 +229,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
           onDescribeImage={aiOn ? (src) => describeImage(business.id, src) : undefined}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
           versions={versions}
+          live={team}
           abStats={() => api(`/businesses/${business.id}/ab`)}
           savedSections={saved}
           onSaveSection={(name, fragment) => api<SavedSection>(`/businesses/${business.id}/saved-sections`, { method: "POST", body: JSON.stringify({ name, fragment }) })}

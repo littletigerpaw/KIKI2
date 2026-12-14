@@ -4,6 +4,7 @@ import { useEditor, useHost } from "../context";
 import { downloadFile, pickTextFile } from "../download";
 import type { Device } from "../store";
 import { MOD } from "./CommandBar";
+import { LivePeople } from "./Live";
 import { languageNative, mainLanguage, otherLanguages } from "@kiki-studio/schema";
 
 export function Toolbar() {
@@ -123,6 +124,7 @@ export function Toolbar() {
       </div>
 
       <div className="bs-toolbar-group">
+        <LivePeople />
         <button type="button" className="bs-btn bs-search-btn" onClick={() => setCommandOpen(true)} title="Find and do anything by typing">
           ⌕ Search <kbd>{MOD}K</kbd>
         </button>

@@ -21,6 +21,7 @@ import { LanguageBanner, LanguagesPanel } from "./components/Languages";
 import { HistoryPanel } from "./components/History";
 import { TestsPanel } from "./components/ABTests";
 import { RebuildDialog } from "./components/Rebuild";
+import { PeerSelections, useLive } from "./components/Live";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -65,6 +66,7 @@ export function KikiStudioEditor({
     store.getState().setSaved(onSaveSection ? savedSections ?? [] : loadLocal());
   }, [store, savedSections, onSaveSection]);
   useEffect(() => { store.setState({ reserved: knownPaths ?? [] }); }, [store, knownPaths]);
+  useLive(store, host.live);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -140,6 +142,7 @@ export function KikiStudioEditor({
               <Layers />
             </aside>
             <div className="bs-canvas-wrap">
+              <PeerSelections />
               <ComponentBanner />
               <LanguageBanner />
               <Canvas />
