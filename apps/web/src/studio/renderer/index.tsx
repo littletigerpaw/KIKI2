@@ -3,7 +3,8 @@ import { designFontsHref, safeFont } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
-import type { ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
+import type { Animation, ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
+type HeadingNode = Extract<DesignNode, { type: "heading" }>;
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
 export type NodeAttributes = HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined };
@@ -50,7 +51,7 @@ const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z
 
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a,
+  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a, hover: _ho, scroll: _sc,
     backgroundImage, backgroundFocus, overlay, gradient, ...rest } = style;
   const css: CSSProperties = { ...rest };
   // Photo (with its darkening overlay) and/or gradient backgrounds, layered over the background color
@@ -129,6 +130,7 @@ export function responsiveCss(doc: DesignDocument): string {
     BASE_CSS,
     heading ? `h1[data-ks],h2[data-ks],h3[data-ks]{font-family:${heading}}` : "",
     animationCss(doc),
+    effectsCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
     Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown") ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
@@ -556,23 +558,129 @@ background:rgba(255,255,255,.95);color:#111;box-shadow:0 6px 20px rgba(0,0,0,.2)
 .ksa-btn[data-on="1"][data-music] i{display:block}.ksa-btn[data-on="1"][data-music] .ksa-icon{display:none}
 .ksa-btn[data-on="0"] .ksa-icon{opacity:.45;text-decoration:line-through}
 @keyframes ks-eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
-@media (prefers-reduced-motion:reduce){[data-ks],.ksp,.ksl-bar,.ksl-splash,.ksg-fill{animation:none!important;transition:none!important}.ksl-bar,.ksl-splash{display:none}}`;
+@keyframes ks-parallax{from{background-position-y:0%}to{background-position-y:100%}}
+.ks-js .ksh-typing .ksh-c{opacity:0}.ks-js .ksh-typing.is-in .ksh-c{animation:ks-type .01s steps(1) both}@keyframes ks-type{to{opacity:1}}
+.ks-js .ksh-words .ksh-w{opacity:0}.ksh-w{display:inline-block}.ks-js .ksh-words.is-in .ksh-w{animation:ks-rise .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ks-rise{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
+.ksh-mark{background:linear-gradient(transparent 58%,color-mix(in srgb,var(--ks-brand) 38%,transparent) 58%) no-repeat 0 0/100% 100%;transition:background-size 1.1s .25s cubic-bezier(.2,.7,.2,1);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ks-js .ksh-highlight:not(.is-in) .ksh-mark{background-size:0% 100%}
+.ksh-gradient{background:linear-gradient(90deg,var(--ks-brand),color-mix(in srgb,var(--ks-brand) 45%,#ec4899),color-mix(in srgb,var(--ks-brand) 55%,#f59e0b),var(--ks-brand));background-size:300% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:ks-grad 8s linear infinite}
+@keyframes ks-grad{to{background-position:300% center}}
+@media (prefers-reduced-motion:reduce){[data-ks],.ksp,.ksl-bar,.ksl-splash,.ksg-fill,.ksh-c,.ksh-w{animation:none!important;transition:none!important}.ksl-bar,.ksl-splash{display:none}.ksh-c,.ksh-w{opacity:1!important}.ksh-mark{background-size:100% 100%!important}}`;
 
-/** Each animated block's own rule: plays as it scrolls into view where browsers support it, else on page load. */
+/**
+ * Each animated block's own rule: plays as it scrolls into view where browsers support it, else on page load.
+ * A container set to "one after another" (stagger) plays the animation on each block inside it instead.
+ * Background photos set to parallax move slower than the page as it scrolls (where browsers support it).
+ */
 function animationCss(doc: DesignDocument): string {
   const load: string[] = [];
   const scroll: string[] = [];
+  const entrance = (sel: string, a: Animation, delay: number, startAt: number, parallax: boolean) => {
+    const name = `ks-${a.effect}`;
+    load.push(`${sel}{animation:${name} ${Math.round(a.duration ?? 700)}ms cubic-bezier(.2,.7,.2,1) ${Math.round(delay)}ms both}`);
+    const anims = [`${name} linear both`], ranges = [`entry ${startAt}% entry ${Math.min(100, startAt + 70)}%`];
+    if (a.out) { anims.push("ks-out linear forwards"); ranges.push("exit 30% exit 100%"); }
+    if (parallax) { anims.push("ks-parallax linear both"); ranges.push("cover 0% cover 100%"); }
+    scroll.push(`${sel}{animation:${anims.join(",")};animation-timeline:${anims.map(() => "view()").join(",")};animation-range:${ranges.join(",")}}`);
+  };
   for (const node of Object.values(doc.nodes)) {
     const a = node.style.animate;
-    if (!a) continue;
     const sel = `[data-ks="${safeId(node.id)}"]`;
-    const name = `ks-${a.effect}`;
-    load.push(`${sel}{animation:${name} ${Math.round(a.duration ?? 700)}ms cubic-bezier(.2,.7,.2,1) ${Math.round(a.delay ?? 0)}ms both}`);
-    scroll.push(a.out
-      ? `${sel}{animation:${name} linear both,ks-out linear forwards;animation-timeline:view(),view();animation-range:entry 0% entry 70%,exit 30% exit 100%}`
-      : `${sel}{animation:${name} linear both;animation-timeline:view();animation-range:entry 0% entry 70%}`);
+    const parallax = node.style.scroll === "parallax" && !!safeUrl(node.style.backgroundImage);
+    if (a?.stagger && node.type === "container") {
+      node.children.forEach((child, i) => {
+        if (doc.nodes[child]?.style.animate) return; // a block's own animation wins
+        const childParallax = doc.nodes[child]?.style.scroll === "parallax" && !!safeUrl(doc.nodes[child]?.style.backgroundImage);
+        entrance(`[data-ks="${safeId(child)}"]`, a, (a.delay ?? 0) + i * a.stagger!, Math.min(40, i * 8), childParallax);
+      });
+      if (parallax) scroll.push(`${sel}{animation:ks-parallax linear both;animation-timeline:view();animation-range:cover 0% cover 100%}`);
+    } else if (a) {
+      entrance(sel, a, a.delay ?? 0, 0, parallax);
+    } else if (parallax && !isStaggeredChild(doc, node.id)) {
+      scroll.push(`${sel}{animation:ks-parallax linear both;animation-timeline:view();animation-range:cover 0% cover 100%}`);
+    }
   }
-  return load.length ? load.join("") + `@supports (animation-timeline:view()){${scroll.join("")}}` : "";
+  return (load.length ? load.join("") : "") + (scroll.length ? `@supports (animation-timeline:view()){${scroll.join("")}}` : "");
+}
+
+function isStaggeredChild(doc: DesignDocument, id: string): boolean {
+  return Object.values(doc.nodes).some((n) => n.type === "container" && !!n.style.animate?.stagger && n.children.includes(id));
+}
+
+const HOVER_CSS: Record<string, (brand: string) => string> = {
+  lift: () => "transform:translateY(-6px);box-shadow:0 18px 40px rgba(0,0,0,.16)",
+  grow: () => "transform:scale(1.03)",
+  shadow: () => "box-shadow:0 20px 48px rgba(0,0,0,.2)",
+  glow: (b) => `box-shadow:0 0 0 3px color-mix(in srgb,${b} 40%,transparent),0 14px 40px color-mix(in srgb,${b} 30%,transparent)`,
+  tilt: () => "box-shadow:0 22px 50px rgba(0,0,0,.18)",
+  dim: () => "opacity:.82",
+};
+
+/** Hover effects for any block (computers, and only for people who haven't turned off motion) and sticky blocks. */
+function effectsCss(doc: DesignDocument): string {
+  const hover: string[] = [];
+  const always: string[] = [];
+  const brand = /^#[0-9a-f]{3,8}$/i.test(doc.theme.primaryColor) ? doc.theme.primaryColor : "#4f46e5";
+  const parentOf = new Map<string, DesignNode>();
+  for (const n of Object.values(doc.nodes)) for (const c of n.children) parentOf.set(c, n);
+  for (const node of Object.values(doc.nodes)) {
+    const sel = `[data-ks="${safeId(node.id)}"]`;
+    const h = node.style.hover;
+    if (h && HOVER_CSS[h]) {
+      hover.push(h === "tilt"
+        ? `${sel}{transform:perspective(900px) rotateX(var(--ks-rx,0deg)) rotateY(var(--ks-ry,0deg));transition:transform .2s ease-out,box-shadow .3s ease;will-change:transform}`
+        : `${sel}{transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s ease,opacity .3s ease}`);
+      hover.push(`${sel}:hover{${HOVER_CSS[h](brand)}}`);
+    }
+    if (node.style.scroll === "sticky") {
+      const parent = parentOf.get(node.id);
+      const inRow = parent?.type === "container" && parent.props.direction === "row";
+      always.push(`${sel}{position:sticky;top:0;z-index:5${inRow ? ";align-self:flex-start" : ""}}`);
+    }
+  }
+  return always.join("") + (hover.length ? `@media (hover:hover) and (prefers-reduced-motion:no-preference){${hover.join("")}}` : "");
+}
+
+/** Whether a page needs the motion script (tilting cards, headline effects). */
+/** The tilting blocks, for the motion script (an attribute on a hidden element). */
+export const tiltIds = (doc: DesignDocument) => Object.values(doc.nodes).filter((n) => n.style.hover === "tilt").map((n) => safeId(n.id));
+
+export const hasMotion = (doc: DesignDocument) =>
+  Object.values(doc.nodes).some((n) => n.style.hover === "tilt" || (n.type === "heading" && !!n.props.effect));
+
+/**
+ * Tilting cards follow the pointer; headline effects play as they come into view. Safe to run more than once,
+ * and it keeps watching, so pages drawn later (previews) work too. Does nothing for people who turn off motion.
+ */
+export const MOTION_SCRIPT = `(function(){if(window.__ksMotion)return;window.__ksMotion=1;
+var still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+if(still)return;document.documentElement.classList.add("ks-js");
+var io="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("is-in");io.unobserve(e.target)}})},{threshold:.35}):null;
+function scan(){document.querySelectorAll(".ksh:not([data-ksw])").forEach(function(h){h.setAttribute("data-ksw","");if(io)io.observe(h);else h.classList.add("is-in")});
+var cfg=document.querySelectorAll("[data-ks-tilt]");cfg.forEach(function(c){var ids=[];try{ids=JSON.parse(c.getAttribute("data-ks-tilt"))}catch(e){}
+ids.forEach(function(id){document.querySelectorAll('[data-ks="'+id+'"]').forEach(function(el){if(el.__kst)return;el.__kst=1;
+el.addEventListener("pointermove",function(e){if(e.pointerType!=="mouse")return;var r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+el.style.setProperty("--ks-ry",(x*10).toFixed(2)+"deg");el.style.setProperty("--ks-rx",(-y*10).toFixed(2)+"deg")});
+el.addEventListener("pointerleave",function(){el.style.setProperty("--ks-ry","0deg");el.style.setProperty("--ks-rx","0deg")})})})})}
+scan();if("MutationObserver" in window){var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(scan,60)}).observe(document.body,{childList:true,subtree:true})}})();`;
+
+/** Headline effects: typed out letter by letter, words rising in, a highlighter stroke, or a moving gradient. */
+function HeadingText({ text, effect, editing }: { text: string; effect: NonNullable<HeadingNode["props"]["effect"]>; editing?: boolean }) {
+  if (editing || effect === "gradient") return <>{text}</>;
+  if (effect === "highlight") return <span className="ksh-mark">{text}</span>;
+  if (effect === "typing") {
+    const chars = [...text];
+    const step = Math.max(18, Math.min(55, 1800 / Math.max(1, chars.length)));
+    return <span aria-hidden>{chars.map((ch, i) => <span key={i} className="ksh-c" style={{ animationDelay: `${Math.round(i * step)}ms` }}>{ch}</span>)}</span>;
+  }
+  const parts = text.split(/(\s+)/);
+  let w = 0;
+  return (
+    <span aria-hidden>
+      {parts.map((part, i) => (/^\s+$/.test(part) || !part ? part : <span key={i} className="ksh-w" style={{ animationDelay: `${(w++) * 90}ms` }}>{part}</span>))}
+    </span>
+  );
 }
 
 /** The page wrapper's own style: it's the "container" the phone rules measure. */
@@ -696,9 +804,20 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
 
     case "heading": {
       const Tag = `h${node.props.level}` as "h1" | "h2" | "h3";
+      const fx = node.props.effect;
+      if (!fx) {
+        return (
+          <Tag {...extra} data-ks={node.id} style={{ margin: 0, ...style }}>
+            {node.props.text}
+          </Tag>
+        );
+      }
+      const split = !editing && (fx === "typing" || fx === "words");
       return (
-        <Tag {...extra} data-ks={node.id} style={{ margin: 0, ...style }}>
-          {node.props.text}
+        <Tag {...extra} data-ks={node.id} aria-label={split ? node.props.text : undefined}
+          className={[`ksh ksh-${fx}`, extra.className].filter(Boolean).join(" ")}
+          style={{ margin: 0, "--ks-brand": doc.theme.primaryColor, ...style } as CSSProperties}>
+          <HeadingText text={node.props.text} effect={fx} editing={editing} />
         </Tag>
       );
     }
@@ -788,6 +907,12 @@ export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps)
       {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
       {!options.editing && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}
       {!options.editing && hasWidgets(doc) && <script dangerouslySetInnerHTML={{ __html: WIDGETS_SCRIPT }} />}
+      {!options.editing && hasMotion(doc) && (
+        <>
+          <div hidden data-ks-tilt={JSON.stringify(tiltIds(doc))} />
+          <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
+        </>
+      )}
       {!options.editing && options.audio !== false && <AudioPieces doc={doc} pageId={page.id} />}
     </div>
   );

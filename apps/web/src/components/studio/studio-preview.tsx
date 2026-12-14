@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
-import { AUDIO_SCRIPT, DesignRenderer, FORM_SCRIPT, POPUP_SCRIPT, WIDGETS_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, DesignRenderer, FORM_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, WIDGETS_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
 import { messagesEndpoint } from "@/components/site-renderer";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
@@ -66,6 +66,7 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
       if (document.querySelector("[data-ks-audio]")) new Function(AUDIO_SCRIPT)();
       new Function(FORM_SCRIPT)(); // contact forms send for real here (to your Messages)
       new Function(WIDGETS_SCRIPT)(); // slideshows and countdowns (it keeps watching the page, so redraws are fine)
+      new Function(MOTION_SCRIPT)(); // tilting cards and headline effects (also keeps watching)
     }, 50);
     return () => clearTimeout(timer);
   }, [hasDoc]);

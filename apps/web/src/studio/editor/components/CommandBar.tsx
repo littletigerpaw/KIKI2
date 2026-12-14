@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COLOR_KITS, FONT_PAIRS, type DesignDocument } from "@kiki-studio/schema";
+import { COLOR_KITS, FONT_PAIRS, MOTION_STYLES, type DesignDocument } from "@kiki-studio/schema";
 import { paletteFor, sectionPresets, specToNodes } from "@kiki-studio/templates";
 import { useEditorStore, useEditor, useHost } from "../context";
 import type { EditorState } from "../store";
@@ -110,6 +110,8 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
         },
       })),
       ...COLOR_KITS.map((k) => ({ id: `kit:${k.id}`, group: "Colors", icon: "●", label: `${k.name} colors`, keywords: "style theme palette restyle", run: (s: EditorState) => s.restyleSite({ colors: k }) })),
+      ...MOTION_STYLES.map((m) => ({ id: `motion:${m.id}`, group: "Motion", icon: m.icon, label: `${m.name} motion`, hint: m.description, keywords: "animation animate movement effects scroll hover",
+        run: (s: EditorState) => s.setMotion(m.id) })),
       ...FONT_PAIRS.map((f) => ({ id: `font:${f.id}`, group: "Fonts", icon: "Aa", label: `${f.name} fonts`, keywords: "typography typeface style", run: (s: EditorState) => s.restyleSite({ fonts: f }) })),
     ];
     return [...list, ...findable(doc)];

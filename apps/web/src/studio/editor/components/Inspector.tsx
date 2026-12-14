@@ -6,7 +6,7 @@ import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
 import { CountdownFields, FaqFields, SlideshowFields } from "./WidgetFields";
 import { FocusPicker, ImageFields, ImageUpload } from "./ImageFields";
-import { ANIMATIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
+import { ANIMATIONS, HOVER_EFFECTS, TEXT_EFFECTS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -622,26 +622,58 @@ const EFFECT_LABELS: Record<string, string> = {
   fade: "Fade in", "slide-up": "Slide up", "slide-down": "Slide down", "slide-left": "Slide in from the right", "slide-right": "Slide in from the left", zoom: "Zoom in", blur: "Blur in",
 };
 
-/** Fade/slide/zoom in as the block scrolls into view (and optionally out as it leaves). */
+const HOVER_LABELS: Record<(typeof HOVER_EFFECTS)[number], string> = {
+  lift: "Lift up", grow: "Grow a little", shadow: "Deeper shadow", glow: "Glow in my brand color", tilt: "Tilt in 3D toward the mouse", dim: "Fade a little",
+};
+const TEXT_EFFECT_LABELS: Record<(typeof TEXT_EFFECTS)[number], string> = {
+  typing: "Types itself out", words: "Words rise in one by one", highlight: "Highlighter stroke", gradient: "Moving color gradient",
+};
+
+/** Motion: how the block comes into view, what it does on hover and while scrolling, and headline effects. */
 function AnimationSection({ node }: { node: DesignNode }) {
   const setStyle = useEditor((s) => s.setStyle);
+  const setProps = useEditor((s) => s.setProps);
   const a = node.style.animate;
   const set = (patch: Partial<Animation> | null) => setStyle(node.id, { animate: patch === null ? undefined : { effect: "fade", ...a, ...patch } as Animation });
+  const isBox = node.type === "container" && node.children.length > 1;
   return (
-    <Section title="Animation">
+    <Section title="Motion">
+      {node.type === "heading" && (
+        <SelectField label="Headline effect" value={node.props.effect ?? "none"}
+          options={[{ value: "none", label: "None" }, ...TEXT_EFFECTS.map((v) => ({ value: v, label: TEXT_EFFECT_LABELS[v] }))]}
+          onChange={(effect) => setProps(node.id, { effect: effect === "none" ? undefined : effect })} />
+      )}
       <SelectField label="As it comes into view" value={a?.effect ?? "none"}
         options={[{ value: "none", label: "No animation" }, ...ANIMATIONS.map((v) => ({ value: v, label: EFFECT_LABELS[v] ?? v }))]}
         onChange={(effect) => set(effect === "none" ? null : { effect: effect as Animation["effect"] })} />
       {a && (
         <>
+          {isBox && (
+            <CheckField label="The blocks inside appear one after another" checked={!!a.stagger}
+              onChange={(on) => set({ stagger: on ? 120 : undefined })} />
+          )}
           <div className="bs-row">
             <NumberField label="Speed (ms)" min={100} max={4000} step={50} value={a.duration ?? 700} onChange={(duration) => set({ duration })} />
-            <NumberField label="Wait (ms)" min={0} max={4000} step={50} value={a.delay ?? 0} onChange={(delay) => set({ delay })} />
+            {a.stagger ? (
+              <NumberField label="Gap between (ms)" min={20} max={1000} step={10} value={a.stagger} onChange={(stagger) => set({ stagger: stagger || 120 })} />
+            ) : (
+              <NumberField label="Wait (ms)" min={0} max={4000} step={50} value={a.delay ?? 0} onChange={(delay) => set({ delay })} />
+            )}
           </div>
           <CheckField label="Fade out when scrolling past" checked={!!a.out} onChange={(out) => set({ out: out || undefined })} />
-          <p className="bs-hint" style={{ marginTop: 0 }}>Plays as visitors scroll to it. People who turn off motion on their device don't see it.</p>
         </>
       )}
+      <SelectField label="When the mouse is over it" value={node.style.hover ?? "none"}
+        options={[{ value: "none", label: "Nothing" }, ...HOVER_EFFECTS.map((v) => ({ value: v, label: HOVER_LABELS[v] }))]}
+        onChange={(hover) => setStyle(node.id, { hover: hover === "none" ? undefined : hover })} />
+      <SelectField label="While the page scrolls" value={node.style.scroll ?? "none"}
+        options={[
+          { value: "none" as const, label: "Scrolls normally" },
+          ...(node.style.backgroundImage || node.style.scroll === "parallax" ? [{ value: "parallax" as const, label: "Background photo moves slower (parallax)" }] : []),
+          { value: "sticky" as const, label: "Stays on screen (sticky)" },
+        ]}
+        onChange={(scroll) => setStyle(node.id, { scroll: scroll === "none" ? undefined : scroll })} />
+      <p className="bs-hint" style={{ marginTop: 0 }}>See it move in Preview. People who turn off motion on their device get a still page.</p>
     </Section>
   );
 }

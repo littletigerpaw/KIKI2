@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { DesignRenderer, type NodeAttributes } from "@kiki-studio/renderer";
+import { DesignRenderer, MOTION_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
 import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { useEditor, useHost } from "../context";
@@ -99,6 +99,18 @@ export function Canvas() {
   useEffect(() => {
     if (preview) setEditingId(null);
   }, [preview]);
+
+  // Preview draws in the browser, so scripts inside the page don't run by themselves: start the motion
+  // (tilting cards, headline effects) and widgets (slideshows, countdowns). Both keep watching the page.
+  const needsMotion = hasMotion(doc), needsWidgets = hasWidgets(doc);
+  useEffect(() => {
+    if (!preview) return;
+    const timer = setTimeout(() => {
+      if (needsMotion) new Function(MOTION_SCRIPT)();
+      if (needsWidgets) new Function(WIDGETS_SCRIPT)();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [preview, needsMotion, needsWidgets]);
 
   const finishEditing = (node: DesignNode, el: HTMLElement) => {
     const before = textOf(node) ?? "";

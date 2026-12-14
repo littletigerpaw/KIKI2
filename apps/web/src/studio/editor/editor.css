@@ -485,3 +485,15 @@ textarea.bs-input { resize: vertical; }
 }
 
 .bs-workspace { position: relative; }
+
+.bs-motion-icon { width: 28px; text-align: center; font-size: 20px; color: var(--bs-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .bs-motion-subtle:hover .bs-motion-icon { animation: bs-m-fade 1s ease infinite alternate; }
+  .bs-motion-smooth:hover .bs-motion-icon { animation: bs-m-up .8s ease infinite alternate; }
+  .bs-motion-lively:hover .bs-motion-icon { animation: bs-m-spin 1.2s linear infinite; }
+  .bs-motion-playful:hover .bs-motion-icon { animation: bs-m-bounce .5s ease infinite alternate; }
+}
+@keyframes bs-m-fade { from { opacity: .2; } }
+@keyframes bs-m-up { from { transform: translateY(6px); opacity: .5; } }
+@keyframes bs-m-spin { to { transform: rotate(360deg); } }
+@keyframes bs-m-bounce { from { transform: scale(.8) rotate(-10deg); } to { transform: scale(1.15) rotate(10deg); } }

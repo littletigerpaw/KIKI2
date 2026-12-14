@@ -4,3 +4,4 @@ export * from "./ops";
 export * from "./fonts";
 export * from "./checks";
 export * from "./restyle";
+export * from "./motion";

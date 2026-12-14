@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { COLOR_KITS, FONT_PAIRS, currentKit, fontsHref, kitsFromColor, mixColors, onColor, type ColorKit, type FontPair } from "@kiki-studio/schema";
+import { COLOR_KITS, FONT_PAIRS, MOTION_STYLES, currentKit, fontsHref, kitsFromColor, mixColors, onColor, type ColorKit, type FontPair } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 
 const same = (a: string | undefined, b: string | undefined) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
@@ -35,6 +35,8 @@ export function StylePanel() {
   const setOpen = useEditor((s) => s.setStyleOpen);
   const doc = useEditor((s) => s.doc);
   const restyleSite = useEditor((s) => s.restyleSite);
+  const setMotion = useEditor((s) => s.setMotion);
+  const setPreview = useEditor((s) => s.setPreview);
   const undo = useEditor((s) => s.undo);
   const [brand, setBrand] = useState<string>(doc.theme.primaryColor);
   const now = currentKit(doc);
@@ -86,6 +88,21 @@ export function StylePanel() {
       </div>
       <div className="bs-kits">
         {fromBrand.map((k) => <KitSwatch key={k.id} kit={k} active={isKit(k)} onClick={() => restyleSite({ colors: k })} />)}
+      </div>
+
+      <h3 className="bs-panel-title">Motion</h3>
+      <div className="bs-pairs">
+        {MOTION_STYLES.map((m) => {
+          const on = (doc.theme.motion ?? "") === m.id;
+          return (
+            <button key={m.id} type="button" className={`bs-pair bs-motion-${m.id}${on ? " is-active" : ""}`} aria-pressed={on} onClick={() => setMotion(m.id)}>
+              <span className="bs-motion-icon" aria-hidden>{m.icon}</span>
+              <span className="bs-pair-text"><strong>{m.name}</strong><em>{m.description}</em></span>
+            </button>
+          );
+        })}
+        <button type="button" className="bs-btn" onClick={() => { setOpen(false); setPreview(true); }}>▶ Preview to see it move</button>
+        <p className="bs-hint" style={{ margin: 0 }}>People who turn off motion on their phone or computer always get a still site. Change any block's motion in its settings.</p>
       </div>
 
       <h3 className="bs-panel-title">Fonts</h3>

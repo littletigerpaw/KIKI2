@@ -23,6 +23,8 @@ import {
   type Style,
   restyle,
   type RestyleOptions,
+  applyMotion,
+  type MotionLevel,
 } from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
@@ -105,6 +107,8 @@ export interface EditorState {
   setCommandOpen: (open: boolean) => void;
   /** Restyles the whole site (new colors and/or fonts) as one undo step. */
   restyleSite: (options: RestyleOptions) => void;
+  /** Sets how the whole site moves (one undo step). */
+  setMotion: (level: MotionLevel) => void;
   removePage: (pageId: string) => void;
 }
 
@@ -133,6 +137,7 @@ export function createEditorStore(initial: DesignDocument) {
     setPageIdea: (pageIdea) => set({ pageIdea }),
     setCommandOpen: (commandOpen) => set({ commandOpen }),
     restyleSite: (options) => get().commit((d) => restyle(d, options)),
+    setMotion: (level) => get().commit((d) => applyMotion(d, level)),
     checkOpen: false,
     setCheckOpen: (checkOpen) => set({ checkOpen }),
     editingId: null,

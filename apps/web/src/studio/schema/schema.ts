@@ -1,6 +1,14 @@
 import { z } from "zod";
 
 export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom", "blur"] as const;
+/** What a block does when the mouse is over it (computers only). "tilt" leans toward the pointer in 3D. */
+export const HOVER_EFFECTS = ["lift", "grow", "shadow", "glow", "tilt", "dim"] as const;
+/** What a block does while the page scrolls: its background photo moves slower (parallax), or it stays on screen. */
+export const SCROLL_EFFECTS = ["parallax", "sticky"] as const;
+/** Headline effects, played once as the headline comes into view. */
+export const TEXT_EFFECTS = ["typing", "words", "highlight", "gradient"] as const;
+/** The whole site's motion, chosen in Site style. */
+export const MOTION_LEVELS = ["none", "subtle", "smooth", "lively", "playful"] as const;
 export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "checkbox", "date"] as const;
 export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
 export const SoundSchema = z.enum(SOUNDS);
@@ -61,8 +69,11 @@ export const StyleSchema = z.object({
         duration: z.number().min(100).max(4000).optional(), // ms
         delay: z.number().min(0).max(4000).optional(), // ms
         out: z.boolean().optional(), // also fade out when scrolling past
+        stagger: z.number().min(0).max(1000).optional(), // containers: the blocks inside play one after another (ms apart) instead
       })
       .optional(),
+    hover: z.enum(HOVER_EFFECTS).optional(),
+    scroll: z.enum(SCROLL_EFFECTS).optional(),
 });
 
 /** A plugin block's setting: plain values only, so any host can store and validate them. */
@@ -114,6 +125,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
     props: z.object({
       text: z.string(),
       level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      effect: z.enum(TEXT_EFFECTS).optional(),
     }),
   }),
   z.object({
@@ -282,6 +294,7 @@ export const DesignDocumentSchema = z.object({
     fontFamily: z.string(), // the main (body) font
     headingFont: z.string().max(300).optional(), // headings' font (blank = the main font)
     loader: z.enum(["none", "bar", "splash"]).optional(), // a loading bar, or a splash screen with the name, as pages open
+    motion: z.enum(MOTION_LEVELS).optional(), // the last site-wide motion style chosen (each block can still be changed)
     // Background music: starts on the visitor's first tap (browsers don't allow sound before that) or only from
     // the ♪ button, which is always there to pause it. On every page, or only the pages listed.
     music: z
