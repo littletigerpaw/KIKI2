@@ -25,7 +25,7 @@ from app.models import AiUsage, Business
 router = APIRouter(prefix="/businesses/{business_id}/ai", tags=["ai"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
-Task = Literal["headline", "friendlier", "shorter", "longer", "professional", "fix", "about", "post", "excerpt", "seo", "page"]
+Task = Literal["headline", "friendlier", "shorter", "longer", "professional", "fix", "about", "post", "excerpt", "seo", "page", "sitemap"]
 
 # Sections an AI-built page can use in KIKI Studio (AI_SECTION_GUIDE in @kiki-studio/templates): kind -> what it is
 PAGE_SECTIONS = {
@@ -84,6 +84,14 @@ SCHEMAS: dict[str, dict[str, Any]] = {
              "required": ["title", "excerpt", "body"], "additionalProperties": False},
     "seo": {"type": "object", "properties": {"title": {"type": "string"}, "description": {"type": "string"}},
             "required": ["title", "description"], "additionalProperties": False},
+    "sitemap": {
+        "type": "object",
+        "properties": {"pages": {"type": "array", "items": {
+            "type": "object", "properties": {"name": {"type": "string"}, "description": {"type": "string"}},
+            "required": ["name", "description"], "additionalProperties": False}}},
+        "required": ["pages"],
+        "additionalProperties": False,
+    },
     "page": {
         "type": "object",
         "properties": {
@@ -208,6 +216,17 @@ def write(business_id: uuid.UUID, data: WriteIn, user: CurrentUser, session: Ses
                   + f"\n\nThe page the owner wants:\n<page>\n{text[:1000]}\n</page>")
         out = _ask(GUIDE, [{"type": "text", "text": prompt}], SCHEMAS["page"], 6000)
         result = _clean_page(out)
+    elif data.task == "sitemap":
+        prompt = (f"{context}\n\nSuggest the pages this business's website should have besides the home page: 3 to 8 pages, most "
+                  "important first. For each, a short menu name (1 to 3 words) and a one or two sentence description of what goes on it, "
+                  "written as instructions for whoever builds the page (what sections and topics). Skip pages the site already has."
+                  + (f"\n\nWhat the owner wants:\n<text>\n{text[:1000]}\n</text>" if text else ""))
+        out = _ask(GUIDE, [{"type": "text", "text": prompt}], SCHEMAS["sitemap"], 2500)
+        pages = [{"name": str(p.get("name", "")).strip()[:40], "description": str(p.get("description", "")).strip()[:600]}
+                 for p in (out.get("pages") or [])[:8] if isinstance(p, dict) and str(p.get("name", "")).strip()]
+        if not pages:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The AI couldn't plan the site. Try describing it differently")
+        result = {"pages": pages}
     else:  # seo
         prompt = (f"{context}\n\nWrite this web page's search result: a title (under 60 characters, ending with the business name if it fits) "
                   "and a description (under 155 characters) that makes people want to click.\n\n<page>\n" + (text or "(the home page)") + "\n</page>")

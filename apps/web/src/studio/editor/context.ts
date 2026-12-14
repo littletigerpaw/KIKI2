@@ -48,6 +48,8 @@ export interface AiHelp {
   seo: (pageText: string) => Promise<{ title: string; description: string }>;
   /** A whole page planned from a description ("a page for our summer camp with prices and FAQs"). */
   page?: (description: string, siteText: string) => Promise<AiPagePlan>;
+  /** The pages a site should have (besides those it has), each with a description to build it from. */
+  sitemap?: (wishes: string, siteText: string) => Promise<{ pages: { name: string; description: string }[] }>;
 }
 
 /** Features the HOST app provides (the editor itself never talks to a server). */

@@ -16,6 +16,7 @@ export function aiHelp(businessId: string): AiHelp {
     rewrite: async (task: AiRewrite, text: string, notes?: string) => (await write<{ options: string[] }>(businessId, task, text, notes)).options,
     about: (notes: string) => write<AboutCopy>(businessId, "about", notes),
     seo: (pageText: string) => write<{ title: string; description: string }>(businessId, "seo", pageText),
+    sitemap: (wishes: string, siteText: string) => write<{ pages: { name: string; description: string }[] }>(businessId, "sitemap", wishes, siteText.slice(0, 4000)),
     page: (description: string, siteText: string) => write<AiPagePlan>(businessId, "page", description, siteText.slice(0, 4000)),
   };
 }

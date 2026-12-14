@@ -16,6 +16,7 @@ import { CheckPanel } from "./components/CheckPanel";
 import { StylePanel } from "./components/StylePanel";
 import { CommandBar } from "./components/CommandBar";
 import { ComponentBanner, ComponentsPanel } from "./components/ComponentsPanel";
+import { SiteMap } from "./components/SiteMap";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -85,7 +86,7 @@ export function KikiStudioEditor({
         s.setCommandOpen(!s.commandOpen);
         return;
       }
-      if (s.commandOpen || s.pagesOpen) return;
+      if (s.commandOpen || s.pagesOpen || s.mapOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -145,6 +146,7 @@ export function KikiStudioEditor({
           </div>
           <TemplateGallery templates={templates} initialCategory={templateCategory} />
           <SectionGallery />
+          <SiteMap />
           <PageGallery />
           <CommandBar templatesAvailable={templates.length > 0} />
           <Dialog />

@@ -12,7 +12,7 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen, editComponent, finishComponent } = useEditor((s) => s);
+  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen, editComponent, finishComponent, setMapOpen } = useEditor((s) => s);
   const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
@@ -89,6 +89,7 @@ export function Toolbar() {
         >
           + Page
         </button>
+        <button type="button" className="bs-btn" onClick={() => setMapOpen(true)} title="See all pages as a map; drag to reorder">🗺 Map</button>
         <button type="button" className={`bs-btn${styleOpen ? " is-active" : ""}`} onClick={() => setStyleOpen(!styleOpen)} title="Colors and fonts for the whole site">🎨 Style</button>
         <span className="bs-divider" />
         <button type="button" className={`bs-btn${checkOpen ? " is-active" : ""}`} onClick={() => setCheckOpen(!checkOpen)} title="Check the site for things to fix">✓ Check</button>

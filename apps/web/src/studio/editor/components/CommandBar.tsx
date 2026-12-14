@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { COLOR_KITS, FONT_PAIRS, MOTION_STYLES, type DesignDocument } from "@kiki-studio/schema";
+import { COLOR_KITS, FONT_PAIRS, MOTION_STYLES, syncMenus, type DesignDocument } from "@kiki-studio/schema";
 import { paletteFor, sectionPresets, specToNodes } from "@kiki-studio/templates";
 import { useEditorStore, useEditor, useHost } from "../context";
 import type { EditorState } from "../store";
@@ -77,6 +77,8 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
     if (!open) return [];
     const list: Command[] = [
       { id: "page", group: "Do", icon: "＋", label: "Add a page", keywords: "new page about services contact", run: (s) => s.setPagesOpen(true) },
+      { id: "map", group: "Do", icon: "🗺", label: "Site map: see, reorder and nest pages", keywords: "sitemap pages structure navigation tree order", run: (s) => s.setMapOpen(true) },
+      { id: "menus", group: "Do", icon: "☰", label: "Update menus to match the site map", keywords: "navigation sync links dropdown", run: (s) => s.commit((d) => syncMenus(d)) },
       { id: "section", group: "Do", icon: "▤", label: "Add a section", keywords: "insert block library", run: (s) => s.setSectionsOpen(true) },
       { id: "style", group: "Do", icon: "🎨", label: "Site style: colors and fonts", keywords: "theme design look restyle palette brand", run: (s) => s.setStyleOpen(true) },
       { id: "shuffle", group: "Do", icon: "🎲", label: "Shuffle the site's style", keywords: "random theme surprise ideas", run: (s) => {

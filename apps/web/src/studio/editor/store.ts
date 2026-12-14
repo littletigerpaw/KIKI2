@@ -117,6 +117,9 @@ export interface EditorState {
   /** A page described in the ⌘K bar, for the AI to build when the page gallery opens. */
   pageIdea: string;
   setPageIdea: (idea: string) => void;
+  /** The site map (pages as a tree). */
+  mapOpen: boolean;
+  setMapOpen: (open: boolean) => void;
   /** The ⌘K command bar. */
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
@@ -166,6 +169,8 @@ export function createEditorStore(initial: DesignDocument) {
     styleOpen: false,
     setStyleOpen: (styleOpen) => set({ styleOpen }),
     commandOpen: false,
+    mapOpen: false,
+    setMapOpen: (mapOpen) => set({ mapOpen }),
     pageIdea: "",
     setPageIdea: (pageIdea) => set({ pageIdea }),
     setCommandOpen: (commandOpen) => set({ commandOpen }),

@@ -34,6 +34,8 @@ def fake_ai(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
             return {"alt": "A loaf of sourdough on a wooden board"}
         if "values" in props:
             return {"headline": "Baked fresh", "intro": "Hi.", "story": ["One", "Two"], "values": [{"title": "Local", "text": "Flour from nearby."}]}
+        if "pages" in props:
+            return {"pages": [{"name": "Services", "description": "What we bake"}, {"name": " ", "description": "dropped"}, {"name": "Visit us", "description": "Hours"}]}
         if "sections" in props:
             return {"name": "Summer camp", "intro": "Fun days.", "sections": [
                 {"kind": "hero", "title": "Camp", "text": "Join us", "button": "Sign up", "items": []},
@@ -76,6 +78,9 @@ def test_ai_writing(client: TestClient, fake_ai: list[dict], monkeypatch: pytest
     assert "contact-form" in fake_ai[-1]["schema"]["properties"]["sections"]["items"]["properties"]["kind"]["enum"]
     assert "<site>\nSite: Crumb" in fake_ai[-1]["content"][0]["text"]
     assert client.post(f"{url}/write", json={"task": "page", "text": "camp"}, headers=OWNER).status_code == 422
+    monkeypatch.setattr(get_settings(), "ai_daily_limit", 8)
+    plan = client.post(f"{url}/write", json={"task": "sitemap", "text": "a bakery", "notes": "Pages already: Home, About"}, headers=OWNER).json()
+    assert [p["name"] for p in plan["pages"]] == ["Services", "Visit us"] and "Pages already: Home, About" in fake_ai[-1]["content"][0]["text"]
 
     # Photos: the business's own upload goes as image data; other https photos by address; nothing else
     photo = client.post(f"/businesses/{bid}/uploads", files={"file": ("bread.png", _png(), "image/png")}, headers=OWNER).json()["url"]

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
-import { copyFragment, expandCopies, findParentId, pageOrComponent } from "@kiki-studio/schema";
+import { changePath, copyFragment, expandCopies, findParentId, pageOrComponent } from "@kiki-studio/schema";
 import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
@@ -295,11 +295,7 @@ function PageInspector() {
 
       <Section title="This page">
         <TextField label="Page name" value={page.name} onChange={(name) => updatePage({ name })} />
-        <TextField
-          label="Path"
-          value={page.path}
-          onChange={(path) => updatePage({ path: "/" + path.replace(/^\/+/, "").replace(/\s+/g, "-") })}
-        />
+        {page.id !== doc.pages[0]!.id ? <PathField pageId={page.id} path={page.path} /> : <p className="bs-hint" style={{ marginTop: 0 }}>Address: / (the home page)</p>}
         <PageMusic pageId={page.id} />
         <h4 className="bs-subhead">Search and sharing</h4>
         <TextField label={`Title in Google (${(page.seo?.title ?? "").length}/60)`} value={page.seo?.title ?? ""}
@@ -958,6 +954,27 @@ function EveryPage({ node }: { node: ContainerNode }) {
     <SelectField label="Show on every page" value={node.props.everyPage ?? "no"}
       options={[{ value: "no", label: "No, just Home" }, { value: "bottom", label: "Yes, at the bottom (a shared footer)" }, { value: "top", label: "Yes, at the top" }]}
       onChange={(v) => setProps(node.id, { everyPage: v === "no" ? undefined : (v as "top" | "bottom") })} />
+  );
+}
+
+/** A page's address: saved when you finish typing; links to the page (and its sub-pages) follow. */
+function PathField({ pageId, path }: { pageId: string; path: string }) {
+  const commit = useEditor((s) => s.commit);
+  const [draft, setDraft] = useState(path);
+  const [focused, setFocused] = useState(false);
+  const save = () => {
+    const wanted = "/" + draft.trim().toLowerCase().replace(/^\/+/, "").replace(/[^a-z0-9/_-]+/g, "-").replace(/\/+$/, "");
+    if (wanted !== path && wanted !== "/") commit((d) => changePath(d, pageId, wanted));
+    else setDraft(path);
+  };
+  return (
+    <label className="bs-field">
+      <span className="bs-field-label">Address</span>
+      <input className="bs-input" value={focused ? draft : path} onFocus={() => { setDraft(path); setFocused(true); }}
+        onChange={(e) => setDraft(e.target.value)} onBlur={() => { setFocused(false); save(); }}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+      <span className="bs-hint" style={{ margin: 0 }}>Links to this page update automatically.</span>
+    </label>
   );
 }
 
