@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection } from "@kiki-studio/editor";
-import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
+import { checkDocument, parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
 import { api, uploadAudio, uploadPhoto } from "@/lib/api";
@@ -16,6 +16,10 @@ import { useEmail } from "@/lib/session";
 import type { Billing, BusinessDetail, Site } from "@/lib/types";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error";
+
+/** Store pages KIKI serves itself, so the site check doesn't call links to them broken. */
+const KIKI_PATHS = ["/products", "/menu", "/reserve", "/schedule", "/book", "/events", "/tours", "/rentals", "/listings", "/memberships", "/packs",
+  "/gift-cards", "/reviews", "/team", "/account", "/app", "/cart", "/design-request", "/private-events", "/checkout", "/staff"];
 
 /** KIKI's live blocks for this business (only for the tools it uses), as Studio plugins. */
 function livePlugins(business: BusinessDetail, host: string | undefined): PluginDefinition[] {
@@ -92,6 +96,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
   const [error, setError] = useState<string>();
   const [publishing, setPublishing] = useState(false);
   const latest = useRef<DesignDocument | null>(null);
+  const latestDoc = useRef<DesignDocument | null>(startDoc); // what's in the editor now (for the site check)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const primary = business.domains.find((d) => d.is_primary);
   const [plugins] = useState(() => livePlugins(business, primary?.hostname));
@@ -119,6 +124,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
 
   const onChange = useCallback((d: DesignDocument) => {
     latest.current = d;
+    latestDoc.current = d;
     setState("unsaved");
     clearTimeout(timer.current);
     timer.current = setTimeout(save, SAVE_AFTER_MS);
@@ -142,7 +148,13 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
   async function publish() {
     clearTimeout(timer.current);
     if (!(await save())) return;
-    if (!(await confirmAction("Publish your site? Visitors will see this version right away.", { okLabel: "Publish" }))) return;
+    // The site check first: anything that must be fixed is worth a second thought
+    const current = latestDoc.current;
+    const errors = current ? checkDocument(current, { knownPaths: KIKI_PATHS }).filter((i) => i.severity === "error") : [];
+    const ask = errors.length
+      ? `The site check found ${errors.length} thing${errors.length === 1 ? "" : "s"} to fix (e.g. “${errors[0]!.message}”). Open ✓ Check to see them all.\n\nPublish anyway?`
+      : "Publish your site? Visitors will see this version right away.";
+    if (!(await confirmAction(ask, { okLabel: errors.length ? "Publish anyway" : "Publish" }))) return;
     setPublishing(true);
     try {
       const out = await api<Site>(`${path}/publish`, { method: "POST" });
@@ -174,6 +186,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
       const parsed = parseDocument(out.design);
       if (!parsed.success) return setError("That version can't be opened in this editor");
       setDoc(parsed.data);
+      latestDoc.current = parsed.data;
       setEditorKey((k) => k + 1);
       setLive((l) => ({ ...l, changes: out.has_changes ?? true }));
       setHistory(null);
@@ -241,7 +254,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
         </p>
       )}
       <div className="min-h-0 flex-1">
-        <KikiStudioEditor key={editorKey} initialDocument={doc ?? undefined} onChange={onChange} plugins={plugins} pluginsTitle="Live from KIKI"
+        <KikiStudioEditor key={editorKey} initialDocument={doc ?? undefined} onChange={onChange} knownPaths={KIKI_PATHS} plugins={plugins} pluginsTitle="Live from KIKI"
           onUploadImage={(file) => uploadPhoto(business.id, file)}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
           savedSections={saved}

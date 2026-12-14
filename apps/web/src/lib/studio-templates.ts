@@ -2,7 +2,7 @@
 // and colors and the business's own name, and built around KIKI live blocks (real services, classes, events,
 // products, rooms...). The gallery opens on the business's industry. Photos are placeholders to replace.
 
-import { FONTS, type DesignDocument } from "@kiki-studio/schema";
+import { FONTS, contrast, type DesignDocument } from "@kiki-studio/schema";
 import { blocks, buildDocument, col, type Child, type PageSpec, type Spec, type Template } from "@kiki-studio/templates";
 import type { BlockKind } from "@/lib/kiki-blocks";
 
@@ -193,6 +193,18 @@ const lum = (hex: string) => {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 };
 const on = (bg: string) => (lum(bg) > 0.6 ? "#111111" : "#ffffff");
+const rgbOf = (hex: string): [number, number, number] => [0, 2, 4].map((i) => parseInt(hex.replace("#", "").slice(i, i + 2), 16) || 0) as [number, number, number];
+const toHex = (c: [number, number, number]) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+
+/** Secondary text readable on both the page and its tinted sections (WCAG AA, 4.5:1): darken (or lighten) until it is. */
+function readable(muted: string, backgrounds: string[]): string {
+  let c = rgbOf(muted);
+  const dark = lum(backgrounds[0]!) < 0.4;
+  for (let i = 0; i < 40 && backgrounds.some((b) => contrast(c, rgbOf(b)) < 4.6); i++) {
+    c = c.map((v) => (dark ? v + (255 - v) * 0.08 : v * 0.92)) as [number, number, number];
+  }
+  return toHex(c);
+}
 
 interface Look { bg: string; surface: string; text: string; muted: string; font: string; radius: number; primary?: string }
 const LOOKS: Record<string, Look> = {
@@ -239,7 +251,7 @@ function live(kind: BlockKind, c: Palette, title = "", dark = false): Spec {
 function design(key: string, ind: Industry, style: (typeof STYLES)[number], name: string): DesignDocument {
   const look = LOOKS[style.id];
   const primary = look.primary ?? ind.accents[style.accent];
-  const c: Palette = { ...look, primary, onPrimary: on(primary) };
+  const c: Palette = { ...look, muted: readable(look.muted, [look.bg, look.surface]), primary, onPrimary: on(primary) };
   const dark = lum(c.bg) < 0.4;
   const B = blocks;
   const p = (n: number) => photo(`kiki-${key}-${n}`);
@@ -251,7 +263,9 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
   const menu = ind.menu ? B.list(c, { title: "From the menu", groups: [{ rows: ind.menu.map(([title, text, right]) => ({ title, text, right })) }] }) : null;
   const features = B.features(c, { title: `Why people choose ${name}`, items: ind.highlights.map(([icon, title, text]) => ({ icon, title, text })) });
   const quotes = B.testimonials(c, { title: "What people say", items: ind.quotes.map((quote, i) => ({ quote, name: ["A happy customer", "A regular", "A first-timer"][i]! })), bg: c.surface });
-  const footer = B.footer(c, { text: `© ${new Date().getFullYear()} ${name}`, links: [["About", "#/about"], ["Contact", "#/contact"]], bg: c.surface });
+  const footerLinks: Link[] = style.id === "classic" || style.id === "modern" ? [["About", "#/about"], ["Contact", "#/contact"]]
+    : style.id === "luxe" ? [["Contact", "#/contact"]] : [[ind.cta[0], ind.cta[1]]];
+  const footer = B.footer(c, { text: `© ${new Date().getFullYear()} ${name}`, links: footerLinks, bg: c.surface });
   const contact = B.contact(c, { title: "Visit us", text: "We'd love to see you.", lines: ["Your address here", "Your phone number", "Your opening hours"], button: ind.cta });
   const story = (reverse = false, bg?: string) => B.split(c, { eyebrow: ind.aboutTitle, title: `About ${name}`, text: ind.about, image: p(2), reverse, bg });
   const nav = (links: Link[] = [["Home", "#/"]]) => B.nav(c, name, links, ind.cta, MENUS[style.id]);
@@ -313,7 +327,11 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [B.linkBtn(c, `${ind.cta[0]} →`, ind.cta[1], { color: c.primary, fontWeight: 700 })] }),
         B.gallery(c, { images: [1, 3, 4, 5, 6, 7].map(p), bg: c.surface }), story(), main, menu, quotes, footer])];
   }
-  return polish(buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages }), style.id);
+  const built = polish(buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages }), style.id);
+  // Search titles and descriptions, written from the industry's words (owners can change them)
+  return { ...built, pages: built.pages.map((pg) => ({ ...pg, seo: pg.path === "/"
+    ? { title: `${name} | ${ind.headline}`.slice(0, 60), description: ind.intro.slice(0, 160) }
+    : { title: `${pg.name} | ${name}`.slice(0, 60), description: (pg.path === "/contact" ? `Visit or contact ${name}. ${ind.intro}` : ind.about).slice(0, 160) } })) };
 }
 
 /** Gentle motion: sections after the first two slide (or fade) in as visitors scroll, and buttons lift on hover. */
@@ -328,6 +346,40 @@ function polish(doc: DesignDocument, look: string): DesignDocument {
   }
   for (const [id, n] of Object.entries(nodes)) {
     if (n.type === "button") nodes[id] = { ...n, props: { ...n.props, hover: "lift" } };
+  }
+  // Every piece of text readable on its own background (WCAG AA): nudge failing colors, else black or white
+  const color = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
+  const fix = (id: string, bg: string | null, photo: boolean) => {
+    const n = nodes[id];
+    if (!n) return;
+    const here = color(n.style.backgroundColor) ?? bg;
+    const overPhoto = photo || !!n.style.backgroundImage || !!n.style.gradient;
+    const fg = color(n.style.color);
+    if ((n.type === "heading" || n.type === "text") && fg && here && !overPhoto) {
+      const size = n.style.fontSize ?? (n.type === "heading" ? 28 : 16);
+      const need = size >= 24 || ((n.style.fontWeight ?? 400) >= 700 && size >= 18.66) ? 3.1 : 4.6;
+      if (contrast(rgbOf(fg), rgbOf(here)) < need) {
+        let next = readable(fg, [here]);
+        if (contrast(rgbOf(next), rgbOf(here)) < need) {
+          // black or white, whichever reads better on this background
+          next = contrast([0, 0, 0], rgbOf(here)) >= contrast([255, 255, 255], rgbOf(here)) ? "#111111" : "#ffffff";
+        }
+        nodes[id] = { ...n, style: { ...n.style, color: next } };
+      }
+    }
+    n.children.forEach((ch) => fix(ch, here, overPhoto));
+  };
+  for (const page of doc.pages) fix(page.rootId, color(nodes[page.rootId]?.style.backgroundColor) ?? "#ffffff", false);
+
+  // Every page gets one main headline (its first heading), for Google and screen readers
+  for (const page of doc.pages) {
+    const order: string[] = [];
+    const walk = (id: string) => { const n = nodes[id]; if (!n) return; if (n.type === "heading") order.push(id); n.children.forEach(walk); };
+    walk(page.rootId);
+    const first = order[0] ? nodes[order[0]] : undefined;
+    if (first?.type === "heading" && !order.some((id) => { const n = nodes[id]; return n?.type === "heading" && n.props.level === 1; })) {
+      nodes[first.id] = { ...first, props: { ...first.props, level: 1 } };
+    }
   }
   return { ...doc, nodes };
 }

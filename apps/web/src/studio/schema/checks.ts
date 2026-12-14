@@ -1,0 +1,108 @@
+/**
+ * The site checker: things worth fixing before publishing (accessibility, broken links, search).
+ * Pure: give it a design, get a list of issues, each pointing at a page and (usually) a block.
+ */
+import type { DesignDocument, DesignNode } from "./schema";
+
+export type Severity = "error" | "warning" | "tip";
+export interface Issue {
+  severity: Severity;
+  pageId: string;
+  nodeId?: string;
+  message: string; // plain words, e.g. "This image has no description"
+}
+
+function rgb(color: string | undefined): [number, number, number] | null {
+  if (!color) return null;
+  const c = color.trim();
+  const hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const h = hex[1]!.length === 3 ? hex[1]!.split("").map((x) => x + x).join("") : hex[1]!;
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+  }
+  const m = c.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (c.toLowerCase() === "white") return [255, 255, 255];
+  if (c.toLowerCase() === "black") return [0, 0, 0];
+  return null;
+}
+
+/** The WCAG contrast ratio between two colors (1 to 21). */
+export function contrast(a: [number, number, number], b: [number, number, number]): number {
+  const lum = ([r, g, bl]: [number, number, number]) => {
+    const f = (v: number) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl);
+  };
+  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+export function checkDocument(doc: DesignDocument, options: { knownPaths?: string[] } = {}): Issue[] {
+  const issues: Issue[] = [];
+  const paths = new Set([...doc.pages.map((p) => p.path), ...(options.knownPaths ?? [])]);
+  const popups = new Set(Object.values(doc.nodes).filter((n) => n.type === "container" && n.props.popup).map((n) => n.id));
+  const badLink = (href: string) => {
+    const h = href.trim();
+    if (!h || h === "#") return "goes nowhere";
+    if (h.startsWith("#/")) {
+      const path = h.slice(1).split(/[?#]/)[0] || "/";
+      if (!paths.has(path) && ![...paths].some((p) => p !== "/" && path.startsWith(p + "/"))) return `goes to a page that doesn't exist (${path})`;
+    }
+    return null;
+  };
+
+  for (const page of doc.pages) {
+    const seen = new Set<string>();
+    let h1 = 0;
+    // Walk the page, knowing each block's background (its own, or the nearest one around it)
+    const walk = (id: string, bg: [number, number, number] | null, overPhoto: boolean) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const n: DesignNode | undefined = doc.nodes[id];
+      if (!n) return;
+      const ownBg = rgb(n.style.backgroundColor);
+      const here = ownBg ?? bg;
+      const photo = overPhoto || !!n.style.backgroundImage || !!n.style.gradient;
+      const at = (severity: Severity, message: string) => issues.push({ severity, pageId: page.id, nodeId: n.id, message });
+
+      if (n.type === "image" && !n.props.alt.trim()) at("error", "This image has no description (alt text): screen readers and Google need one");
+      if (n.type === "button") {
+        if (!n.props.label.trim()) at("error", "This button has no text");
+        const bad = n.props.opens ? (popups.has(n.props.opens) ? null : "opens a pop-up that's been deleted") : badLink(n.props.href);
+        if (bad) at("error", `The button “${n.props.label || "…"}” ${bad}`);
+      }
+      if (n.type === "menu") {
+        for (const item of n.props.items) {
+          for (const link of [item, ...(item.children ?? [])]) {
+            const bad = item.children?.length && link === item ? null : badLink(link.href);
+            if (bad) at("error", `The menu link “${link.label}” ${bad}`);
+          }
+        }
+      }
+      if (n.type === "form" && !n.props.fields.some((f) => f.type === "email")) at("error", "This form has no email question, so you can't reply");
+      if (n.type === "video" && !n.props.url.trim()) at("warning", "This video has no link");
+      if (n.type === "map" && !n.props.address.trim()) at("warning", "This map has no address");
+      if (n.type === "heading" && n.props.level === 1) h1++;
+      if ((n.type === "heading" || n.type === "text" || n.type === "button") && (n.style.fontSize ?? 16) < 12) at("warning", "This text is very small (under 12px) and hard to read");
+      if ((n.type === "heading" || n.type === "text") && !photo) {
+        const fg = rgb(n.style.color);
+        if (fg && here) {
+          const large = (n.style.fontSize ?? (n.type === "heading" ? 28 : 16)) >= 24 || ((n.style.fontWeight ?? 400) >= 700 && (n.style.fontSize ?? 16) >= 18.66);
+          const ratio = contrast(fg, here);
+          if (ratio < (large ? 3 : 4.5)) at("warning", `This text is hard to read on its background (contrast ${ratio.toFixed(1)}:1; aim for ${large ? "3" : "4.5"}:1 or more)`);
+        }
+      }
+      n.children.forEach((c) => walk(c, here, photo));
+    };
+    walk(page.rootId, rgb(doc.nodes[page.rootId]?.style.backgroundColor) ?? [255, 255, 255], false);
+    if (h1 === 0) issues.push({ severity: "warning", pageId: page.id, message: "This page has no main headline (a Title-size heading); Google and screen readers use it" });
+    if (h1 > 1) issues.push({ severity: "warning", pageId: page.id, message: `This page has ${h1} main headlines; keep one and make the others Section-size` });
+    if (!page.seo?.title) issues.push({ severity: "tip", pageId: page.id, message: "Add a title for Google (Project → This page → Search and sharing)" });
+    if (!page.seo?.description) issues.push({ severity: "tip", pageId: page.id, message: "Add a description for Google and link previews" });
+  }
+  const order: Record<Severity, number> = { error: 0, warning: 1, tip: 2 };
+  return issues.sort((a, b) => order[a.severity] - order[b.severity]);
+}

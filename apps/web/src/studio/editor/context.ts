@@ -41,6 +41,8 @@ export interface HostFeatures {
   onUploadImage?: (file: File) => Promise<string>;
   /** Stores a music file (MP3, M4A…) and resolves with its address. Without it, music is added by link. */
   onUploadAudio?: (file: File) => Promise<string>;
+  /** Addresses the host app serves itself (e.g. "/book"), so the checker doesn't call links to them broken. */
+  knownPaths?: string[];
   /** Sections saved to reuse ("Saved by you" in Add section). Without these, they're kept in this browser. */
   savedSections?: SavedSection[];
   onSaveSection?: (name: string, fragment: Fragment) => Promise<SavedSection>;

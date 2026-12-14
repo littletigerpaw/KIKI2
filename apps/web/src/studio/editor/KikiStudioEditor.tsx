@@ -11,6 +11,7 @@ import { Inspector } from "./components/Inspector";
 import { TemplateGallery } from "./components/TemplateGallery";
 import { SectionGallery } from "./components/SectionGallery";
 import { Dialog } from "./components/Dialog";
+import { CheckPanel } from "./components/CheckPanel";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -42,6 +43,7 @@ export function KikiStudioEditor({
   onExportApp,
   onUploadImage,
   onUploadAudio,
+  knownPaths,
   savedSections,
   onSaveSection,
   onDeleteSection,
@@ -111,7 +113,7 @@ export function KikiStudioEditor({
 
   return (
     <EditorContext.Provider value={store}>
-      <HostContext.Provider value={{ onExportApp, onUploadImage, onUploadAudio, savedSections, onSaveSection, onDeleteSection, plugins, pluginsTitle }}>
+      <HostContext.Provider value={{ onExportApp, onUploadImage, onUploadAudio, knownPaths, savedSections, onSaveSection, onDeleteSection, plugins, pluginsTitle }}>
         <div ref={rootRef} className={`bs-editor${className ? ` ${className}` : ""}`} style={style}>
           <Toolbar />
           <div className="bs-workspace">
@@ -125,6 +127,7 @@ export function KikiStudioEditor({
               <Layers />
             </aside>
             <Canvas />
+            <CheckPanel />
             <aside className="bs-panel bs-right">
               <Inspector />
             </aside>

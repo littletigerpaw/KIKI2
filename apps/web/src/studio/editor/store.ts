@@ -39,6 +39,8 @@ export interface EditorState {
   preview: boolean;
   templatesOpen: boolean;
   sectionsOpen: boolean;
+  checkOpen: boolean;
+  setCheckOpen: (open: boolean) => void;
   /** The text block being edited right on the page (double-click, or "Edit text on the page"). */
   editingId: string | null;
   setEditingId: (id: string | null) => void;
@@ -104,6 +106,8 @@ export function createEditorStore(initial: DesignDocument) {
     preview: false,
     templatesOpen: false,
     sectionsOpen: false,
+    checkOpen: false,
+    setCheckOpen: (checkOpen) => set({ checkOpen }),
     editingId: null,
     setEditingId: (editingId) => set({ editingId }),
     clipboard: null,

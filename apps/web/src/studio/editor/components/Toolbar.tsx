@@ -11,7 +11,7 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, addPage, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog } = useEditor((s) => s);
+  const { undo, redo, setPage, addPage, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen } = useEditor((s) => s);
   const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
@@ -83,6 +83,8 @@ export function Toolbar() {
         >
           + Page
         </button>
+        <span className="bs-divider" />
+        <button type="button" className={`bs-btn${checkOpen ? " is-active" : ""}`} onClick={() => setCheckOpen(!checkOpen)} title="Check the site for things to fix">✓ Check</button>
         <span className="bs-divider" />
         <button type="button" className="bs-btn" disabled={!canUndo} onClick={undo} title="Undo (⌘Z)">↶</button>
         <button type="button" className="bs-btn" disabled={!canRedo} onClick={redo} title="Redo (⇧⌘Z)">↷</button>
