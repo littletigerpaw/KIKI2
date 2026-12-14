@@ -75,4 +75,7 @@ business publishes under **its own** Google Play and Apple developer accounts (s
 not KIKI). The dashboard (Online store → Your app) gives them copy-ready listing text, a suggested app ID, the
 steps (the free PWABuilder tool makes the app files from their store address), their store's assetlinks.json (from
 the fingerprint they paste in), and Google Play / App Store badges on their "Get our app" page once live.
+KIKI builds the apps: Android as a signed file they upload, iPhone uploaded straight into their App Store Connect
+with the API key they connect. The builder runs on a Mac (see builder/README.md); for launch, an always-on Mac
+(a Mac mini or a cloud Mac) with the same APP_SECRETS_KEY as the API. Keep a copy of APP_SECRETS_KEY off that machine.
 KIKI admin → App listings is an overview for support. Store rules change: check Google's and Apple's current pages.

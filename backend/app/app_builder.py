@@ -42,6 +42,22 @@ def claim() -> uuid.UUID | None:
         return build.id
 
 
+def ios_job(session, build: AppBuild, business: Business, listing: AppListing | None, work: Path) -> dict:
+    """The iPhone build: the business's site in the app, signed in and uploaded to its own Apple account."""
+    key = session.get(AppSigningKey, (build.business_id, "ios"))
+    if key is None:
+        raise RuntimeError("The Apple account isn't connected")
+    creds = json.loads(unseal(key.password))
+    key_path = work / f"AuthKey_{creds['key_id']}.p8"
+    key_path.write_bytes(unseal(key.keystore))
+    twa = twa_fields(session, business, listing, build.version_code)
+    site = twa["webManifestUrl"].rsplit("/manifest.webmanifest", 1)[0]
+    return {"mode": "upload", "site": site, "host": twa["host"], "name": twa["launcherName"], "brand": twa["themeColor"],
+            "bundleId": build.package, "teamId": (listing.ios_team_id if listing else "") or "", "version": build.version_name,
+            "build": build.version_code, "iconUrl": twa["iconUrl"].replace("/app-icon/512", "/app-icon/1024"), "workDir": str(work / "project"),
+            "asc": {"issuerId": creds["issuer_id"], "keyId": creds["key_id"], "keyPath": str(key_path)}}
+
+
 def run(build_id: uuid.UUID) -> None:
     s = get_settings()
     builder = Path(s.app_builder_dir).resolve()
@@ -56,6 +72,14 @@ def run(build_id: uuid.UUID) -> None:
         twa = {**twa_fields(session, business, listing, build.version_code), "packageId": build.package}  # type: ignore[arg-type]
         work = Path(tempfile.mkdtemp(prefix="kiki-build-"))
         try:
+            if build.platform == "ios":
+                (work / "job.json").write_text(json.dumps(ios_job(session, build, business, listing, work)))  # type: ignore[arg-type]
+                proc = subprocess.run(["node", str(builder / "build-ios.mjs"), str(work / "job.json")], cwd=builder, capture_output=True, text=True, timeout=3600)
+                lines = (proc.stdout + proc.stderr).splitlines()
+                result = next((json.loads(x[7:]) for x in reversed(lines) if x.startswith("RESULT ")), {"ok": False, "error": "The builder stopped unexpectedly"})
+                build.log_tail = "\n".join(lines[-80:])[-20000:]
+                build.status, build.error = ("ready", None) if result.get("ok") else ("failed", str(result.get("error"))[:2000])
+                return
             keystore = work / "signing.keystore"
             password = unseal(key.password).decode() if key else secrets.token_urlsafe(24)
             if key:
@@ -88,7 +112,7 @@ def run(build_id: uuid.UUID) -> None:
             shutil.rmtree(work, ignore_errors=True)  # the key file never stays on disk unencrypted
             build.finished_at = datetime.now(UTC)
             session.commit()
-        print(f"{build.status}: {business.name} android v{build.version_code}" + (f" ({build.error})" if build.error else ""), flush=True)  # type: ignore[union-attr]
+        print(f"{build.status}: {business.name} {build.platform} v{build.version_code}" + (f" ({build.error})" if build.error else ""), flush=True)  # type: ignore[union-attr]
 
 
 def main() -> None:

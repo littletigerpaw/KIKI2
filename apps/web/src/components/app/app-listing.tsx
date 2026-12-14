@@ -5,6 +5,7 @@ import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { AndroidBuild } from "@/components/app/android-build";
+import { AppleConnect, CopyText, IosBuild } from "@/components/app/ios-build";
 
 type Status = "draft" | "requested" | "building" | "in_review" | "needs_info" | "live";
 interface Details { title: string; short_description: string; description: string; category: string; support_email: string | null; privacy_url: string | null }
@@ -63,6 +64,7 @@ export function AppListing({ businessId, manager, site }: { businessId: string; 
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [apple, setApple] = useState<{ connected: boolean; bundle_id: string }>();
   if (!data) return <Card title="Google Play and the App Store"><Loading /></Card>;
   const f = form ?? {
     details: data.details, android_package: data.android_package ?? "", android_sha256: "", android_status: data.android_status,
@@ -70,7 +72,6 @@ export function AppListing({ businessId, manager, site }: { businessId: string; 
   };
   const set = (patch: Partial<typeof f>) => { setForm({ ...f, ...patch }); setSaved(false); };
   const setD = (patch: Partial<Details>) => set({ details: { ...f.details, ...patch } });
-  const builder = site ? `https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(site)}` : "https://www.pwabuilder.com";
 
   async function save(e?: FormEvent) {
     e?.preventDefault();
@@ -158,13 +159,20 @@ export function AppListing({ businessId, manager, site }: { businessId: string; 
             <Step n={1} title="Join the Apple Developer Program">
               <p>At <a href="https://developer.apple.com/programs/" target="_blank" rel="noreferrer" className="font-medium text-indigo-600">developer.apple.com/programs ↗</a> ($99 a year), as an <b>organization</b> (with your D-U-N-S number).</p>
             </Step>
-            <Step n={2} title="Make your iPhone app">
-              <p>In <a href={builder} target="_blank" rel="noreferrer" className="font-medium text-indigo-600">PWABuilder ↗</a> → <b>Package for stores</b> → <b>iOS</b>. You&apos;ll need a Mac with Xcode (free) to open it, pick your team, and choose <b>Product → Archive → Distribute</b>.</p>
+            <Step n={2} title="Connect your Apple account to KIKI">
+              <AppleConnect businessId={businessId} manager={manager} onChange={setApple} />
             </Step>
-            <Step n={3} title="Submit it in App Store Connect">
-              <p>Create the app, paste your listing text, add screenshots from your phone, and submit for review. Apple likes to see what makes your app useful: booking, your account, offers.</p>
+            <Step n={3} title="Create your app in App Store Connect">
+              <p>In <a href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noreferrer" className="font-medium text-indigo-600">App Store Connect → Apps ↗</a>, press <b>+ → New App</b>, choose iOS, your app name, and this Bundle ID:
+                <span className="ml-1 font-mono">{apple?.bundle_id ?? "…"}</span>{apple?.bundle_id && <CopyText text={apple.bundle_id} />}</p>
             </Step>
-            <Step n={4} title="Where are you up to?">
+            <Step n={4} title="Get your app into App Store Connect">
+              <IosBuild businessId={businessId} manager={manager} ready={!!apple?.connected} />
+            </Step>
+            <Step n={5} title="Submit it for review">
+              <p>In App Store Connect, open your app, pick the build KIKI uploaded, paste your listing text, add screenshots (from your phone, of your app), and press <b>Submit for Review</b>. Apple usually replies within a few days.</p>
+            </Step>
+            <Step n={6} title="Where are you up to?">
               <Progress value={f.ios_status} onChange={(ios_status) => set({ ios_status })} />
               {f.ios_status === "live" && (
                 <input value={f.ios_url} placeholder="Your app's link: https://apps.apple.com/…" onChange={(e) => set({ ios_url: e.target.value })} className={inputClass} aria-label="App Store link" />

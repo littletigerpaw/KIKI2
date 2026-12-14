@@ -1,9 +1,14 @@
 # KIKI app builder
 
-Builds businesses' store apps when they press "Build my Android app" (dashboard → Online store → Your app).
-Businesses publish under their own Google Play accounts: KIKI builds the finished file, they upload it.
+Builds businesses' store apps (dashboard → Online store → Your app). Businesses publish under their own accounts:
 
-## Run it (on a machine with Java 17, the Android SDK and Node)
+- **Android:** "Build my Android app" → a signed .aab they download and upload in their own Play Console.
+- **iPhone:** they connect their own Apple account with an App Store Connect API key (App Manager role); "Build and
+  upload my iPhone app" builds it with Xcode, signs it in their account and uploads it to their App Store Connect;
+  they press Submit for Review. Needs a Mac with Xcode (`build-ios.mjs`, template in `ios-template/`).
+  Test without an Apple account: a job with `"mode": "simulator"` builds for the iPhone simulator.
+
+## Run it (on a Mac with Xcode, Java 17, the Android SDK and Node)
 
 ```bash
 cd builder && npm install            # once

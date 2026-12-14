@@ -12,7 +12,7 @@ async function inline(url: string): Promise<string> {
   return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
 }
 
-const SIZES = [180, 192, 512];
+const SIZES = [180, 192, 512, 1024];
 
 // The app's icon: the store's logo on white, or its initials on its brand color.
 export async function GET(_: Request, { params }: { params: Promise<{ host: string; size: string }> }) {
