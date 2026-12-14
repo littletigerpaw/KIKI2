@@ -89,6 +89,11 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
       { id: "menus", group: "Do", icon: "☰", label: "Update menus to match the site map", keywords: "navigation sync links dropdown", run: (s) => s.commit((d) => syncMenus(d)) },
       { id: "section", group: "Do", icon: "▤", label: "Add a section", keywords: "insert block library", run: (s) => s.setSectionsOpen(true) },
       { id: "style", group: "Do", icon: "🎨", label: "Site style: colors and fonts", keywords: "theme design look restyle palette brand", run: (s) => s.setStyleOpen(true) },
+      { id: "tidytype", group: "Do", icon: "✨", label: "Tidy up typography (text styles everywhere)", keywords: "fonts sizes headings consistent type scale clean", run: (s) => {
+        const n = s.tidyTypography();
+        s.showDialog({ message: n ? `Tidied ${n} blocks: each now uses the text style that fits it. Undo with ⌘Z.` : "Everything already uses a text style." });
+      } },
+      { id: "textstyles", group: "Do", icon: "Aa", label: "Text styles: sizes for the whole site", keywords: "typography type scale headings body", run: (s) => s.setStyleOpen(true) },
       { id: "shuffle", group: "Do", icon: "🎲", label: "Shuffle the site's style", keywords: "random theme surprise ideas", run: (s) => {
         const kit = COLOR_KITS[Math.floor(Math.random() * COLOR_KITS.length)]!;
         const fonts = FONT_PAIRS[Math.floor(Math.random() * FONT_PAIRS.length)]!;

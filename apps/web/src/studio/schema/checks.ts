@@ -4,6 +4,13 @@
  */
 import type { DesignDocument, DesignNode } from "./schema";
 import { languageName, translationProgress } from "./i18n";
+import { DEFAULT_TEXT_STYLES, textStyles, type TextStyle } from "./typography";
+
+/** A block's text size and weight as visitors see them (its own, else its text style's, else the browser's). */
+function sizeOf(n: DesignNode, styles: Record<string, TextStyle>): { size: number; weight: number } {
+  const ts = n.style.textStyle ? styles[n.style.textStyle] : undefined;
+  return { size: n.style.fontSize ?? ts?.fontSize ?? (n.type === "heading" ? 28 : 16), weight: n.style.fontWeight ?? ts?.fontWeight ?? (n.type === "heading" ? 700 : 400) };
+}
 
 export type Severity = "error" | "warning" | "tip";
 export interface Issue {
@@ -43,6 +50,7 @@ export function contrast(a: [number, number, number], b: [number, number, number
 
 export function checkDocument(doc: DesignDocument, options: { knownPaths?: string[] } = {}): Issue[] {
   const issues: Issue[] = [];
+  const styles = textStyles(doc);
   const paths = new Set([...doc.pages.map((p) => p.path), ...(options.knownPaths ?? [])]);
   const popups = new Set(Object.values(doc.nodes).filter((n) => n.type === "container" && n.props.popup).map((n) => n.id));
   const badLink = (href: string) => {
@@ -112,11 +120,12 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!original) at("error", "This copy's component was deleted");
         else h1 += headlinesIn(original.rootId, new Set([original.id]));
       }
-      if ((n.type === "heading" || n.type === "text" || n.type === "button") && (n.style.fontSize ?? 16) < 12) at("warning", "This text is very small (under 12px) and hard to read");
+      if ((n.type === "heading" || n.type === "text" || n.type === "button") && sizeOf(n, styles).size < 12) at("warning", "This text is very small (under 12px) and hard to read");
       if ((n.type === "heading" || n.type === "text") && !photo) {
         const fg = rgb(n.style.color);
         if (fg && here) {
-          const large = (n.style.fontSize ?? (n.type === "heading" ? 28 : 16)) >= 24 || ((n.style.fontWeight ?? 400) >= 700 && (n.style.fontSize ?? 16) >= 18.66);
+          const { size, weight } = sizeOf(n, styles);
+          const large = size >= 24 || (weight >= 700 && size >= 18.66);
           const ratio = contrast(fg, here);
           if (ratio < (large ? 3 : 4.5)) at("warning", `This text is hard to read on its background (contrast ${ratio.toFixed(1)}:1; aim for ${large ? "3" : "4.5"}:1 or more)`);
         }
@@ -186,8 +195,8 @@ export function makeReadable(nodes: Record<string, DesignNode>, rootId: string, 
     const overPhoto = photo || !!n.style.backgroundImage || !!n.style.gradient;
     const fg = rgb(n.style.color);
     if ((n.type === "heading" || n.type === "text") && fg && here && !overPhoto) {
-      const size = n.style.fontSize ?? (n.type === "heading" ? 28 : 16);
-      const need = size >= 24 || ((n.style.fontWeight ?? 400) >= 700 && size >= 18.66) ? 3.1 : 4.6;
+      const { size, weight } = sizeOf(n, DEFAULT_TEXT_STYLES);
+      const need = size >= 24 || (weight >= 700 && size >= 18.66) ? 3.1 : 4.6;
       if (contrast(fg, here) < need) {
         const darkBg = contrast([255, 255, 255], here) > contrast([0, 0, 0], here);
         let c = fg;

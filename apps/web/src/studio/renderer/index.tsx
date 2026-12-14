@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, designFontsHref, runningExperiments, safeFont, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, designFontsHref, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -55,9 +55,10 @@ const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z
 
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a, hover: _ho, scroll: _sc,
+  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
     backgroundImage, backgroundFocus, overlay, gradient, ...rest } = style;
   const css: CSSProperties = { ...rest };
+  if (letterSpacing !== undefined) css.letterSpacing = `${letterSpacing}em`;
   // Photo (with its darkening overlay) and/or gradient backgrounds, layered over the background color
   const layers: string[] = [];
   const photo = safeUrl(backgroundImage);
@@ -100,6 +101,8 @@ const px = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? `${Mat
  */
 export function responsiveCss(doc: DesignDocument): string {
   doc = withCopies(doc);
+  const styles = textStyles(doc);
+  const styled: string[] = []; // blocks using a site text style (their own inline settings still win)
   const phone: string[] = [];
   const desktop: string[] = [];
   for (const node of Object.values(doc.nodes)) {
@@ -107,6 +110,11 @@ export function responsiveCss(doc: DesignDocument): string {
     const s = node.style;
     const m = s.mobile ?? {};
     const rules: string[] = [];
+    const ts = s.textStyle ? styles[s.textStyle] : undefined;
+    if (ts) {
+      styled.push(`${sel}{${textStyleCss(ts)}}`);
+      if (ts.mobileSize && m.fontSize === undefined && s.fontSize === undefined) rules.push(`font-size:${ts.mobileSize}px`);
+    }
     if (s.hideOnMobile) rules.push("display:none");
     // Text size: theirs, else big text shrinks automatically
     const fs = px(m.fontSize) ?? (typeof s.fontSize === "number" && s.fontSize > 32 ? px(Math.max(26, s.fontSize * 0.62)) : null);
@@ -134,6 +142,7 @@ export function responsiveCss(doc: DesignDocument): string {
   return [
     BASE_CSS,
     heading ? `h1[data-ks],h2[data-ks],h3[data-ks]{font-family:${heading}}` : "",
+    styled.join(""),
     animationCss(doc),
     effectsCss(doc),
     abCss(doc),

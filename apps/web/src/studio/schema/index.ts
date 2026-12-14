@@ -11,3 +11,4 @@ export * from "./i18n";
 export * from "./diff";
 export * from "./experiments";
 export * from "./collab";
+export * from "./typography";

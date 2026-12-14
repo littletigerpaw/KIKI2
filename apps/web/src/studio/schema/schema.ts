@@ -7,6 +7,12 @@ export const HOVER_EFFECTS = ["lift", "grow", "shadow", "glow", "tilt", "dim"] a
 export const SCROLL_EFFECTS = ["parallax", "sticky"] as const;
 /** Headline effects, played once as the headline comes into view. */
 export const TEXT_EFFECTS = ["typing", "words", "highlight", "gradient"] as const;
+/** Site-wide text styles a heading or text can use (see typography.ts). */
+export const TEXT_STYLE_KEYS = ["display", "h1", "h2", "h3", "body", "small", "label"] as const;
+const TextStyleSchema = z.object({
+  fontSize: z.number().min(8).max(200), fontWeight: z.number().min(100).max(900), lineHeight: z.number().min(0.8).max(3),
+  letterSpacing: z.number().min(-0.1).max(0.5), uppercase: z.boolean().optional(), mobileSize: z.number().min(8).max(120).optional(),
+});
 /** The whole site's motion, chosen in Site style. */
 export const MOTION_LEVELS = ["none", "subtle", "smooth", "lively", "playful"] as const;
 export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "checkbox", "date"] as const;
@@ -26,6 +32,8 @@ export const StyleSchema = z.object({
     fontWeight: z.number().optional(),
     fontFamily: z.string().max(300).optional(), // this block's own font (blank = the site's font)
     lineHeight: z.number().optional(),
+    letterSpacing: z.number().min(-0.1).max(0.5).optional(), // in em (0.05 = a little wider)
+    textStyle: z.enum(TEXT_STYLE_KEYS).optional(), // a site text style; the block's own size/weight/etc. go on top
     textAlign: z.enum(["left", "right", "center", "justify"]).optional(),
     // Spacing
     padding: z.number().optional(),
@@ -314,6 +322,8 @@ export const DesignDocumentSchema = z.object({
     headingFont: z.string().max(300).optional(), // headings' font (blank = the main font)
     loader: z.enum(["none", "bar", "splash"]).optional(), // a loading bar, or a splash screen with the name, as pages open
     motion: z.enum(MOTION_LEVELS).optional(), // the last site-wide motion style chosen (each block can still be changed)
+    // The site's text styles (only the ones changed from the defaults are stored; see typography.ts)
+    textStyles: z.partialRecord(z.enum(TEXT_STYLE_KEYS), TextStyleSchema.partial()).optional(),
     // Background music: starts on the visitor's first tap (browsers don't allow sound before that) or only from
     // the ♪ button, which is always there to pause it. On every page, or only the pages listed.
     music: z

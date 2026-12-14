@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
-import { changePath, copyFragment, expandCopies, findParentId, pageOrComponent } from "@kiki-studio/schema";
+import { TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, changePath, copyFragment, expandCopies, findParentId, hasOwnTextSettings, pageOrComponent, resetToTextStyle, type TextStyleKey } from "@kiki-studio/schema";
 import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
@@ -197,6 +197,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
       <Section title="Style">
         {hasText && (
           <>
+            {(node.type === "heading" || node.type === "text") && <TextStyleField node={node} />}
             <ColorField label="Text color" value={node.style.color} onChange={(color) => style({ color })} />
             <FontField label="Font" value={node.style.fontFamily} defaultLabel={node.type === "heading" ? "Site's headings font" : "Site's font"}
               onChange={(fontFamily) => style({ fontFamily })} />
@@ -979,6 +980,32 @@ function PathField({ pageId, path }: { pageId: string; path: string }) {
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
       <span className="bs-hint" style={{ margin: 0 }}>Links to this page update automatically.</span>
     </label>
+  );
+}
+
+/** Which site text style a heading or text uses; a note when it has its own changes, to go back to the style. */
+function TextStyleField({ node }: { node: DesignNode }) {
+  const commit = useEditor((s) => s.commit);
+  const setStyleOpen = useEditor((s) => s.setStyleOpen);
+  const key = node.style.textStyle;
+  const own = key && hasOwnTextSettings(node);
+  const choose = (k: string) => commit((d) => ({
+    ...d,
+    nodes: { ...d.nodes, [node.id]: { ...node, style: k === "none" ? (() => { const { textStyle: _t, ...rest } = node.style; return rest; })() : { ...resetToTextStyle(node.style), textStyle: k as TextStyleKey } } as DesignNode },
+  }));
+  return (
+    <>
+      <SelectField label="Text style" value={key ?? "none"}
+        options={[{ value: "none", label: "None (set here)" }, ...TEXT_STYLE_KEYS.map((k) => ({ value: k, label: TEXT_STYLE_LABELS[k] }))]}
+        onChange={choose} />
+      {own && (
+        <p className="bs-hint" style={{ marginTop: 0 }}>
+          Has its own size or weight on top of {TEXT_STYLE_LABELS[key]}.{" "}
+          <button type="button" className="bs-link-btn" style={{ display: "inline" }} onClick={() => choose(key)}>Reset to the style</button>
+        </p>
+      )}
+      {key && !own && <p className="bs-hint" style={{ marginTop: 0 }}>Change {TEXT_STYLE_LABELS[key]} for the whole site in <button type="button" className="bs-link-btn" style={{ display: "inline" }} onClick={() => setStyleOpen(true)}>🎨 Style → Text styles</button>.</p>}
+    </>
   );
 }
 

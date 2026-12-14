@@ -46,6 +46,7 @@ import {
   languageName,
   applyMotion,
   type MotionLevel,
+  applyTextStyles,
 } from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
@@ -176,6 +177,8 @@ export interface EditorState {
   setCommandOpen: (open: boolean) => void;
   /** Restyles the whole site (new colors and/or fonts) as one undo step. */
   restyleSite: (options: RestyleOptions) => void;
+  /** ✨ Every heading and text gets the text style that fits it (one undo step); returns how many changed. */
+  tidyTypography: () => number;
   /** Sets how the whole site moves (one undo step). */
   setMotion: (level: MotionLevel) => void;
   removePage: (pageId: string) => void;
@@ -278,6 +281,11 @@ export function createEditorStore(initial: DesignDocument) {
     setCommandOpen: (commandOpen) => set({ commandOpen }),
     restyleSite: (options) => get().commit((d) => restyle(d, options)),
     setMotion: (level) => get().commit((d) => applyMotion(d, level)),
+    tidyTypography: () => {
+      let changed = 0;
+      get().commit((d) => { const r = applyTextStyles(d); changed = r.changed; return r.doc; });
+      return changed;
+    },
     checkOpen: false,
     setCheckOpen: (checkOpen) => set({ checkOpen }),
     editingId: null,
