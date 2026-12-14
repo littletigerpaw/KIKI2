@@ -16,6 +16,11 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
 - ⬜ **Cloudflare** account: the domain's DNS, the firewall in front of everything, R2 for photos, Turnstile.
 - ⬜ **Stripe** live account (Connect for businesses' payments, Billing for KIKI plans). Roll the test secret key
   that was shared during development before going live.
+- ⬜ **Anthropic API key** for AI writing help (KIKI Studio, News & blog, photo descriptions; Growth plan and up).
+  Create it at console.anthropic.com, set a monthly spend limit there, and put it in `backend/.env` as
+  `ANTHROPIC_API_KEY=...` (never in chat or git). Until then the ✨ buttons stay hidden. Then try each one once
+  for real: a headline, an About section, a blog draft and a photo description (only tested with a stand-in so far).
+  Optional: `AI_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` is much cheaper) and `AI_DAILY_LIMIT` (100).
 - ⬜ **Twilio** Messaging Service, registered for US A2P 10DLC (text reminders).
 - ⬜ **Terms of Service and Privacy Policy**, including: KIKI support may view a business's dashboard (read-only,
   logged) to help fix problems; how customer data is deleted on request.
@@ -35,7 +40,7 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
   `APP_ENV=production`, `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `PLATFORM_DOMAIN`, `DASHBOARD_URL`,
   `APP_ORIGINS`, `PUBLIC_API_URL`, `STOREFRONT_URL`, `AUTH_MODE=firebase`, `PAYMENTS_MODE=stripe` + the three
   Stripe secrets, `STORAGE_MODE=s3` + the R2 values, `SMS_MODE=twilio` + Twilio values, Vercel values,
-  `CRON_SECRET`, `KIKI_ADMINS`, `FIREWALL_TRUST=cloudflare`, `WEB_SERVER_SECRET`.
+  `CRON_SECRET`, `KIKI_ADMINS`, `FIREWALL_TRUST=cloudflare`, `WEB_SERVER_SECRET`, `ANTHROPIC_API_KEY`, `APP_SECRETS_KEY`.
 - ⬜ Only accept traffic through Cloudflare (otherwise people could skip the firewall and fake their IP).
 - ✅ Browsers may call the API from KIKI's app, every store address and every connected domain (`app/cors.py`).
 
