@@ -34,6 +34,7 @@ import {
   type Override,
   startExperiment,
   endExperiment,
+  avoidReserved,
   mainLanguage,
   translateNode,
   textFields,
@@ -145,6 +146,11 @@ export interface EditorState {
   startTest: (name: string) => void;
   /** Ends a test, keeping A or B on the page. */
   endTest: (experimentId: string, keep: "a" | "b") => void;
+  /** Addresses the host serves itself (its knownPaths): new pages steer clear of them. */
+  reserved: string[];
+  /** Rebuild an old website from screenshots. */
+  rebuildOpen: boolean;
+  setRebuildOpen: (open: boolean) => void;
   /** Version history and compare. */
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
@@ -202,6 +208,9 @@ export function createEditorStore(initial: DesignDocument) {
     commandOpen: false,
     mapOpen: false,
     historyOpen: false,
+    reserved: [],
+    rebuildOpen: false,
+    setRebuildOpen: (rebuildOpen) => set({ rebuildOpen, templatesOpen: false }),
     abView: {},
     setAbView: (id, v) => set({ abView: { ...get().abView, [id]: v }, selectedId: null }),
     testsOpen: false,
@@ -314,6 +323,7 @@ export function createEditorStore(initial: DesignDocument) {
     load: (doc) => set({ doc, pageId: doc.pages[0]!.id, selectedId: null, past: [], future: [] }),
 
     replaceDocument: (doc) => {
+      doc = avoidReserved(doc, get().reserved);
       get().commit(() => doc);
       set({ pageId: doc.pages[0]!.id, selectedId: null, preview: false, templatesOpen: false });
     },
@@ -435,7 +445,7 @@ export function createEditorStore(initial: DesignDocument) {
     setStyle: (id, style) => get().commit((d) => updateStyle(d, id, style), `style:${id}:${Object.keys(style).join()}`),
 
     addBuiltPage: (page, nodes) => {
-      get().commit((d) => ({ ...d, pages: [...d.pages, page], nodes: { ...d.nodes, ...nodes } }));
+      get().commit((d) => avoidReserved({ ...d, pages: [...d.pages, page], nodes: { ...d.nodes, ...nodes } }, get().reserved));
       set({ pageId: page.id, selectedId: null, pagesOpen: false });
     },
     addPage: (name) => {
@@ -443,7 +453,7 @@ export function createEditorStore(initial: DesignDocument) {
       get().commit((d) => {
         const result = addPage(d, name);
         pageId = result.page.id;
-        return result.doc;
+        return avoidReserved(result.doc, get().reserved);
       });
       if (pageId) set({ pageId, selectedId: null });
     },

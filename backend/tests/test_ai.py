@@ -34,6 +34,10 @@ def fake_ai(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
             return {"alt": "A loaf of sourdough on a wooden board"}
         if "values" in props:
             return {"headline": "Baked fresh", "intro": "Hi.", "story": ["One", "Two"], "values": [{"title": "Local", "text": "Flour from nearby."}]}
+        if "style" in props:
+            return {"style": {"primary": "#aa3300", "background": "nothex", "text": "#222222", "fonts": "elegant"},
+                    "pages": [{"name": "Home", "intro": "Hi", "sections": [{"kind": "hero", "title": "Bread", "text": "", "button": "", "items": []}]},
+                              {"name": "Empty", "intro": "", "sections": [{"kind": "bogus", "title": "", "text": "", "button": "", "items": []}]}]}
         if "items" in props:
             return {"items": [{"id": "0", "text": "Pain frais"}, {"id": "9", "text": "not asked"}, {"id": "1", "text": " "}]}
         if "pages" in props:
@@ -98,6 +102,11 @@ def test_ai_writing(client: TestClient, fake_ai: list[dict], monkeypatch: pytest
     # The daily limit
     assert client.post(f"{url}/write", json={"task": "headline", "text": "x"}, headers=OWNER).status_code == 429
     monkeypatch.setattr(get_settings(), "ai_daily_limit", 50)
+    rb = client.post(f"{url}/rebuild", json={"images": [photo], "text": "Open 7-3"}, headers=OWNER).json()
+    assert rb["style"] == {"primary": "#aa3300", "background": "#ffffff", "text": "#222222", "fonts": "elegant"} and [p["name"] for p in rb["pages"]] == ["Home"]
+    assert fake_ai[-1]["content"][0]["source"]["type"] == "base64" and "Open 7-3" in fake_ai[-1]["content"][-1]["text"]
+    assert client.post(f"{url}/rebuild", json={}, headers=OWNER).status_code == 422
+    assert client.post(f"{url}/rebuild", json={"images": ["file:///etc/passwd"]}, headers=OWNER).status_code == 422
     assert client.post(f"{url}/describe-image", json={"src": "https://images.test/a.jpg"}, headers=OWNER).status_code == 200
     assert fake_ai[-1]["content"][0]["source"] == {"type": "url", "url": "https://images.test/a.jpg"}
     for bad in ("http://localhost:8000/secret", "file:///etc/passwd", f"{get_settings().public_api_url}/uploads/{bid}/../../x.png"):

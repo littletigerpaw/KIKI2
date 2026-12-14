@@ -182,3 +182,20 @@ export function syncMenus(doc: DesignDocument): DesignDocument {
   }
   return changed ? { ...doc, nodes } : doc;
 }
+
+/** Whether an address is one the host serves itself (e.g. a store's /menu or /book): a page there can't be reached. */
+export const isReserved = (path: string, reserved: string[] | undefined) =>
+  !!reserved?.some((r) => r !== "/" && (path === r || path.startsWith(r + "/")));
+
+/** Moves pages off addresses the host serves itself ("/menu" → "/our-menu"); links follow. */
+export function avoidReserved(doc: DesignDocument, reserved: string[] | undefined): DesignDocument {
+  if (!reserved?.length) return doc;
+  let out = doc;
+  for (const p of doc.pages.slice(1)) {
+    if (!isReserved(p.path, reserved)) continue;
+    const seg = p.path.split("/").filter(Boolean);
+    seg[0] = `our-${seg[0]}`;
+    out = changePath(out, p.id, "/" + seg.join("/"));
+  }
+  return out;
+}

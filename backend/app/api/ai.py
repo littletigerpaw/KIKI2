@@ -131,6 +131,11 @@ class TranslateIn(BaseModel):
     items: list[TranslateItem] = Field(min_length=1, max_length=80)
 
 
+class RebuildIn(BaseModel):
+    images: list[str] = Field(default=[], max_length=5)  # screenshots of the old site's pages (uploaded first)
+    text: str = Field(default="", max_length=20_000)  # words copied from the old site, or notes
+
+
 class DescribeIn(BaseModel):
     src: str = Field(max_length=1000)
 
@@ -322,3 +327,56 @@ def translate(business_id: uuid.UUID, data: TranslateIn, user: CurrentUser, sess
     items = [{"id": str(o.get("id")), "text": str(o.get("text", "")).strip()[:5000]} for o in (out.get("items") or [])
              if isinstance(o, dict) and str(o.get("id")) in wanted and str(o.get("text", "")).strip()]
     return {"items": items, "left": _count(session, business.id)}
+
+
+REBUILD = {
+    "type": "object",
+    "properties": {
+        "style": {"type": "object", "properties": {
+            "primary": {"type": "string"}, "background": {"type": "string"}, "text": {"type": "string"},
+            "fonts": {"type": "string", "enum": ["modern", "friendly", "elegant", "luxury", "bold", "poster", "storyteller", "editorial", "handmade", "playful", "techy", "classic"]},
+        }, "required": ["primary", "background", "text", "fonts"], "additionalProperties": False},
+        "pages": {"type": "array", "items": SCHEMAS["page"]},
+    },
+    "required": ["style", "pages"],
+    "additionalProperties": False,
+}
+HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+@router.post("/rebuild")
+def rebuild(business_id: uuid.UUID, data: RebuildIn, user: CurrentUser, session: SessionDep) -> dict:
+    """Rebuilds a business's old website from screenshots of its pages (and any words pasted in): its colors and
+    style, and each page planned and written with KIKI Studio's sections. Nothing is fetched from the old site."""
+    business = _business(session, user, business_id)
+    _check(session, business)
+    if not data.images and not data.text.strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add screenshots of your old site, or paste its words")
+    content: list[dict[str, Any]] = [_image(business_id, src.strip()) for src in data.images]
+    kinds = "\n".join(f"- {k}: {v}" for k, v in PAGE_SECTIONS.items())
+    prompt = (f"{_about_business(business)}\n\nThe owner wants their current website rebuilt on KIKI. "
+              + (f"Above are screenshots of {len(data.images)} of its pages, in order (the first is usually the home page). " if data.images else "")
+              + "Work out its style: the brand color, the page background and text colors (as #rrggbb), and which font mood fits. "
+              "Then plan each page (home first, at most 6) from these kinds of section:\n" + kinds + "\n\n"
+              "Keep the business's real words, facts, prices, opening hours and contact details where you can read them; "
+              "tidy the writing but don't invent anything. Pages: a short menu name and a one-sentence intro each; sections in the "
+              "order the old page had them (3 to 8 per page); for each section its title, text, button label and items as described."
+              + (f"\n\nWords from the old site or notes from the owner:\n<text>\n{data.text.strip()[:15000]}\n</text>" if data.text.strip() else ""))
+    content.append({"type": "text", "text": prompt})
+    out = _ask(GUIDE, content, REBUILD, 16000)
+    st = out.get("style") or {}
+    style = {
+        "primary": st.get("primary") if HEX.match(str(st.get("primary", ""))) else "#4f46e5",
+        "background": st.get("background") if HEX.match(str(st.get("background", ""))) else "#ffffff",
+        "text": st.get("text") if HEX.match(str(st.get("text", ""))) else "#111827",
+        "fonts": st.get("fonts") if st.get("fonts") in REBUILD["properties"]["style"]["properties"]["fonts"]["enum"] else "modern",
+    }
+    pages = []
+    for p in (out.get("pages") or [])[:6]:
+        try:
+            pages.append(_clean_page(p))
+        except HTTPException:
+            continue
+    if not pages:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The AI couldn't read the old site. Try clearer, full-page screenshots")
+    return {"style": style, "pages": pages, "left": _count(session, business.id)}

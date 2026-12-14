@@ -20,6 +20,7 @@ import { SiteMap } from "./components/SiteMap";
 import { LanguageBanner, LanguagesPanel } from "./components/Languages";
 import { HistoryPanel } from "./components/History";
 import { TestsPanel } from "./components/ABTests";
+import { RebuildDialog } from "./components/Rebuild";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -52,7 +53,7 @@ export function KikiStudioEditor({
   style,
   ...host
 }: KikiStudioEditorProps) {
-  const { savedSections, onSaveSection } = host;
+  const { savedSections, onSaveSection, knownPaths } = host;
   const [store] = useState(() => {
     const s = createEditorStore(initialDocument ?? createEmptyDocument());
     if (openTemplatesOnStart) s.getState().setTemplatesOpen(true);
@@ -63,6 +64,7 @@ export function KikiStudioEditor({
   useEffect(() => {
     store.getState().setSaved(onSaveSection ? savedSections ?? [] : loadLocal());
   }, [store, savedSections, onSaveSection]);
+  useEffect(() => { store.setState({ reserved: knownPaths ?? [] }); }, [store, knownPaths]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -89,7 +91,7 @@ export function KikiStudioEditor({
         s.setCommandOpen(!s.commandOpen);
         return;
       }
-      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen) return;
+      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen || s.rebuildOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -154,6 +156,7 @@ export function KikiStudioEditor({
           <LanguagesPanel />
           <HistoryPanel />
           <TestsPanel />
+          <RebuildDialog />
           <PageGallery />
           <CommandBar templatesAvailable={templates.length > 0} />
           <Dialog />

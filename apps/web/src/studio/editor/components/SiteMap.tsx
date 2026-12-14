@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState, type DragEvent, type ReactElement }
 import type { DesignDocument } from "@kiki-studio/schema";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import { buildAiPage } from "@kiki-studio/templates";
-import { addPage, changePath, duplicatePage, linkedPaths, movePage, pageTree, removePage, syncMenus, type PageTreeNode } from "@kiki-studio/schema";
+import { addPage, avoidReserved, changePath, duplicatePage, linkedPaths, movePage, pageTree, removePage, syncMenus, type PageTreeNode } from "@kiki-studio/schema";
 import { useEditor, useEditorStore, useHost } from "../context";
 import { pageText } from "./AiTools";
 
@@ -31,6 +31,7 @@ export function SiteMap() {
   const finishComponent = useEditor((s) => s.finishComponent);
   const returnPageId = useEditor((s) => s.returnPageId);
   const setPagesOpen = useEditor((s) => s.setPagesOpen);
+  const store = useEditorStore();
   const { ai } = useHost();
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop>(null);
@@ -97,7 +98,8 @@ export function SiteMap() {
         const r = addPage(d, name.trim().slice(0, 60) || "New page");
         const parent = r.doc.pages.find((p) => p.id === parentId);
         const find = (t: PageTreeNode): PageTreeNode | undefined => (t.page.id === parentId ? t : t.children.map(find).find(Boolean));
-        return parent ? movePage(r.doc, r.page.id, parentId, find(pageTree(r.doc))?.children.length ?? 0) : r.doc;
+        const placed = parent ? movePage(r.doc, r.page.id, parentId, find(pageTree(r.doc))?.children.length ?? 0) : r.doc;
+        return avoidReserved(placed, store.getState().reserved);
       });
     } });
   const remove = (pageId: string, name: string) =>
@@ -232,7 +234,7 @@ function SitePlanner({ onDone }: { onDone: () => void }) {
         const pagePlan = await ai.page(`${p.name}: ${p.description}`, siteText());
         const s = store.getState();
         const { page, nodes } = buildAiPage(s.doc, { ...pagePlan, name: p.name });
-        s.commit((d) => ({ ...d, pages: [...d.pages, page], nodes: { ...d.nodes, ...nodes } }));
+        s.commit((d) => avoidReserved({ ...d, pages: [...d.pages, page], nodes: { ...d.nodes, ...nodes } }, s.reserved));
       } catch {
         failed.push(p.name);
       }

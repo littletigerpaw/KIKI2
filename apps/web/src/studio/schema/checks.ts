@@ -142,6 +142,8 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     const h1 = checkTree(page);
     if (h1 === 0) issues.push({ severity: "warning", pageId: page.id, message: "This page has no main headline (a Title-size heading); Google and screen readers use it" });
     if (h1 > 1) issues.push({ severity: "warning", pageId: page.id, message: `This page has ${h1} main headlines; keep one and make the others Section-size` });
+    if (page !== doc.pages[0] && options.knownPaths?.some((r) => r !== "/" && (page.path === r || page.path.startsWith(r + "/"))))
+      issues.push({ severity: "error", pageId: page.id, message: `This page's address ${page.path} is already used by a built-in page of your site, so visitors can't reach it. Change the address (Project → This page)` });
     if (!page.seo?.title) issues.push({ severity: "tip", pageId: page.id, message: "Add a title for Google (Project → This page → Search and sharing)" });
     if (!page.seo?.description) issues.push({ severity: "tip", pageId: page.id, message: "Add a description for Google and link previews" });
   }

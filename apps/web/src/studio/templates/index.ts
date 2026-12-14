@@ -22,3 +22,4 @@ export const categories: Category[] = ["Business", "Portfolio", "Shop", "Food & 
 
 export { sectionPresets, sectionCategories, paletteFor, type SectionPreset, type SectionCategory } from "./sections";
 export { pagePresets, buildPage, buildAiPage, freePath, AI_SECTION_KINDS, AI_SECTION_GUIDE, type PagePreset, type AiPagePlan, type AiSection, type AiSectionKind } from "./pages";
+export { buildRebuiltSite, type RebuildPlan } from "./rebuild";

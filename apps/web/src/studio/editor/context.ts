@@ -3,7 +3,7 @@ import { translateDoc } from "@kiki-studio/schema";
 import { useStore } from "zustand";
 import type { ReactNode } from "react";
 import type { DesignDocument, Fragment, PluginNode, PluginSettings, VariantStats } from "@kiki-studio/schema";
-import type { AiPagePlan } from "@kiki-studio/templates";
+import type { AiPagePlan, RebuildPlan } from "@kiki-studio/templates";
 
 /** A section someone saved to reuse. */
 export interface SavedSection { id: string; name: string; fragment: Fragment }
@@ -51,6 +51,8 @@ export interface AiHelp {
   page?: (description: string, siteText: string) => Promise<AiPagePlan>;
   /** The pages a site should have (besides those it has), each with a description to build it from. */
   sitemap?: (wishes: string, siteText: string) => Promise<{ pages: { name: string; description: string }[] }>;
+  /** Reads screenshots of an old website (already uploaded; their addresses) and any words pasted in, and plans its rebuild. */
+  rebuild?: (images: string[], text: string) => Promise<RebuildPlan>;
   /** Translates website words into a language (same ids back). */
   translate?: (language: string, items: { id: string; text: string }[]) => Promise<{ id: string; text: string }[]>;
 }

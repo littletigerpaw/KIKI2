@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import { createEmptyDocument, type DesignDocument } from "@kiki-studio/schema";
 import type { Template } from "@kiki-studio/templates";
-import { useEditor } from "../context";
+import { useEditor, useHost } from "../context";
 
 const THUMB_WIDTH = 280;
 const PAGE_WIDTH = 1280; // thumbnails show the design as it looks on a desktop screen
@@ -21,6 +21,8 @@ function Thumbnail({ doc }: { doc: DesignDocument }) {
 export function TemplateGallery({ templates, initialCategory }: { templates: Template[]; initialCategory?: string }) {
   const open = useEditor((s) => s.templatesOpen);
   const setOpen = useEditor((s) => s.setTemplatesOpen);
+  const setRebuildOpen = useEditor((s) => s.setRebuildOpen);
+  const { ai, onUploadImage } = useHost();
   const replaceDocument = useEditor((s) => s.replaceDocument);
   const first = initialCategory && templates.some((t) => t.category === initialCategory) ? initialCategory : "All";
   const [category, setCategory] = useState<string>(first);
@@ -53,6 +55,9 @@ export function TemplateGallery({ templates, initialCategory }: { templates: Tem
           <div>
             <h2 className="bs-modal-title">Start from a template</h2>
             <p className="bs-modal-sub">Pick a layout, then make it yours. Everything stays editable. Changed your mind? Press ⌘Z.</p>
+            {ai?.rebuild && onUploadImage && (
+              <button type="button" className="bs-btn bs-rebuild-cta" onClick={() => setRebuildOpen(true)}>🔁 Already have a website? Rebuild it here from screenshots</button>
+            )}
           </div>
           <button type="button" className="bs-btn" onClick={() => setOpen(false)} aria-label="Close">
             ✕

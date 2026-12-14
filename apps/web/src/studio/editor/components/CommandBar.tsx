@@ -77,6 +77,7 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
     if (!open) return [];
     const list: Command[] = [
       { id: "page", group: "Do", icon: "＋", label: "Add a page", keywords: "new page about services contact", run: (s) => s.setPagesOpen(true) },
+      ...(ai?.rebuild ? [{ id: "rebuild", group: "Do", icon: "🔁", label: "Rebuild my old website from screenshots", keywords: "import migrate move existing site wix squarespace copy", run: (s: EditorState) => s.setRebuildOpen(true) }] : []),
       { id: "tests", group: "Do", icon: "🧪", label: "A/B tests and results", keywords: "experiment split test conversion compare headline", run: (s) => s.setTestsOpen(true) },
       ...(selectedId && !doc.experiments?.some((e) => e.nodeId === selectedId || e.variantId === selectedId) ? [{ id: "abstart", group: "Selected block", icon: "🧪", label: "Test a B version of it (A/B test)", keywords: "experiment split", run: (s: EditorState) => s.showDialog({ message: "Name this test", input: "My A/B test", okLabel: "Start test", onOk: (name) => s.startTest(name) }) }] : []),
       { id: "history", group: "Do", icon: "🕘", label: "History: compare and bring back versions", keywords: "versions restore compare backup earlier undo published checkpoint", run: (s) => s.setHistoryOpen(true) },
@@ -130,7 +131,7 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
       ...FONT_PAIRS.map((f) => ({ id: `font:${f.id}`, group: "Fonts", icon: "Aa", label: `${f.name} fonts`, keywords: "typography typeface style", run: (s: EditorState) => s.restyleSite({ fonts: f }) })),
     ];
     return [...list, ...findable(doc)];
-  }, [open, doc, selectedId, templatesAvailable]);
+  }, [open, doc, selectedId, templatesAvailable, ai]);
 
   const results = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
