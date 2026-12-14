@@ -42,8 +42,18 @@ def test_version_history(client: TestClient) -> None:
     assert back["design"]["name"] == "First look" and back["has_changes"] is True  # in the editor, not live yet
     assert client.get("/public/site", params={"host": "historyshop.kiki.localhost"}).json()["design"]["name"] == "Second look"
 
+    # Named checkpoints of the working copy, listed with publishes; any version's design can be loaded to compare
+    cp = client.post(f"{url}/versions", json={"label": "Before the big change"}, headers=OWNER)
+    assert cp.status_code == 201 and cp.json()["kind"] == "checkpoint" and cp.json()["label"] == "Before the big change"
+    history = client.get(f"{url}/versions", headers=OWNER).json()
+    assert [v["kind"] for v in history] == ["checkpoint", "publish", "publish"] and history[1]["live"] and not history[0]["live"]
+    assert client.get(f"{url}/versions/{cp.json()['id']}", headers=OWNER).json()["design"]["name"] == "First look"
+    assert client.post(f"{url}/versions", json={"label": ""}, headers=OWNER).status_code == 422
+
     client.post(f"/businesses/{bid}/members", json={"email": "staff@studio.com", "role": "staff"}, headers=OWNER)
     assert client.get(f"{url}/versions", headers=auth("staff@studio.com")).status_code == 403
+    assert client.get(f"{url}/versions/{cp.json()['id']}", headers=auth("staff@studio.com")).status_code == 403
+    assert client.post(f"{url}/versions", json={"label": "x"}, headers=auth("staff@studio.com")).status_code == 403
 
 
 def test_saved_sections(client: TestClient) -> None:

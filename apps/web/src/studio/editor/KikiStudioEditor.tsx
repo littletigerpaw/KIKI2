@@ -18,6 +18,7 @@ import { CommandBar } from "./components/CommandBar";
 import { ComponentBanner, ComponentsPanel } from "./components/ComponentsPanel";
 import { SiteMap } from "./components/SiteMap";
 import { LanguageBanner, LanguagesPanel } from "./components/Languages";
+import { HistoryPanel } from "./components/History";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -87,7 +88,7 @@ export function KikiStudioEditor({
         s.setCommandOpen(!s.commandOpen);
         return;
       }
-      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen) return;
+      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -150,6 +151,7 @@ export function KikiStudioEditor({
           <SectionGallery />
           <SiteMap />
           <LanguagesPanel />
+          <HistoryPanel />
           <PageGallery />
           <CommandBar templatesAvailable={templates.length > 0} />
           <Dialog />

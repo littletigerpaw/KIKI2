@@ -77,6 +77,7 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
     if (!open) return [];
     const list: Command[] = [
       { id: "page", group: "Do", icon: "＋", label: "Add a page", keywords: "new page about services contact", run: (s) => s.setPagesOpen(true) },
+      { id: "history", group: "Do", icon: "🕘", label: "History: compare and bring back versions", keywords: "versions restore compare backup earlier undo published checkpoint", run: (s) => s.setHistoryOpen(true) },
       { id: "languages", group: "Do", icon: "🌐", label: "Languages: translate the site", keywords: "multilingual translation international french spanish locale", run: (s) => s.setLanguagesOpen(true) },
       ...(doc.languages?.others ?? []).map((c) => ({ id: `lang:${c}`, group: "Languages", icon: "🌐", label: `Edit in ${languageNative(c)}`, keywords: `translate ${languageName(c)}`, run: (s: EditorState) => s.setLang(c) })),
       ...(doc.languages?.others.length ? [{ id: "lang:main", group: "Languages", icon: "🌐", label: `Back to ${languageName(mainLanguage(doc))}`, keywords: "main original", run: (s: EditorState) => s.setLang(null) }] : []),

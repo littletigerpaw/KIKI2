@@ -2045,7 +2045,9 @@ class SiteVersion(Base):
     business_id: Mapped[uuid.UUID] = _business_fk()
     site_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"), nullable=False)
     design: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    published_by: Mapped[str | None] = mapped_column(String(320))
+    published_by: Mapped[str | None] = mapped_column(String(320))  # who published or saved it
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="publish", server_default="publish")  # publish | checkpoint
+    label: Mapped[str | None] = mapped_column(String(80))  # a checkpoint's name
     created_at: Mapped[datetime] = _created()
 
 

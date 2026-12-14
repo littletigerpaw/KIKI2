@@ -134,6 +134,9 @@ export interface EditorState {
   setLang: (lang: string | null) => void;
   languagesOpen: boolean;
   setLanguagesOpen: (open: boolean) => void;
+  /** Version history and compare. */
+  historyOpen: boolean;
+  setHistoryOpen: (open: boolean) => void;
   /** The site map (pages as a tree). */
   mapOpen: boolean;
   setMapOpen: (open: boolean) => void;
@@ -187,6 +190,8 @@ export function createEditorStore(initial: DesignDocument) {
     setStyleOpen: (styleOpen) => set({ styleOpen }),
     commandOpen: false,
     mapOpen: false,
+    historyOpen: false,
+    setHistoryOpen: (historyOpen) => set({ historyOpen }),
     lang: null,
     setLang: (lang) => set({ lang: lang && lang !== mainLanguage(get().doc) ? lang : null }),
     languagesOpen: false,

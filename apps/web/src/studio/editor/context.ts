@@ -55,6 +55,16 @@ export interface AiHelp {
   translate?: (language: string, items: { id: string; text: string }[]) => Promise<{ id: string; text: string }[]>;
 }
 
+/** A kept version of the design: published, or a checkpoint someone saved. */
+export interface VersionInfo { id: string; createdAt: string; kind: "publish" | "checkpoint"; label?: string | null; by?: string | null; live?: boolean }
+/** Version history the host keeps (e.g. every publish). */
+export interface VersionHost {
+  list: () => Promise<VersionInfo[]>;
+  load: (id: string) => Promise<DesignDocument>;
+  /** Saves the design as it is now under a name. */
+  checkpoint?: (label: string, doc: DesignDocument) => Promise<void>;
+}
+
 /** Features the HOST app provides (the editor itself never talks to a server). */
 export interface HostFeatures {
   /** Stores an image the user picked and resolves with its web address. Without it, images are added by URL. */
@@ -75,6 +85,8 @@ export interface HostFeatures {
   plugins?: PluginDefinition[];
   /** The palette heading for the host's blocks. */
   pluginsTitle?: string;
+  /** Version history (published versions, checkpoints). Without it, checkpoints are kept in this browser. */
+  versions?: VersionHost;
   /** Builds a downloadable desktop app from the design. Resolve when done; throw to show an error. */
   onExportApp?: (doc: DesignDocument) => Promise<void>;
 }

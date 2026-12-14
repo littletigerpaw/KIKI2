@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -68,7 +68,8 @@ def publish(business_id: uuid.UUID, site_id: uuid.UUID, user: CurrentUser, sessi
     # Keep this version (the last KEEP_VERSIONS) so it can be brought back later
     session.add(SiteVersion(business_id=business_id, site_id=site.id, design=site.design, published_by=user.email))
     session.flush()
-    old = session.scalars(select(SiteVersion.id).where(SiteVersion.site_id == site.id).order_by(SiteVersion.created_at.desc()).offset(KEEP_VERSIONS))
+    old = session.scalars(select(SiteVersion.id).where(SiteVersion.site_id == site.id, SiteVersion.kind == "publish")
+                          .order_by(SiteVersion.created_at.desc()).offset(KEEP_VERSIONS))
     for vid in list(old):
         session.delete(session.get(SiteVersion, vid))
     session.commit()
@@ -77,6 +78,7 @@ def publish(business_id: uuid.UUID, site_id: uuid.UUID, user: CurrentUser, sessi
 
 
 KEEP_VERSIONS = 50
+KEEP_CHECKPOINTS = 30
 
 
 class VersionOut(BaseModel):
@@ -87,16 +89,51 @@ class VersionOut(BaseModel):
     created_at: datetime
     pages: int = 0
     live: bool = False  # what visitors see now
+    kind: str = "publish"  # publish | checkpoint
+    label: str | None = None
 
 
 @router.get("/{site_id}/versions", response_model=list[VersionOut])
 def versions(business_id: uuid.UUID, site_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> list[VersionOut]:
-    """Published versions, newest first."""
+    """Published versions and saved checkpoints, newest first."""
     require_member(session, user, business_id, minimum_role="admin")
     site = _get_site(session, business_id, site_id)
     rows = list(session.scalars(select(SiteVersion).where(SiteVersion.site_id == site.id).order_by(SiteVersion.created_at.desc())))
+    newest_publish = next((v.id for v in rows if v.kind == "publish"), None)
     return [VersionOut(id=v.id, published_by=v.published_by, created_at=v.created_at, pages=len(v.design.get("pages") or []),
-                       live=(i == 0 and v.design == site.published_design)) for i, v in enumerate(rows)]
+                       live=(v.id == newest_publish and v.design == site.published_design), kind=v.kind, label=v.label) for v in rows]
+
+
+class CheckpointIn(BaseModel):
+    label: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/{site_id}/versions", response_model=VersionOut, status_code=status.HTTP_201_CREATED)
+def checkpoint(business_id: uuid.UUID, site_id: uuid.UUID, data: CheckpointIn, user: CurrentUser, session: SessionDep) -> VersionOut:
+    """Saves the working copy as a named checkpoint (nothing changes for visitors). The last 30 are kept."""
+    require_member(session, user, business_id, minimum_role="admin")
+    site = _get_site(session, business_id, site_id)
+    v = SiteVersion(business_id=business_id, site_id=site.id, design=site.design, published_by=user.email, kind="checkpoint", label=data.label.strip())
+    session.add(v)
+    session.flush()
+    old = session.scalars(select(SiteVersion.id).where(SiteVersion.site_id == site.id, SiteVersion.kind == "checkpoint")
+                          .order_by(SiteVersion.created_at.desc()).offset(KEEP_CHECKPOINTS))
+    for vid in list(old):
+        session.delete(session.get(SiteVersion, vid))
+    session.commit()
+    session.refresh(v)
+    return VersionOut(id=v.id, published_by=v.published_by, created_at=v.created_at, pages=len(v.design.get("pages") or []), kind=v.kind, label=v.label)
+
+
+@router.get("/{site_id}/versions/{version_id}")
+def version_design(business_id: uuid.UUID, site_id: uuid.UUID, version_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> dict:
+    """One version's design, to look at and compare in KIKI Studio."""
+    require_member(session, user, business_id, minimum_role="admin")
+    site = _get_site(session, business_id, site_id)
+    version = session.scalar(select(SiteVersion).where(SiteVersion.id == version_id, SiteVersion.site_id == site.id))
+    if version is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Version not found")
+    return {"id": str(version.id), "design": version.design}
 
 
 @router.post("/{site_id}/versions/{version_id}/restore", response_model=SiteOut)
