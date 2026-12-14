@@ -41,6 +41,7 @@ class Email:
     text: str
     kind: str
     business: str
+    reply_to: str | None = None  # replies go here (e.g. the customer who wrote in)
 
 
 def deliver(email: Email) -> None:
@@ -1085,6 +1086,21 @@ def app_live(store: str, to: list[str], where: str, link: str) -> Email:
     body = f'<p style="margin:0;color:#475569">Great news: the <strong>{escape(store)}</strong> app is now live on {escape(where)}. Share the link with your customers!</p>'
     return Email(to=to, subject=f"Your app is live on {where}", html=_layout(store, f"You're on {where}", body, link, "See your app" if link else ""),
                  text=f"The {store} app is now live on {where}. {link}", kind="app_live", business=store)
+
+
+def site_message_alert(store: str, to: list[str], who: str, email: str, summary: str, form: str) -> Email:
+    """To the team: someone sent a message from the site's contact form."""
+    body = (f'<p style="margin:0 0 12px;color:#475569"><strong>{escape(who)}</strong> ({escape(email)}) sent a message{f" from “{escape(form)}”" if form else ""}:</p>'
+            + _paragraphs(summary[:2000]) + '<p style="margin:12px 0 0;color:#64748b;font-size:13px">Reply to them by email, or open it in Customers → Messages.</p>')
+    return Email(to=to, subject=f"New message from {who}", html=_layout(store, "New message from your site", body, get_settings().dashboard_url, "Open your messages"),
+                 text=f"{who} ({email}) sent a message:\n\n{summary[:2000]}", kind="site_message_alert", business=store, reply_to=email)
+
+
+def site_message_received(store: str, to: str, name: str) -> Email:
+    """To the sender: we got your message."""
+    body = f'<p style="margin:0;color:#475569">Hi{(" " + escape(name)) if name else ""}, thanks for your message. {escape(store)} will get back to you soon.</p>'
+    return Email(to=[to], subject=f"We got your message – {store}", html=_layout(store, "Thanks for getting in touch", body, "", ""),
+                 text=f"Thanks for your message. {store} will get back to you soon.", kind="site_message_received", business=store)
 
 
 def class_off(store: str, to: str, name: str, course: str, when: str) -> Email:

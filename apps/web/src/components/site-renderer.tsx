@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
+import { API_URL } from "@/lib/config";
 import { parseDocument, type DesignDocument, type PluginNode } from "@kiki-studio/schema";
 import type { Design, DesignNode } from "@/lib/types";
 
@@ -111,8 +112,8 @@ export function hasLiveBlocks(design: Design, path: string): boolean {
   return walk(page.rootId);
 }
 
-export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras }: {
-  design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode; menuExtras?: ReactNode;
+export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras, formEndpoint }: {
+  design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode; menuExtras?: ReactNode; formEndpoint?: string;
 }) {
   const page = design.pages.find((pg) => pg.path === path);
   if (!page) return null;
@@ -120,7 +121,7 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menu
   if (studio.success) {
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
-        <DesignRenderer doc={studio.data} pageId={page.id} renderPlugin={renderPlugin} menuExtras={menuExtras} linkTo={storeLink(base)} />
+        <DesignRenderer doc={studio.data} pageId={page.id} renderPlugin={renderPlugin} menuExtras={menuExtras} linkTo={storeLink(base)} formEndpoint={formEndpoint} />
       </div>
     );
   }
@@ -155,3 +156,6 @@ export function SiteMenu({ design, menuId, base, extras, audio = false }: { desi
   const withPages = audio ? { ...header, pages: [{ ...header.pages[0]!, music: studio.data.pages.find((p) => p.path === "/")?.music }] } : header;
   return <DesignRenderer doc={withPages} menuExtras={extras} linkTo={storeLink(base)} audio={audio} />;
 }
+
+/** Where a store's contact forms send their messages (the business's KIKI inbox). */
+export const messagesEndpoint = (host: string) => `${API_URL}/shop/messages?host=${encodeURIComponent(host)}`;

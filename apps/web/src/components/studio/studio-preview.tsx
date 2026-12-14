@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
-import { AUDIO_SCRIPT, DesignRenderer, POPUP_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, DesignRenderer, FORM_SCRIPT, POPUP_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
+import { messagesEndpoint } from "@/components/site-renderer";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
@@ -61,7 +62,10 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
   const hasDoc = !!doc;
   useEffect(() => {
     if (!hasDoc) return;
-    const timer = setTimeout(() => { if (document.querySelector("[data-ks-audio]")) new Function(AUDIO_SCRIPT)(); }, 50);
+    const timer = setTimeout(() => {
+      if (document.querySelector("[data-ks-audio]")) new Function(AUDIO_SCRIPT)();
+      new Function(FORM_SCRIPT)(); // contact forms send for real here (to your Messages)
+    }, 50);
     return () => clearTimeout(timer);
   }, [hasDoc]);
 
@@ -104,7 +108,7 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
         <p className="p-10 text-center text-slate-600">This page doesn&apos;t exist in your design. <Link href={base} className="font-semibold text-indigo-600">Go to the home page</Link></p>
       ) : (
         <div style={{ "--store": doc.theme.primaryColor } as CSSProperties}>
-          <DesignRenderer doc={doc} pageId={page.id} linkTo={linkTo}
+          <DesignRenderer doc={doc} pageId={page.id} linkTo={linkTo} formEndpoint={host ? messagesEndpoint(host) : undefined}
             renderPlugin={(node) => <BlockPreview node={node} host={host} interactive base={host ? siteUrl(host) : ""} />} />
         </div>
       )}

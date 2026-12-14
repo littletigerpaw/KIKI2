@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom", "blur"] as const;
+export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "checkbox", "date"] as const;
 export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
 export const SoundSchema = z.enum(SOUNDS);
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
@@ -171,6 +172,23 @@ export const NodeSchema = z.discriminatedUnion("type", [
       shape: z.enum(["circle", "pill"]),
     }),
   }),
+  // A contact form: messages go to the host app's inbox (e.g. the business's KIKI Messages)
+  z.object({
+    ...base,
+    type: z.literal("form"),
+    props: z.object({
+      title: z.string().max(80), // which form it is, in the inbox
+      fields: z.array(z.object({
+        id: z.string().max(40),
+        label: z.string().max(80),
+        type: z.enum(FORM_FIELD_TYPES),
+        required: z.boolean().optional(),
+        options: z.array(z.string().max(80)).max(20).optional(), // for "choice"
+      })).min(1).max(15),
+      button: z.string().max(40),
+      success: z.string().max(300), // shown after sending
+    }),
+  }),
   // A progress bar ("Skills 80%", "Goal: 60% raised"), which fills as it scrolls into view
   z.object({
     ...base,
@@ -248,6 +266,8 @@ export type Animation = NonNullable<Style["animate"]>;
 export type SocialNode = Extract<DesignNode, { type: "social" }>;
 export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 export type Sound = (typeof SOUNDS)[number];
+export type FormNode = Extract<DesignNode, { type: "form" }>;
+export type FormField = FormNode["props"]["fields"][number];
 export type Music = NonNullable<DesignDocument["theme"]["music"]>;
 export type Sounds = NonNullable<DesignDocument["theme"]["sounds"]>;
 export type PluginSettings = PluginNode["props"]["settings"];

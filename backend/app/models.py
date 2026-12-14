@@ -2016,3 +2016,21 @@ class AppBuild(Base):
     created_at: Mapped[datetime] = _created()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SiteMessage(Base):
+    """A message sent from a contact form on the business's KIKI Studio site (app/api/site_messages.py)."""
+
+    __tablename__ = "site_messages"
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(40))
+    message: Mapped[str] = mapped_column(String(5000), nullable=False, default="")
+    fields: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    form: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    page: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="new")
+    created_at: Mapped[datetime] = _created()

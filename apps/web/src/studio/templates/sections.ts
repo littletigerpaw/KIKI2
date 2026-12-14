@@ -185,6 +185,19 @@ export const sectionPresets: SectionPreset[] = [
   // Contact
   { id: "cta", name: "Call to action", category: "Contact",
     build: (c) => cta(c, { title: "Ready when you are", text: "Book online in a minute.", button: ["Book now", "#/"], bg: c.primary, color: c.onPrimary }) },
+  { id: "contact-form", name: "Contact form", category: "Contact",
+    build: (c) => col([row([
+      col([
+        h("Get in touch", 2, { fontSize: 36, fontWeight: 800, color: c.text }),
+        p("Questions, bookings or special requests: send us a message and we'll get back to you within a day.", { color: c.muted, fontSize: 18 }),
+        p("hello@yourbusiness.com · (555) 123-4567", { color: c.muted }),
+      ], { flex: 1, minWidth: 280 }, { gap: 14 }),
+      { type: "form", props: { title: "Contact us", fields: [
+        { id: "name", label: "Your name", type: "name", required: true }, { id: "email", label: "Email", type: "email", required: true },
+        { id: "phone", label: "Phone (optional)", type: "phone" }, { id: "message", label: "How can we help?", type: "message", required: true },
+      ], button: "Send message", success: "Thanks! We got your message and will get back to you soon." },
+        style: { flex: 1.2, minWidth: 300, backgroundColor: c.surface, padding: 28, borderRadius: c.radius * 1.5 }, children: [] },
+    ], { maxWidth: 1120 }, { gap: 48, align: "start", stackOnMobile: true })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
   { id: "map", name: "Map with directions", category: "Contact",
     build: (c) => col([row([
       col([

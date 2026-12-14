@@ -29,6 +29,8 @@ function describe(node: DesignNode): string {
       return node.props.address;
     case "social":
       return node.props.links.map((l) => l.network).join(", ");
+    case "form":
+      return node.props.title;
   }
 }
 

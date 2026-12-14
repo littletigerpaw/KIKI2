@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SYNTH_JS } from "@kiki-studio/renderer";
-import { ANIMATIONS, FONT_OPTIONS, SOCIAL_NETWORKS, SOUNDS, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
+import { ANIMATIONS, FONT_OPTIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
@@ -125,6 +125,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
           </>
         )}
         {node.type === "social" && <SocialFields node={node} />}
+        {node.type === "form" && <FormFields node={node} />}
         {node.type === "image" && (
           <>
             <ImageUpload src={node.props.src} onChange={(src) => props({ src })} />
@@ -865,6 +866,62 @@ function PageMusic({ pageId }: { pageId: string }) {
         options={[{ value: "site", label: doc.theme.music ? "The site's music (if it plays here)" : "No music (the site has none)" }, { value: "own", label: "Its own song" }, { value: "off", label: "No music" }]}
         onChange={(v) => set(v === "off" ? "off" : v === "own" ? { src: typeof page.music === "object" ? page.music.src : "" } : undefined)} />
       {typeof page.music === "object" && <MusicFile src={page.music.src} onChange={(src) => set({ src })} />}
+    </>
+  );
+}
+
+
+const FIELD_LABELS: Record<string, string> = {
+  name: "Name", email: "Email", phone: "Phone", message: "Message (long)", text: "Short answer", choice: "Choose one (dropdown)", checkbox: "Tick box", date: "Date",
+};
+
+/** A contact form: its fields, button and thank-you message. Messages go to the host's inbox. */
+function FormFields({ node }: { node: FormNode }) {
+  const setProps = useEditor((s) => s.setProps);
+  const p = node.props;
+  const fields = (next: FormField[]) => setProps(node.id, { fields: next });
+  const edit = (i: number, patch: Partial<FormField>) => fields(p.fields.map((f, k) => (k === i ? { ...f, ...patch } : f)));
+  const move = (i: number, by: -1 | 1) => {
+    const j = i + by;
+    if (j < 0 || j >= p.fields.length) return;
+    const next = [...p.fields];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    fields(next);
+  };
+  const emails = p.fields.filter((f) => f.type === "email").length;
+  return (
+    <>
+      <TextField label="Form name (shown in your inbox)" value={p.title} onChange={(title) => setProps(node.id, { title })} />
+      <h4 className="bs-subhead">Questions</h4>
+      {p.fields.map((f, i) => (
+        <div key={f.id} className="bs-menu-item">
+          <div className="bs-row">
+            <TextField label={`Question ${i + 1}`} value={f.label} onChange={(label) => edit(i, { label })} />
+            <div className="bs-actions" style={{ alignSelf: "flex-end" }}>
+              <button type="button" title="Move up" onClick={() => move(i, -1)}>↑</button>
+              <button type="button" title="Move down" onClick={() => move(i, 1)}>↓</button>
+              <button type="button" title={f.type === "email" && emails === 1 ? "Forms need an email so you can reply" : "Remove"} className="is-danger"
+                disabled={(f.type === "email" && emails === 1) || p.fields.length === 1} onClick={() => fields(p.fields.filter((_, k) => k !== i))}>✕</button>
+            </div>
+          </div>
+          <div className="bs-row">
+            <SelectField label="Kind" value={f.type} options={FORM_FIELD_TYPES.map((t) => ({ value: t, label: FIELD_LABELS[t] ?? t }))}
+              onChange={(type) => edit(i, { type, ...(type === "choice" && !f.options?.length ? { options: ["Option 1", "Option 2"] } : {}) })} />
+            <CheckField label="Required" checked={!!f.required} onChange={(required) => edit(i, { required })} />
+          </div>
+          {f.type === "choice" && (
+            <TextField label="Choices (one per line)" multiline value={(f.options ?? []).join("\n")}
+              onChange={(v) => edit(i, { options: v.split("\n").map((o) => o.trim()).filter(Boolean).slice(0, 20) })} />
+          )}
+        </div>
+      ))}
+      {p.fields.length < 15 && (
+        <button type="button" className="bs-btn" onClick={() => fields([...p.fields, { id: createId("q"), label: "Your question", type: "text" }])}>＋ Add a question</button>
+      )}
+      <h4 className="bs-subhead">After they press send</h4>
+      <TextField label="Button text" value={p.button} onChange={(button) => setProps(node.id, { button })} />
+      <TextField label="Thank-you message" multiline value={p.success} onChange={(success) => setProps(node.id, { success })} />
+      <p className="bs-hint" style={{ marginTop: 0 }}>Messages arrive in your inbox, and you get an email. A hidden trap catches spam bots.</p>
     </>
   );
 }

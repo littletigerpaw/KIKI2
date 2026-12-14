@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import type { ButtonNode, DesignDocument, DesignNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
+import type { ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
 export type NodeAttributes = HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined };
@@ -19,6 +19,8 @@ export interface RenderOptions {
   editing?: boolean;
   /** Music and sound effects (default on). Hosts turn it off for extra pieces, like a header drawn on its own. */
   audio?: boolean;
+  /** Where contact forms send their messages (the host's inbox, which gets JSON). Without it, forms say so. */
+  formEndpoint?: string;
 }
 
 /** What a plugin block looks like when no host draws it (plain KIKI Studio, exports). */
@@ -177,6 +179,60 @@ function Button({ node, doc, extra, style, parentAlign, href }: { node: ButtonNo
   }
   return <a {...common} href={href}>{inner}</a>;
 }
+
+/** A contact form. Its answers go to the host's inbox (FORM_SCRIPT); a hidden field catches bots. */
+function Form({ node, doc, extra, style, editing, endpoint }: { node: FormNode; doc: DesignDocument; extra: NodeAttributes; style: CSSProperties; editing: boolean; endpoint?: string }) {
+  const p = node.props;
+  const name = (f: FormNode["props"]["fields"][number]) => (["name", "email", "phone", "message"].includes(f.type) ? f.type : `f:${f.label}`);
+  return (
+    <form {...(extra as object)} data-ks={node.id} className={["ksf", extra.className].filter(Boolean).join(" ")} style={{ width: "100%", ...style }}
+      data-endpoint={editing ? undefined : endpoint} data-form={p.title} data-success={p.success} onSubmit={editing ? (e) => e.preventDefault() : undefined}>
+      <fieldset disabled={editing} style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 14 }}>
+        {p.fields.map((f) => {
+          const id = `ksf-${safeId(node.id)}-${safeId(f.id)}`;
+          const req = f.required ? <span aria-hidden className="ksf-req"> *</span> : null;
+          if (f.type === "checkbox") {
+            return <label key={f.id} className="ksf-check"><input type="checkbox" name={name(f)} required={f.required} value="Yes" /> {f.label}{req}</label>;
+          }
+          return (
+            <label key={f.id} className="ksf-field" htmlFor={id}>
+              <span>{f.label}{req}</span>
+              {f.type === "message" ? (
+                <textarea id={id} name={name(f)} required={f.required} rows={5} maxLength={5000} />
+              ) : f.type === "choice" ? (
+                <select id={id} name={name(f)} required={f.required} defaultValue="">
+                  <option value="" disabled>Choose…</option>
+                  {(f.options ?? []).map((o) => <option key={o}>{o}</option>)}
+                </select>
+              ) : (
+                <input id={id} name={name(f)} required={f.required} maxLength={f.type === "phone" ? 40 : 300}
+                  type={f.type === "email" ? "email" : f.type === "phone" ? "tel" : f.type === "date" ? "date" : "text"}
+                  autoComplete={f.type === "name" ? "name" : f.type === "email" ? "email" : f.type === "phone" ? "tel" : "off"} />
+              )}
+            </label>
+          );
+        })}
+        <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="ksf-trap" />
+        <button type="submit" className="ksb ksf-send" style={{ background: doc.theme.primaryColor, color: textOn(doc.theme.primaryColor) }}>{p.button}</button>
+        <p className="ksf-status" role="status" aria-live="polite" />
+      </fieldset>
+    </form>
+  );
+}
+
+/** Sends contact forms to the host's inbox and shows the thank-you message in place. */
+export const FORM_SCRIPT = `(function(){if(window.__ksForms)return;window.__ksForms=1;document.addEventListener("submit",function(e){var f=e.target;
+if(!f||!f.classList||!f.classList.contains("ksf"))return;e.preventDefault();var st=f.querySelector(".ksf-status"),btn=f.querySelector(".ksf-send");
+var url=f.getAttribute("data-endpoint");if(!url){st.textContent="This form isn't connected yet.";return}
+var body={name:"",email:"",phone:null,message:"",fields:[],form:f.getAttribute("data-form")||"",page:location.pathname,website:""};
+Array.prototype.forEach.call(f.elements,function(el){if(!el.name)return;var v=el.type==="checkbox"?(el.checked?"Yes":"No"):String(el.value||"").trim();
+if(el.name==="website")body.website=v;else if(el.name==="name"||el.name==="email"||el.name==="message")body[el.name]=v;else if(el.name==="phone")body.phone=v||null;
+else if(el.name.indexOf("f:")===0)body.fields.push([el.name.slice(2),v])});
+btn.disabled=true;st.textContent="Sending…";
+fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})})
+.then(function(r){if(r.ok){f.innerHTML='<p class="ksf-done" role="status"></p>';f.querySelector(".ksf-done").textContent=f.getAttribute("data-success")||"Thanks!"}
+else{btn.disabled=false;st.textContent=(r.j&&typeof r.j.detail==="string")?r.j.detail:"Couldn't send that. Please check the form and try again."}})
+.catch(function(){btn.disabled=false;st.textContent="Couldn't send that. Check your connection and try again."})},true)})();`;
 
 /** YouTube / Vimeo links become their privacy-friendly players; .mp4/.webm links play as files. */
 export function videoEmbed(url: string): { kind: "embed" | "file"; src: string } | null {
@@ -457,6 +513,13 @@ export const BASE_CSS = `.ksb{transition:transform .15s ease,box-shadow .15s eas
 @keyframes ks-fade{from{opacity:0}}@keyframes ks-slide-up{from{opacity:0;transform:translateY(48px)}}@keyframes ks-slide-down{from{opacity:0;transform:translateY(-48px)}}
 @keyframes ks-slide-left{from{opacity:0;transform:translateX(48px)}}@keyframes ks-slide-right{from{opacity:0;transform:translateX(-48px)}}
 @keyframes ks-zoom{from{opacity:0;transform:scale(.88)}}@keyframes ks-blur{from{opacity:0;filter:blur(12px)}}@keyframes ks-out{to{opacity:0}}
+.ksf-field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+.ksf input:not([type=checkbox]),.ksf textarea,.ksf select{width:100%;font:inherit;font-weight:400;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:rgba(255,255,255,.95);color:#111;min-height:46px}
+.ksf input:focus,.ksf textarea:focus,.ksf select:focus{outline:2px solid currentColor;outline-offset:1px}
+.ksf-check{display:flex;gap:10px;align-items:center;font-size:15px}.ksf-check input{width:20px;height:20px}
+.ksf-req{color:#e11d48}.ksf-trap{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important}
+.ksf-send{align-self:flex-start;padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}.ksf-send:disabled{opacity:.6}
+.ksf-status{margin:0;font-size:14px;min-height:1em}.ksf-done{margin:0;font-size:18px;font-weight:600;padding:18px 0}
 .ksa-btn{position:fixed;left:16px;bottom:16px;z-index:60;width:48px;height:48px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:2px;
 background:rgba(255,255,255,.95);color:#111;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:20px;-webkit-tap-highlight-color:transparent}
 .ksa-btn i{display:none;width:3px;height:14px;border-radius:2px;background:currentColor;transform-origin:bottom;animation:ks-eq 1s ease-in-out infinite}
@@ -493,13 +556,13 @@ interface RenderNodeProps extends RenderOptions {
   parentAlign?: string;
 }
 
-export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, parentAlign }: RenderNodeProps) {
+export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(node.style);
-  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint };
 
   switch (node.type) {
     case "container": {
@@ -582,6 +645,9 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
     case "social":
       return <Social node={node} doc={doc} extra={extra} style={style} />;
 
+    case "form":
+      return <Form node={node} doc={doc} extra={extra} style={style} editing={!!editing} endpoint={formEndpoint} />;
+
     case "progress":
       return (
         <div {...extra} data-ks={node.id} className={["ksg", extra.className].filter(Boolean).join(" ")} style={style}>
@@ -656,6 +722,7 @@ export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps)
       )}
       <RenderNode id={page.rootId} doc={doc} {...options} />
       {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
+      {!options.editing && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}
       {!options.editing && options.audio !== false && <AudioPieces doc={doc} pageId={page.id} />}
     </div>
   );

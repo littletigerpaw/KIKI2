@@ -65,6 +65,22 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
     case "spacer":
       return { ...common, type, props: { height: 48 } };
+    case "form":
+      return {
+        ...common,
+        type,
+        props: {
+          title: "Contact us",
+          fields: [
+            { id: "name", label: "Your name", type: "name", required: true },
+            { id: "email", label: "Email", type: "email", required: true },
+            { id: "message", label: "How can we help?", type: "message", required: true },
+          ],
+          button: "Send message",
+          success: "Thanks! We got your message and will get back to you soon.",
+        },
+        style: { maxWidth: 560 },
+      };
     case "divider":
       return { ...common, type, props: { thickness: 1, lineStyle: "solid", width: 100 }, style: { paddingY: 16 } };
     case "video":
