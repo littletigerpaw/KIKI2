@@ -207,6 +207,42 @@ export const NodeSchema = z.discriminatedUnion("type", [
       success: z.string().max(300), // shown after sending
     }),
   }),
+  // Questions and answers that open when tapped (works without JavaScript); can tell Google it's an FAQ
+  z.object({
+    ...base,
+    type: z.literal("faq"),
+    props: z.object({
+      items: z.array(z.object({ q: z.string().max(300), a: z.string().max(3000) })).min(1).max(40),
+      look: z.enum(["cards", "lines", "plain"]),
+      openFirst: z.boolean().optional(),
+      seo: z.boolean().optional(), // false = don't add the FAQ for search engines
+    }),
+  }),
+  // Photos that slide: swipe, arrows, dots, and an optional autoplay
+  z.object({
+    ...base,
+    type: z.literal("slideshow"),
+    props: z.object({
+      slides: z.array(z.object({ src: z.string().max(1000), alt: z.string().max(250), caption: z.string().max(200).optional(), href: z.string().max(1000).optional() })).min(1).max(20),
+      ratio: z.enum(["16:9", "21:9", "4:3", "3:2", "1:1", "3:4"]),
+      autoplay: z.number().min(0).max(30), // seconds per slide (0 = off)
+      arrows: z.boolean(),
+      dots: z.boolean(),
+      perView: z.number().min(1).max(4).optional(), // slides showing at once on computers (phones show 1)
+    }),
+  }),
+  // Counts down to a date and time ("Grand opening in 3 days 4 hours")
+  z.object({
+    ...base,
+    type: z.literal("countdown"),
+    props: z.object({
+      to: z.string().max(40), // ISO date and time, e.g. 2027-01-01T09:00:00.000Z
+      label: z.string().max(120),
+      done: z.string().max(200), // shown once the time has come
+      look: z.enum(["boxes", "plain"]),
+      seconds: z.boolean().optional(),
+    }),
+  }),
   // A progress bar ("Skills 80%", "Goal: 60% raised"), which fills as it scrolls into view
   z.object({
     ...base,
@@ -277,6 +313,9 @@ export type DesignDocument = z.infer<typeof DesignDocumentSchema>;
 export type PluginNode = Extract<DesignNode, { type: "plugin" }>;
 export type MenuNode = Extract<DesignNode, { type: "menu" }>;
 export type ImageNode = Extract<DesignNode, { type: "image" }>;
+export type FaqNode = Extract<DesignNode, { type: "faq" }>;
+export type SlideshowNode = Extract<DesignNode, { type: "slideshow" }>;
+export type CountdownNode = Extract<DesignNode, { type: "countdown" }>;
 export type MenuItem = z.infer<typeof MenuItemSchema>;
 export type MenuVariant = (typeof MENU_VARIANTS)[number];
 export type ButtonNode = Extract<DesignNode, { type: "button" }>;

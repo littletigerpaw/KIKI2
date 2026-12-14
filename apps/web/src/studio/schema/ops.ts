@@ -65,6 +65,40 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
     case "spacer":
       return { ...common, type, props: { height: 48 } };
+    case "faq":
+      return {
+        ...common,
+        type,
+        props: {
+          items: [
+            { q: "What are your opening hours?", a: "We're open Tuesday to Sunday, 9am to 6pm." },
+            { q: "Do I need to book ahead?", a: "Walk-ins are welcome, but booking ahead guarantees your spot." },
+            { q: "Where can I park?", a: "There's free parking right behind the building." },
+          ],
+          look: "cards",
+          openFirst: true,
+        },
+        style: { maxWidth: 760 },
+      };
+    case "slideshow":
+      return {
+        ...common,
+        type,
+        props: {
+          slides: [1, 2, 3].map((n) => ({ src: `https://picsum.photos/seed/kiki-slide-${n}/1600/900`, alt: `Slide ${n}` })),
+          ratio: "16:9",
+          autoplay: 5,
+          arrows: true,
+          dots: true,
+        },
+        style: { borderRadius: 12 },
+      };
+    case "countdown":
+      return {
+        ...common,
+        type,
+        props: { to: new Date(Date.now() + 7 * 86_400_000).toISOString(), label: "Until our grand opening", done: "We're open! Come see us.", look: "boxes" },
+      };
     case "form":
       return {
         ...common,

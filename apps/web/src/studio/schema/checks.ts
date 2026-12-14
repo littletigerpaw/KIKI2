@@ -73,6 +73,20 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!alt) at("error", "This image has no description (alt text): screen readers and Google need one, or mark it decorative");
         else if (looksLikeFileName(alt)) at("warning", `"${alt.slice(0, 40)}" looks like a file name: describe what the photo shows instead`);
       }
+      if (n.type === "slideshow") {
+        const missing = n.props.slides.filter((s) => !s.alt.trim()).length;
+        if (missing) at("error", `${missing} slide${missing === 1 ? " has" : "s have"} no description (alt text)`);
+        for (const s of n.props.slides) {
+          const bad = s.href ? badLink(s.href) : null;
+          if (bad) at("error", `A slide's link ${bad}`);
+        }
+      }
+      if (n.type === "faq" && n.props.items.some((i) => !i.q.trim() || !i.a.trim())) at("warning", "An FAQ question or answer is empty");
+      if (n.type === "countdown") {
+        const end = Date.parse(n.props.to);
+        if (!Number.isFinite(end)) at("error", "This countdown has no date");
+        else if (end < Date.now()) at("warning", `This countdown's date has passed, so it shows “${n.props.done.slice(0, 40)}”`);
+      }
       if (n.type === "button") {
         if (!n.props.label.trim()) at("error", "This button has no text");
         const bad = n.props.opens ? (popups.has(n.props.opens) ? null : "opens a pop-up that's been deleted") : badLink(n.props.href);

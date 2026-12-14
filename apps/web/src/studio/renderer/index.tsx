@@ -1,5 +1,8 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { designFontsHref, safeFont } from "@kiki-studio/schema";
+import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
+
+export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
 import type { ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
 
 /** Extra attributes a host (like the editor) can attach to every rendered node. */
@@ -127,6 +130,7 @@ export function responsiveCss(doc: DesignDocument): string {
     heading ? `h1[data-ks],h2[data-ks],h3[data-ks]{font-family:${heading}}` : "",
     animationCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
+    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown") ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
@@ -670,6 +674,15 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
     case "social":
       return <Social node={node} doc={doc} extra={extra} style={style} />;
 
+    case "faq":
+      return <Faq node={node} doc={doc} extra={extra} style={style} editing={!!editing} />;
+
+    case "slideshow":
+      return <Slideshow node={node} doc={doc} extra={extra} style={style} linkTo={linkTo} editing={!!editing} />;
+
+    case "countdown":
+      return <Countdown node={node} doc={doc} extra={extra} style={style} editing={!!editing} />;
+
     case "form":
       return <Form node={node} doc={doc} extra={extra} style={style} editing={!!editing} endpoint={formEndpoint} />;
 
@@ -774,6 +787,7 @@ export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps)
       {shared(doc, page.id, "bottom").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
       {!options.editing && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}
+      {!options.editing && hasWidgets(doc) && <script dangerouslySetInnerHTML={{ __html: WIDGETS_SCRIPT }} />}
       {!options.editing && options.audio !== false && <AudioPieces doc={doc} pageId={page.id} />}
     </div>
   );

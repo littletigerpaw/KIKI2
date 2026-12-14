@@ -31,6 +31,12 @@ function describe(node: DesignNode): string {
       return node.props.links.map((l) => l.network).join(", ");
     case "form":
       return node.props.title;
+    case "faq":
+      return `${node.props.items.length} questions`;
+    case "slideshow":
+      return `${node.props.slides.length} slides`;
+    case "countdown":
+      return node.props.label;
   }
 }
 

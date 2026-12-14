@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { AUDIO_SCRIPT, FORM_SCRIPT, POPUP_SCRIPT, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, FORM_SCRIPT, POPUP_SCRIPT, WIDGETS_SCRIPT, hasWidgets, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
 import { designFontsHref, safeFont, type DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -49,6 +49,7 @@ ${pages}
 ${hasAutoPopups(doc) ? `<script>${POPUP_SCRIPT}</script>` : ""}
 ${audio(doc)}
 ${Object.values(doc.nodes).some((n) => n.type === "form") ? `<script>${FORM_SCRIPT}</script>` : ""}
+${hasWidgets(doc) ? `<script>${WIDGETS_SCRIPT}</script>` : ""}
 <script>
   (function () {
     var pages = document.querySelectorAll("[data-bs-page]");

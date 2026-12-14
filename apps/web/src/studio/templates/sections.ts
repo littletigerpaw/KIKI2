@@ -161,6 +161,26 @@ export const sectionPresets: SectionPreset[] = [
     ], { maxWidth: 960 }, { gap: 18, align: "center" })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
 
   // Gallery
+  { id: "slideshow", name: "Photo slideshow", category: "Gallery",
+    build: (c) => col([
+      { type: "slideshow", props: { ratio: "16:9", autoplay: 5, arrows: true, dots: true,
+        slides: [1, 2, 3, 4].map((n) => ({ src: photo(`kiki-slideshow-${n}`), alt: `Slide ${n}`, caption: n === 1 ? "Add your own photos and captions" : undefined })) },
+        style: { maxWidth: 1120, borderRadius: c.radius * 1.5 }, children: [] },
+    ], { backgroundColor: c.bg, paddingY: 56, paddingX: 24 }, { gap: 0 }) },
+  { id: "slideshow-row", name: "Photo carousel (3 at a time)", category: "Gallery",
+    build: (c) => col([
+      h("Our work", 2, { fontSize: 32, fontWeight: 800, color: c.text, textAlign: "center" }),
+      { type: "slideshow", props: { ratio: "4:3", autoplay: 0, arrows: true, dots: true, perView: 3,
+        slides: [1, 2, 3, 4, 5, 6].map((n) => ({ src: photo(`kiki-carousel-${n}`), alt: `Our work ${n}` })) },
+        style: { maxWidth: 1120, borderRadius: c.radius }, children: [] },
+    ], { backgroundColor: c.surface, paddingY: 64, paddingX: 24 }, { gap: 24 }) },
+  { id: "countdown", name: "Countdown to a big day", category: "Intro",
+    build: (c) => col([
+      h("Something big is coming", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+      { type: "countdown", props: { to: new Date(Date.now() + 14 * 86_400_000).toISOString(), label: "Until the doors open", done: "We're open! Come see us.", look: "boxes" },
+        style: { color: c.text }, children: [] },
+      primaryBtn(c, "Get notified", "#/"),
+    ], { backgroundColor: c.surface, paddingY: 72, paddingX: 24 }, { gap: 24, align: "center" }) },
   { id: "gallery", name: "Photo grid", category: "Gallery",
     build: (c) => gallery(c, { title: "Gallery", images: ["kiki-g1", "kiki-g2", "kiki-g3", "kiki-g4", "kiki-g5", "kiki-g6"].map(photo) }) },
 
@@ -208,6 +228,16 @@ export const sectionPresets: SectionPreset[] = [
       ], { flex: 1, minWidth: 280 }, { gap: 14, justify: "center" }),
       { type: "map", props: { address: "123 Main Street", zoom: 15 }, style: { flex: 1.4, minWidth: 300, height: 380, borderRadius: c.radius * 1.5 }, children: [] },
     ], { maxWidth: 1120 }, { gap: 40, align: "center", stackOnMobile: true })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+  { id: "faq", name: "Questions & answers", category: "Contact",
+    build: (c) => col([
+      h("Questions? We've got answers", 2, { fontSize: 32, fontWeight: 800, color: c.text, textAlign: "center" }),
+      { type: "faq", props: { look: "cards", openFirst: true, items: [
+        { q: "Do I need to book ahead?", a: "Booking ahead guarantees your spot, but walk-ins are always welcome when we have room." },
+        { q: "What's your cancellation policy?", a: "Cancel or change up to 24 hours before at no charge." },
+        { q: "Do you offer gift cards?", a: "Yes! Gift cards are sent by email in seconds and never expire." },
+        { q: "Where can I park?", a: "Free parking is right behind the building." },
+      ] }, style: { maxWidth: 760, color: c.text }, children: [] },
+    ], { backgroundColor: c.bg, paddingY: 72, paddingX: 24 }, { gap: 28, align: "center" }) },
   { id: "social", name: "Follow us", category: "Contact",
     build: (c) => col([
       h("Follow along", 2, { fontSize: 30, fontWeight: 800, color: c.text, textAlign: "center" }),

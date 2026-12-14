@@ -4,6 +4,7 @@ import { copyFragment, findParentId } from "@kiki-studio/schema";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
+import { CountdownFields, FaqFields, SlideshowFields } from "./WidgetFields";
 import { FocusPicker, ImageFields, ImageUpload } from "./ImageFields";
 import { ANIMATIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
@@ -133,6 +134,9 @@ function NodeInspector({ node }: { node: DesignNode }) {
           </>
         )}
         {node.type === "social" && <SocialFields node={node} />}
+        {node.type === "faq" && <FaqFields node={node} />}
+        {node.type === "slideshow" && <SlideshowFields node={node} />}
+        {node.type === "countdown" && <CountdownFields node={node} />}
         {node.type === "form" && <FormFields node={node} />}
         {node.type === "image" && (
           <>
