@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { designFontsHref, safeFont } from "@kiki-studio/schema";
+import { designFontsHref, safeFont, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -95,6 +95,7 @@ const px = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? `${Mat
  * Inline styles can't do this, hence a style sheet keyed by each node's data-ks attribute.
  */
 export function responsiveCss(doc: DesignDocument): string {
+  doc = withCopies(doc);
   const phone: string[] = [];
   const desktop: string[] = [];
   for (const node of Object.values(doc.nodes)) {
@@ -439,7 +440,7 @@ function AudioPieces({ doc, pageId }: { doc: DesignDocument; pageId: string }) {
 /** The Home page's sections set to show on every page (e.g. a shared footer): for any page but Home itself. */
 export function shared(doc: DesignDocument, pageId: string, where: "top" | "bottom"): string[] {
   const home = doc.pages[0];
-  if (!home || home.id === pageId) return [];
+  if (!home || home.id === pageId || !doc.pages.some((p) => p.id === pageId)) return []; // not on a component's original
   return (doc.nodes[home.rootId]?.children ?? []).filter((id) => {
     const n = doc.nodes[id];
     return n?.type === "container" && n.props.everyPage === where;
@@ -531,6 +532,7 @@ export const BASE_CSS = `.ksb{transition:transform .15s ease,box-shadow .15s eas
 .ksp[data-pos=bottom]{margin:auto auto 0;border-radius:16px 16px 0 0}.ksp[data-pos=corner]{margin:auto 20px 20px auto;--kpw:360px}.ksp[data-pos=corner]::backdrop{background:transparent}
 .ksp:popover-open{animation:ks-pop .3s cubic-bezier(.2,.7,.2,1)}@keyframes ks-pop{from{opacity:0;transform:translateY(16px) scale(.97)}}
 .ksp-close{position:sticky;float:right;top:10px;margin:10px 10px -54px 0;z-index:2;width:44px;height:44px;border-radius:999px;border:0;background:rgba(255,255,255,.92);color:#111;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.ksx-missing{padding:16px;border:1px dashed #f59e0b;border-radius:8px;color:#b45309;background:#fffbeb;font:600 13px/1.4 system-ui,sans-serif}
 .ksx-tag{position:absolute;top:6px;right:8px;z-index:2;font:600 11px/1.4 system-ui,sans-serif;color:#3730a3;background:#e0e7ff;border-radius:6px;padding:3px 8px}
 .ksp-tag{align-self:stretch;font:600 12px/1.4 system-ui,sans-serif;color:#b45309;background:#fef3c7;border:1px dashed #f59e0b;border-radius:6px;padding:6px 10px}
 .ksg{display:flex;flex-direction:column;gap:8px}.ksg-top{display:flex;justify-content:space-between;font-weight:600}
@@ -644,10 +646,10 @@ function effectsCss(doc: DesignDocument): string {
 
 /** Whether a page needs the motion script (tilting cards, headline effects). */
 /** The tilting blocks, for the motion script (an attribute on a hidden element). */
-export const tiltIds = (doc: DesignDocument) => Object.values(doc.nodes).filter((n) => n.style.hover === "tilt").map((n) => safeId(n.id));
+export const tiltIds = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).filter((n) => n.style.hover === "tilt").map((n) => safeId(n.id));
 
 export const hasMotion = (doc: DesignDocument) =>
-  Object.values(doc.nodes).some((n) => n.style.hover === "tilt" || (n.type === "heading" && !!n.props.effect));
+  Object.values(withCopies(doc).nodes).some((n) => n.style.hover === "tilt" || (n.type === "heading" && !!n.props.effect));
 
 /**
  * Tilting cards follow the pointer; headline effects play as they come into view. Safe to run more than once,
@@ -681,6 +683,23 @@ function HeadingText({ text, effect, editing }: { text: string; effect: NonNulla
       {parts.map((part, i) => (/^\s+$/.test(part) || !part ? part : <span key={i} className="ksh-w" style={{ animationDelay: `${(w++) * 90}ms` }}>{part}</span>))}
     </span>
   );
+}
+
+/**
+ * For style sheets: each component copy as the block it draws (the original's top block with the copy's own
+ * spacing and motion on top), so phone sizes, animations and hover effects work on every copy.
+ */
+export function withCopies(doc: DesignDocument): DesignDocument {
+  if (!doc.components?.length) return doc;
+  let nodes: Record<string, DesignNode> | null = null;
+  for (const n of Object.values(doc.nodes)) {
+    if (n.type !== "component") continue;
+    const view = viewOfCopy(doc, n);
+    if (!view) continue;
+    nodes ??= { ...doc.nodes };
+    nodes[n.id] = view.nodes[n.id]!;
+  }
+  return nodes ? { ...doc, nodes } : doc;
 }
 
 /** The page wrapper's own style: it's the "container" the phone rules measure. */
@@ -873,6 +892,9 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
     case "menu":
       return <Menu node={node} doc={doc} extra={extra} extras={menuExtras} to={linkTo ?? ((h) => h)} />;
 
+    case "component":
+      return <Copy node={node} doc={doc} options={options} extra={extra} parentAlign={parentAlign} />;
+
     case "plugin":
       return (
         <div {...extra} data-ks={node.id} data-plugin={node.props.kind} style={style}>
@@ -880,6 +902,20 @@ export function RenderNode({ id, doc, getNodeProps, renderEmpty, renderPlugin, m
         </div>
       );
   }
+}
+
+/**
+ * A copy of a reusable component: the original drawn in its place, with this copy's words, links and photos.
+ * In the editor the copy is picked as one block (the original is edited on its own).
+ */
+function Copy({ node, doc, options, extra, parentAlign }: { node: ComponentNode; doc: DesignDocument; options: RenderOptions; extra: NodeAttributes; parentAlign?: string }) {
+  const view = viewOfCopy(doc, node);
+  if (!view) {
+    return options.editing ? <div {...extra} data-ks={node.id} className="ksx-missing">This component is missing or contains itself</div> : null;
+  }
+  const outer = options.getNodeProps;
+  const pick = outer ? (n: DesignNode) => (n.id === node.id ? outer(node) : {}) : undefined;
+  return <RenderNode id={node.id} doc={view} {...options} getNodeProps={pick} renderEmpty={undefined} parentAlign={parentAlign} />;
 }
 
 interface DesignRendererProps extends RenderOptions {
@@ -890,7 +926,8 @@ interface DesignRendererProps extends RenderOptions {
 
 /** Renders one page of a design document. */
 export function DesignRenderer({ doc, pageId, ...options }: DesignRendererProps) {
-  const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0];
+  const original = doc.components?.find((c) => c.id === pageId);
+  const page = doc.pages.find((p) => p.id === pageId) ?? (original ? { id: original.id, name: original.name, path: "", rootId: original.rootId } : doc.pages[0]);
   if (!page) return null;
   const fonts = designFontsHref(doc);
   return (

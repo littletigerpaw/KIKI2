@@ -1,4 +1,5 @@
-import type { DesignNode, NodeType } from "@kiki-studio/schema";
+import { findComponent, type DesignDocument, type DesignNode, type NodeType } from "@kiki-studio/schema";
+import { rootOf } from "../store";
 import { useEditor, useEditorStore, useHost, type PluginDefinition } from "../context";
 
 export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
@@ -21,12 +22,14 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
 ];
 
 export function blockLabel(type: NodeType): string {
+  if (type === "component") return "Component";
   return BLOCKS.find((b) => b.type === type)?.label ?? type;
 }
 
 /** A node's name in the layers list and inspector (plugin blocks use the host's label). */
-export function nodeLabel(node: DesignNode, plugins: PluginDefinition[] | undefined): string {
+export function nodeLabel(node: DesignNode, plugins: PluginDefinition[] | undefined, doc?: DesignDocument): string {
   if (node.type === "container" && node.props.popup) return "Pop-up";
+  if (node.type === "component") return `🧩 ${(doc && findComponent(doc, node.props.componentId)?.name) || "Component"}`;
   if (node.type !== "plugin") return blockLabel(node.type);
   return plugins?.find((p) => p.kind === node.props.kind)?.label ?? node.props.kind;
 }
@@ -40,7 +43,7 @@ export function Palette() {
   const addPopup = () => {
     // A pop-up is a section with pop-up settings; it starts with a heading, a line of text and a button
     const s = editorStore.getState();
-    const root = s.doc.pages.find((p) => p.id === s.pageId)!.rootId;
+    const root = rootOf(s.doc, s.pageId);
     s.addNode("container", root);
     const id = editorStore.getState().selectedId!;
     s.setProps(id, { direction: "column", gap: 14, align: "center", popup: { name: "Special offer", opens: "delay", delay: 5, once: true, size: "medium", position: "center" } });

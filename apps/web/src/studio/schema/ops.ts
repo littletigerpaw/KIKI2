@@ -133,6 +133,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
         type,
         props: { kind: plugin?.kind ?? "unknown", settings: { ...(plugin?.settings ?? {}) } },
       };
+    case "component":
+      return { ...common, type, props: { componentId: "" } };
   }
 }
 
@@ -155,8 +157,9 @@ export function parseDocument(data: unknown) {
   return DesignDocumentSchema.safeParse(data);
 }
 
+/** A page's top block, or a component original's top block (neither can be moved or deleted on its own). */
 export function isRootNode(doc: DesignDocument, id: string): boolean {
-  return doc.pages.some((p) => p.rootId === id);
+  return doc.pages.some((p) => p.rootId === id) || !!doc.components?.some((c) => c.rootId === id);
 }
 
 export function findParentId(doc: DesignDocument, id: string): string | null {

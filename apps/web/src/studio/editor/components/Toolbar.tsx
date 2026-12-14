@@ -12,7 +12,7 @@ export function Toolbar() {
   const canRedo = useEditor((s) => s.future.length > 0);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
-  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen } = useEditor((s) => s);
+  const { undo, redo, setPage, setPagesOpen, setDevice, setPreview, load, commit, setTemplatesOpen, showDialog, checkOpen, setCheckOpen, styleOpen, setStyleOpen, setCommandOpen, editComponent, finishComponent } = useEditor((s) => s);
   const say = (message: string) => showDialog({ message });
   const { onExportApp } = useHost();
   const [buildingApp, setBuildingApp] = useState(false);
@@ -70,12 +70,17 @@ export function Toolbar() {
       </div>
 
       <div className="bs-toolbar-group">
-        <select className="bs-input bs-page-select" aria-label="Page" value={pageId} onChange={(e) => setPage(e.target.value)}>
+        <select className="bs-input bs-page-select" aria-label="Page" value={pageId} onChange={(e) => (doc.components?.some((c) => c.id === e.target.value) ? editComponent(e.target.value) : doc.pages.some((p) => p.id === pageId) ? setPage(e.target.value) : (finishComponent(), setPage(e.target.value)))}>
           {doc.pages.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name} ({p.path})
             </option>
           ))}
+          {!!doc.components?.length && (
+            <optgroup label="Components (edit the original)">
+              {doc.components.map((c) => <option key={c.id} value={c.id}>🧩 {c.name}</option>)}
+            </optgroup>
+          )}
         </select>
         <button
           type="button"

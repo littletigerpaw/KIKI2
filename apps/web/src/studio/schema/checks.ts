@@ -54,7 +54,9 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     return null;
   };
 
-  for (const page of doc.pages) {
+  /** Checks one tree (a page, or a component's original); returns its main headlines, counting those inside copies. */
+  const checkTree = (owner: { id: string; rootId: string }): number => {
+    const page = owner;
     const seen = new Set<string>();
     let h1 = 0;
     // Walk the page, knowing each block's background (its own, or the nearest one around it)
@@ -104,6 +106,11 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       if (n.type === "video" && !n.props.url.trim()) at("warning", "This video has no link");
       if (n.type === "map" && !n.props.address.trim()) at("warning", "This map has no address");
       if (n.type === "heading" && n.props.level === 1) h1++;
+      if (n.type === "component") {
+        const original = doc.components?.find((c) => c.id === n.props.componentId);
+        if (!original) at("error", "This copy's component was deleted");
+        else h1 += headlinesIn(original.rootId, new Set([original.id]));
+      }
       if ((n.type === "heading" || n.type === "text" || n.type === "button") && (n.style.fontSize ?? 16) < 12) at("warning", "This text is very small (under 12px) and hard to read");
       if ((n.type === "heading" || n.type === "text") && !photo) {
         const fg = rgb(n.style.color);
@@ -116,6 +123,22 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       n.children.forEach((c) => walk(c, here, photo));
     };
     walk(page.rootId, rgb(doc.nodes[page.rootId]?.style.backgroundColor) ?? [255, 255, 255], false);
+    return h1;
+  };
+  const headlinesIn = (id: string, inside: Set<string>): number => {
+    const n = doc.nodes[id];
+    if (!n) return 0;
+    if (n.type === "component") {
+      const c = doc.components?.find((x) => x.id === n.props.componentId);
+      return c && !inside.has(c.id) ? headlinesIn(c.rootId, new Set([...inside, c.id])) : 0;
+    }
+    return (n.type === "heading" && n.props.level === 1 ? 1 : 0) + n.children.reduce((sum, c) => sum + headlinesIn(c, inside), 0);
+  };
+
+  // Each component's original once ("Show me" opens it); copies use its design
+  for (const c of doc.components ?? []) checkTree(c);
+  for (const page of doc.pages) {
+    const h1 = checkTree(page);
     if (h1 === 0) issues.push({ severity: "warning", pageId: page.id, message: "This page has no main headline (a Title-size heading); Google and screen readers use it" });
     if (h1 > 1) issues.push({ severity: "warning", pageId: page.id, message: `This page has ${h1} main headlines; keep one and make the others Section-size` });
     if (!page.seo?.title) issues.push({ severity: "tip", pageId: page.id, message: "Add a title for Google (Project → This page → Search and sharing)" });

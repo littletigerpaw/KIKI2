@@ -11,6 +11,9 @@ export function CheckPanel() {
   const setOpen = useEditor((s) => s.setCheckOpen);
   const doc = useEditor((s) => s.doc);
   const setPage = useEditor((s) => s.setPage);
+  const editComponent = useEditor((s) => s.editComponent);
+  const finishComponent = useEditor((s) => s.finishComponent);
+  const returnPageId = useEditor((s) => s.returnPageId);
   const select = useEditor((s) => s.select);
   const { knownPaths } = useHost();
   const issues = useMemo(() => (open ? checkDocument(doc, { knownPaths }) : []), [open, doc, knownPaths]);
@@ -18,7 +21,11 @@ export function CheckPanel() {
   const counts = { error: 0, warning: 0, tip: 0 };
   issues.forEach((i) => counts[i.severity]++);
   const show = (i: Issue) => {
-    setPage(i.pageId);
+    if (doc.components?.some((c) => c.id === i.pageId)) editComponent(i.pageId);
+    else {
+      if (returnPageId) finishComponent();
+      setPage(i.pageId);
+    }
     if (i.nodeId) setTimeout(() => select(i.nodeId!), 0);
   };
   return (
@@ -30,7 +37,7 @@ export function CheckPanel() {
       <p className="bs-check-sum">
         {issues.length === 0 ? "✓ Looking great: nothing to fix." : `${ICON.error} ${counts.error} must fix · ${ICON.warning} ${counts.warning} should fix · ${ICON.tip} ${counts.tip} tips`}
       </p>
-      {doc.pages.map((page) => {
+      {[...doc.pages, ...(doc.components ?? []).map((c) => ({ id: c.id, name: `🧩 ${c.name} (every copy)` }))].map((page) => {
         const list = issues.filter((i) => i.pageId === page.id);
         if (!list.length) return null;
         return (

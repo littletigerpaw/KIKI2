@@ -100,7 +100,14 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
         { id: "down", group: "Selected block", icon: "↓", label: "Move it down", keywords: "later", run: (s: EditorState) => s.nudgeSelected(1) },
         { id: "delete", group: "Selected block", icon: "✕", label: "Delete it", hint: "⌫", keywords: "remove", run: (s: EditorState) => s.deleteSelected() },
       ] : []),
-      ...doc.pages.map((p) => ({ id: `go:${p.id}`, group: "Pages", icon: "📄", label: `Go to ${p.name}`, hint: p.path, keywords: "open page", run: (s: EditorState) => s.setPage(p.id) })),
+      ...doc.pages.map((p) => ({ id: `go:${p.id}`, group: "Pages", icon: "📄", label: `Go to ${p.name}`, hint: p.path, keywords: "open page", run: (s: EditorState) => { if (s.returnPageId) s.finishComponent(); s.setPage(p.id); } })),
+      ...(doc.components ?? []).flatMap((c) => [
+        { id: `comp-add:${c.id}`, group: "Components", icon: "🧩", label: `Add ${c.name}`, keywords: "component reuse copy insert", run: (s: EditorState) => { s.addComponentCopy(c.id); } },
+        { id: `comp-edit:${c.id}`, group: "Components", icon: "✎", label: `Edit the original ${c.name}`, keywords: "component change everywhere", run: (s: EditorState) => s.editComponent(c.id) },
+      ]),
+      ...(selectedId && doc.nodes[selectedId]?.type === "component" ? [
+        { id: "detach", group: "Selected block", icon: "⛓", label: "Make this copy separate", keywords: "detach unlink component", run: (s: EditorState) => s.detachSelected() },
+      ] : []),
       ...BLOCKS.map((b) => ({ id: `block:${b.type}`, group: "Add a block", icon: b.icon, label: b.label, keywords: "add insert block", run: (s: EditorState) => s.addNode(b.type) })),
       ...sectionPresets.map((p) => ({
         id: `sec:${p.id}`, group: "Add a section", icon: "▤", label: p.name, hint: p.category, keywords: "add insert section",

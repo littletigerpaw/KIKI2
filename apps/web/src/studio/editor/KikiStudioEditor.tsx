@@ -15,6 +15,7 @@ import { Dialog } from "./components/Dialog";
 import { CheckPanel } from "./components/CheckPanel";
 import { StylePanel } from "./components/StylePanel";
 import { CommandBar } from "./components/CommandBar";
+import { ComponentBanner, ComponentsPanel } from "./components/ComponentsPanel";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -127,10 +128,15 @@ export function KikiStudioEditor({
               </button>
               <h2 className="bs-panel-title">Blocks</h2>
               <Palette />
+              <h2 className="bs-panel-title">Components</h2>
+              <ComponentsPanel />
               <h2 className="bs-panel-title">Layers</h2>
               <Layers />
             </aside>
-            <Canvas />
+            <div className="bs-canvas-wrap">
+              <ComponentBanner />
+              <Canvas />
+            </div>
             <CheckPanel />
             <aside className="bs-panel bs-right">
               <Inspector />

@@ -93,7 +93,26 @@ const base = {
 };
 
 // ---------- Nodes: each block type and its own props ----------
+/** One copy's own words, links and photos (by the original's block ID); blank = the original's. */
+export const OverrideSchema = z.object({
+  text: z.string().max(5000).optional(), // headings and text
+  label: z.string().max(200).optional(), // buttons
+  href: z.string().max(1000).optional(), // buttons
+  src: z.string().max(1000).optional(), // images
+  alt: z.string().max(250).optional(), // images
+});
+
 export const NodeSchema = z.discriminatedUnion("type", [
+  // A copy of a reusable component: drawn from the component's original, so changing the original changes
+  // every copy. Each copy can have its own words, links and photos (overrides) and its own spacing and motion.
+  z.object({
+    ...base,
+    type: z.literal("component"),
+    props: z.object({
+      componentId: z.string(),
+      overrides: z.record(z.string(), OverrideSchema).optional(),
+    }),
+  }),
   z.object({
     ...base,
     type: z.literal("container"),
@@ -313,6 +332,8 @@ export const DesignDocumentSchema = z.object({
   }),
   targets: z.object({ web: z.boolean(), desktop: z.boolean(), mobile: z.boolean() }),
   pages: z.array(PageSchema).min(1),
+  // Reusable components: each original's blocks live in `nodes` (not on any page); pages hold copies
+  components: z.array(z.object({ id: z.string(), name: z.string().max(60), rootId: z.string() })).max(200).optional(),
   nodes: z.record(z.string(), NodeSchema), // every node, looked up by ID
 });
 
@@ -340,6 +361,9 @@ export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 export type Sound = (typeof SOUNDS)[number];
 export type FormNode = Extract<DesignNode, { type: "form" }>;
 export type FormField = FormNode["props"]["fields"][number];
+export type Component = NonNullable<DesignDocument["components"]>[number];
+export type ComponentNode = Extract<DesignNode, { type: "component" }>;
+export type Override = z.infer<typeof OverrideSchema>;
 export type Music = NonNullable<DesignDocument["theme"]["music"]>;
 export type Sounds = NonNullable<DesignDocument["theme"]["sounds"]>;
 export type PluginSettings = PluginNode["props"]["settings"];

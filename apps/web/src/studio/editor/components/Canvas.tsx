@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { DesignRenderer, MOTION_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
-import { findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
+import { type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { useEditor, useHost } from "../context";
 import type { DragItem } from "../store";
@@ -122,7 +122,7 @@ export function Canvas() {
   };
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
-  const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
+  const page: PageLike = pageOrComponent(doc, pageId) ?? doc.pages[0]!;
 
   const finishDrop = (target: DropTarget | null) => {
     if (target && drag?.kind === "new") addNode(drag.type, target.parentId, target.index, drag.plugin);

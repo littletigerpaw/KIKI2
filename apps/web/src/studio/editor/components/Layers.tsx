@@ -1,4 +1,4 @@
-import type { DesignNode } from "@kiki-studio/schema";
+import { pageOrComponent, type DesignNode, type PageLike } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 
@@ -37,6 +37,8 @@ function describe(node: DesignNode): string {
       return `${node.props.slides.length} slides`;
     case "countdown":
       return node.props.label;
+    case "component":
+      return Object.keys(node.props.overrides ?? {}).length ? "own words" : "copy";
   }
 }
 
@@ -44,16 +46,17 @@ function describe(node: DesignNode): string {
 export function Layers() {
   const doc = useEditor((s) => s.doc);
   const pageId = useEditor((s) => s.pageId);
-  const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
+  const page: PageLike = pageOrComponent(doc, pageId) ?? doc.pages[0]!;
   return (
     <ul className="bs-layers">
-      <LayerItem id={page.rootId} depth={0} />
+      <LayerItem id={page.rootId} depth={0} top={page.component ? "Component" : "Page"} />
     </ul>
   );
 }
 
-function LayerItem({ id, depth }: { id: string; depth: number }) {
+function LayerItem({ id, depth, top = "Page" }: { id: string; depth: number; top?: string }) {
   const node = useEditor((s) => s.doc.nodes[id]);
+  const doc = useEditor((s) => s.doc);
   const selected = useEditor((s) => s.selectedId === id);
   const select = useEditor((s) => s.select);
   const { plugins } = useHost();
@@ -67,7 +70,7 @@ function LayerItem({ id, depth }: { id: string; depth: number }) {
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={() => select(id)}
       >
-        <span className="bs-layer-type">{depth === 0 ? "Page" : nodeLabel(node, plugins)}</span>
+        <span className="bs-layer-type">{depth === 0 ? top : nodeLabel(node, plugins, doc)}</span>
         <span className="bs-layer-desc">{describe(node)}</span>
       </button>
       {node.children.length > 0 && (

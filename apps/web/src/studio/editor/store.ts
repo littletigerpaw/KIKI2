@@ -23,11 +23,26 @@ import {
   type Style,
   restyle,
   type RestyleOptions,
+  pageOrComponent,
+  makeComponent,
+  placeComponent,
+  detachCopy,
+  deleteComponent,
+  renameComponent,
+  isCyclic,
+  isComponentNode,
+  type Override,
   applyMotion,
   type MotionLevel,
 } from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
+
+/** The top block of the page (or component original) being edited. */
+export const rootOf = (doc: DesignDocument, pageId: string) => (pageOrComponent(doc, pageId) ?? doc.pages[0]!).rootId;
+/** A page or component original that still exists, else Home. */
+const stillThere = (doc: DesignDocument, pageId: string) => (pageOrComponent(doc, pageId) ? pageId : doc.pages[0]!.id);
+const anyCyclic = (doc: DesignDocument) => (doc.components ?? []).some((c) => isCyclic(doc, c.id));
 
 /** What is currently being dragged: a new block from the palette, or an existing node. */
 export type DragItem = { kind: "new"; type: NodeType; plugin?: PluginInit } | { kind: "move"; id: string } | null;
@@ -110,6 +125,24 @@ export interface EditorState {
   /** Sets how the whole site moves (one undo step). */
   setMotion: (level: MotionLevel) => void;
   removePage: (pageId: string) => void;
+
+  /* Reusable components */
+  /** Where to go back to after editing a component's original. */
+  returnPageId: string | null;
+  /** Opens a component's original on the canvas (changes show on every copy). */
+  editComponent: (componentId: string) => void;
+  /** Back to the page you were on. */
+  finishComponent: () => void;
+  /** Turns the selected block into a component (it's replaced by a copy). */
+  makeComponentFromSelected: (name: string) => void;
+  /** Adds a copy of a component after the selected block (or into the selected section, or at the end of the page). */
+  addComponentCopy: (componentId: string) => boolean;
+  /** Makes the selected copy ordinary blocks again (no longer linked). */
+  detachSelected: () => void;
+  deleteComponent: (componentId: string) => void;
+  renameComponent: (componentId: string, name: string) => void;
+  /** A copy's own words, link or photo for one block of the original (null = the original's again). */
+  setOverride: (copyId: string, nodeId: string, patch: Override | null) => void;
 }
 
 export type EditorStore = ReturnType<typeof createEditorStore>;
@@ -154,7 +187,7 @@ export function createEditorStore(initial: DesignDocument) {
       const { clipboard, doc, selectedId, pageId } = get();
       if (!clipboard) return;
       // Into the selected section, after the selected block, or at the end of the page
-      const pageRoot = doc.pages.find((p) => p.id === pageId)!.rootId;
+      const pageRoot = rootOf(doc, pageId);
       let parentId = pageRoot;
       let index: number | undefined;
       if (selectedId && doc.nodes[selectedId]) {
@@ -167,6 +200,7 @@ export function createEditorStore(initial: DesignDocument) {
       let newId: string | null = null;
       get().commit((d) => {
         const r = pasteFragment(d, clipboard, parentId, index);
+        if (anyCyclic(r.doc)) return d; // a component can't go inside itself
         newId = r.newId;
         return r.doc;
       });
@@ -194,7 +228,7 @@ export function createEditorStore(initial: DesignDocument) {
         past: past.slice(0, -1),
         future: [doc, ...future],
         selectedId: null,
-        pageId: previous.pages.some((p) => p.id === pageId) ? pageId : previous.pages[0]!.id,
+        pageId: stillThere(previous, pageId),
       });
     },
 
@@ -207,7 +241,7 @@ export function createEditorStore(initial: DesignDocument) {
         past: [...past, doc],
         future: future.slice(1),
         selectedId: null,
-        pageId: next.pages.some((p) => p.id === pageId) ? pageId : next.pages[0]!.id,
+        pageId: stillThere(next, pageId),
       });
     },
 
@@ -224,7 +258,7 @@ export function createEditorStore(initial: DesignDocument) {
 
     insertSection: (rootId, nodes) => {
       const { doc, pageId, selectedId } = get();
-      const pageRoot = doc.pages.find((p) => p.id === pageId)!.rootId;
+      const pageRoot = rootOf(doc, pageId);
       // After the top-level section that holds the selection, else at the end of the page
       let index: number | undefined;
       let id = selectedId;
@@ -257,7 +291,7 @@ export function createEditorStore(initial: DesignDocument) {
       if (!target && selectedId) {
         target = doc.nodes[selectedId]?.type === "container" ? selectedId : (findParentId(doc, selectedId) ?? undefined);
       }
-      target ??= doc.pages.find((p) => p.id === pageId)!.rootId;
+      target ??= rootOf(doc, pageId);
 
       const node = createNode(type, plugin);
       if (node.type === "menu") {
@@ -269,7 +303,10 @@ export function createEditorStore(initial: DesignDocument) {
       set({ selectedId: node.id });
     },
 
-    moveNode: (id, parentId, index) => get().commit((d) => moveNode(d, id, parentId, index)),
+    moveNode: (id, parentId, index) => get().commit((d) => {
+      const next = moveNode(d, id, parentId, index);
+      return anyCyclic(next) ? d : next;
+    }),
 
     deleteSelected: () => {
       const { selectedId, doc } = get();
@@ -317,6 +354,75 @@ export function createEditorStore(initial: DesignDocument) {
       });
       if (pageId) set({ pageId, selectedId: null });
     },
+
+    returnPageId: null,
+    editComponent: (componentId) => {
+      const { pageId, doc } = get();
+      set({ returnPageId: doc.pages.some((p) => p.id === pageId) ? pageId : get().returnPageId, pageId: componentId, selectedId: null, preview: false });
+    },
+    finishComponent: () => {
+      const { returnPageId, doc } = get();
+      set({ pageId: stillThere(doc, returnPageId ?? doc.pages[0]!.id), selectedId: null, returnPageId: null });
+    },
+    makeComponentFromSelected: (name) => {
+      const { selectedId } = get();
+      if (!selectedId) return;
+      let copyId: string | null = null;
+      get().commit((d) => {
+        const r = makeComponent(d, selectedId, name);
+        copyId = r?.copyId ?? null;
+        return r?.doc ?? d;
+      });
+      if (copyId) set({ selectedId: copyId });
+    },
+    addComponentCopy: (componentId) => {
+      const { doc, pageId, selectedId } = get();
+      const pageRoot = rootOf(doc, pageId);
+      let parentId = pageRoot;
+      let index: number | undefined;
+      if (selectedId && doc.nodes[selectedId] && selectedId !== pageRoot) {
+        if (doc.nodes[selectedId]!.type === "container") parentId = selectedId;
+        else {
+          parentId = findParentId(doc, selectedId) ?? pageRoot;
+          index = doc.nodes[parentId]!.children.indexOf(selectedId) + 1;
+        }
+      }
+      let copyId: string | null = null;
+      get().commit((d) => {
+        const r = placeComponent(d, componentId, parentId, index);
+        copyId = r.copyId;
+        return r.doc;
+      });
+      if (copyId) set({ selectedId: copyId });
+      return !!copyId;
+    },
+    detachSelected: () => {
+      const { selectedId, doc } = get();
+      if (!selectedId || !isComponentNode(doc.nodes[selectedId])) return;
+      let newId: string | null = null;
+      get().commit((d) => {
+        const r = detachCopy(d, selectedId);
+        newId = r.newId;
+        return r.doc;
+      });
+      if (newId) set({ selectedId: newId });
+    },
+    deleteComponent: (componentId) => {
+      get().commit((d) => deleteComponent(d, componentId));
+      if (get().pageId === componentId) get().finishComponent();
+    },
+    renameComponent: (componentId, name) => get().commit((d) => renameComponent(d, componentId, name), `component-name:${componentId}`),
+    setOverride: (copyId, nodeId, patch) =>
+      get().commit((d) => {
+        const copy = d.nodes[copyId];
+        if (!isComponentNode(copy)) return d;
+        const overrides = { ...(copy.props.overrides ?? {}) };
+        const merged = patch === null ? undefined : { ...overrides[nodeId], ...patch };
+        if (merged) for (const k of Object.keys(merged) as (keyof Override)[]) if (merged[k] === undefined) delete merged[k];
+        if (!merged || !Object.keys(merged).length) delete overrides[nodeId];
+        else overrides[nodeId] = merged;
+        return updateProps(d, copyId, { overrides: Object.keys(overrides).length ? overrides : undefined });
+      }, `override:${copyId}:${nodeId}:${patch ? Object.keys(patch).join() : "reset"}`),
 
     removePage: (pageId) => {
       get().commit((d) => removePage(d, pageId));

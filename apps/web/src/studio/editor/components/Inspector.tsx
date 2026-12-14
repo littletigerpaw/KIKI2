@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
-import { copyFragment, findParentId } from "@kiki-studio/schema";
+import { copyFragment, expandCopies, findParentId, pageOrComponent } from "@kiki-studio/schema";
+import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
@@ -22,6 +23,7 @@ export function Inspector() {
 
 function NodeInspector({ node }: { node: DesignNode }) {
   const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
   const setProps = useEditor((s) => s.setProps);
   const setStyle = useEditor((s) => s.setStyle);
   const deleteSelected = useEditor((s) => s.deleteSelected);
@@ -41,7 +43,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
   return (
     <div className="bs-inspector">
       <div className="bs-inspector-head">
-        <strong>{root ? "Page body" : nodeLabel(node, plugins)}</strong>
+        <strong>{root ? (pageOrComponent(doc, pageId)?.component ? "🧩 Whole component" : "Page body") : nodeLabel(node, plugins, doc)}</strong>
         {!root && (
           <div className="bs-actions">
             <button type="button" title="Move up" onClick={() => nudgeSelected(-1)}>↑</button>
@@ -55,6 +57,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
       </div>
 
       <Section title="Content">
+        {node.type === "component" && <CopyFields node={node} />}
         {node.type === "plugin" && <PluginFields node={node} />}
         {node.type === "menu" && <MenuFields node={node} />}
         {node.type === "heading" && (
@@ -106,6 +109,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "container" && !root && <PopupFields node={node} />}
         {node.type === "container" && !root && <EveryPage node={node} />}
         {node.type === "container" && !root && <SaveSection id={node.id} />}
+        {!root && node.type !== "component" && !(node.type === "container" && node.props.popup) && <MakeComponent />}
         {node.type === "spacer" && (
           <NumberField label="Height (px)" min={4} max={400} value={node.props.height} onChange={(height) => props({ height: Math.min(400, Math.max(4, height ?? 48)) })} />
         )}
@@ -264,6 +268,13 @@ function NodeInspector({ node }: { node: DesignNode }) {
 }
 
 function ProjectInspector() {
+  const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
+  if (pageOrComponent(doc, pageId)?.component) return <ComponentInspector componentId={pageId} />;
+  return <PageInspector />;
+}
+
+function PageInspector() {
   const doc = useEditor((s) => s.doc);
   const pageId = useEditor((s) => s.pageId);
   const commit = useEditor((s) => s.commit);
@@ -950,6 +961,19 @@ function EveryPage({ node }: { node: ContainerNode }) {
   );
 }
 
+/** Turns the selected block into a reusable component. */
+function MakeComponent() {
+  const makeComponentFromSelected = useEditor((s) => s.makeComponentFromSelected);
+  const showDialog = useEditor((s) => s.showDialog);
+  return (
+    <button type="button" className="bs-btn bs-btn-small" title="Use it on many pages and change every copy at once"
+      onClick={() => showDialog({ message: "Name this component (e.g. “Staff card” or “Opening hours”). You'll find it under Components on the left; change it once and every copy updates.",
+        input: "My component", okLabel: "Make component", onOk: (name) => makeComponentFromSelected(name) })}>
+      🧩 Make it a component
+    </button>
+  );
+}
+
 /** Saves a section to reuse on any page (Add section → Saved by you). */
 function SaveSection({ id }: { id: string }) {
   const doc = useEditor((s) => s.doc);
@@ -959,8 +983,9 @@ function SaveSection({ id }: { id: string }) {
   const { onSaveSection } = useHost();
   const save = () =>
     showDialog({ message: "Name this section, to find it in Add section → Saved by you", input: "My section", okLabel: "Save it", onOk: async (name) => {
-      const fragment = copyFragment(doc, id);
-      if (!fragment) return;
+      const copied = copyFragment(doc, id);
+      if (!copied) return;
+      const fragment = expandCopies(doc, copied); // copies of components become ordinary blocks (it may be used in another design)
       try {
         const item = onSaveSection ? await onSaveSection(name.slice(0, 60), fragment) : newLocal(name.slice(0, 60), fragment);
         const next = [item, ...saved];
