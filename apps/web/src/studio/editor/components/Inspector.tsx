@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
 import { copyFragment, findParentId } from "@kiki-studio/schema";
 import { newLocal, saveLocal } from "../saved";
+import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
 import { FocusPicker, ImageFields, ImageUpload } from "./ImageFields";
 import { ANIMATIONS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
@@ -77,6 +78,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
           <>
             <button type="button" className="bs-btn" onClick={() => setEditingId(node.id)}>✎ Edit text on the page</button>
             <p className="bs-hint" style={{ marginTop: 6 }}>Or double-click the text on the page.</p>
+            <AiText node={node} />
           </>
         )}
         {node.type === "button" && (
@@ -289,6 +291,7 @@ function ProjectInspector() {
           onChange={(title) => updateSeo({ title: title.slice(0, 70) || undefined })} />
         <TextField label={`Description (${(page.seo?.description ?? "").length}/160)`} multiline value={page.seo?.description ?? ""}
           onChange={(description) => updateSeo({ description: description.slice(0, 170) || undefined })} />
+        <AiSeo pageId={page.id} onWrite={(seo) => updateSeo(seo)} />
         <ImageUpload src={page.seo?.image ?? ""} onChange={(image) => updateSeo({ image })} />
         <p className="bs-hint" style={{ marginTop: 0 }}>Blank = your site's usual title and description. The picture shows when someone shares the page.</p>
         {doc.pages.length > 1 && (

@@ -110,6 +110,12 @@ class Settings(BaseSettings):
             emails = {"admin@kiki.dev"}
         return emails
 
+    # AI writing help (KIKI Studio, News & blog, photo descriptions): Claude, through Anthropic's official API.
+    # Off until ANTHROPIC_API_KEY is set in .env (never share or commit it). Growth, Pro and Premium plans.
+    anthropic_api_key: str = ""
+    ai_model: str = "claude-opus-5-5"
+    ai_daily_limit: int = 100  # AI requests per business per day
+
     # Largest site design the API accepts, in bytes.
     max_design_bytes: int = 2_000_000
 

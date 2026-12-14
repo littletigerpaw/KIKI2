@@ -35,10 +35,24 @@ export interface PluginDefinition {
   render?: (node: PluginNode) => ReactNode;
 }
 
+export type AiRewrite = "headline" | "friendlier" | "shorter" | "longer" | "professional" | "fix";
+export interface AboutCopy { headline: string; intro: string; story: string[]; values: { title: string; text: string }[] }
+/** AI writing the host provides. Each call may throw an Error whose message is shown to the user. */
+export interface AiHelp {
+  /** Options for new text (best first). */
+  rewrite: (task: AiRewrite, text: string, notes?: string) => Promise<string[]>;
+  /** A whole About section, from what the owner says about the business. */
+  about: (notes: string) => Promise<AboutCopy>;
+  /** A page's search title and description, from the words on the page. */
+  seo: (pageText: string) => Promise<{ title: string; description: string }>;
+}
+
 /** Features the HOST app provides (the editor itself never talks to a server). */
 export interface HostFeatures {
   /** Stores an image the user picked and resolves with its web address. Without it, images are added by URL. */
   onUploadImage?: (file: File) => Promise<string>;
+  /** AI writing help (e.g. Claude through the host's server). Without it, the ✨ buttons are hidden. */
+  ai?: AiHelp;
   /** Writes a description (alt text) of the image at this address, e.g. with AI. Throw to show a message. */
   onDescribeImage?: (src: string) => Promise<string>;
   /** Stores a music file (MP3, M4A…) and resolves with its address. Without it, music is added by link. */

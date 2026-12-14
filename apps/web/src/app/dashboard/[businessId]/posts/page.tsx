@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBusiness } from "@/components/business-context";
 import { PostBody } from "@/components/posts/post-body";
 import { Loading } from "@/components/ui";
+import { aiStatus, describeImage, writeExcerpt, writePost } from "@/lib/ai";
 import { api, uploadPhoto } from "@/lib/api";
-import { confirmAction } from "@/lib/dialog";
+import { ask, confirmAction } from "@/lib/dialog";
 import { useApi } from "@/lib/use-api";
 
 interface Post {
@@ -97,6 +98,33 @@ function Editor({ initial, businessId, storePath, onDone }: { initial: Draft; bu
   const [uploading, setUploading] = useState(false);
   const body = useRef<HTMLTextAreaElement>(null);
   const set = (patch: Partial<Draft>) => setPost((p) => ({ ...p, ...patch }));
+  const [aiOn, setAiOn] = useState(false);
+  const [aiBusy, setAiBusy] = useState<"post" | "excerpt" | "alt">();
+  useEffect(() => {
+    aiStatus(businessId).then((s) => setAiOn(s.available), () => setAiOn(false));
+  }, [businessId]);
+
+  async function withAi(kind: "post" | "excerpt" | "alt", run: () => Promise<void>) {
+    setAiBusy(kind);
+    setError(undefined);
+    try {
+      await run();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "AI writing help isn't available right now");
+    } finally {
+      setAiBusy(undefined);
+    }
+  }
+  async function draftWithAi() {
+    const topic = await ask("What should the post be about? Add any facts to include (dates, prices, names).", { placeholder: "e.g. Our new fall menu starts Oct 1: pumpkin bread, chai lattes", okLabel: "Write it" });
+    if (!topic?.trim()) return;
+    if ((post.title || post.body) && !(await confirmAction("Replace the title, summary and text you have with the AI's draft?", { okLabel: "Replace" }))) return;
+    await withAi("post", async () => {
+      const draft = await writePost(businessId, topic);
+      set({ title: draft.title.slice(0, 140), excerpt: draft.excerpt.slice(0, 300), body: draft.body });
+    });
+  }
+  const aiBtn = "rounded-lg bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-50";
 
   function mark(m: (typeof MARKS)[number]) {
     const el = body.current;
@@ -165,11 +193,23 @@ function Editor({ initial, businessId, storePath, onDone }: { initial: Draft; bu
 
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <div className="space-y-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          {aiOn && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-violet-50/60 px-3 py-2 text-sm text-violet-900">
+              <span>✨ Not sure what to write? Give the AI a topic and it drafts the post for you to edit.</span>
+              <button type="button" disabled={!!aiBusy} onClick={() => void draftWithAi()} className={aiBtn}>{aiBusy === "post" ? "Writing…" : "Write a draft for me"}</button>
+            </div>
+          )}
           <input value={post.title} onChange={(e) => set({ title: e.target.value })} maxLength={140} placeholder="Post title"
             aria-label="Title" className="w-full border-0 border-b border-slate-200 pb-2 text-2xl font-bold text-slate-900 focus:border-indigo-500 focus:ring-0 focus:outline-none" />
           <label className="block text-sm">
             <span className="font-medium text-slate-700">Short summary</span>
             <span className="text-slate-400"> (shown in lists and on Google)</span>
+            {aiOn && post.body.trim() && (
+              <button type="button" disabled={!!aiBusy} className={`ml-2 ${aiBtn}`}
+                onClick={() => void withAi("excerpt", async () => { const [first] = await writeExcerpt(businessId, `${post.title}\n\n${post.body}`); if (first) set({ excerpt: first.slice(0, 300) }); })}>
+                {aiBusy === "excerpt" ? "Writing…" : "✨ Write it"}
+              </button>
+            )}
             <textarea value={post.excerpt} onChange={(e) => set({ excerpt: e.target.value })} maxLength={300} rows={2} className={`mt-1 ${input}`} />
           </label>
           <div>
@@ -215,6 +255,12 @@ function Editor({ initial, businessId, storePath, onDone }: { initial: Draft; bu
                 <span className="text-slate-600">What the photo shows (for screen readers and Google)</span>
                 <input value={post.cover_alt} onChange={(e) => set({ cover_alt: e.target.value })} maxLength={250} className={`mt-1 ${input}`} />
               </label>
+            )}
+            {post.cover_image && aiOn && (
+              <button type="button" disabled={!!aiBusy} className={aiBtn}
+                onClick={() => void withAi("alt", async () => set({ cover_alt: (await describeImage(businessId, post.cover_image!)).slice(0, 250) }))}>
+                {aiBusy === "alt" ? "Looking at the photo…" : "✨ Describe the photo for me"}
+              </button>
             )}
           </div>
           <div className="space-y-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 text-sm">

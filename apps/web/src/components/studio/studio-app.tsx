@@ -7,6 +7,7 @@ import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition,
 import { checkDocument, parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
+import { aiHelp, aiStatus, describeImage } from "@/lib/ai";
 import { api, uploadAudio, uploadPhoto } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
@@ -129,6 +130,12 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
     clearTimeout(timer.current);
     timer.current = setTimeout(save, SAVE_AFTER_MS);
   }, [save]);
+
+  // AI writing help shows only when it works for this business (Growth and up, once KIKI switches it on)
+  const [aiOn, setAiOn] = useState(false);
+  useEffect(() => {
+    aiStatus(business.id).then((s) => setAiOn(s.available), () => setAiOn(false));
+  }, [business.id]);
 
   // Don't lose work: save on the way out, and warn if a save is still pending.
   useEffect(() => {
@@ -256,6 +263,8 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
       <div className="min-h-0 flex-1">
         <KikiStudioEditor key={editorKey} initialDocument={doc ?? undefined} onChange={onChange} knownPaths={KIKI_PATHS} plugins={plugins} pluginsTitle="Live from KIKI"
           onUploadImage={(file) => uploadPhoto(business.id, file)}
+          ai={aiOn ? aiHelp(business.id) : undefined}
+          onDescribeImage={aiOn ? (src) => describeImage(business.id, src) : undefined}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
           savedSections={saved}
           onSaveSection={(name, fragment) => api<SavedSection>(`/businesses/${business.id}/saved-sections`, { method: "POST", body: JSON.stringify({ name, fragment }) })}

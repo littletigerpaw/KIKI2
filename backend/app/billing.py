@@ -49,7 +49,7 @@ PLANS: dict[str, Plan] = {p.key: p for p in [
          ["Website, online store and booking pages", "Card, Apple Pay and Google Pay checkout", "All your industry tools", "2% KIKI fee on online sales", "Email support",
           f"Design your site with KIKI Studio: {_usd(STUDIO_CENTS)} one-time (free with a KIKI design)"]),
     Plan("growth", "Growth", 7900, 75800, 1.0, "For businesses ready to grow",
-         ["Everything in Starter", "24/7 AI support assistant", "Marketing and ad tracking tools", "1% KIKI fee on online sales"]),
+         ["Everything in Starter", "24/7 AI support assistant", "AI writing help for your site, blog and photo descriptions", "Marketing and ad tracking tools", "1% KIKI fee on online sales"]),
     Plan("pro", "Pro", 14900, 143000, 0.5, "More tools for busy teams",
          ["Everything in Growth", "Sell in store: KIKI Register, card readers, barcode scanning, customer screen", "Advanced reports", "Advanced protection: block countries and IPs, stricter fraud limits at checkout", "Priority support", "0.5% KIKI fee on online sales"]),
     Plan("premium", "Premium", 29900, 287000, 0.0, "Done for you, no KIKI fees",
@@ -95,6 +95,16 @@ IN_STORE_PLANS = ("pro", "premium")
 def protection_allowed(business: Business) -> bool:
     """Advanced protection (a store's own firewall rules) comes with Pro and Premium, like selling in store."""
     return in_store_allowed(business)
+
+
+AI_PLANS = ("growth", "pro", "premium")
+
+
+def ai_allowed(business: Business) -> bool:
+    """AI writing help comes with Growth and up. Locally, a business without a plan can try it."""
+    if business.subscription_status in ACTIVE:
+        return business.plan in AI_PLANS
+    return get_settings().app_env != "production" and business.subscription_status == "none"
 
 
 def in_store_allowed(business: Business) -> bool:

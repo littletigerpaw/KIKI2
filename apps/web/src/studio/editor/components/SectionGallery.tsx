@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import type { DesignDocument } from "@kiki-studio/schema";
 import { cloneFragment, type Fragment } from "@kiki-studio/schema";
-import { paletteFor, sectionCategories, sectionPresets, specToNodes, type SectionPreset } from "@kiki-studio/templates";
+import { blocks, paletteFor, sectionCategories, sectionPresets, specToNodes, type SectionPreset } from "@kiki-studio/templates";
 import { useEditor, useHost } from "../context";
 import { saveLocal } from "../saved";
 
@@ -30,7 +30,7 @@ export function SectionGallery() {
   const saved = useEditor((s) => s.saved);
   const setSaved = useEditor((s) => s.setSaved);
   const showDialog = useEditor((s) => s.showDialog);
-  const { onDeleteSection } = useHost();
+  const { onDeleteSection, ai } = useHost();
   const [category, setCategory] = useState<string>(saved.length ? "Saved by you" : "All");
 
   // Previews follow the current colors and font; built only while the gallery is open
@@ -69,6 +69,32 @@ export function SectionGallery() {
       }
     } });
 
+  // ✨ An About section written by AI from what the owner says, in the page's own look
+  const writeAbout = () =>
+    showDialog({
+      message: "✨ Tell us about your business: what you do, who it's for, how you started, what makes you different. A few words is fine.",
+      input: "", okLabel: "Write it",
+      onOk: async (notes) => {
+        if (!ai) return;
+        setOpen(false);
+        showDialog({ message: "✨ Writing your About section… this takes a few seconds." });
+        try {
+          const copy = await ai.about(notes);
+          const c = paletteFor(doc, pageId);
+          const story = blocks.textBlock(c, { eyebrow: "About us", title: copy.headline, paragraphs: [copy.intro, ...copy.story].filter(Boolean) });
+          const first = specToNodes(story);
+          insertSection(first.rootId, first.nodes);
+          if (copy.values.length) {
+            const values = specToNodes(blocks.features(c, { title: "What we stand for", items: copy.values.slice(0, 4).map((v) => ({ title: v.title, text: v.text })), bg: c.surface }));
+            insertSection(values.rootId, values.nodes);
+          }
+          showDialog(null);
+        } catch (e) {
+          showDialog({ message: e instanceof Error ? e.message : "AI writing help isn't available right now" });
+        }
+      },
+    });
+
   const add = (preset: SectionPreset) => {
     // Build again so the section gets brand-new IDs
     const { rootId, nodes } = specToNodes(preset.build(paletteFor(doc, pageId), doc.name || "Your business"));
@@ -83,7 +109,10 @@ export function SectionGallery() {
             <h2 className="bs-modal-title">Add a section</h2>
             <p className="bs-modal-sub">Ready-made sections in your colors and font. It goes after the section you selected. Everything stays editable.</p>
           </div>
-          <button type="button" className="bs-btn" onClick={() => setOpen(false)} aria-label="Close">✕</button>
+          <div className="bs-row" style={{ alignItems: "center" }}>
+            {ai && <button type="button" className="bs-btn is-primary" onClick={writeAbout}>✨ Write an About section for me</button>}
+            <button type="button" className="bs-btn" onClick={() => setOpen(false)} aria-label="Close">✕</button>
+          </div>
         </header>
         <div className="bs-chips bs-modal-filters">
           {[...(saved.length ? ["Saved by you"] : []), "All", ...sectionCategories].map((cat) => (

@@ -412,3 +412,11 @@ textarea.bs-input { resize: vertical; }
 .bs-crop-frame img { display: block; width: 100%; height: 100%; }
 .bs-range { width: 100%; accent-color: var(--bs-accent, #4f8bff); }
 .bs-alt { display: grid; gap: 4px; }
+
+/* AI writing help */
+.bs-ai { display: grid; gap: 6px; margin: 10px 0; padding: 10px; border-radius: 8px; background: rgba(139, 92, 246, 0.1); }
+.bs-ai .bs-chip:disabled { opacity: .5; }
+.bs-ai-options { display: grid; gap: 4px; }
+.bs-ai-options button { text-align: left; border: 1px solid var(--bs-border, #3a3a40); background: var(--bs-panel-2, #303035); color: inherit; border-radius: 6px; padding: 8px 10px; cursor: pointer; font-size: 13px; line-height: 1.4; }
+.bs-ai-options button:hover { border-color: var(--bs-accent, #4f8bff); }
+.bs-ai-options .bs-ai-dismiss { background: none; border: 0; opacity: .7; padding: 4px 2px; }
