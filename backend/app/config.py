@@ -133,6 +133,8 @@ class Settings(BaseSettings):
             raise ValueError("STORAGE_MODE=local is not allowed when APP_ENV=production (photos would be lost on redeploy)")
         if self.storage_mode == "s3" and not (self.s3_bucket and self.s3_public_url and self.s3_access_key_id and self.s3_secret_access_key):
             raise ValueError("STORAGE_MODE=s3 needs S3_BUCKET, S3_PUBLIC_URL, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY")
+        if self.app_env == "production" and self.storage_mode == "s3" and not self.s3_records_bucket:
+            raise ValueError("S3_RECORDS_BUCKET (a private bucket) is required in production: bookkeeping records must never sit in the public photos bucket")
         if self.app_env == "production" and self.payments_mode == "test":
             raise ValueError("PAYMENTS_MODE=test is not allowed when APP_ENV=production")
         return self

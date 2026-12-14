@@ -10,7 +10,10 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
   without real email (it refuses the local outbox), and the code to send through the chosen service is written
   once it's picked.
 - ⬜ **Firebase** project for sign-in. **Blocks launch**: production refuses the development sign-in, and the
-  Firebase connection is written once the project exists.
+  Firebase connection is written once the project exists. It's ready to drop in: on the web, `authToken()` in
+  `apps/web/src/lib/api.ts` is the only place that builds the sign-in token (every API call, upload, download and
+  KIKI Studio live editing use it); on the API, `get_current_user` in `app/auth.py` checks it for requests and for
+  Studio's live-editing connection alike.
 - ⬜ **Google Cloud** project: Cloud Run (the API), Cloud SQL Postgres 17 (the database), Cloud Scheduler (jobs).
 - ⬜ **Vercel** team and project for the web app (dashboards and stores, with HTTPS on connected domains).
 - ⬜ **Cloudflare** account: the domain's DNS, the firewall in front of everything, R2 for photos, Turnstile.
@@ -40,12 +43,14 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
   `APP_ENV=production`, `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `PLATFORM_DOMAIN`, `DASHBOARD_URL`,
   `APP_ORIGINS`, `PUBLIC_API_URL`, `STOREFRONT_URL`, `AUTH_MODE=firebase`, `PAYMENTS_MODE=stripe` + the three
   Stripe secrets, `STORAGE_MODE=s3` + the R2 values, `SMS_MODE=twilio` + Twilio values, Vercel values,
-  `CRON_SECRET`, `KIKI_ADMINS`, `FIREWALL_TRUST=cloudflare`, `WEB_SERVER_SECRET`, `ANTHROPIC_API_KEY`, `APP_SECRETS_KEY`.
+  `S3_RECORDS_BUCKET`, `CRON_SECRET`, `KIKI_ADMINS`, `FIREWALL_TRUST=cloudflare`, `WEB_SERVER_SECRET`, `ANTHROPIC_API_KEY`, `APP_SECRETS_KEY`.
 - ⬜ Only accept traffic through Cloudflare (otherwise people could skip the firewall and fake their IP).
-- ⬜ KIKI Studio live editing (several people in one site) uses WebSockets, and each site's "room" lives in one API
-  instance. Turn on Cloud Run **session affinity** (`gcloud run services update kiki-api --session-affinity`) and a
-  request timeout of 60 minutes, so a team's Studio connections land on the same instance. If KIKI ever runs many
-  instances under heavy load, move the rooms to a shared message bus (e.g. Redis pub/sub) in `app/api/studio_live.py`.
+- ✅ KIKI Studio live editing (WebSockets) needs Cloud Run **session affinity** and a 60-minute timeout: both are built
+  into `scripts/deploy-api.sh` (deploy with `GCP_PROJECT=… GCP_REGION=… ./scripts/deploy-api.sh`; it prints the two
+  settings back to confirm). If KIKI ever runs many instances under heavy load, move the rooms to a shared message bus
+  (e.g. Redis pub/sub) in `app/api/studio_live.py`.
+- ⬜ Records storage for bookkeeping archives: create a **private** R2 bucket (no public access) and set
+  `S3_RECORDS_BUCKET` to it. Production refuses to start without it, so records can never land in the public photos bucket.
 - ✅ Browsers may call the API from KIKI's app, every store address and every connected domain (`app/cors.py`).
 
 ## 4. The web app (Vercel)
