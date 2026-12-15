@@ -199,3 +199,62 @@ export function avoidReserved(doc: DesignDocument, reserved: string[] | undefine
   }
   return out;
 }
+
+// ---------- Section links ("#/services#prices": the Services page, scrolled to its Prices section) ----------
+
+/** A design link split into its page path and section name. */
+export function splitHref(href: string): { path: string; anchor: string | null } {
+  const body = href.startsWith("#") ? href.slice(1) : href;
+  const [pathPart, anchor] = body.split("#");
+  return { path: (pathPart ?? "").split("?")[0] || "/", anchor: anchor || null };
+}
+
+/** The sections on a page that have a name for links (in page order), with a readable label. */
+export function sectionAnchors(doc: DesignDocument, pageId: string): { anchor: string; label: string }[] {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page) return [];
+  const out: { anchor: string; label: string }[] = [];
+  const firstWords = (id: string): string | undefined => {
+    const n = doc.nodes[id];
+    if (!n) return undefined;
+    if (n.type === "heading") return n.props.text;
+    for (const c of n.children) { const w = firstWords(c); if (w) return w; }
+    return undefined;
+  };
+  const walk = (id: string) => {
+    const n = doc.nodes[id];
+    if (!n) return;
+    if (n.type === "container" && n.props.anchor && !n.props.popup) out.push({ anchor: n.props.anchor, label: firstWords(id)?.slice(0, 40) ?? n.props.anchor });
+    n.children.forEach(walk);
+  };
+  walk(page.rootId);
+  // Sections from Home shown on every page (a shared footer) can be linked to from anywhere
+  const home = doc.pages[0];
+  if (home && home.id !== pageId) {
+    for (const id of doc.nodes[home.rootId]?.children ?? []) {
+      const n = doc.nodes[id];
+      if (n?.type === "container" && n.props.everyPage && n.props.anchor) out.push({ anchor: n.props.anchor, label: firstWords(id)?.slice(0, 40) ?? n.props.anchor });
+    }
+  }
+  return out;
+}
+
+/** A link name for a section, from its first heading ("Our prices" → "our-prices"), not used elsewhere on the page. */
+export function suggestAnchor(doc: DesignDocument, pageId: string, nodeId: string): string {
+  const head = (id: string): string | undefined => {
+    const n = doc.nodes[id];
+    if (!n) return undefined;
+    if (n.type === "heading") return n.props.text;
+    for (const c of n.children) { const w = head(c); if (w) return w; }
+    return undefined;
+  };
+  // The first few whole words of its heading ("Ship your idea this weekend" → "ship-your-idea")
+  const words = (head(nodeId) ?? "section").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+  let base = "";
+  for (const w of words) { if ((base ? base.length + 1 : 0) + w.length > 24 || base.split("-").length >= 3) break; base = base ? `${base}-${w}` : w; }
+  base = base || words[0]?.slice(0, 24) || "section";
+  const taken = new Set(sectionAnchors(doc, pageId).map((a) => a.anchor));
+  let name = /^[a-z0-9]/.test(base) ? base : `s-${base}`;
+  for (let n = 2; taken.has(name); n++) name = `${base}-${n}`;
+  return name;
+}

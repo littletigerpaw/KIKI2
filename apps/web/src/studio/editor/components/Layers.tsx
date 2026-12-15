@@ -12,7 +12,7 @@ function describe(node: DesignNode): string {
     case "image":
       return node.props.alt;
     case "container":
-      return node.props.popup ? `Pop-up: ${node.props.popup.name}` : `${node.children.length} item${node.children.length === 1 ? "" : "s"}`;
+      return node.props.popup ? `Pop-up: ${node.props.popup.name}` : node.props.anchor ? `#${node.props.anchor}` : `${node.children.length} item${node.children.length === 1 ? "" : "s"}`;
     case "plugin":
       return String(node.props.settings.title ?? "");
     case "menu":
@@ -39,6 +39,8 @@ function describe(node: DesignNode): string {
       return node.props.label;
     case "component":
       return Object.keys(node.props.overrides ?? {}).length ? "own words" : "copy";
+    case "embed":
+      return node.props.title;
   }
 }
 

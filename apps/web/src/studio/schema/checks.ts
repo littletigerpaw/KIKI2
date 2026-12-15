@@ -4,6 +4,8 @@
  */
 import type { DesignDocument, DesignNode } from "./schema";
 import { languageName, translationProgress } from "./i18n";
+import { planEmbed } from "./embeds";
+import { sectionAnchors } from "./sitemap";
 import { DEFAULT_TEXT_STYLES, textStyles, type TextStyle } from "./typography";
 
 /** A block's text size and weight as visitors see them (its own, else its text style's, else the browser's). */
@@ -59,6 +61,9 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     if (h.startsWith("#/")) {
       const path = h.slice(1).split(/[?#]/)[0] || "/";
       if (!paths.has(path) && ![...paths].some((p) => p !== "/" && path.startsWith(p + "/"))) return `goes to a page that doesn't exist (${path})`;
+      const anchor = h.slice(1).split("#")[1];
+      const target = doc.pages.find((p) => p.path === path);
+      if (anchor && target && !sectionAnchors(doc, target.id).some((a) => a.anchor === anchor)) return `goes to a section that doesn't exist (#${anchor} on ${target.name})`;
     }
     return null;
   };
@@ -114,6 +119,11 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       if (n.type === "form" && !n.props.fields.some((f) => f.type === "email")) at("error", "This form has no email question, so you can't reply");
       if (n.type === "video" && !n.props.url.trim()) at("warning", "This video has no link");
       if (n.type === "map" && !n.props.address.trim()) at("warning", "This map has no address");
+      if (n.type === "embed") {
+        const plan = planEmbed(n.props.code);
+        if (plan.kind === "none") at("warning", n.props.code.trim() ? `This embed can't be shown: ${plan.provider}` : "This embed is empty: paste a link or embed code");
+        if (!n.props.title.trim()) at("warning", "Describe this embed (e.g. “Booking calendar”) for screen readers");
+      }
       if (n.type === "heading" && n.props.level === 1) h1++;
       if (n.type === "component") {
         const original = doc.components?.find((c) => c.id === n.props.componentId);

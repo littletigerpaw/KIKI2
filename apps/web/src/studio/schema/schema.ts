@@ -133,6 +133,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
       stackOnMobile: z.boolean().optional(), // rows: put items under each other on phones
       // A section on the Home page shown on every page too (e.g. a shared footer), at the top or the bottom
       everyPage: z.enum(["top", "bottom"]).optional(),
+      // The section's name for links ("prices" → a button can go to #/#prices and the page scrolls there)
+      anchor: z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
       // A pop-up: hidden until a button opens it, or it opens by itself after a delay
       popup: z
         .object({
@@ -218,6 +220,17 @@ export const NodeSchema = z.discriminatedUnion("type", [
   // A YouTube or Vimeo video (privacy-friendly players), or a video file
   z.object({ ...base, type: z.literal("video"), props: z.object({ url: z.string().max(1000), title: z.string().max(120) }) }),
   // A map of an address
+  // Something from another service (a booking calendar, a form, a playlist…): a link to it, or the code it gives you.
+  // Links to known services are shown directly; pasted code runs in a sealed-off frame that can't reach the site.
+  z.object({
+    ...base,
+    type: z.literal("embed"),
+    props: z.object({
+      code: z.string().max(20000), // a link (https://…) or embed code
+      title: z.string().max(120), // what it is, for screen readers
+      height: z.number().min(80).max(3000),
+    }),
+  }),
   z.object({ ...base, type: z.literal("map"), props: z.object({ address: z.string().max(300), zoom: z.number().min(3).max(20) }) }),
   // Links to social profiles
   z.object({

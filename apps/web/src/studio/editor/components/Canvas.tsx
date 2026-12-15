@@ -241,8 +241,11 @@ export function Canvas() {
     const href = link?.getAttribute("href");
     if (!href?.startsWith("#")) return;
     e.preventDefault();
-    const match = doc.pages.find((p) => p.path === href.slice(1));
-    if (match) setPage(match.id);
+    // "#/services#prices": that page, then scroll to its Prices section
+    const [path, anchor] = href.slice(1).split("#");
+    const match = doc.pages.find((p) => p.path === (path || "/"));
+    if (match && match.id !== page.id) setPage(match.id);
+    if (anchor) setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }), match && match.id !== page.id ? 120 : 0);
   };
 
   return (

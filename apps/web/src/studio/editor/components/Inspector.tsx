@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
-import { TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, changePath, copyFragment, expandCopies, findParentId, hasOwnTextSettings, pageOrComponent, resetToTextStyle, type TextStyleKey } from "@kiki-studio/schema";
+import { sectionAnchors, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, changePath, copyFragment, expandCopies, findParentId, hasOwnTextSettings, pageOrComponent, resetToTextStyle, type TextStyleKey } from "@kiki-studio/schema";
 import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
+import { AnchorField, LinkField } from "./LinkField";
+import { EmbedFields } from "./EmbedFields";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
@@ -60,6 +62,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
 
       <Section title="Content">
         {node.type === "component" && <CopyFields node={node} />}
+        {node.type === "embed" && <EmbedFields node={node} />}
         {node.type === "plugin" && <PluginFields node={node} />}
         {node.type === "menu" && <MenuFields node={node} />}
         {node.type === "heading" && (
@@ -90,14 +93,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "button" && (
           <>
             <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />
-            <TextField label="Link (URL, or #/page-path)" value={node.props.href} onChange={(href) => props({ href })} />
-            <div className="bs-chips">
-              {doc.pages.map((p) => (
-                <button key={p.id} type="button" className="bs-chip" onClick={() => props({ href: `#${p.path}` })}>
-                  → {p.name}
-                </button>
-              ))}
-            </div>
+            <LinkField value={node.props.href} onChange={(href) => props({ href })} />
             <ButtonLook node={node} />
           </>
         )}
@@ -110,6 +106,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         )}
         {node.type === "container" && !root && <PopupFields node={node} />}
         {node.type === "container" && !root && <EveryPage node={node} />}
+        {node.type === "container" && !root && !node.props.popup && <AnchorField node={node} />}
         {node.type === "container" && !root && <SaveSection id={node.id} />}
         {!root && node.type !== "component" && !(node.type === "container" && node.props.popup) && <MakeComponent />}
         {node.type === "spacer" && (
@@ -446,6 +443,7 @@ const MENU_STYLES = [
 /** The menu: its look, where it sits, the hamburger, the logo, and its links (with drop-downs). */
 function MenuFields({ node }: { node: MenuNode }) {
   const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
   const setProps = useEditor((s) => s.setProps);
   const setStyle = useEditor((s) => s.setStyle);
   const p = node.props;
@@ -459,11 +457,6 @@ function MenuFields({ node }: { node: MenuNode }) {
     [next[i], next[j]] = [next[j]!, next[i]!];
     items(next);
   };
-  const pageChips = (onPick: (href: string) => void) => (
-    <div className="bs-chips">
-      {doc.pages.map((pg) => <button key={pg.id} type="button" className="bs-chip" onClick={() => onPick(`#${pg.path}`)}>→ {pg.name}</button>)}
-    </div>
-  );
   return (
     <>
       <SelectField label="Style" value={p.variant} options={MENU_STYLES.map((o) => ({ ...o }))} onChange={(variant) => props({ variant })} />
@@ -499,15 +492,14 @@ function MenuFields({ node }: { node: MenuNode }) {
             <p className="bs-hint" style={{ marginTop: 0 }}>Opens a drop-down with these links:</p>
           ) : (
             <>
-              <TextField label="Goes to" value={item.href} onChange={(href) => edit(i, { href })} />
-              {pageChips((href) => edit(i, { href }))}
+              <LinkField value={item.href} onChange={(href) => edit(i, { href })} />
             </>
           )}
           {(item.children ?? []).map((c, j) => (
             <div key={j} className="bs-menu-sub">
               <div className="bs-row">
                 <TextField label="Drop-down link" value={c.label} onChange={(label) => edit(i, { children: item.children!.map((x, k) => (k === j ? { ...x, label } : x)) })} />
-                <TextField label="Goes to" value={c.href} onChange={(href) => edit(i, { children: item.children!.map((x, k) => (k === j ? { ...x, href } : x)) })} />
+                <LinkField value={c.href} onChange={(href) => edit(i, { children: item.children!.map((x, k) => (k === j ? { ...x, href } : x)) })} />
                 <div className="bs-actions" style={{ alignSelf: "flex-end" }}>
                   <button type="button" title="Remove" className="is-danger"
                     onClick={() => { const rest = item.children!.filter((_, k) => k !== j); edit(i, { children: rest.length ? rest : undefined }); }}>✕</button>
@@ -526,6 +518,14 @@ function MenuFields({ node }: { node: MenuNode }) {
         {p.items.length < 12 && <button type="button" className="bs-btn" onClick={() => items([...p.items, { label: "New link", href: "#/" }])}>＋ Add link</button>}
         <button type="button" className="bs-btn" title="Replace the links with this project's pages"
           onClick={() => items(doc.pages.slice(0, 12).map((pg) => ({ label: pg.name, href: `#${pg.path}` })))}>Use my pages</button>
+        {(() => {
+          const here = doc.pages.find((pg) => pg.id === pageId);
+          const secs = here ? sectionAnchors(doc, here.id) : [];
+          return secs.length > 0 && here ? (
+            <button type="button" className="bs-btn" title="One-page site: each link jumps to a section of this page"
+              onClick={() => items(secs.slice(0, 12).map((a) => ({ label: a.label.slice(0, 60), href: `#${here.path}#${a.anchor}` })))}>Use this page's sections</button>
+          ) : null;
+        })()}
       </div>
 
       <h4 className="bs-subhead">Button</h4>
@@ -533,8 +533,7 @@ function MenuFields({ node }: { node: MenuNode }) {
       {p.cta && (
         <>
           <TextField label="Button text" value={p.cta.label} onChange={(label) => props({ cta: { ...p.cta!, label } })} />
-          <TextField label="Goes to" value={p.cta.href} onChange={(href) => props({ cta: { ...p.cta!, href } })} />
-          {pageChips((href) => props({ cta: { ...p.cta!, href } }))}
+          <LinkField value={p.cta.href} onChange={(href) => props({ cta: { ...p.cta!, href } })} />
         </>
       )}
     </>

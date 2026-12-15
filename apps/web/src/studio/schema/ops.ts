@@ -135,6 +135,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "component":
       return { ...common, type, props: { componentId: "" } };
+    case "embed":
+      return { ...common, type, props: { code: "", title: "Booking calendar", height: 640 } };
   }
 }
 

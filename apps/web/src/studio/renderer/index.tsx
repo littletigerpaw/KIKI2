@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, designFontsHref, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, designFontsHref, embedDocument, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -536,7 +536,8 @@ export function pageMusic(doc: DesignDocument, pageId: string): string | null {
 }
 
 /** Buttons, pop-ups, progress bars, loading screens and animations (one small style sheet). */
-export const BASE_CSS = `.ksb{transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}[id]{scroll-margin-top:84px}
+.ksb{transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .ksb:active{transform:scale(.97)}
 @media (hover:hover){.ksb[data-hover=lift]:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.18)}.ksb[data-hover=grow]:hover{transform:scale(1.05)}
 .ksb[data-hover=glow]:hover{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent),0 8px 24px color-mix(in srgb,currentColor 20%,transparent)}.ksb[data-hover=shine]:hover{filter:brightness(1.1) saturate(1.1)}}
@@ -787,6 +788,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       const popup = node.props.popup;
       const box = (
         <div
+          id={!node.props.popup && node.props.anchor ? node.props.anchor : undefined}
           {...extra} data-ks={node.id}
           style={{
             display: "flex",
@@ -848,6 +850,9 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
         </div>
       );
     }
+
+    case "embed":
+      return <Embed node={node} extra={extra} style={style} editing={editing} />;
 
     case "map":
       return (
@@ -978,6 +983,30 @@ function Copy({ node, doc, options, extra, parentAlign }: { node: ComponentNode;
   const outer = options.getNodeProps;
   const pick = outer ? (n: DesignNode) => (n.id === node.id ? outer(node) : {}) : undefined;
   return <RenderNode id={node.id} doc={view} {...options} getNodeProps={pick} renderEmpty={undefined} parentAlign={parentAlign} />;
+}
+
+/** Something from another service: its embed address in a frame, or pasted code in a sealed-off frame. */
+function Embed({ node, extra, style, editing }: { node: Extract<DesignNode, { type: "embed" }>; extra: NodeAttributes; style: CSSProperties; editing?: boolean }) {
+  const plan = planEmbed(node.props.code);
+  const frame: CSSProperties = { width: "100%", height: "100%", border: 0, display: "block", pointerEvents: editing ? "none" : undefined };
+  return (
+    <div {...extra} data-ks={node.id} style={{ width: "100%", height: node.props.height, overflow: "hidden", ...style }}>
+      {plan.kind === "frame" && (
+        <iframe src={plan.src} title={node.props.title || plan.provider} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"
+          allow="payment; clipboard-write; encrypted-media; fullscreen" style={frame} />
+      )}
+      {plan.kind === "code" && (
+        // No allow-same-origin: the code gets its own blank origin, so it can't read the site, its cookies or visitors' data
+        <iframe srcDoc={embedDocument(plan.code!)} title={node.props.title || "Embedded content"} loading="lazy"
+          sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" style={frame} />
+      )}
+      {plan.kind === "none" && editing && (
+        <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", border: "2px dashed #c7cbd4", borderRadius: 8, color: "#6b7280", fontSize: 14, padding: 16, textAlign: "center" }}>
+          Paste a link or embed code (a booking calendar, a form, a playlist…) in the settings
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface DesignRendererProps extends RenderOptions {

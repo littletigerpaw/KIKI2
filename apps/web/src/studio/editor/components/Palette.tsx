@@ -16,6 +16,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "countdown", label: "Countdown", icon: "⏱" },
   { type: "video", label: "Video", icon: "▶" },
   { type: "map", label: "Map", icon: "⌖" },
+  { type: "embed", label: "Embed", icon: "</>" },
   { type: "social", label: "Social links", icon: "@" },
   { type: "divider", label: "Divider", icon: "—" },
   { type: "spacer", label: "Spacer", icon: "↕" },

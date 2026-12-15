@@ -77,6 +77,7 @@ export function textFields(n: DesignNode): TextField[] {
     case "countdown": add("label", n.props.label, "Countdown words"); add("done", n.props.done, "Countdown finished"); break;
     case "progress": add("label", n.props.label, "Progress label"); break;
     case "video": add("title", n.props.title, "Video title"); break;
+    case "embed": add("title", n.props.title, "Embed description"); break;
     case "plugin": if (typeof n.props.settings.title === "string") add("settings.title", n.props.settings.title, "Title"); break;
     case "component":
       for (const [id, o] of Object.entries(n.props.overrides ?? {})) {

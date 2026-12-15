@@ -1,6 +1,7 @@
 import { altFromFileName, type CountdownNode, type FaqNode, type SlideshowNode } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 import { ImageUpload } from "./ImageFields";
+import { LinkField } from "./LinkField";
 import { CheckField, Field, NumberField, SelectField, TextField } from "./fields";
 
 /** Moves item i of a list by dir (-1 up, +1 down). */
@@ -81,7 +82,8 @@ export function SlideshowFields({ node }: { node: SlideshowNode }) {
           <TextField label="Image URL" value={s.src} onChange={(src) => patch(i, { src })} />
           <TextField label="What the photo shows (alt text)" value={s.alt} onChange={(alt) => patch(i, { alt })} />
           <TextField label="Caption (optional)" value={s.caption ?? ""} onChange={(caption) => patch(i, { caption: caption || undefined })} />
-          <TextField label="Link when tapped (optional: URL or #/page)" value={s.href ?? ""} onChange={(href) => patch(i, { href: href || undefined })} />
+          <CheckField label="Goes somewhere when tapped" checked={!!s.href} onChange={(on) => patch(i, { href: on ? "#/" : undefined })} />
+          {s.href && <LinkField value={s.href} onChange={(href) => patch(i, { href })} />}
         </div>
       ))}
       {p.slides.length < 20 && (

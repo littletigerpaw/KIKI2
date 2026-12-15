@@ -55,7 +55,9 @@ ${hasMotion(doc) ? `<div hidden data-ks-tilt='${JSON.stringify(tiltIds(doc))}'><
   (function () {
     var pages = document.querySelectorAll("[data-bs-page]");
     function show() {
-      var path = location.hash.replace(/^#/, "") || ${firstPath};
+      var parts = location.hash.replace(/^#/, "").split("#");
+      var path = parts[0] || ${firstPath};
+      var anchor = parts[1];
       var found = false;
       pages.forEach(function (p) {
         var match = p.getAttribute("data-bs-page") === path;
@@ -63,6 +65,10 @@ ${hasMotion(doc) ? `<div hidden data-ks-tilt='${JSON.stringify(tiltIds(doc))}'><
         if (match) found = true;
       });
       if (!found && pages[0]) pages[0].hidden = false;
+      // "#/services#prices": scroll to that section once the page shows
+      var target = anchor && document.getElementById(anchor);
+      if (target) setTimeout(function () { target.scrollIntoView({ behavior: "smooth", block: "start" }); }, 0);
+      else window.scrollTo(0, 0);
     }
     window.addEventListener("hashchange", show);
     show();

@@ -645,3 +645,9 @@ textarea.bs-input { resize: vertical; }
 .bs-tstyle-meta { font-size: 11px; color: var(--bs-muted); }
 .bs-tstyle-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding: 0 10px 10px; font-size: 11px; color: var(--bs-muted); }
 .bs-tstyle-edit label { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- Links & embeds ---------- */
+.bs-linkfield { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(127, 127, 127, .06); margin-bottom: 6px; }
+.bs-embed-kind { margin: -2px 0 6px; font-size: 12px; }
+.bs-embed-kind.is-frame, .bs-embed-kind.is-code { color: #34d399; }
+.bs-embed-kind.is-none { color: var(--bs-muted); }
