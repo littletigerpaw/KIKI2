@@ -274,6 +274,9 @@ textarea.bs-input { resize: vertical; }
 .bs-template-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, 282px);
+  grid-auto-rows: max-content; /* rows keep their full height and the grid scrolls (never squeeze the previews) */
+  align-content: start;
+  min-height: 0;
   justify-content: center;
   gap: 20px;
   padding: 4px 24px 24px;
@@ -295,6 +298,7 @@ textarea.bs-input { resize: vertical; }
 
 .bs-thumb {
   position: relative;
+  flex-shrink: 0;
   width: 280px;
   height: 190px;
   overflow: hidden;
