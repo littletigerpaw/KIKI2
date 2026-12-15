@@ -85,7 +85,7 @@ export interface Design {
   version: number;
   name?: string;
   theme?: { primaryColor?: string; fontFamily?: string };
-  pages: { id: string; name: string; path: string; rootId: string; seo?: { title?: string; description?: string; image?: string } }[];
+  pages: { id: string; name: string; path: string; rootId: string; seo?: { title?: string; description?: string; image?: string; noindex?: boolean } }[];
   nodes: Record<string, DesignNode>;
   /** KIKI Studio languages: the main one and more, served at /<code>/… */
   languages?: { main: string; others: string[] };
@@ -115,6 +115,8 @@ export interface PublicBusiness {
   name: string;
   industry: string;
   description: string; // one line about the business (search results, link previews)
+  google_verification?: string | null; // Search Console's code (meta tag on the store)
+  bing_verification?: string | null;
   hostname: string;
   primary_color: string;
   sells_online: boolean;

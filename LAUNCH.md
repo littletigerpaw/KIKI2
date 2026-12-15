@@ -68,6 +68,12 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
 
 ## 6. After the first deploy
 
+- ⬜ **Google Search Console** for KIKI's own domain: add it as a **Domain** property (verified once with a DNS TXT
+  record). That covers every store on a KIKI address (luna.yourkikidomain.com…); then submit
+  `https://<store>.yourkikidomain.com/sitemap.xml` for your first stores (or all of them via the Search Console API).
+  Businesses with their own domain verify it themselves in Store settings → Google & search engines.
+- ⬜ Optional: the same in **Bing Webmaster Tools** (it can import from Search Console).
+
 - ⬜ Sign in with an email from `KIKI_ADMINS` and open KIKI admin → **Health & jobs**: every check should be green.
 - ⬜ Send a **test error** (Errors tab) and a **test announcement** to yourself.
 - ⬜ Stripe: register the two webhook endpoints, then make a real small purchase and refund it.

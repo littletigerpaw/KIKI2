@@ -77,6 +77,7 @@ def business_at_host(session: SessionDep, host: HostQuery) -> PublicBusiness:
                               address=prof.address.model_dump() if prof.address and prof.show_address else None,
                               socials={k: v for k, v in prof.socials.model_dump().items() if v}),
         hostname=hostname,
+        google_verification=business.google_verification, bing_verification=business.bing_verification,
         primary_color=color if isinstance(color, str) else DEFAULT_COLOR,
         sells_online=sells_online,
         takes_bookings="bookings" in modules,

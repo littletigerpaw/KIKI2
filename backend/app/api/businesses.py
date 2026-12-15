@@ -1,9 +1,11 @@
 """Creating and managing businesses (tenants)."""
 
+import re
 import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -119,3 +121,41 @@ def set_modules(business_id: uuid.UUID, data: ModulesUpdate, user: CurrentUser, 
     session.add_all(BusinessModule(business_id=business_id, module=m, enabled=True) for m in sorted(set(data.enabled)))
     session.commit()
     return _modules(session, business_id)
+
+
+class SearchSettings(BaseModel):
+    """Codes from Google Search Console and Bing Webmaster Tools proving the store is theirs. Paste the code, or the
+    whole <meta> tag they show: only the code is kept."""
+
+    google: str = Field(default="", max_length=400)
+    bing: str = Field(default="", max_length=400)
+
+
+def _code(raw: str) -> str | None:
+    text = raw.strip()
+    m = re.search(r'content=["\']([^"\']+)["\']', text)
+    code = (m.group(1) if m else text).strip()
+    if not code:
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9_\-=.]{8,100}", code):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That doesn't look like a verification code. Paste the code (or the whole <meta> tag) the search engine shows you.")
+    return code
+
+
+@router.get("/{business_id}/search-settings", response_model=SearchSettings)
+def get_search_settings(business_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> SearchSettings:
+    require_member(session, user, business_id, minimum_role="admin")
+    b = session.get(Business, business_id)
+    assert b is not None
+    return SearchSettings(google=b.google_verification or "", bing=b.bing_verification or "")
+
+
+@router.put("/{business_id}/search-settings", response_model=SearchSettings)
+def set_search_settings(business_id: uuid.UUID, data: SearchSettings, user: CurrentUser, session: SessionDep) -> SearchSettings:
+    """Owners and admins."""
+    require_member(session, user, business_id, minimum_role="admin")
+    b = session.get(Business, business_id)
+    assert b is not None
+    b.google_verification, b.bing_verification = _code(data.google), _code(data.bing)
+    session.commit()
+    return SearchSettings(google=b.google_verification or "", bing=b.bing_verification or "")

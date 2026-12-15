@@ -340,7 +340,10 @@ export const PageSchema = z.object({
   collection: z.string().max(40).optional(),
   rootId: z.string(), // the top container node of this page
   // How the page shows in search results and link previews (blank = the site's usual title and description)
-  seo: z.object({ title: z.string().max(70).optional(), description: z.string().max(170).optional(), image: z.string().max(1000).optional() }).optional(),
+  seo: z.object({
+    title: z.string().max(70).optional(), description: z.string().max(170).optional(), image: z.string().max(1000).optional(),
+    noindex: z.boolean().optional(), // hide this page from search engines (and leave it out of the sitemap)
+  }).optional(),
   // This page's music: its own song, or none (blank = the site's music, if it plays on this page)
   music: z.union([z.literal("off"), z.object({ src: z.string().max(1000) })]).optional(),
 });

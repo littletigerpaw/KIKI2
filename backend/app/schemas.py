@@ -166,6 +166,8 @@ class PublicBusiness(BaseModel):
     name: str
     industry: str
     description: str = ""  # one line about the business, for search results and link previews
+    google_verification: str | None = None  # Search Console's code (a meta tag on the store)
+    bing_verification: str | None = None
     hostname: str
     primary_color: str
     sells_online: bool  # Products & checkout is switched on

@@ -108,6 +108,8 @@ export interface HostFeatures {
   onUploadAudio?: (file: File) => Promise<string>;
   /** Addresses the host app serves itself (e.g. "/book"), so the checker doesn't call links to them broken. */
   knownPaths?: string[];
+  /** The site's web address (e.g. "luna.kiki.com"), for search and link previews. */
+  siteAddress?: string;
   /** Sections saved to reuse ("Saved by you" in Add section). Without these, they're kept in this browser. */
   savedSections?: SavedSection[];
   onSaveSection?: (name: string, fragment: Fragment) => Promise<SavedSection>;

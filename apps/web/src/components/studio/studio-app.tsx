@@ -238,6 +238,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
           versions={versions}
           live={team}
           media={media}
+          siteAddress={primary?.hostname}
           abStats={() => api(`/businesses/${business.id}/ab`)}
           savedSections={saved}
           onSaveSection={(name, fragment) => api<SavedSection>(`/businesses/${business.id}/saved-sections`, { method: "POST", body: JSON.stringify({ name, fragment }) })}

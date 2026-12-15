@@ -42,6 +42,9 @@ export async function generateMetadata({ params }: Props) {
   const meta = await storeTitle(host, undefined, { path: ownPath, title: words?.title || seo?.title, description: words?.description || seo?.description, image: seo?.image });
   // Tell search engines about the same page in the site's other languages
   const languages = site?.design.languages;
+  // Pages the owner hid from search engines
+  const hidden = page?.seo && "noindex" in page.seo && page.seo.noindex;
+  if (hidden) Object.assign(meta, { robots: { index: false, follow: true } });
   if (!languages?.others.length || !page || !("alternates" in meta)) return meta;
   const origin = String(meta.alternates?.canonical ?? "").slice(0, -ownPath.length || undefined);
   const at = (code: string) => `${origin}${code === languages.main ? "" : `/${code}`}${designPath === "/" ? "" : designPath}`;

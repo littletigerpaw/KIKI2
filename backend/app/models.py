@@ -80,6 +80,9 @@ class Business(Base):
     tiktok_pixel_id: Mapped[str | None] = mapped_column(String(30))
     # Bookings
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="America/Chicago")
+    # Proof for Google Search Console / Bing Webmaster Tools that the store is theirs (shown as meta tags on the store)
+    google_verification: Mapped[str | None] = mapped_column(String(100))
+    bing_verification: Mapped[str | None] = mapped_column(String(100))
     slot_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)  # how often a booking can start
     min_notice_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
     max_days_ahead: Mapped[int] = mapped_column(Integer, nullable=False, default=60)

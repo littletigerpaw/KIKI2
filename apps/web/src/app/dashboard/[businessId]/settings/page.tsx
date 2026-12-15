@@ -5,6 +5,7 @@ import { useBusiness } from "@/components/business-context";
 import { DomainsCard } from "@/components/domains-card";
 import { ProfileCard } from "@/components/profile-card";
 import { TaxCard } from "@/components/tax-card";
+import { SearchCard } from "@/components/search-card";
 import { Button, Card, ErrorNote, Loading, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "@/lib/money";
@@ -41,6 +42,7 @@ export default function SettingsPage() {
       {business.role !== "staff" && <PaymentsCard businessId={business.id} isOwner={business.role === "owner"} />}
       {business.role !== "staff" && <TaxCard businessId={business.id} canEdit />}
       {business.role !== "staff" && <DomainsCard businessId={business.id} />}
+      {business.role !== "staff" && <SearchCard businessId={business.id} address={business.domains.find((d) => d.is_primary)?.hostname} />}
       <NameCard business={business} onSaved={setBusiness} />
       <ProfileCard businessId={business.id} canEdit={business.role !== "staff"} />
       <LookCard businessId={business.id} />

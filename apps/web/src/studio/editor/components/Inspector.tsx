@@ -6,6 +6,7 @@ import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
 import { AnchorField, LinkField } from "./LinkField";
 import { EmbedFields } from "./EmbedFields";
+import { SearchPreview } from "./SearchPreview";
 import { BindField, CollectionFields } from "./CollectionFields";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
@@ -286,7 +287,7 @@ function PageInspector() {
   const showDialog = useEditor((s) => s.showDialog);
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]!;
 
-  const updateSeo = (patch: { title?: string; description?: string; image?: string }) =>
+  const updateSeo = (patch: { title?: string; description?: string; image?: string; noindex?: boolean }) =>
     commit((d) => ({ ...d, pages: d.pages.map((p) => (p.id === page.id ? { ...p, seo: { ...p.seo, ...patch } } : p)) }), `seo:${page.id}:${Object.keys(patch).join()}`);
   const updatePage = (patch: { name?: string; path?: string }) =>
     commit((d) => ({ ...d, pages: d.pages.map((p) => (p.id === page.id ? { ...p, ...patch } : p)) }), `page:${page.id}:${Object.keys(patch).join()}`);
@@ -312,6 +313,10 @@ function PageInspector() {
         <AiSeo pageId={page.id} onWrite={(seo) => updateSeo(seo)} />
         <ImageUpload src={page.seo?.image ?? ""} onChange={(image) => updateSeo({ image })} />
         <p className="bs-hint" style={{ marginTop: 0 }}>Blank = your site's usual title and description. The picture shows when someone shares the page.</p>
+        {page.id !== doc.pages[0]!.id && (
+          <CheckField label="Hide this page from search engines" checked={!!page.seo?.noindex} onChange={(noindex) => updateSeo({ noindex: noindex || undefined })} />
+        )}
+        <SearchPreview doc={doc} page={page} />
         {doc.pages.length > 1 && (
           <button
             type="button"

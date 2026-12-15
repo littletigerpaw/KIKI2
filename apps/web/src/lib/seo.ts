@@ -36,9 +36,13 @@ export function storeMetadata(business: PublicBusiness, seo: PageSeo = {}): Meta
   if (seo.private) return { title: { absolute: title }, robots: { index: false, follow: false } };
   const url = `${storeOrigin(business.hostname)}${seo.path ?? ""}`;
   const image = absolute(seo.image) ?? absolute(business.contact.logo_url);
+  const verification = business.google_verification || business.bing_verification
+    ? { ...(business.google_verification ? { google: business.google_verification } : {}), ...(business.bing_verification ? { other: { "msvalidate.01": business.bing_verification } } : {}) }
+    : undefined;
   return {
     title: { absolute: title },
     description,
+    ...(verification ? { verification } : {}),
     alternates: { canonical: url },
     openGraph: { title, description, url, siteName: business.name, type: seo.type ?? "website", ...(image ? { images: [{ url: image }] } : {}) },
     twitter: { card: image ? "summary_large_image" : "summary", title, description, ...(image ? { images: [image] } : {}) },
