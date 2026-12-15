@@ -418,6 +418,11 @@ export const DesignDocumentSchema = z.object({
     goalPage: z.string().max(200).optional(), // the page's address, for "page"
     startedAt: z.string().max(40),
   })).max(20).optional(),
+  // Redirects: old addresses ("/specials", or "/blog/*" for everything under it) and where they go now (an address,
+  // "/news/*" carrying the rest along, or another website). Added by themselves when a page's address changes.
+  redirects: z.array(z.object({ from: z.string().max(300).regex(/^\/[^\s<>"'\\*]*(\/\*)?$/), to: z.string().max(500) })).max(200).optional(),
+  // The page shown for addresses that aren't anything (instead of the host's plain "Not found")
+  notFoundPage: z.string().max(60).optional(),
   // Languages: the main one (what the design is written in) and up to 10 more, served at /<code>/…
   languages: z.object({ main: z.string().max(10), others: z.array(z.string().max(10)).max(10) }).optional(),
   // Each language's words, by block ID and field ("items.2.q"), and pages' names and search texts

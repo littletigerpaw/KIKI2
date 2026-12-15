@@ -9,6 +9,7 @@ import { sectionAnchors } from "./sitemap";
 import { matchItemPage } from "./collections";
 import { resolveColor } from "./swatches";
 import { describeSchedule, hasSchedule, scheduleState } from "./schedule";
+import { redirectProblems, resolveRedirect } from "./redirects";
 import { DEFAULT_TEXT_STYLES, textStyles, type TextStyle } from "./typography";
 
 /** A block's text size and weight as visitors see them (its own, else its text style's, else the browser's). */
@@ -64,7 +65,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     if (!h || h === "#") return "goes nowhere";
     if (h.startsWith("#/")) {
       const path = h.slice(1).split(/[?#]/)[0] || "/";
-      if (!paths.has(path) && ![...paths].some((p) => p !== "/" && path.startsWith(p + "/")) && !matchItemPage(doc, path)) return `goes to a page that doesn't exist (${path})`;
+      if (!paths.has(path) && ![...paths].some((p) => p !== "/" && path.startsWith(p + "/")) && !matchItemPage(doc, path) && !resolveRedirect(doc, path)) return `goes to a page that doesn't exist (${path})`;
       const anchor = h.slice(1).split("#")[1];
       const target = doc.pages.find((p) => p.path === path);
       if (anchor && target && !sectionAnchors(doc, target.id).some((a) => a.anchor === anchor)) return `goes to a section that doesn't exist (#${anchor} on ${target.name})`;
@@ -177,6 +178,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     if (h1 > 1) issues.push({ severity: "warning", pageId: page.id, message: `This page has ${h1} main headlines; keep one and make the others Section-size` });
     if (page !== doc.pages[0] && options.knownPaths?.some((r) => r !== "/" && (page.path === r || page.path.startsWith(r + "/"))))
       issues.push({ severity: "error", pageId: page.id, message: `This page's address ${page.path} is already used by a built-in page of your site, so visitors can't reach it. Change the address (Project → This page)` });
+    if (page.id === doc.notFoundPage) continue; // the Not found page isn't for Google
     if (!page.seo?.title && !page.collection) issues.push({ severity: "tip", pageId: page.id, message: "Add a title for Google (Project → This page → Search and sharing)" });
     if (!page.seo?.description && !page.collection) issues.push({ severity: "tip", pageId: page.id, message: "Add a description for Google and link previews" });
   }
@@ -185,6 +187,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     const left = p.total - p.done;
     if (left) issues.push({ severity: "tip", pageId: doc.pages[0]!.id, message: `${languageName(lang)}: ${left} thing${left === 1 ? "" : "s"} not translated yet, so ${left === 1 ? "it shows" : "they show"} in your main language (🌐 → Translate the rest)` });
   }
+  for (const r of redirectProblems(doc, options.knownPaths)) issues.push({ severity: r.severity, pageId: doc.pages[0]!.id, message: r.message });
   const order: Record<Severity, number> = { error: 0, warning: 1, tip: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
 }

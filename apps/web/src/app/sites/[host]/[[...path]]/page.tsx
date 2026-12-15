@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { headers } from "next/headers";
 import { SiteRenderer, abEndpoint, hasLiveBlocks, messagesEndpoint, splitLanguage } from "@/components/site-renderer";
 import { LiveBlock } from "@/components/studio/live-block";
 import { ActionBar, StoreHome } from "@/components/shop/store-home";
@@ -7,12 +8,34 @@ import { JsonLd } from "@/components/json-ld";
 import { StoreShell, storeTitle } from "@/components/store-shell";
 import { StoreMenuExtras } from "@/components/store-frame";
 import { businessLd } from "@/lib/seo";
-import { loadReviews, loadSite, toHost } from "@/lib/store";
+import { loadReviews, loadSite, storeBase, toHost } from "@/lib/store";
 import { unlockToken } from "@/lib/page-locks";
 import { LockScreen } from "@/components/lock-screen";
-import { matchItemPage, parseDocument, translateDoc } from "@kiki-studio/schema";
+import { matchItemPage, notFoundPage, parseDocument, resolveRedirect, translateDoc } from "@kiki-studio/schema";
+import type { PublicSite } from "@/lib/types";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
+
+/**
+ * An address that isn't one of the site's pages (or an item's page): a redirect the owner set up (or Studio added
+ * when a page moved) sends the visitor on; otherwise the owner's Not found page, or a plain "not found".
+ */
+async function whenMissing(site: PublicSite | null, designPath: string, lang: string | null, hostParam: string):
+  Promise<null | { notFoundPath: string }> {
+  if (!site || designPath === "/" || site.design.pages.some((p) => p.path === designPath)) return null;
+  const parsed = parseDocument(site.design);
+  if (!parsed.success) notFound();
+  if (matchItemPage(parsed.data, designPath)) return null;
+  const to = resolveRedirect(parsed.data, designPath);
+  if (to) {
+    if (/^https?:\/\//i.test(to)) permanentRedirect(to);
+    const base = storeBase((await headers()).get("host"), hostParam);
+    permanentRedirect(`${base}${lang ? `/${lang}` : ""}${to === "/" ? "" : to}` || "/");
+  }
+  const page = notFoundPage(parsed.data);
+  if (page) return { notFoundPath: page.path };
+  notFound();
+}
 
 
 export async function generateMetadata({ params }: Props) {
@@ -23,12 +46,10 @@ export async function generateMetadata({ params }: Props) {
   let page = site?.design.pages.find((p) => p.path === designPath);
   const words = lang && page ? site?.design.translations?.[lang]?.pages?.[page.id] : undefined;
   let seo = page?.seo;
-  // An address that isn't one of the site's pages (or an item's page) is "not found", not an empty page.
-  // Decided here too, before anything streams, so search engines get a real 404 status.
-  if (site && designPath !== "/" && !page) {
-    const parsed = parseDocument(site.design);
-    if (!parsed.success || !matchItemPage(parsed.data, designPath)) notFound();
-  }
+  // An address that isn't one of the site's pages (or an item's page): a redirect, the owner's Not found page, or
+  // "not found". Decided here too, before anything streams, so search engines get a real redirect or 404 status.
+  const missing = await whenMissing(site, designPath, lang, host);
+  if (missing) return { title: "Not found", robots: { index: false, follow: true } };
   // An item page: its title, description and picture come from the item
   if (!page && site) {
     const parsed = parseDocument(site.design);
@@ -45,7 +66,7 @@ export async function generateMetadata({ params }: Props) {
   // Tell search engines about the same page in the site's other languages
   const languages = site?.design.languages;
   // Pages the owner hid from search engines
-  const hidden = page?.seo && "noindex" in page.seo && page.seo.noindex;
+  const hidden = (page?.seo && "noindex" in page.seo && page.seo.noindex) || (!!page && page.id === (site?.design as { notFoundPage?: string } | undefined)?.notFoundPage);
   if (hidden) Object.assign(meta, { robots: { index: false, follow: true } });
   if (!languages?.others.length || !page || !("alternates" in meta)) return meta;
   const origin = String(meta.alternates?.canonical ?? "").slice(0, -ownPath.length || undefined);
@@ -62,11 +83,8 @@ async function Storefront({ params }: Props) {
   const published = await loadSite(toHost(hostParam));
   const { lang, path: designPath } = splitLanguage(published?.design, segments);
   const isHome = designPath === "/";
-  // Not one of the site's pages (or an item's page): "not found", for visitors too (see generateMetadata)
-  if (published && !isHome && !published.design.pages.some((p) => p.path === designPath)) {
-    const parsed = parseDocument(published.design);
-    if (!parsed.success || !matchItemPage(parsed.data, designPath)) notFound();
-  }
+  // Not one of the site's pages (or an item's page): a redirect, the owner's Not found page, or "not found"
+  const missing = await whenMissing(published, designPath, lang, hostParam);
   // A password-protected page: its blocks come only with the visitor's unlock token (from entering the password)
   const lockedPage = published?.design.pages.find((p) => p.path === designPath && published.locked?.includes(p.id));
   let unlocked = published;
@@ -83,7 +101,7 @@ async function Storefront({ params }: Props) {
           return <LockScreen host={hostParam} pageId={lockedPage.id} back={`${base}/${(segments ?? []).join("/")}`} name={words?.name || lockedPage.name} hint={lockedPage.lock?.hint} />;
         }
         const site = lockedPage ? unlocked : shellSite;
-        const pagePath = designPath;
+        const pagePath = missing?.notFoundPath ?? designPath;
         const ownLayout = !!site && hasLiveBlocks(site.design, pagePath); // they placed live blocks themselves
         return (
           <>

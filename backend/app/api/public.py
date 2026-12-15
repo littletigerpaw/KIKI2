@@ -62,6 +62,22 @@ def site_for_host(
     )
 
 
+@router.get("/site/redirects")
+def site_redirects(session: SessionDep, host: HostQuery) -> dict:
+    """Just what's needed to redirect before a page is drawn: the published site's redirects, its page addresses and
+    its extra languages (KIKI's front door caches this for a minute)."""
+    business, _ = business_for_host(session, host)
+    site = session.scalar(
+        select(Site).where(Site.business_id == business.id, Site.published_design.is_not(None)).order_by(Site.published_at.desc()).limit(1)
+    )
+    design = (site.published_design or {}) if site else {}
+    return {
+        "redirects": [r for r in design.get("redirects") or [] if isinstance(r, dict)][:200],
+        "pages": [p.get("path") for p in design.get("pages") or [] if isinstance(p, dict) and isinstance(p.get("path"), str)],
+        "languages": ((design.get("languages") or {}).get("others") or [])[:10],
+    }
+
+
 class UnlockIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     page_id: str = Field(min_length=1, max_length=64)

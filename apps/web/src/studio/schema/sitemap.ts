@@ -3,6 +3,7 @@
  * around (addresses and every link to them update), duplicating, and menus that match the map.
  */
 import { createId } from "./ops";
+import { redirectMoved } from "./redirects";
 import type { DesignDocument, DesignNode, MenuItem, Page } from "./schema";
 
 export interface PageTreeNode { page: Page; children: PageTreeNode[] }
@@ -76,7 +77,7 @@ export function rewriteLinks(doc: DesignDocument, moved: Map<string, string>): D
 }
 
 /** Gives a page a new address: its sub-pages move with it, and every link to them follows. */
-export function changePath(doc: DesignDocument, pageId: string, wanted: string): DesignDocument {
+export function changePath(doc: DesignDocument, pageId: string, wanted: string, options: { redirect?: boolean } = {}): DesignDocument {
   const page = doc.pages.find((p) => p.id === pageId);
   if (!page || page === doc.pages[0]) return doc;
   const to = uniquePath(doc, wanted, pageId);
@@ -93,7 +94,9 @@ export function changePath(doc: DesignDocument, pageId: string, wanted: string):
     const oldBase = from.replace(/\/:item$/, ""), newBase = to.replace(/\/:item$/, "");
     if (oldBase !== newBase && !doc.pages.some((p) => p.path === oldBase)) moved.set(oldBase, newBase);
   }
-  return rewriteLinks({ ...doc, pages }, moved);
+  const out = rewriteLinks({ ...doc, pages }, moved);
+  // Old addresses send people on to the new ones (links they saved, Google's results)
+  return options.redirect === false ? out : redirectMoved(out, moved);
 }
 
 /**
@@ -161,7 +164,8 @@ export function linkedPaths(doc: DesignDocument): Set<string> {
 /** The menu's links as the map shows them: top-level pages, with their sub-pages as drop-downs. Other links are kept. */
 export function menuFromMap(doc: DesignDocument, current: MenuItem[]): MenuItem[] {
   const tree = pageTree(doc);
-  const prune = (t: PageTreeNode): PageTreeNode => ({ ...t, children: t.children.filter((c) => !c.page.collection).map(prune) }); // item pages aren't menu links
+  // Item pages and the Not found page aren't menu links
+  const prune = (t: PageTreeNode): PageTreeNode => ({ ...t, children: t.children.filter((c) => !c.page.collection && c.page.id !== doc.notFoundPage).map(prune) });
   const shown = prune(tree);
   const isPage = (href: string) => href.startsWith("#/") && doc.pages.some((p) => p.path === (href.slice(1).split(/[?#]/)[0] || "/"));
   const others = current.filter((i) => !isPage(i.href) && !i.children?.some((c) => isPage(c.href)));
@@ -202,7 +206,7 @@ export function avoidReserved(doc: DesignDocument, reserved: string[] | undefine
     if (!isReserved(p.path, reserved)) continue;
     const seg = p.path.split("/").filter(Boolean);
     seg[0] = `our-${seg[0]}`;
-    out = changePath(out, p.id, "/" + seg.join("/"));
+    out = changePath(out, p.id, "/" + seg.join("/"), { redirect: false }); // the host serves the old address itself
   }
   return out;
 }

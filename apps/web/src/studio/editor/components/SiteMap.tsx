@@ -124,7 +124,8 @@ export function SiteMap() {
   const card = (node: PageTreeNode, layout: "row" | "column") => {
     const p = node.page;
     const isHome = p.id === home.id;
-    const orphan = !isHome && !p.collection && !linked.has(p.path);
+    const missing = p.id === doc.notFoundPage;
+    const orphan = !isHome && !p.collection && !missing && !linked.has(p.path);
     const d = drop?.pageId === p.id ? drop.where : null;
     return (
       <div
@@ -143,6 +144,7 @@ export function SiteMap() {
         <div className="bs-map-info">
           <strong title={p.name}>{isHome ? "🏠 " : ""}{p.lock && !isHome ? <span title="Password-protected">🔒 </span> : null}{p.name}</strong>
           <code>{p.path}</code>
+          {missing && <span className="bs-map-note" title="Shown for addresses that aren't anything">Not found page</span>}
           {orphan && <span className="bs-map-warn" title="No menu link or button goes to this page">⚠ Not linked anywhere</span>}
         </div>
         <div className="bs-map-actions">
