@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { DesignRenderer, MOTION_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
-import { cardTemplateOf, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
+import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { useEditor, useHost, useViewDoc } from "../context";
 import type { DragItem } from "../store";
@@ -62,6 +62,8 @@ export function Canvas() {
   const lang = useEditor((s) => s.lang);
   const abView = useEditor((s) => s.abView);
   const openContent = useEditor((s) => s.openContent);
+  const previewItem = useEditor((s) => s.previewItem);
+  const setPreviewItem = useEditor((s) => s.setPreviewItem);
   const pageId = useEditor((s) => s.pageId);
   const selectedId = useEditor((s) => s.selectedId);
   const drag = useEditor((s) => s.drag);
@@ -246,6 +248,9 @@ export function Canvas() {
     e.preventDefault();
     // "#/services#prices": that page, then scroll to its Prices section
     const [path, anchor] = href.slice(1).split("#");
+    // An item's page ("#/team/sam-lee"): the item page, previewing that item
+    const item = matchItemPage(doc, path || "/");
+    if (item) { setPreviewItem(item.page.id, item.item.id); setPage(item.page.id); return; }
     const match = doc.pages.find((p) => p.path === (path || "/"));
     if (match && match.id !== page.id) setPage(match.id);
     if (anchor) setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" }), match && match.id !== page.id ? 120 : 0);
@@ -265,7 +270,7 @@ export function Canvas() {
       <div className="bs-frame" style={{ width: DEVICE_WIDTH[device] }}>
         {preview ? (
           <div onClick={onPreviewClick}>
-            <DesignRenderer doc={doc} pageId={page.id} renderPlugin={renderPlugin} lang={lang ?? undefined} abView={abView} />
+            <DesignRenderer doc={doc} pageId={page.id} renderPlugin={renderPlugin} lang={lang ?? undefined} abView={abView} item={previewItem[page.id]} />
           </div>
         ) : (
           <DesignRenderer
@@ -273,6 +278,7 @@ export function Canvas() {
             pageId={page.id}
             lang={lang ?? undefined}
             abView={abView}
+            item={previewItem[page.id]}
             editing
             getNodeProps={getNodeProps}
             renderPlugin={renderPlugin}

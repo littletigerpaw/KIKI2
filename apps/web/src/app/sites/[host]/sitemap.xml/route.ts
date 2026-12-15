@@ -1,4 +1,5 @@
 import { storeOrigin } from "@/lib/seo";
+import { itemPath, parseDocument } from "@kiki-studio/schema";
 import { loadBusiness, loadSite, loadEvents, loadListings, loadPosts, loadProducts, loadRentalItems, loadServices, loadTours, toHost } from "@/lib/store";
 
 // A store's sitemap for search engines: its public pages and everything it sells.
@@ -18,7 +19,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ host: stri
   ]);
   // The site's own pages (KIKI Studio), in each of its languages
   const design = site?.design;
-  const own = (design?.pages ?? []).map((p) => (p.path === "/" ? "" : p.path)).filter((p) => p !== "");
+  const parsed = design ? parseDocument(design) : null;
+  const itemPaths = parsed?.success
+    ? (parsed.data.collections ?? []).flatMap((c) => c.items.map((it) => itemPath(parsed.data, c, it.id)).filter((x): x is string => !!x))
+    : [];
+  const own = [...(design?.pages ?? []).filter((p) => !p.path.endsWith("/:item")).map((p) => (p.path === "/" ? "" : p.path)).filter((p) => p !== ""), ...itemPaths];
   const langs = design?.languages?.others ?? [];
   const designPaths = [...own, ...langs.flatMap((code) => [`/${code}`, ...own.map((p) => `/${code}${p}`)])];
   const pages: [boolean, string][] = [

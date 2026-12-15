@@ -88,6 +88,11 @@ export function changePath(doc: DesignDocument, pageId: string, wanted: string):
     if (from !== "/" && p.path.startsWith(from + "/")) { const np = to + p.path.slice(from.length); moved.set(p.path, np); return { ...p, path: np }; }
     return p;
   });
+  // An item page ("/team/:item"): links to its items ("/team/alex") follow, unless a real page sits at the old base
+  if (page.collection) {
+    const oldBase = from.replace(/\/:item$/, ""), newBase = to.replace(/\/:item$/, "");
+    if (oldBase !== newBase && !doc.pages.some((p) => p.path === oldBase)) moved.set(oldBase, newBase);
+  }
   return rewriteLinks({ ...doc, pages }, moved);
 }
 
@@ -156,11 +161,13 @@ export function linkedPaths(doc: DesignDocument): Set<string> {
 /** The menu's links as the map shows them: top-level pages, with their sub-pages as drop-downs. Other links are kept. */
 export function menuFromMap(doc: DesignDocument, current: MenuItem[]): MenuItem[] {
   const tree = pageTree(doc);
+  const prune = (t: PageTreeNode): PageTreeNode => ({ ...t, children: t.children.filter((c) => !c.page.collection).map(prune) }); // item pages aren't menu links
+  const shown = prune(tree);
   const isPage = (href: string) => href.startsWith("#/") && doc.pages.some((p) => p.path === (href.slice(1).split(/[?#]/)[0] || "/"));
   const others = current.filter((i) => !isPage(i.href) && !i.children?.some((c) => isPage(c.href)));
   const items: MenuItem[] = [
-    { label: tree.page.name, href: "#/" },
-    ...tree.children.map((c) => ({
+    { label: shown.page.name, href: "#/" },
+    ...shown.children.map((c) => ({
       label: c.page.name.slice(0, 60),
       href: `#${c.page.path}`,
       ...(c.children.length ? { children: flatten({ page: c.page, children: c.children }).slice(1).slice(0, 12).map((s) => ({ label: s.name.slice(0, 60), href: `#${s.path}` })) } : {}),

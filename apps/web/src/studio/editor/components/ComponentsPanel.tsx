@@ -1,4 +1,4 @@
-import { componentUses, editableInside, findComponent, pageOrComponent, type ComponentNode, type DesignNode } from "@kiki-studio/schema";
+import { componentUses, editableInside, findCollection, findComponent, itemBase, itemSlugs, pageOrComponent, type ComponentNode, type DesignNode } from "@kiki-studio/schema";
 import { useEditor, useViewDoc } from "../context";
 import { ImageUpload } from "./ImageFields";
 import { Section, TextField } from "./fields";
@@ -148,5 +148,32 @@ export function CopyFields({ node }: { node: ComponentNode }) {
         return null;
       })}
     </>
+  );
+}
+
+/** Over the canvas on an item page: it's shown for every item; pick which one to preview. */
+export function ItemPageBanner() {
+  const doc = useEditor((s) => s.doc);
+  const pageId = useEditor((s) => s.pageId);
+  const previewItem = useEditor((s) => s.previewItem);
+  const setPreviewItem = useEditor((s) => s.setPreviewItem);
+  const openContent = useEditor((s) => s.openContent);
+  const page = doc.pages.find((p) => p.id === pageId);
+  const c = page?.collection ? findCollection(doc, page.collection) : undefined;
+  if (!page || !c) return null;
+  const slugs = itemSlugs(c);
+  const current = previewItem[page.id] ?? c.items[0]?.id;
+  return (
+    <div className="bs-component-banner bs-item-banner" role="status">
+      <span>🗂 Every “{c.name}” item gets this page, at <code>{itemBase(page)}/{slugs.get(current ?? "") ?? "…"}</code>. Design it once; the words and photos come from each item.</span>
+      <span className="bs-row" style={{ gap: 6, alignItems: "center" }}>
+        <label className="bs-hint" style={{ margin: 0 }}>Preview with
+          <select className="bs-input" style={{ width: "auto", marginLeft: 6 }} value={current ?? ""} onChange={(e) => setPreviewItem(page.id, e.target.value)}>
+            {c.items.map((it) => <option key={it.id} value={it.id}>{it.values[c.fields.find((f) => f.type === "text")?.key ?? ""] || slugs.get(it.id)}</option>)}
+          </select>
+        </label>
+        <button type="button" className="bs-btn" onClick={() => openContent(c.id)}>Edit items</button>
+      </span>
+    </div>
   );
 }

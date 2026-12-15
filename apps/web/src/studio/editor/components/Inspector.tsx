@@ -299,7 +299,9 @@ function PageInspector() {
 
       <Section title="This page">
         <TextField label="Page name" value={page.name} onChange={(name) => updatePage({ name })} />
-        {page.id !== doc.pages[0]!.id ? <PathField pageId={page.id} path={page.path} /> : <p className="bs-hint" style={{ marginTop: 0 }}>Address: / (the home page)</p>}
+        {page.collection ? (
+          <ItemPathField pageId={page.id} path={page.path} />
+        ) : page.id !== doc.pages[0]!.id ? <PathField pageId={page.id} path={page.path} /> : <p className="bs-hint" style={{ marginTop: 0 }}>Address: / (the home page)</p>}
         <PageTranslation pageId={page.id} />
         <PageMusic pageId={page.id} />
         <h4 className="bs-subhead">Search and sharing</h4>
@@ -1008,6 +1010,25 @@ function TextStyleField({ node }: { node: DesignNode }) {
       )}
       {key && !own && <p className="bs-hint" style={{ marginTop: 0 }}>Change {TEXT_STYLE_LABELS[key]} for the whole site in <button type="button" className="bs-link-btn" style={{ display: "inline" }} onClick={() => setStyleOpen(true)}>🎨 Style → Text styles</button>.</p>}
     </>
+  );
+}
+
+/** An item page's address: the part before each item's name ("/team" → /team/alex-rivera). */
+function ItemPathField({ pageId, path }: { pageId: string; path: string }) {
+  const commit = useEditor((s) => s.commit);
+  const base = path.replace(/\/:item$/, "");
+  const [draft, setDraft] = useState(base);
+  const save = () => {
+    const wanted = "/" + draft.trim().toLowerCase().replace(/^\/+/, "").replace(/[^a-z0-9/_-]+/g, "-").replace(/\/+$/, "");
+    if (wanted !== base && wanted !== "/") commit((d) => changePath(d, pageId, `${wanted}/:item`));
+    else setDraft(base);
+  };
+  return (
+    <label className="bs-field">
+      <span className="bs-field-label">Items' addresses start with</span>
+      <input className="bs-input" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+      <span className="bs-hint" style={{ margin: 0 }}>Each item is at {base}/&lt;its name&gt;. Links to items update automatically.</span>
+    </label>
   );
 }
 

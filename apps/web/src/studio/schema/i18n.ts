@@ -128,12 +128,24 @@ export function translateDoc(doc: DesignDocument, lang: string | null | undefine
     const seo = p.seo || pt.title || pt.description ? { ...p.seo, ...(pt.title ? { title: pt.title } : {}), ...(pt.description ? { description: pt.description } : {}) } : undefined;
     return { ...p, name: pt.name || p.name, seo };
   });
-  return { ...doc, nodes, pages };
+  // Collection items' words
+  const itemWords = t.items ?? {};
+  const collections = doc.collections && Object.keys(itemWords).length
+    ? doc.collections.map((c) => ({ ...c, items: c.items.map((it) => {
+        const w = itemWords[`${c.id}/${it.id}`];
+        if (!w) return it;
+        const values = { ...it.values };
+        for (const [k, v] of Object.entries(w)) if (v.trim() && k in values) values[k] = v;
+        return { ...it, values };
+      }) }))
+    : doc.collections;
+  return { ...doc, nodes, pages, collections };
 }
 
 /** Everything that can be translated: each block's words, and pages' names and search texts. */
-export function translatable(doc: DesignDocument): { nodeId?: string; pageId?: string; key: string; value: string; label: string }[] {
-  const out: { nodeId?: string; pageId?: string; key: string; value: string; label: string }[] = [];
+export interface Translatable { nodeId?: string; pageId?: string; itemRef?: string; key: string; value: string; label: string }
+export function translatable(doc: DesignDocument): Translatable[] {
+  const out: Translatable[] = [];
   const seen = new Set<string>();
   const walk = (id: string) => {
     const n = doc.nodes[id];
@@ -150,6 +162,15 @@ export function translatable(doc: DesignDocument): { nodeId?: string; pageId?: s
   }
   for (const c of doc.components ?? []) walk(c.rootId);
   for (const e of doc.experiments ?? []) walk(e.variantId); // B versions of A/B tests
+  // Collection items: their text and long text fields (and the blocks of collection lists' card designs)
+  for (const n of Object.values(doc.nodes)) if (n.type === "collection") walk(n.props.templateId);
+  for (const c of doc.collections ?? []) {
+    const fields = c.fields.filter((f) => f.type === "text" || f.type === "longtext");
+    for (const it of c.items) for (const f of fields) {
+      const v = it.values[f.key];
+      if (v?.trim()) out.push({ itemRef: `${c.id}/${it.id}`, key: f.key, value: v, label: `${c.name}: ${f.label}` });
+    }
+  }
   return out;
 }
 
@@ -158,7 +179,7 @@ export function translationProgress(doc: DesignDocument, lang: string): { done: 
   const t = doc.translations?.[lang];
   const all = translatable(doc);
   const missing = all.filter((x) => {
-    const v = x.nodeId ? t?.nodes?.[x.nodeId]?.[x.key] : t?.pages?.[x.pageId!]?.[x.key as "name" | "title" | "description"];
+    const v = x.nodeId ? t?.nodes?.[x.nodeId]?.[x.key] : x.itemRef ? t?.items?.[x.itemRef]?.[x.key] : t?.pages?.[x.pageId!]?.[x.key as "name" | "title" | "description"];
     return !v?.trim();
   });
   return { done: all.length - missing.length, total: all.length, missing };
@@ -169,13 +190,19 @@ type Translations = NonNullable<DesignDocument["translations"]>;
 /** Saves translated words (empty words remove the translation, so the main language shows again). */
 export function setTranslations(
   doc: DesignDocument, lang: string,
-  items: { nodeId?: string; pageId?: string; key: string; text: string }[],
+  items: { nodeId?: string; pageId?: string; itemRef?: string; key: string; text: string }[],
 ): DesignDocument {
   const all: Translations = { ...(doc.translations ?? {}) };
-  const t = { nodes: { ...(all[lang]?.nodes ?? {}) }, pages: { ...(all[lang]?.pages ?? {}) } };
+  const t = { nodes: { ...(all[lang]?.nodes ?? {}) }, pages: { ...(all[lang]?.pages ?? {}) }, items: { ...(all[lang]?.items ?? {}) } };
   for (const it of items) {
     const text = it.text.slice(0, 5000);
-    if (it.nodeId) {
+    if (it.itemRef) {
+      const words = { ...(t.items[it.itemRef] ?? {}) };
+      if (text.trim()) words[it.key] = text;
+      else delete words[it.key];
+      if (Object.keys(words).length) t.items[it.itemRef] = words;
+      else delete t.items[it.itemRef];
+    } else if (it.nodeId) {
       const words = { ...(t.nodes[it.nodeId] ?? {}) };
       if (text.trim()) words[it.key] = text;
       else delete words[it.key];
@@ -189,7 +216,7 @@ export function setTranslations(
       else delete t.pages[it.pageId];
     }
   }
-  all[lang] = t;
+  all[lang] = Object.keys(t.items).length ? t : { nodes: t.nodes, pages: t.pages };
   return { ...doc, translations: all };
 }
 

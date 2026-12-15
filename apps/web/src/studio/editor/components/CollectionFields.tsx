@@ -1,4 +1,4 @@
-import { cardTemplateOf, findCollection, type CollectionNode, type DesignNode } from "@kiki-studio/schema";
+import { bindingCollection, collectionPage, findCollection, type CollectionNode, type DesignNode } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 import { NumberField, SelectField, TextField } from "./fields";
 
@@ -55,10 +55,10 @@ export function BindField({ node }: { node: DesignNode }) {
   const doc = useEditor((s) => s.doc);
   const commit = useEditor((s) => s.commit);
   const openContent = useEditor((s) => s.openContent);
-  const list = cardTemplateOf(doc, node.id);
-  const c = list ? findCollection(doc, list.props.collectionId) : undefined;
+  const c = bindingCollection(doc, node.id);
   const props = PROPS[node.type];
-  if (!list || !c || !props) return null;
+  if (!c || !props) return null;
+  const hasItemPage = !!collectionPage(doc, c.id);
   const set = (prop: string, key: string) => commit((d) => {
     const n = d.nodes[node.id]!;
     const bind = { ...(n.bind ?? {}) } as Record<string, string>;
@@ -67,10 +67,12 @@ export function BindField({ node }: { node: DesignNode }) {
   });
   return (
     <div className="bs-bind">
-      <span className="bs-field-label">🗂 In every “{c.name}” card</span>
+      <span className="bs-field-label">🗂 For every “{c.name}” item</span>
       {props.map((p) => (
         <SelectField key={p.prop} label={p.label} value={(node.bind as Record<string, string> | undefined)?.[p.prop] ?? ""}
-          options={[{ value: "", label: "Nothing (the same in every card)" }, ...c.fields.filter((f) => p.types.includes(f.type)).map((f) => ({ value: f.key, label: f.label }))]}
+          options={[{ value: "", label: "Nothing (the same for every item)" },
+            ...(p.prop === "href" && hasItemPage ? [{ value: "@url", label: "Its own page" }] : []),
+            ...c.fields.filter((f) => p.types.includes(f.type)).map((f) => ({ value: f.key, label: f.label }))]}
           onChange={(key) => set(p.prop, key)} />
       ))}
       <button type="button" className="bs-link-btn" onClick={() => openContent(c.id)}>Edit the items →</button>

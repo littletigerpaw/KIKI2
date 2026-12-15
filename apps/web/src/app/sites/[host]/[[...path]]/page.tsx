@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { SiteRenderer, abEndpoint, hasLiveBlocks, messagesEndpoint, splitLanguage } from "@/components/site-renderer";
 import { LiveBlock } from "@/components/studio/live-block";
 import { ActionBar, StoreHome } from "@/components/shop/store-home";
@@ -7,6 +8,7 @@ import { StoreShell, storeTitle } from "@/components/store-shell";
 import { StoreMenuExtras } from "@/components/store-frame";
 import { businessLd } from "@/lib/seo";
 import { loadReviews, loadSite, toHost } from "@/lib/store";
+import { matchItemPage, parseDocument, translateDoc } from "@kiki-studio/schema";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
 
@@ -16,9 +18,26 @@ export async function generateMetadata({ params }: Props) {
   // The page's own search and sharing settings from KIKI Studio, if the owner set them (in the page's language)
   const site = await loadSite(toHost(host));
   const { lang, path: designPath } = splitLanguage(site?.design, path);
-  const page = site?.design.pages.find((p) => p.path === designPath);
+  let page = site?.design.pages.find((p) => p.path === designPath);
   const words = lang && page ? site?.design.translations?.[lang]?.pages?.[page.id] : undefined;
-  const seo = page?.seo;
+  let seo = page?.seo;
+  // An address that isn't one of the site's pages (or an item's page) is "not found", not an empty page.
+  // Decided here too, before anything streams, so search engines get a real 404 status.
+  if (site && designPath !== "/" && !page) {
+    const parsed = parseDocument(site.design);
+    if (!parsed.success || !matchItemPage(parsed.data, designPath)) notFound();
+  }
+  // An item page: its title, description and picture come from the item
+  if (!page && site) {
+    const parsed = parseDocument(site.design);
+    const hit = parsed.success ? matchItemPage(translateDoc(parsed.data, lang), designPath) : null;
+    if (hit) {
+      const f = (t: string) => hit.collection.fields.find((x) => x.type === t)?.key;
+      const v = (k?: string) => (k ? hit.item.values[k] ?? "" : "");
+      page = hit.page;
+      seo = { title: v(f("text")) ? `${v(f("text"))} · ${site.business_name}` : undefined, description: v(f("longtext")).slice(0, 160) || undefined, image: v(f("image")) || undefined };
+    }
+  }
   const ownPath = path?.length ? `/${path.join("/")}` : "";
   const meta = await storeTitle(host, undefined, { path: ownPath, title: words?.title || seo?.title, description: words?.description || seo?.description, image: seo?.image });
   // Tell search engines about the same page in the site's other languages
@@ -35,8 +54,14 @@ export async function generateMetadata({ params }: Props) {
 async function Storefront({ params }: Props) {
   const { host: hostParam, path: segments } = await params;
   // "/fr/about" is the About page in French when the site has French
-  const { lang, path: designPath } = splitLanguage((await loadSite(toHost(hostParam)))?.design, segments);
+  const published = await loadSite(toHost(hostParam));
+  const { lang, path: designPath } = splitLanguage(published?.design, segments);
   const isHome = designPath === "/";
+  // Not one of the site's pages (or an item's page): "not found", for visitors too (see generateMetadata)
+  if (published && !isHome && !published.design.pages.some((p) => p.path === designPath)) {
+    const parsed = parseDocument(published.design);
+    if (!parsed.success || !matchItemPage(parsed.data, designPath)) notFound();
+  }
   return (
     <StoreShell hostParam={hostParam} designPath={designPath}>
       {async ({ business, host, base, site }) => {

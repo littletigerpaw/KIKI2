@@ -6,6 +6,7 @@ import type { DesignDocument, DesignNode } from "./schema";
 import { languageName, translationProgress } from "./i18n";
 import { planEmbed } from "./embeds";
 import { sectionAnchors } from "./sitemap";
+import { matchItemPage } from "./collections";
 import { DEFAULT_TEXT_STYLES, textStyles, type TextStyle } from "./typography";
 
 /** A block's text size and weight as visitors see them (its own, else its text style's, else the browser's). */
@@ -60,7 +61,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     if (!h || h === "#") return "goes nowhere";
     if (h.startsWith("#/")) {
       const path = h.slice(1).split(/[?#]/)[0] || "/";
-      if (!paths.has(path) && ![...paths].some((p) => p !== "/" && path.startsWith(p + "/"))) return `goes to a page that doesn't exist (${path})`;
+      if (!paths.has(path) && ![...paths].some((p) => p !== "/" && path.startsWith(p + "/")) && !matchItemPage(doc, path)) return `goes to a page that doesn't exist (${path})`;
       const anchor = h.slice(1).split("#")[1];
       const target = doc.pages.find((p) => p.path === path);
       if (anchor && target && !sectionAnchors(doc, target.id).some((a) => a.anchor === anchor)) return `goes to a section that doesn't exist (#${anchor} on ${target.name})`;
@@ -84,7 +85,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       const photo = overPhoto || !!n.style.backgroundImage || !!n.style.gradient;
       const at = (severity: Severity, message: string) => issues.push({ severity, pageId: page.id, nodeId: n.id, message });
 
-      if (n.type === "image" && !n.props.decorative) {
+      if (n.type === "image" && !n.props.decorative && !n.bind?.alt) {
         const alt = n.props.alt.trim();
         if (!alt) at("error", "This image has no description (alt text): screen readers and Google need one, or mark it decorative");
         else if (looksLikeFileName(alt)) at("warning", `"${alt.slice(0, 40)}" looks like a file name: describe what the photo shows instead`);
@@ -104,8 +105,8 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         else if (end < Date.now()) at("warning", `This countdown's date has passed, so it shows “${n.props.done.slice(0, 40)}”`);
       }
       if (n.type === "button") {
-        if (!n.props.label.trim()) at("error", "This button has no text");
-        const bad = n.props.opens ? (popups.has(n.props.opens) ? null : "opens a pop-up that's been deleted") : badLink(n.props.href);
+        if (!n.props.label.trim() && !n.bind?.label) at("error", "This button has no text");
+        const bad = n.bind?.href ? null : n.props.opens ? (popups.has(n.props.opens) ? null : "opens a pop-up that's been deleted") : badLink(n.props.href);
         if (bad) at("error", `The button “${n.props.label || "…"}” ${bad}`);
       }
       if (n.type === "menu") {
@@ -168,8 +169,8 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     if (h1 > 1) issues.push({ severity: "warning", pageId: page.id, message: `This page has ${h1} main headlines; keep one and make the others Section-size` });
     if (page !== doc.pages[0] && options.knownPaths?.some((r) => r !== "/" && (page.path === r || page.path.startsWith(r + "/"))))
       issues.push({ severity: "error", pageId: page.id, message: `This page's address ${page.path} is already used by a built-in page of your site, so visitors can't reach it. Change the address (Project → This page)` });
-    if (!page.seo?.title) issues.push({ severity: "tip", pageId: page.id, message: "Add a title for Google (Project → This page → Search and sharing)" });
-    if (!page.seo?.description) issues.push({ severity: "tip", pageId: page.id, message: "Add a description for Google and link previews" });
+    if (!page.seo?.title && !page.collection) issues.push({ severity: "tip", pageId: page.id, message: "Add a title for Google (Project → This page → Search and sharing)" });
+    if (!page.seo?.description && !page.collection) issues.push({ severity: "tip", pageId: page.id, message: "Add a description for Google and link previews" });
   }
   for (const lang of doc.languages?.others ?? []) {
     const p = translationProgress(doc, lang);

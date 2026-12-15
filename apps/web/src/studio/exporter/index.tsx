@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { AUDIO_SCRIPT, FORM_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
-import { designFontsHref, safeFont, type DesignDocument } from "@kiki-studio/schema";
+import { designFontsHref, fillCard, findCollection, itemBase, itemSlugs, itemValues, safeFont, type DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -12,16 +12,24 @@ function escapeHtml(text: string): string {
  * so a button linking to "#/about" opens the page whose path is "/about".
  */
 export function exportHtml(doc: DesignDocument): string {
+  const draw = (page: DesignDocument["pages"][number], view: DesignDocument, path: string) => {
+    const body = renderToStaticMarkup(
+      <>
+        {shared(view, page.id, "top").map((id) => <RenderNode key={id} id={id} doc={view} />)}
+        <RenderNode id={page.rootId} doc={view} />
+        {shared(view, page.id, "bottom").map((id) => <RenderNode key={id} id={id} doc={view} />)}
+      </>,
+    );
+    return `<main data-bs-page="${escapeHtml(path)}" hidden>${body}</main>`;
+  };
   const pages = doc.pages
-    .map((page) => {
-      const body = renderToStaticMarkup(
-        <>
-          {shared(doc, page.id, "top").map((id) => <RenderNode key={id} id={id} doc={doc} />)}
-          <RenderNode id={page.rootId} doc={doc} />
-          {shared(doc, page.id, "bottom").map((id) => <RenderNode key={id} id={id} doc={doc} />)}
-        </>,
-      );
-      return `<main data-bs-page="${escapeHtml(page.path)}" hidden>${body}</main>`;
+    .flatMap((page) => {
+      // An item page becomes one page per item ("/team/alex-rivera"…)
+      const col = page.collection ? findCollection(doc, page.collection) : undefined;
+      if (!page.collection) return [draw(page, doc, page.path)];
+      if (!col) return [];
+      const slugs = itemSlugs(col);
+      return col.items.map((it) => draw(page, { ...doc, nodes: fillCard(doc.nodes, page.rootId, { values: itemValues(doc, col, it) }) }, `${itemBase(page)}/${slugs.get(it.id)}`));
     })
     .join("\n");
 

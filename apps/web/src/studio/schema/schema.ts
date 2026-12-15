@@ -335,7 +335,9 @@ export const NodeSchema = z.discriminatedUnion("type", [
 export const PageSchema = z.object({
   id: z.string(),
   name: z.string(),
-  path: z.string(),   // e.g. "/" or "/about"
+  path: z.string(),   // e.g. "/" or "/about"; an item page's ends with "/:item" (e.g. "/team/:item")
+  // An item page: the same page shown for every item of this collection, at /team/<the item's name>
+  collection: z.string().max(40).optional(),
   rootId: z.string(), // the top container node of this page
   // How the page shows in search results and link previews (blank = the site's usual title and description)
   seo: z.object({ title: z.string().max(70).optional(), description: z.string().max(170).optional(), image: z.string().max(1000).optional() }).optional(),
@@ -380,7 +382,11 @@ export const DesignDocumentSchema = z.object({
     id: z.string().max(40),
     name: z.string().max(60),
     fields: z.array(z.object({ key: z.string().max(40).regex(/^[a-z][a-z0-9_]*$/), label: z.string().max(60), type: z.enum(FIELD_TYPES) })).min(1).max(20),
-    items: z.array(z.object({ id: z.string().max(40), values: z.record(z.string(), z.string().max(5000)) })).max(500),
+    items: z.array(z.object({
+      id: z.string().max(40),
+      values: z.record(z.string(), z.string().max(5000)),
+      slug: z.string().max(80).regex(/^[a-z0-9][a-z0-9-]*$/).optional(), // its page's address (blank = from its first text field)
+    })).max(500),
   })).max(20).optional(),
   // A/B tests: a block (nodeId, on a page) and its B version (variantId, kept off the page like a component original);
   // visitors see one or the other, and the goal (clicks in the block, a form sent, or reaching a page) is counted
@@ -399,6 +405,8 @@ export const DesignDocumentSchema = z.object({
   translations: z.record(z.string().max(10), z.object({
     nodes: z.record(z.string(), z.record(z.string().max(200), z.string().max(5000))),
     pages: z.record(z.string(), z.object({ name: z.string().max(60), title: z.string().max(70), description: z.string().max(170) }).partial()),
+    // Collection items' words, by "<collection id>/<item id>" and field
+    items: z.record(z.string(), z.record(z.string().max(40), z.string().max(5000))).optional(),
   })).optional(),
   nodes: z.record(z.string(), NodeSchema), // every node, looked up by ID
 });

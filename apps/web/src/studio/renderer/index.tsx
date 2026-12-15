@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, designFontsHref, embedDocument, fillCard, findCollection, listItems, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -1006,7 +1006,7 @@ function CollectionList({ node, doc, options, extra, style }: { node: Extract<De
       style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, node.props.columns))}, minmax(0, 1fr))`, gap: node.props.gap, alignItems: "stretch", ...style }}>
       {items.map((item) => (
         <div key={item.id} role="listitem" style={{ display: "flex", minWidth: 0 }}>
-          <RenderNode id={node.props.templateId} doc={{ ...doc, nodes: fillCard(doc.nodes, node.props.templateId, item) }} {...options} />
+          <RenderNode id={node.props.templateId} doc={{ ...doc, nodes: fillCard(doc.nodes, node.props.templateId, { values: itemValues(doc, c, item) }) }} {...options} />
         </div>
       ))}
     </div>
@@ -1038,6 +1038,8 @@ function Embed({ node, extra, style, editing }: { node: Extract<DesignNode, { ty
 }
 
 interface DesignRendererProps extends RenderOptions {
+  /** On an item page: which item to show (its address name or ID; blank = the first). */
+  item?: string;
   /** The page's language (sets lang, and right-to-left for Arabic, Hebrew and Urdu). Translate the design first (translateDoc). */
   lang?: string;
   doc: DesignDocument;
@@ -1046,9 +1048,17 @@ interface DesignRendererProps extends RenderOptions {
 }
 
 /** Renders one page of a design document. */
-export function DesignRenderer({ doc, pageId, lang, ...options }: DesignRendererProps) {
-  const original = doc.components?.find((c) => c.id === pageId);
-  const page = doc.pages.find((p) => p.id === pageId) ?? (original ? { id: original.id, name: original.name, path: "", rootId: original.rootId } : doc.pages[0]);
+export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: DesignRendererProps) {
+  const original = whole.components?.find((c) => c.id === pageId);
+  const page = whole.pages.find((p) => p.id === pageId) ?? (original ? { id: original.id, name: original.name, path: "", rootId: original.rootId } : whole.pages[0]);
+  // An item page shows one item (the one in its address; in the editor, the one being previewed or the first)
+  let doc = whole;
+  const col = page && "collection" in page && page.collection ? findCollection(whole, page.collection) : undefined;
+  if (col && page) {
+    const slugs = itemSlugs(col);
+    const it = col.items.find((x) => slugs.get(x.id) === item || x.id === item) ?? col.items[0];
+    if (it) doc = { ...whole, nodes: fillCard(whole.nodes, page.rootId, { values: itemValues(whole, col, it) }) };
+  }
   if (!page) return null;
   const fonts = designFontsHref(doc);
   return (

@@ -40,6 +40,8 @@ import {
   addCollection,
   buildCardTemplate,
   findCollection,
+  createItemPage,
+  createId,
   applyPatch,
   type Patch,
   mainLanguage,
@@ -171,6 +173,11 @@ export interface EditorState {
   createCollection: (presetId: string) => string;
   /** Shows a collection in a list block, with a card design made from its fields (replacing the old design). */
   connectList: (listId: string, collectionId: string) => void;
+  /** Gives each item of a collection its own page (and a "Read more" on its cards), then opens that page. */
+  makeItemPages: (collectionId: string) => void;
+  /** Which item an item page shows in the editor, by page. */
+  previewItem: Record<string, string>;
+  setPreviewItem: (pageId: string, itemId: string) => void;
   /** The media library; `mediaPick` set = choosing a photo for a field (the library calls it with the address). */
   mediaOpen: boolean;
   mediaPick: ((url: string) => void) | null;
@@ -280,6 +287,40 @@ export function createEditorStore(initial: DesignDocument) {
         nodes[listId] = { ...list, props: { ...list.props, collectionId, templateId: card.rootId } } as DesignNode;
         return { ...d, nodes };
       });
+    },
+    previewItem: {},
+    setPreviewItem: (pageId, itemId) => set({ previewItem: { ...get().previewItem, [pageId]: itemId } }),
+    makeItemPages: (collectionId) => {
+      const { doc, reserved } = get();
+      const c = findCollection(doc, collectionId);
+      if (!c) return;
+      const pal = paletteFor(doc);
+      // Where "← All …" goes back to: the page with this collection's list, else Home
+      const listPage = doc.pages.find((p) => {
+        const walk = (id: string): boolean => { const n = doc.nodes[id]; return !!n && ((n.type === "collection" && n.props.collectionId === collectionId) || n.children.some(walk)); };
+        return walk(p.rootId);
+      });
+      let pageId = "";
+      get().commit((d) => {
+        const r = createItemPage(d, collectionId, { bg: pal.bg, text: pal.text, muted: pal.muted, primary: pal.primary, onPrimary: pal.onPrimary, surface: pal.surface }, listPage ? `#${listPage.path}` : "#/");
+        if (!r) return d;
+        pageId = r.page.id;
+        let next = avoidReserved(r.doc, reserved);
+        // Cards of this collection get a "Read more" that opens the item's page
+        for (const n of Object.values(next.nodes)) {
+          if (n.type !== "collection" || n.props.collectionId !== collectionId) continue;
+          const card = next.nodes[n.props.templateId];
+          const hasLink = (id: string): boolean => { const x = next.nodes[id]; return !!x && (x.bind?.href === "@url" || x.children.some(hasLink)); };
+          if (!card || hasLink(card.id)) continue;
+          const body = [...card.children].reverse().map((id) => next.nodes[id]).find((x) => x?.type === "container") ?? card;
+          const btn = { id: createId("button"), type: "button", props: { label: "Read more", href: "#/", variant: "link" }, style: { color: pal.primary, fontWeight: 600 }, children: [], bind: { href: "@url" } } as DesignNode;
+          const hasOtherLink = body.children.map((id) => next.nodes[id]).find((x) => x?.type === "button" && x.bind?.href && x.bind.href !== "@url");
+          if (hasOtherLink) { next = { ...next, nodes: { ...next.nodes, [hasOtherLink.id]: { ...hasOtherLink, bind: { ...hasOtherLink.bind, href: "@url" } } as DesignNode } }; continue; }
+          next = { ...next, nodes: { ...next.nodes, [btn.id]: btn, [body.id]: { ...body, children: [...body.children, btn.id] } as DesignNode } };
+        }
+        return next;
+      });
+      if (pageId) set({ pageId, selectedId: null, contentOpen: false });
     },
     mediaOpen: false,
     mediaPick: null,

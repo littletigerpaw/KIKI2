@@ -15,7 +15,7 @@ import { Dialog } from "./components/Dialog";
 import { CheckPanel } from "./components/CheckPanel";
 import { StylePanel } from "./components/StylePanel";
 import { CommandBar } from "./components/CommandBar";
-import { ComponentBanner, ComponentsPanel } from "./components/ComponentsPanel";
+import { ComponentBanner, ComponentsPanel, ItemPageBanner } from "./components/ComponentsPanel";
 import { SiteMap } from "./components/SiteMap";
 import { LanguageBanner, LanguagesPanel } from "./components/Languages";
 import { HistoryPanel } from "./components/History";
@@ -150,6 +150,7 @@ export function KikiStudioEditor({
             <div className="bs-canvas-wrap">
               <PeerSelections />
               <ComponentBanner />
+              <ItemPageBanner />
               <LanguageBanner />
               <Canvas />
             </div>

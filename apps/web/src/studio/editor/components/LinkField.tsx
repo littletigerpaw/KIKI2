@@ -1,4 +1,4 @@
-import { sectionAnchors, splitHref, suggestAnchor, type ContainerNode } from "@kiki-studio/schema";
+import { collectionPage, itemBase, itemSlugs, matchItemPage, sectionAnchors, splitHref, suggestAnchor, type ContainerNode } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 import { CheckField, TextField } from "./fields";
 
@@ -12,19 +12,33 @@ export function LinkField({ label = "Goes to", value, onChange }: { label?: stri
   const doc = useEditor((s) => s.doc);
   const isPage = value.startsWith("#/");
   const { path, anchor } = splitHref(isPage ? value : "#/");
-  const page = isPage ? doc.pages.find((p) => p.path === path) : undefined;
+  const itemHit = isPage ? matchItemPage(doc, path) : null;
+  const page = isPage && !itemHit ? doc.pages.find((p) => p.path === path && !p.collection) : undefined;
+  const itemChoices = (doc.collections ?? []).flatMap((c) => {
+    const pg = collectionPage(doc, c.id);
+    if (!pg) return [];
+    const slugs = itemSlugs(c);
+    const title = c.fields.find((f) => f.type === "text")?.key;
+    return [{ c, items: c.items.map((it) => ({ path: `${itemBase(pg)}/${slugs.get(it.id)}`, label: (title && it.values[title]) || slugs.get(it.id)! })) }];
+  });
   const sections = page ? sectionAnchors(doc, page.id) : [];
-  const choice = page ? page.id : WEB;
+  const choice = itemHit ? `item:${path}` : page ? page.id : WEB;
   return (
     <div className="bs-linkfield">
       <label className="bs-field">
         <span className="bs-field-label">{label}</span>
         <select className="bs-input" value={choice}
           onChange={(e) => {
+            if (e.target.value.startsWith("item:")) return onChange(`#${e.target.value.slice(5)}`);
             const pg = doc.pages.find((p) => p.id === e.target.value);
             onChange(pg ? `#${pg.path}` : isPage ? "https://" : value);
           }}>
-          {doc.pages.map((p) => <option key={p.id} value={p.id}>📄 {p.name} ({p.path})</option>)}
+          {doc.pages.filter((p) => !p.collection).map((p) => <option key={p.id} value={p.id}>📄 {p.name} ({p.path})</option>)}
+          {itemChoices.map(({ c, items }) => (
+            <optgroup key={c.id} label={`${c.name}: an item's page`}>
+              {items.map((it) => <option key={it.path} value={`item:${it.path}`}>🗂 {it.label}</option>)}
+            </optgroup>
+          ))}
           <option value={WEB}>🌐 A web address, email or phone…</option>
         </select>
       </label>
@@ -39,7 +53,7 @@ export function LinkField({ label = "Goes to", value, onChange }: { label?: stri
           {sections.length === 0 && <span className="bs-hint" style={{ margin: 0 }}>To jump to a section, select it and give it a name for links.</span>}
         </label>
       )}
-      {!page && (
+      {!page && !itemHit && (
         <TextField label="Address (https://…, mailto: or tel:)" value={value} onChange={onChange} />
       )}
     </div>

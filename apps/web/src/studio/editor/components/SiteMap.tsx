@@ -124,13 +124,13 @@ export function SiteMap() {
   const card = (node: PageTreeNode, layout: "row" | "column") => {
     const p = node.page;
     const isHome = p.id === home.id;
-    const orphan = !isHome && !linked.has(p.path);
+    const orphan = !isHome && !p.collection && !linked.has(p.path);
     const d = drop?.pageId === p.id ? drop.where : null;
     return (
       <div
         key={node.page.id}
         className={`bs-map-card${d ? ` is-drop-${d}` : ""}${dragId === p.id ? " is-dragging" : ""} is-${layout}`}
-        draggable={!isHome}
+        draggable={!isHome && !p.collection}
         onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.id); setDragId(p.id); }}
         onDragEnd={() => { setDragId(null); setDrop(null); }}
         onDragOver={(e) => onDragOver(e, p.id, layout)}
@@ -147,7 +147,7 @@ export function SiteMap() {
         </div>
         <div className="bs-map-actions">
           <button type="button" title="Rename" onClick={() => rename(p.id, p.name)}>✎</button>
-          {!isHome && <button type="button" title="Change address" onClick={() => readdress(p.id, p.path)}>/</button>}
+          {!isHome && !p.collection && <button type="button" title="Change address" onClick={() => readdress(p.id, p.path)}>/</button>}
           <button type="button" title="Add a page under this one" onClick={() => addSub(p.id)}>＋</button>
           <button type="button" title="Duplicate" onClick={() => commit((x) => duplicatePage(x, p.id).doc)}>⧉</button>
           {!isHome && <button type="button" title="Delete" className="is-danger" onClick={() => remove(p.id, p.name)}>✕</button>}

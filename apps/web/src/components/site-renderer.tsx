@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import { API_URL } from "@/lib/config";
-import { languageNative, parseDocument, translateDoc, type DesignDocument, type PluginNode } from "@kiki-studio/schema";
+import { languageNative, matchItemPage, parseDocument, translateDoc, type DesignDocument, type PluginNode } from "@kiki-studio/schema";
 import type { Design, DesignNode } from "@/lib/types";
 
 // Draws a business's published KIKI Studio design on its store. Designs in Studio's format go through
@@ -152,13 +152,15 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menu
   /** Where A/B test counts go (see abEndpoint). */
   abUrl?: string;
 }) {
-  const page = design.pages.find((pg) => pg.path === path);
-  if (!page) return null;
   const studio = parseDocument(design);
+  // An item page ("/team/alex-rivera"): the collection's item page, showing that item
+  const hit = studio.success && !design.pages.some((pg) => pg.path === path) ? matchItemPage(studio.data, path) : null;
+  const page = hit ? hit.page : design.pages.find((pg) => pg.path === path);
+  if (!page) return null;
   if (studio.success) {
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
-        <DesignRenderer doc={translateDoc(studio.data, lang)} pageId={page.id} renderPlugin={renderPlugin} formEndpoint={formEndpoint}
+        <DesignRenderer doc={translateDoc(studio.data, lang)} pageId={page.id} item={hit?.item.id} renderPlugin={renderPlugin} formEndpoint={formEndpoint}
           lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)} abEndpoint={abUrl}
           menuExtras={<>{design.languages?.others.length ? <LanguageSwitcher design={design} path={path} lang={lang} base={base} /> : null}{menuExtras}</>} />
       </div>

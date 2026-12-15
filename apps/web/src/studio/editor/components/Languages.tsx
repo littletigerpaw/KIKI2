@@ -22,7 +22,7 @@ export function useAutoTranslate() {
         setBusy(`Translating into ${languageName(lang)}: ${Math.round((done / missing.length) * 100)}%`);
         const out = await ai.translate(languageName(lang), batch.map((m, k) => ({ id: String(k), text: m.value })));
         const byId = new Map(out.map((o) => [o.id, o.text]));
-        const items = batch.map((m, k) => ({ nodeId: m.nodeId, pageId: m.pageId, key: m.key, text: byId.get(String(k)) ?? "" })).filter((x) => x.text.trim());
+        const items = batch.map((m, k) => ({ nodeId: m.nodeId, pageId: m.pageId, itemRef: m.itemRef, key: m.key, text: byId.get(String(k)) ?? "" })).filter((x) => x.text.trim());
         store.getState().commit((d) => setTranslations(d, lang, items));
         done += batch.length;
       }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { COLLECTION_PRESETS, FIELD_TYPES, createId, fieldKey, findCollection, updateCollection, type Collection, type CollectionField, type CollectionItem } from "@kiki-studio/schema";
-import { useEditor } from "../context";
+import { COLLECTION_PRESETS, FIELD_TYPES, collectionPage, createId, languageName, setTranslations, fieldKey, findCollection, updateCollection, type Collection, type CollectionField, type CollectionItem } from "@kiki-studio/schema";
+import { useEditor, useViewDoc } from "../context";
 import { ImageUpload } from "./ImageFields";
 
 const TYPE_LABELS: Record<CollectionField["type"], string> = { text: "Text", longtext: "Long text", image: "Photo", link: "Link", number: "Number" };
@@ -15,9 +15,13 @@ export function ContentPanel() {
   const openContent = useEditor((s) => s.openContent);
   const focus = useEditor((s) => s.contentFocus);
   const doc = useEditor((s) => s.doc);
+  const view = useViewDoc(); // the words in the language being edited
+  const lang = useEditor((s) => s.lang);
   const commit = useEditor((s) => s.commit);
   const createCollection = useEditor((s) => s.createCollection);
   const showDialog = useEditor((s) => s.showDialog);
+  const makeItemPages = useEditor((s) => s.makeItemPages);
+  const setPage = useEditor((s) => s.setPage);
   const [picking, setPicking] = useState(false);
   const [tab, setTab] = useState<"items" | "fields">("items");
 
@@ -32,7 +36,13 @@ export function ContentPanel() {
 
   const c = findCollection(doc, focus ?? undefined) ?? doc.collections?.[0];
   const change = (fn: (x: Collection) => Collection, key?: string) => c && commit((d) => updateCollection(d, c.id, fn), key);
-  const setItem = (id: string, k: string, v: string) => change((x) => ({ ...x, items: x.items.map((it) => (it.id === id ? { ...it, values: { ...it.values, [k]: v } } : it)) }), `col:${c?.id}:${id}:${k}`);
+  const setItem = (id: string, k: string, v: string) => {
+    const type = c?.fields.find((f) => f.key === k)?.type;
+    // Another language: words become translations (photos, links and numbers are shared by every language)
+    if (lang && c && (type === "text" || type === "longtext")) return commit((d) => setTranslations(d, lang, [{ itemRef: `${c.id}/${id}`, key: k, text: v }]), `coltr:${lang}:${c.id}:${id}:${k}`);
+    change((x) => ({ ...x, items: x.items.map((it) => (it.id === id ? { ...it, values: { ...it.values, [k]: v } } : it)) }), `col:${c?.id}:${id}:${k}`);
+  };
+  const shownItems = lang && c ? findCollection(view, c.id)?.items ?? c.items : c?.items ?? [];
   const move = (i: number, dir: -1 | 1) => change((x) => {
     const items = [...x.items];
     const j = i + dir;
@@ -85,6 +95,11 @@ export function ContentPanel() {
                     <button type="button" className={tab === "items" ? "is-active" : ""} onClick={() => setTab("items")}>Items ({c.items.length})</button>
                     <button type="button" className={tab === "fields" ? "is-active" : ""} onClick={() => setTab("fields")}>Fields</button>
                   </div>
+                  {collectionPage(doc, c.id) ? (
+                    <button type="button" className="bs-btn" title="The page every item gets" onClick={() => { setPage(collectionPage(doc, c.id)!.id); close(); }}>📄 Open the item page</button>
+                  ) : (
+                    <button type="button" className="bs-btn is-primary" title="Each item gets its own page, and cards get a Read more link" onClick={() => makeItemPages(c.id)}>📄 Give each item its own page</button>
+                  )}
                   <button type="button" className="bs-btn is-danger" onClick={() => showDialog({
                     message: `Delete the collection “${c.name}” and its ${c.items.length} items? Lists showing it will be empty (undo with ⌘Z).`, okLabel: "Delete", danger: true,
                     onOk: () => commit((d) => ({ ...d, collections: (d.collections ?? []).filter((x) => x.id !== c.id) })),
@@ -92,7 +107,8 @@ export function ContentPanel() {
                 </div>
                 {tab === "items" ? (
                   <div className="bs-items">
-                    {c.items.map((it, i) => <ItemRow key={it.id} c={c} item={it} index={i} onSet={setItem} onMove={move}
+                    {lang && <p className="bs-hint" style={{ margin: 0 }}>🌐 Editing {languageName(lang)}: typing here translates the words. Photos, links and numbers are the same in every language.</p>}
+                    {shownItems.map((it, i) => <ItemRow key={it.id} c={c} item={it} index={i} onSet={setItem} onMove={move}
                       onRemove={() => change((x) => ({ ...x, items: x.items.filter((y) => y.id !== it.id) }))} />)}
                     {c.items.length < 500 && (
                       <button type="button" className="bs-btn" onClick={() => change((x) => ({ ...x, items: [...x.items, { id: createId("item"), values: {} }] }))}>＋ Add item</button>

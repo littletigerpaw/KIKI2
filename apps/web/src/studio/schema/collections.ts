@@ -4,7 +4,7 @@
  * the page, like a component original); the card's blocks say which field they show (node.bind).
  */
 import { createId, findParentId } from "./ops";
-import type { Collection, CollectionField, CollectionItem, CollectionNode, DesignDocument, DesignNode } from "./schema";
+import type { Collection, CollectionField, CollectionItem, CollectionNode, DesignDocument, DesignNode, Page } from "./schema";
 
 const pic = (seed: string) => `https://picsum.photos/seed/${seed}/800/600`;
 
@@ -114,8 +114,92 @@ export function listItems(c: Collection, node: CollectionNode): CollectionItem[]
   return items;
 }
 
+// ---------- Item pages ("/team/:item": one page design shown for every item) ----------
+
+const slugOf = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+/** Every item's address name ("Alex Rivera" → "alex-rivera"), unique within the collection. */
+export function itemSlugs(c: Collection): Map<string, string> {
+  const out = new Map<string, string>();
+  const used = new Set<string>();
+  const first = c.fields.find((f) => f.type === "text")?.key;
+  for (const it of c.items) {
+    const base = it.slug || slugOf(first ? it.values[first] ?? "" : "") || it.id.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "item";
+    let slug = base;
+    for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+    used.add(slug);
+    out.set(it.id, slug);
+  }
+  return out;
+}
+
+export const isItemPage = (p: Page) => !!p.collection;
+/** The list page's part of an item page's address ("/team/:item" → "/team"). */
+export const itemBase = (p: Page) => p.path.replace(/\/:item$/, "");
+export const collectionPage = (doc: DesignDocument, collectionId: string) => doc.pages.find((p) => p.collection === collectionId);
+
+/** An item's page address ("/team/alex-rivera"), if its collection has item pages. */
+export function itemPath(doc: DesignDocument, c: Collection, itemId: string): string | null {
+  const page = collectionPage(doc, c.id);
+  const slug = itemSlugs(c).get(itemId);
+  return page && slug ? `${itemBase(page)}/${slug}` : null;
+}
+
+/** Which item page and item an address is ("/team/alex-rivera"), if any. */
+export function matchItemPage(doc: DesignDocument, path: string): { page: Page; collection: Collection; item: CollectionItem } | null {
+  for (const page of doc.pages) {
+    if (!page.collection) continue;
+    const base = itemBase(page);
+    if (!path.startsWith(`${base}/`)) continue;
+    const slug = path.slice(base.length + 1);
+    if (!slug || slug.includes("/")) continue;
+    const c = findCollection(doc, page.collection);
+    if (!c) continue;
+    const slugs = itemSlugs(c);
+    const item = c.items.find((it) => slugs.get(it.id) === slug);
+    if (item) return { page, collection: c, item };
+  }
+  return null;
+}
+
+/** An item's values plus "@url" (its page's link, for buttons), for filling in a card or an item page. */
+export function itemValues(doc: DesignDocument, c: Collection, item: CollectionItem): Record<string, string> {
+  const path = itemPath(doc, c, item.id);
+  return { ...item.values, ...(path ? { "@url": `#${path}` } : {}) };
+}
+
+/** Makes the item page for a collection: a big photo, the title, a line, the longer text, a link, and a way back. */
+export function createItemPage(doc: DesignDocument, collectionId: string, look: { bg: string; text: string; muted: string; primary: string; onPrimary: string; surface: string }, backTo = "#/"): { doc: DesignDocument; page: Page } | null {
+  const c = findCollection(doc, collectionId);
+  if (!c) return null;
+  const existing = collectionPage(doc, collectionId);
+  if (existing) return { doc, page: existing };
+  const nodes: Record<string, DesignNode> = {};
+  const add = (n: DesignNode) => { nodes[n.id] = n; return n.id; };
+  const f = (type: CollectionField["type"], skip: string[] = []) => c.fields.find((x) => x.type === type && !skip.includes(x.key));
+  const image = f("image"), title = f("text"), sub = f("text", title ? [title.key] : []), long = f("longtext"), link = f("link");
+  const text: string[] = [];
+  text.push(add({ id: createId("button"), type: "button", props: { label: `← All ${c.name.toLowerCase()}`, href: backTo, variant: "link" }, style: { color: look.primary, fontWeight: 600 }, children: [] } as DesignNode));
+  if (title) text.push(add({ id: createId("heading"), type: "heading", props: { text: "", level: 1 }, style: { color: look.text, textStyle: "h1" }, children: [], bind: { text: title.key } }));
+  if (sub) text.push(add({ id: createId("text"), type: "text", props: { text: "" }, style: { color: look.primary, fontWeight: 600, fontSize: 18 }, children: [], bind: { text: sub.key } }));
+  if (long) text.push(add({ id: createId("text"), type: "text", props: { text: "" }, style: { color: look.muted, textStyle: "body", fontSize: 18 }, children: [], bind: { text: long.key } }));
+  if (link) text.push(add({ id: createId("button"), type: "button", props: { label: "Find out more", href: "#/", variant: "solid", shape: "pill" }, style: { backgroundColor: look.primary, color: look.onPrimary }, children: [], bind: { href: link.key } } as DesignNode));
+  const words = add({ id: createId("container"), type: "container", props: { direction: "column", gap: 16 }, style: { flex: 1, minWidth: 280 }, children: text });
+  const row = image
+    ? add({ id: createId("container"), type: "container", props: { direction: "row", gap: 48, align: "center", wrap: true, stackOnMobile: true }, style: { maxWidth: 1120 },
+        children: [add({ id: createId("image"), type: "image", props: { src: "", alt: "", ratio: "4:3" }, style: { flex: 1, minWidth: 280, borderRadius: 16 }, children: [], bind: { src: image.key, ...(title ? { alt: title.key } : {}) } } as DesignNode), words] })
+    : add({ id: createId("container"), type: "container", props: { direction: "column", gap: 16 }, style: { maxWidth: 760 }, children: [words] });
+  const section = add({ id: createId("container"), type: "container", props: { direction: "column", gap: 0, align: "center" }, style: { paddingY: 72, paddingX: 24 }, children: [row] });
+  const rootId = add({ id: createId("container"), type: "container", props: { direction: "column", gap: 0 }, style: { backgroundColor: look.bg, color: look.text, minHeight: 600 }, children: [section] });
+  const base = "/" + (slugOf(c.name) || "items");
+  let path = `${base}/:item`;
+  for (let n = 2; doc.pages.some((p) => p.path === path); n++) path = `${base}-${n}/:item`;
+  const page: Page = { id: createId("page"), name: `${c.name}: each item`, path, rootId, collection: c.id };
+  return { doc: { ...doc, pages: [...doc.pages, page], nodes: { ...doc.nodes, ...nodes } }, page };
+}
+
 /** The card design's blocks with one item's fields filled in (for drawing that item's card). */
-export function fillCard(nodes: Record<string, DesignNode>, rootId: string, item: CollectionItem): Record<string, DesignNode> {
+export function fillCard(nodes: Record<string, DesignNode>, rootId: string, item: CollectionItem | { values: Record<string, string> }): Record<string, DesignNode> {
   const out = { ...nodes };
   const walk = (id: string) => {
     const n = out[id];
@@ -141,4 +225,17 @@ export function placeCollectionList(doc: DesignDocument, collectionId: string, p
   const children = [...parent.children];
   children.splice(index ?? children.length, 0, list.id);
   return { doc: { ...doc, nodes: { ...doc.nodes, ...card.nodes, [list.id]: list, [parentId]: { ...parent, children } as DesignNode } }, listId: list.id };
+}
+
+/** The collection a block's fields come from: its collection list's card design, or the item page it's on. */
+export function bindingCollection(doc: DesignDocument, nodeId: string): Collection | undefined {
+  const list = cardTemplateOf(doc, nodeId);
+  if (list) return findCollection(doc, list.props.collectionId);
+  let id: string | null = nodeId;
+  for (let i = 0; id && i < 200; i++) {
+    const page = doc.pages.find((p) => p.rootId === id);
+    if (page) return page.collection ? findCollection(doc, page.collection) : undefined;
+    id = findParentId(doc, id);
+  }
+  return undefined;
 }
