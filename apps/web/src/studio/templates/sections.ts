@@ -2,7 +2,7 @@
  * Ready-made page sections people add one at a time ("Add section"). Each one is built with the page's own
  * colors and font (see paletteFor), so it looks native in any design.
  */
-import type { DesignDocument } from "@kiki-studio/schema";
+import { resolveColor, type DesignDocument } from "@kiki-studio/schema";
 import {
   contact, cta, features, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
   type Palette,
@@ -31,14 +31,14 @@ const photo = (seed: string) => `https://picsum.photos/seed/${seed}/1200/800`;
 export function paletteFor(doc: DesignDocument, pageId?: string): Palette {
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0];
   const root = page ? doc.nodes[page.rootId] : undefined;
-  const bg = root?.style.backgroundColor ?? "#ffffff";
+  const bg = resolveColor(doc, root?.style.backgroundColor) ?? "#ffffff"; // a site color ("$background") as its color
   const dark = luminance(bg) < 0.4;
   return {
     primary: doc.theme.primaryColor,
     onPrimary: luminance(doc.theme.primaryColor) > 0.6 ? "#111111" : "#ffffff",
     bg,
     surface: dark ? mix(bg, "#ffffff", 0.06) : mix(bg, "#0f172a", 0.035),
-    text: root?.style.color ?? (dark ? "#f8fafc" : "#111827"),
+    text: resolveColor(doc, root?.style.color) ?? (dark ? "#f8fafc" : "#111827"),
     muted: dark ? "#a1a1aa" : "#6b7280",
     font: doc.theme.fontFamily,
     radius: 10,

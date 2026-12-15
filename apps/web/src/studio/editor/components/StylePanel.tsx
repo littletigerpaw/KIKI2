@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { COLOR_KITS, FONT_PAIRS, MOTION_STYLES, currentKit, fontsHref, kitsFromColor, mixColors, onColor, type ColorKit, type FontPair } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 import { TextStylesSection } from "./TextStyles";
+import { SwatchesSection } from "./Swatches";
 
 const same = (a: string | undefined, b: string | undefined) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
 const pick = <T,>(list: T[], not?: (x: T) => boolean): T => {
@@ -77,7 +78,10 @@ export function StylePanel() {
         <button type="button" className="bs-btn" onClick={undo}>↶ Undo</button>
       </div>
 
-      <h3 className="bs-panel-title">Colors</h3>
+      <h3 className="bs-panel-title">Your colors</h3>
+      <SwatchesSection />
+
+      <h3 className="bs-panel-title">Color styles</h3>
       <div className="bs-kits">
         {COLOR_KITS.map((k) => <KitSwatch key={k.id} kit={k} active={isKit(k)} onClick={() => restyleSite({ colors: k })} />)}
       </div>

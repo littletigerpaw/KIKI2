@@ -360,6 +360,9 @@ export const DesignDocumentSchema = z.object({
     motion: z.enum(MOTION_LEVELS).optional(), // the last site-wide motion style chosen (each block can still be changed)
     // The site's text styles (only the ones changed from the defaults are stored; see typography.ts)
     textStyles: z.partialRecord(z.enum(TEXT_STYLE_KEYS), TextStyleSchema.partial()).optional(),
+    // The site's colors (swatches). Blocks use one as "$<id>" in any color, so changing it changes them all.
+    // "$brand" is always the brand color (primaryColor); without this list, swatches come from the site's look.
+    swatches: z.array(z.object({ id: z.string().max(30).regex(/^[a-z][a-z0-9-]*$/), name: z.string().max(40), value: z.string().max(40) })).max(24).optional(),
     // Background music: starts on the visitor's first tap (browsers don't allow sound before that) or only from
     // the ♪ button, which is always there to pause it. On every page, or only the pages listed.
     music: z

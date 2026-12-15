@@ -14,3 +14,4 @@ export * from "./collab";
 export * from "./typography";
 export * from "./embeds";
 export * from "./collections";
+export * from "./swatches";

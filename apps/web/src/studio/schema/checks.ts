@@ -7,6 +7,7 @@ import { languageName, translationProgress } from "./i18n";
 import { planEmbed } from "./embeds";
 import { sectionAnchors } from "./sitemap";
 import { matchItemPage } from "./collections";
+import { resolveColor } from "./swatches";
 import { DEFAULT_TEXT_STYLES, textStyles, type TextStyle } from "./typography";
 
 /** A block's text size and weight as visitors see them (its own, else its text style's, else the browser's). */
@@ -80,7 +81,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       seen.add(id);
       const n: DesignNode | undefined = doc.nodes[id];
       if (!n) return;
-      const ownBg = rgb(n.style.backgroundColor);
+      const ownBg = rgb(resolveColor(doc, n.style.backgroundColor));
       const here = ownBg ?? bg;
       const photo = overPhoto || !!n.style.backgroundImage || !!n.style.gradient;
       const at = (severity: Severity, message: string) => issues.push({ severity, pageId: page.id, nodeId: n.id, message });
@@ -138,7 +139,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       }
       if ((n.type === "heading" || n.type === "text" || n.type === "button") && sizeOf(n, styles).size < 12) at("warning", "This text is very small (under 12px) and hard to read");
       if ((n.type === "heading" || n.type === "text") && !photo) {
-        const fg = rgb(n.style.color);
+        const fg = rgb(resolveColor(doc, n.style.color));
         if (fg && here) {
           const { size, weight } = sizeOf(n, styles);
           const large = size >= 24 || (weight >= 700 && size >= 18.66);
@@ -148,7 +149,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       }
       n.children.forEach((c) => walk(c, here, photo));
     };
-    walk(page.rootId, rgb(doc.nodes[page.rootId]?.style.backgroundColor) ?? [255, 255, 255], false);
+    walk(page.rootId, rgb(resolveColor(doc, doc.nodes[page.rootId]?.style.backgroundColor)) ?? [255, 255, 255], false);
     return h1;
   };
   const headlinesIn = (id: string, inside: Set<string>): number => {
@@ -202,14 +203,16 @@ const hex = (c: [number, number, number]) => "#" + c.map((v) => Math.round(Math.
  * measures it): a failing color is nudged lighter or darker until it passes, else becomes black or white.
  * Text over photos and gradients is left alone. Returns new nodes (the given ones aren't changed).
  */
-export function makeReadable(nodes: Record<string, DesignNode>, rootId: string, background: string | undefined): Record<string, DesignNode> {
+export function makeReadable(nodes: Record<string, DesignNode>, rootId: string, background: string | undefined,
+  /** Turns site colors ("$text") into colors, when the nodes may use them. */
+  resolve: (v: string | undefined) => string | undefined = (v) => v): Record<string, DesignNode> {
   const out = { ...nodes };
   const fix = (id: string, bg: [number, number, number] | null, photo: boolean) => {
     const n = out[id];
     if (!n) return;
-    const here = rgb(n.style.backgroundColor) ?? bg;
+    const here = rgb(resolve(n.style.backgroundColor)) ?? bg;
     const overPhoto = photo || !!n.style.backgroundImage || !!n.style.gradient;
-    const fg = rgb(n.style.color);
+    const fg = rgb(resolve(n.style.color));
     if ((n.type === "heading" || n.type === "text") && fg && here && !overPhoto) {
       const { size, weight } = sizeOf(n, DEFAULT_TEXT_STYLES);
       const need = size >= 24 || (weight >= 700 && size >= 18.66) ? 3.1 : 4.6;
@@ -223,6 +226,6 @@ export function makeReadable(nodes: Record<string, DesignNode>, rootId: string, 
     }
     n.children.forEach((ch) => fix(ch, here, overPhoto));
   };
-  fix(rootId, rgb(background) ?? [255, 255, 255], false);
+  fix(rootId, rgb(resolve(background)) ?? [255, 255, 255], false);
   return out;
 }

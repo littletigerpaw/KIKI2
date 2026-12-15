@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { isSwatchRef, resolveColor, siteSwatches } from "@kiki-studio/schema";
+import { useEditor } from "../context";
 
 /** Small, reusable form controls used by the Inspector. */
 
@@ -49,21 +51,33 @@ export function NumberField(props: {
 }
 
 export function ColorField(props: { label: string; value: string | undefined; onChange: (v: string | undefined) => void }) {
+  const doc = useEditor((s) => s.doc);
+  const swatches = siteSwatches(doc);
+  const linked = isSwatchRef(props.value) ? swatches.find((s) => `$${s.id}` === props.value) : undefined;
+  const shown = resolveColor(doc, props.value);
   return (
     <Field label={props.label}>
       <div className="bs-color">
         {/* Color pickers only understand #rrggbb, so values like "transparent" show as black until changed */}
         <input
           type="color"
-          value={props.value && /^#[0-9a-f]{6}$/i.test(props.value) ? props.value : "#000000"}
+          value={shown && /^#[0-9a-f]{6}$/i.test(shown) ? shown : "#000000"}
           onChange={(e) => props.onChange(e.target.value)}
+          title="A color just for this (not linked to a site color)"
         />
-        <span className="bs-color-value">{props.value ?? "default"}</span>
+        <span className="bs-color-value">{linked ? `● ${linked.name}` : isSwatchRef(props.value) ? "missing site color" : props.value ?? "default"}</span>
         {props.value && (
           <button type="button" className="bs-link" onClick={() => props.onChange(undefined)}>
             reset
           </button>
         )}
+      </div>
+      <div className="bs-swatches" role="group" aria-label={`${props.label}: site colors`}>
+        {swatches.map((s) => (
+          <button key={s.id} type="button" className={`bs-swatch${props.value === `$${s.id}` ? " is-active" : ""}`} style={{ background: s.value }}
+            title={`${s.name} (site color: change it once, everywhere)`} aria-label={s.name} aria-pressed={props.value === `$${s.id}`}
+            onClick={(e) => { e.preventDefault(); props.onChange(`$${s.id}`); }} />
+        ))}
       </div>
     </Field>
   );

@@ -7,6 +7,7 @@
  * left alone. Afterwards any text that ended up hard to read is fixed (makeReadable).
  */
 import { contrast, makeReadable } from "./checks";
+import { resolveColor } from "./swatches";
 import { FONT_OPTIONS } from "./fonts";
 import type { DesignDocument, DesignNode, Style } from "./schema";
 
@@ -109,16 +110,18 @@ export const onColor = (c: string): string => {
 };
 
 /** Buttons whose words are hard to read on their background get darker or lighter words (at least 3:1). */
-export function readableButtons(nodes: Record<string, DesignNode>, rootId: string, background: string | undefined, text: string): Record<string, DesignNode> {
+export function readableButtons(nodes: Record<string, DesignNode>, rootId: string, background: string | undefined, text: string,
+  /** Turns site colors ("$brand") into colors, when the nodes may use them. */
+  resolve: (v: string | undefined) => string | undefined = (v) => v): Record<string, DesignNode> {
   const out = { ...nodes };
   const fix = (id: string, bg: RGB, photo: boolean) => {
     const n = out[id];
     if (!n) return;
-    const own = parseColor(n.style.backgroundColor);
+    const own = parseColor(resolve(n.style.backgroundColor));
     const here = own && own.alpha === undefined ? own.rgb : bg;
     const overPhoto = photo || !!n.style.backgroundImage || !!n.style.gradient;
     if (n.type === "button" && !overPhoto) {
-      const fg = parseColor(n.style.color)?.rgb ?? parseColor(text)?.rgb;
+      const fg = parseColor(resolve(n.style.color))?.rgb ?? parseColor(text)?.rgb;
       if (fg && contrast(fg, here) < 3) {
         const darkBg = contrast([255, 255, 255], here) > contrast([0, 0, 0], here);
         let c = fg;
@@ -146,7 +149,13 @@ export function kitsFromColor(primary: string): ColorKit[] {
 
 /** The design's colors as a kit: the home page's background and text, and the brand color. */
 export function currentKit(doc: DesignDocument): ColorKit {
-  const root = doc.nodes[doc.pages[0]?.rootId ?? ""];
+  const raw = doc.nodes[doc.pages[0]?.rootId ?? ""];
+  // Site colors ("$background") as their colors (looked up here directly: swatches.ts builds on this function)
+  const sw = (v: string | undefined) => {
+    if (!v?.startsWith("$")) return v;
+    return v === "$brand" ? doc.theme.primaryColor : doc.theme.swatches?.find((x) => "$" + x.id === v)?.value;
+  };
+  const root = raw ? { ...raw, style: { ...raw.style, backgroundColor: sw(raw.style.backgroundColor), color: sw(raw.style.color) } } : undefined;
   const bg = root?.style.backgroundColor && parseColor(root.style.backgroundColor) ? root.style.backgroundColor : "#ffffff";
   const dark = lum(parseColor(bg)!.rgb) < 0.4;
   const text = root?.style.color && parseColor(root.style.color) ? root.style.color : dark ? "#f8fafc" : "#111827";
@@ -210,7 +219,7 @@ export function restyle(doc: DesignDocument, o: RestyleOptions): DesignDocument 
       if (!n || seen.has(id)) return;
       seen.add(id);
       const s: Style = { ...n.style };
-      const ownBg = parseColor(s.backgroundColor)?.rgb;
+      const ownBg = parseColor(resolveColor(doc, s.backgroundColor))?.rgb; // a site color counts as its color
       const brandHere = ownBg ? isPrimary(ownBg) && !(primaryIsNeutral && dist(oPri, oBg) < 30) : onBrand;
       const photoHere = overPhoto || !!s.backgroundImage;
       if (s.backgroundColor) s.backgroundColor = map(s.backgroundColor, "fill", onBrand);
@@ -225,14 +234,18 @@ export function restyle(doc: DesignDocument, o: RestyleOptions): DesignDocument 
     for (const page of doc.pages) walk(page.rootId, false, false);
     // Anything not on a page (shouldn't happen) still gets new colors
     for (const id of Object.keys(out)) walk(id, false, false);
+    theme.primaryColor = toHex(nPri);
+    // The site's own swatches get the new colors too (blocks using them follow)
+    if (doc.theme.swatches) theme.swatches = doc.theme.swatches.map((sw) => ({ ...sw, value: map(sw.value, sw.id === "text" || sw.id === "muted" ? "text" : "fill", false) ?? sw.value }));
     for (const page of doc.pages) {
       const root = out[page.rootId];
       if (root) out[page.rootId] = { ...root, style: { ...root.style, backgroundColor: root.style.backgroundColor ?? o.colors.bg, color: root.style.color ?? o.colors.text } } as DesignNode;
-      const bg = out[page.rootId]?.style.backgroundColor;
-      Object.assign(out, readableButtons(makeReadable(out, page.rootId, bg), page.rootId, bg, o.colors.text));
+      // Readability is judged with site colors as they'll now look
+      const resolve = (v: string | undefined) => resolveColor({ ...doc, theme, nodes: out }, v);
+      const bg = resolve(out[page.rootId]?.style.backgroundColor);
+      Object.assign(out, readableButtons(makeReadable(out, page.rootId, bg, resolve), page.rootId, bg, o.colors.text, resolve));
     }
     nodes = out;
-    theme.primaryColor = toHex(nPri);
   }
 
   if (o.fonts) {

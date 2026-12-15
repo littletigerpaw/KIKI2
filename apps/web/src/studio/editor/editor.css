@@ -683,3 +683,12 @@ textarea.bs-input { resize: vertical; }
 .bs-share-text { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; min-width: 0; font-size: 12px; }
 .bs-share-text em { font-style: normal; font-size: 10px; color: var(--bs-muted); }
 .bs-share-text span { color: var(--bs-muted); }
+
+/* ---------- Site colors (swatches) ---------- */
+.bs-swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.bs-swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--bs-panel); box-shadow: 0 0 0 1px var(--bs-border); cursor: pointer; }
+.bs-swatch:hover { box-shadow: 0 0 0 1px var(--bs-muted); }
+.bs-swatch.is-active { box-shadow: 0 0 0 2px var(--bs-accent); }
+.bs-swatch-row { display: flex; align-items: center; gap: 8px; }
+.bs-swatch-name { flex: 1; min-width: 0; }
+.bs-swatch-uses { font-style: normal; font-size: 11px; color: var(--bs-muted); white-space: nowrap; }

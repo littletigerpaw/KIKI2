@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -306,7 +306,7 @@ function Social({ node, doc, extra, style }: { node: SocialNode; doc: DesignDocu
 /** The site menu: 5 styles, top or side, drop-downs and a ☰ menu, all without scripts (CSS and <details>). */
 function Menu({ node, doc, extra, extras, to }: { node: MenuNode; doc: DesignDocument; extra: NodeAttributes; extras?: ReactNode; to: (href: string) => string }) {
   const { brand, logo, items, cta, placement, variant, hamburger, sticky } = node.props;
-  const { backgroundColor, color, ...rest } = toCss(node.style);
+  const { backgroundColor, color, ...rest } = toCss(resolveStyle(doc, node.style));
   const vars = { "--ksm-bg": backgroundColor ?? "#ffffff", "--ksm-fg": color ?? "#111827", "--ksm-accent": doc.theme.primaryColor } as CSSProperties;
   const button = cta && cta.label ? <a className="ksm-cta" href={to(cta.href)}>{cta.label}</a> : null;
   return (
@@ -781,7 +781,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
-  const style = toCss(node.style);
+  const style = toCss(resolveStyle(doc, node.style)); // site colors ("$brand") become their colors
   const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint };
 
   switch (node.type) {
@@ -827,7 +827,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
     case "divider":
       return (
         <div {...extra} data-ks={node.id} style={style}>
-          <hr style={{ border: 0, margin: "0 auto", width: `${node.props.width}%`, borderTop: `${node.props.thickness}px ${node.props.lineStyle} ${safeColor(node.props.color) ? node.props.color : "rgba(127,127,127,.35)"}` }} />
+          <hr style={{ border: 0, margin: "0 auto", width: `${node.props.width}%`, borderTop: `${node.props.thickness}px ${node.props.lineStyle} ${safeColor(resolveColor(doc, node.props.color)) ? resolveColor(doc, node.props.color) : "rgba(127,127,127,.35)"}` }} />
         </div>
       );
 
