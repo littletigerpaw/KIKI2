@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { DesignRenderer, MOTION_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
-import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
+import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode, describeSchedule, hasSchedule } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { useEditor, useHost, useViewDoc } from "../context";
 import type { DragItem } from "../store";
@@ -160,10 +160,13 @@ export function Canvas() {
     if (node.id === selectedId) classes.push("is-selected");
     if (node.id === hoverId && !drag) classes.push("is-hover");
     if (dropTarget?.parentId === node.id) classes.push("is-drop-target");
+    const scheduled = hasSchedule(node.style.show);
+    if (scheduled) classes.push("is-scheduled");
 
     return {
       className: classes.join(" "),
       "data-node-id": node.id,
+      ...(scheduled ? { title: `🕒 Scheduled: ${describeSchedule(node.style.show!)}` } : {}),
       "data-insert": insert,
       "data-dir": parent?.type === "container" ? parent.props.direction : undefined,
       draggable: !root && !editing,

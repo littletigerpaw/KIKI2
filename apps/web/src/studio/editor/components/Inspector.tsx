@@ -4,6 +4,7 @@ import { sectionAnchors, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, changePath, copyFra
 import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
+import { ScheduleSection } from "./Schedule";
 import { AnchorField, LinkField } from "./LinkField";
 import { EmbedFields } from "./EmbedFields";
 import { SearchPreview } from "./SearchPreview";
@@ -250,6 +251,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
       {!root && <AnimationSection node={node} />}
       <TestSection node={node} />
       <PhoneSection node={node} root={root} hasText={hasText} />
+      {!root && <ScheduleSection node={node} />}
 
       <Section title="Size">
         <div className="bs-row">

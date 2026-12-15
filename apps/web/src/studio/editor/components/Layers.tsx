@@ -1,4 +1,4 @@
-import { pageOrComponent, type DesignNode, type PageLike } from "@kiki-studio/schema";
+import { pageOrComponent, type DesignNode, type PageLike, describeSchedule, hasSchedule } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
 import { nodeLabel } from "./Palette";
 
@@ -76,6 +76,7 @@ function LayerItem({ id, depth, top = "Page" }: { id: string; depth: number; top
       >
         <span className="bs-layer-type">{depth === 0 ? top : nodeLabel(node, plugins, doc)}</span>
         <span className="bs-layer-desc">{describe(node)}</span>
+        {hasSchedule(node.style.show) && <span className="bs-layer-badge" title={`Scheduled: ${describeSchedule(node.style.show)}`}>🕒</span>}
       </button>
       {node.children.length > 0 && (
         <ul>

@@ -8,6 +8,7 @@ import { planEmbed } from "./embeds";
 import { sectionAnchors } from "./sitemap";
 import { matchItemPage } from "./collections";
 import { resolveColor } from "./swatches";
+import { describeSchedule, hasSchedule, scheduleState } from "./schedule";
 import { DEFAULT_TEXT_STYLES, textStyles, type TextStyle } from "./typography";
 
 /** A block's text size and weight as visitors see them (its own, else its text style's, else the browser's). */
@@ -52,7 +53,8 @@ export function contrast(a: [number, number, number], b: [number, number, number
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
-export function checkDocument(doc: DesignDocument, options: { knownPaths?: string[] } = {}): Issue[] {
+export function checkDocument(doc: DesignDocument, options: { knownPaths?: string[]; now?: Date } = {}): Issue[] {
+  const now = options.now ?? new Date();
   const issues: Issue[] = [];
   const styles = textStyles(doc);
   const paths = new Set([...doc.pages.map((p) => p.path), ...(options.knownPaths ?? [])]);
@@ -86,6 +88,11 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       const photo = overPhoto || !!n.style.backgroundImage || !!n.style.gradient;
       const at = (severity: Severity, message: string) => issues.push({ severity, pageId: page.id, nodeId: n.id, message });
 
+      const show = n.style.show;
+      if (hasSchedule(show)) {
+        if (show.from && show.until && show.until < show.from) at("error", "This block's schedule ends before it starts, so visitors never see it");
+        else if (scheduleState(show, now) === "ended") at("tip", `This block's schedule ended (${describeSchedule(show)}), so visitors no longer see it: delete it or give it new dates`);
+      }
       if (n.type === "image" && !n.props.decorative && !n.bind?.alt) {
         const alt = n.props.alt.trim();
         if (!alt) at("error", "This image has no description (alt text): screen readers and Google need one, or mark it decorative");

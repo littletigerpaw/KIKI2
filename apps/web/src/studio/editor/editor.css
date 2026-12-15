@@ -692,3 +692,11 @@ textarea.bs-input { resize: vertical; }
 .bs-swatch-row { display: flex; align-items: center; gap: 8px; }
 .bs-swatch-name { flex: 1; min-width: 0; }
 .bs-swatch-uses { font-style: normal; font-size: 11px; color: var(--bs-muted); white-space: nowrap; }
+
+/* Schedule */
+.bs-schedule-state { margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--bs-panel-2); border: 1px solid var(--bs-border); line-height: 1.4; }
+.bs-schedule-state small { opacity: 0.75; }
+.bs-days { margin: 4px 0 10px; }
+.bs-days button { flex: 1; padding: 5px 0; }
+.bs-node.is-scheduled:not(.is-selected) { outline: 1px dashed rgba(160, 110, 255, 0.8); outline-offset: -1px; }
+.bs-layer-badge { margin-left: 4px; font-size: 11px; }

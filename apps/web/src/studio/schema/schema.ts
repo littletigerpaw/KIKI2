@@ -65,6 +65,16 @@ export const StyleSchema = z.object({
       .optional(),
     hideOnMobile: z.boolean().optional(),
     hideOnDesktop: z.boolean().optional(),
+    // Scheduled: shown only between two dates (both days included), on some weekdays (0 = Sunday) and/or between two
+    // times of day (an end before the start runs past midnight), in the time zone tz. Blank parts mean "any".
+    show: z.object({
+      from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+      start: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+      end: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+      tz: z.string().max(60).optional(),
+    }).optional(),
     // Backgrounds beyond a color: a photo (with a darkening overlay so text stays readable) or a gradient
     backgroundImage: z.string().max(1000).optional(),
     backgroundFocus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(), // the photo's point kept in view

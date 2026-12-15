@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -55,7 +55,7 @@ const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z
 
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
+  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, show: _sh, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
     backgroundImage, backgroundFocus, overlay, gradient, ...rest } = style;
   const css: CSSProperties = { ...rest };
   if (letterSpacing !== undefined) css.letterSpacing = `${letterSpacing}em`;
@@ -660,6 +660,31 @@ function effectsCss(doc: DesignDocument): string {
   return always.join("") + (hover.length ? `@media (hover:hover) and (prefers-reduced-motion:no-preference){${hover.join("")}}` : "");
 }
 
+/** Scheduled blocks: hidden unless the schedule script says they show now (so without JavaScript they stay hidden). */
+export function scheduleCss(doc: DesignDocument): string {
+  return scheduledNodes(withCopies(doc)).map(({ id }) => {
+    const x = safeId(id);
+    return `html:not(.ksw-${x}) [data-ks="${x}"]{display:none!important}`;
+  }).join("");
+}
+
+/**
+ * Shows each scheduled block whose time it is (in its time zone), before the page draws, and checks again every
+ * minute so a happy-hour notice comes and goes while the page is open. Same rules as isShowing in the schema.
+ */
+export const SCHEDULE_SCRIPT = `(function(){var s=document.currentScript,c;try{c=JSON.parse(s.getAttribute("data-ks-when"))}catch(e){return}
+var D=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function clock(tz){var o={year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"short",hourCycle:"h23"},p;
+try{p=new Intl.DateTimeFormat("en-US",Object.assign({timeZone:tz||undefined},o)).formatToParts(new Date())}catch(e){p=new Intl.DateTimeFormat("en-US",o).formatToParts(new Date())}
+var g={};p.forEach(function(x){g[x.type]=x.value});return{date:g.year+"-"+g.month+"-"+g.day,time:(g.hour==="24"?"00":g.hour)+":"+g.minute,day:D.indexOf(g.weekday)}}
+function on(w){var c=clock(w.tz);if(w.from&&c.date<w.from)return false;if(w.until&&c.date>w.until)return false;
+var d=w.days&&w.days.length?w.days:null;
+if(w.start&&w.end&&w.start!==w.end){var o=w.end<w.start,i=o?(c.time>=w.start||c.time<w.end):(c.time>=w.start&&c.time<w.end);if(!i)return false;
+var day=o&&c.time<w.end?(c.day+6)%7:c.day;return!d||d.indexOf(day)>=0}
+return!d||d.indexOf(c.day)>=0}
+function run(){var h=document.documentElement.classList;c.forEach(function(w){if(on(w))h.add("ksw-"+w.id);else h.remove("ksw-"+w.id)})}
+run();setInterval(run,60000)})();`;
+
 /** A/B tests: B hidden unless the visitor got B (then A hidden). Without the script, everyone sees A. */
 function abCss(doc: DesignDocument): string {
   return runningExperiments(doc).map((e) => {
@@ -1065,6 +1090,12 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
     <div lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
       {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
+      {!options.editing && scheduledNodes(withCopies(doc)).length > 0 && (
+        <>
+          <style>{scheduleCss(doc)}</style>
+          <script data-ks-when={JSON.stringify(scheduledNodes(withCopies(doc)).map(({ id, show }) => ({ ...show, id: safeId(id) })))} dangerouslySetInnerHTML={{ __html: SCHEDULE_SCRIPT }} />
+        </>
+      )}
       {!options.editing && runningExperiments(doc).length > 0 && (
         <script data-ks-ab={JSON.stringify({
           to: options.abEndpoint ?? "", here: page.path,

@@ -15,3 +15,4 @@ export * from "./typography";
 export * from "./embeds";
 export * from "./collections";
 export * from "./swatches";
+export * from "./schedule";
