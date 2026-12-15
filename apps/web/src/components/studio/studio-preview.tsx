@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
-import { AUDIO_SCRIPT, DesignRenderer, FORM_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, WIDGETS_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, DesignRenderer, FORM_SCRIPT, GATE_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
 import { messagesEndpoint } from "@/components/site-renderer";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
@@ -71,6 +71,17 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
     return () => clearTimeout(timer);
   }, [hasDoc]);
 
+  // Scheduled blocks (each page has its own), privacy cards' Load buttons and search boxes: started here too
+  useEffect(() => {
+    if (!hasDoc) return;
+    const timer = setTimeout(() => {
+      if (document.querySelector("[data-ks-when]")) new Function(SCHEDULE_SCRIPT)();
+      if (document.querySelector("[data-ks-consent]")) new Function(GATE_SCRIPT)();
+      if (document.querySelector("[data-ks-search-index]")) new Function(SEARCH_SCRIPT)();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [hasDoc, path]);
+
   if (status.problem && !doc) return <p className="p-10 text-center text-slate-600">{status.problem}</p>;
   if (!business || doc === undefined) return <Loading label="Loading your preview…" />;
   const host = business.domains.find((d) => d.is_primary)?.hostname;
@@ -110,7 +121,7 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
         <p className="p-10 text-center text-slate-600">This page doesn&apos;t exist in your design. <Link href={base} className="font-semibold text-indigo-600">Go to the home page</Link></p>
       ) : (
         <div style={{ "--store": doc.theme.primaryColor } as CSSProperties}>
-          <DesignRenderer doc={doc} pageId={page.id} linkTo={linkTo} formEndpoint={host ? messagesEndpoint(host) : undefined}
+          <DesignRenderer doc={doc} pageId={page.id} linkTo={linkTo} formEndpoint={host ? messagesEndpoint(host) : undefined} scripts={false}
             renderPlugin={(node) => <BlockPreview node={node} host={host} interactive base={host ? siteUrl(host) : ""} />} />
         </div>
       )}

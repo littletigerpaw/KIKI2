@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   cacheComponents: true,
+  experimental: {
+    // Instant-navigation checks (development only) for the routes that ask for them: the storefront pages do
+    // (instant = true); the dashboard draws in the browser (it needs the signed-in user), so the server can't check it.
+    instantInsights: { validationLevel: "manual-warning" },
+  },
   partialPrefetching: true,
   turbopack: {
     root: path.join(__dirname),

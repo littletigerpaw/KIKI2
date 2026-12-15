@@ -17,6 +17,9 @@ import type { PublicSite } from "@/lib/types";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
 
+// Visitors' pages: Next checks in development that navigating to them shows something straight away
+export const instant = true;
+
 /**
  * An address that isn't one of the site's pages (or an item's page): a redirect the owner set up (or Studio added
  * when a page moved) sends the visitor on; otherwise the owner's Not found page, or a plain "not found".

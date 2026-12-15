@@ -6,10 +6,10 @@ const cls = (base: string, extra: Extra) => [base, extra.className].filter(Boole
 const okHref = (href: string | undefined) => (href && /^(https?:|mailto:|tel:|#|\/)/i.test(href.trim()) ? href.trim() : undefined);
 
 /** Questions and answers that open when tapped (plain <details>, so no JavaScript is needed). */
-export function Faq({ node, doc, extra, style, editing }: { node: FaqNode; doc: DesignDocument; extra: Extra; style: CSSProperties; editing: boolean }) {
+export function Faq({ node, doc, extra, style, editing, searchData = true }: { node: FaqNode; doc: DesignDocument; extra: Extra; style: CSSProperties; editing: boolean; searchData?: boolean }) {
   const p = node.props;
   const items = p.items.filter((i) => i.q.trim());
-  const ld = !editing && p.seo !== false && items.length > 0 && {
+  const ld = !editing && searchData && p.seo !== false && items.length > 0 && {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: items.map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.a } })),

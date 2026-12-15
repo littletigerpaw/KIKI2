@@ -78,6 +78,14 @@ async def _everyone_else(room: list[Person], me: Person, message: dict) -> None:
     await asyncio.gather(*(_send(p, message) for p in room if p is not me))
 
 
+async def _close(ws: WebSocket, code: int, reason: str) -> None:
+    """Turns a connection away; if the browser already went (a tab closed or reloaded), there's nothing to close."""
+    try:
+        await ws.close(code=code, reason=reason)
+    except (WebSocketDisconnect, RuntimeError, OSError):
+        pass
+
+
 @router.websocket("/businesses/{business_id}/sites/{site_id}/live")
 async def live(ws: WebSocket, business_id: uuid.UUID, site_id: uuid.UUID) -> None:
     await ws.accept()
@@ -87,11 +95,11 @@ async def live(ws: WebSocket, business_id: uuid.UUID, site_id: uuid.UUID) -> Non
     except (asyncio.TimeoutError, ValueError, HTTPException, WebSocketDisconnect):
         email = None
     if not email:
-        await ws.close(code=4401, reason="Sign in required")
+        await _close(ws, 4401, "Sign in required")
         return
     room = _rooms.setdefault(str(site_id), [])
     if len(room) >= MAX_PEOPLE:
-        await ws.close(code=4429, reason="Too many people editing this site")
+        await _close(ws, 4429, "Too many people editing this site")
         return
     used = {p.color for p in room}
     me = Person(ws, uuid.uuid4().hex[:10], email, next((c for c in COLORS if c not in used), COLORS[len(room) % len(COLORS)]), asyncio.get_running_loop())

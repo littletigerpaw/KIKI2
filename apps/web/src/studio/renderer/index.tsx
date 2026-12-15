@@ -30,6 +30,12 @@ export interface RenderOptions {
   abView?: Record<string, "a" | "b">;
   /** Where A/B test views and goals are counted (the host; it gets JSON as text/plain). Without it nothing is counted. */
   abEndpoint?: string;
+  /**
+   * Draw the page's script tags (default true). Off when drawing in the browser (an editor's preview, thumbnails):
+   * React can't run scripts it draws there and reports each one, so the host runs them itself (their data stays
+   * on hidden elements: data-ks-when, data-ks-consent, data-ks-search-index…).
+   */
+  scripts?: boolean;
   /** Where the visitor's cookie choice is kept (localStorage key; "granted" loads outside content). Default "ks-consent". */
   consentKey?: string;
 }
@@ -437,7 +443,7 @@ function sideMenuCss(doc: DesignDocument): string {
 }
 
 /** The page's music and sound effects: settings for the script, the ♪ button, and the script. */
-function AudioPieces({ doc, pageId }: { doc: DesignDocument; pageId: string }) {
+function AudioPieces({ doc, pageId, scripts }: { doc: DesignDocument; pageId: string; scripts: boolean }) {
   const music = pageMusic(doc, pageId);
   const sounds = doc.theme.sounds && (doc.theme.sounds.click || doc.theme.sounds.hover || doc.theme.sounds.popup) ? doc.theme.sounds : null;
   if (!music && !sounds) return null;
@@ -449,7 +455,7 @@ function AudioPieces({ doc, pageId }: { doc: DesignDocument; pageId: string }) {
       <button type="button" className="ksa-btn" data-music={music ? "" : undefined} data-on="0" aria-pressed="false" aria-label="Turn sound on">
         <span className="ksa-icon" aria-hidden>{music ? "♪" : "🔊"}</span><i aria-hidden /><i aria-hidden /><i aria-hidden />
       </button>
-      <script dangerouslySetInnerHTML={{ __html: AUDIO_SCRIPT }} />
+      {scripts && <script dangerouslySetInnerHTML={{ __html: AUDIO_SCRIPT }} />}
     </>
   );
 }
@@ -677,7 +683,7 @@ export function scheduleCss(doc: DesignDocument): string {
 /** The schedules SCHEDULE_SCRIPT reads (from its data-ks-when attribute). */
 export const scheduleJson = (doc: DesignDocument) => JSON.stringify(scheduledNodes(withCopies(doc)).map(({ id, show }) => ({ ...show, id: safeId(id) })));
 
-export const SCHEDULE_SCRIPT = `(function(){var s=document.currentScript||document.querySelector("script[data-ks-when]"),c;if(!s)return;try{c=JSON.parse(s.getAttribute("data-ks-when"))}catch(e){return}
+export const SCHEDULE_SCRIPT = `(function(){var s=document.querySelector("[data-ks-when]"),c;if(!s)return;try{c=JSON.parse(s.getAttribute("data-ks-when"))}catch(e){return}
 var D=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function clock(tz){var o={year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"short",hourCycle:"h23"},p;
 try{p=new Intl.DateTimeFormat("en-US",Object.assign({timeZone:tz||undefined},o)).formatToParts(new Date())}catch(e){p=new Intl.DateTimeFormat("en-US",o).formatToParts(new Date())}
@@ -806,13 +812,13 @@ export function RenderNode(props: RenderNodeProps & { abSkip?: boolean }) {
   );
 }
 
-function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint, consentKey }: RenderNodeProps) {
+function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint, consentKey, scripts }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(resolveStyle(doc, node.style)); // site colors ("$brand") become their colors
-  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey, scripts };
   const ask = !editing && !!doc.theme.privacy?.askFirst; // outside content waits for the visitor's OK (not in the editor)
 
   switch (node.type) {
@@ -908,7 +914,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       return <Social node={node} doc={doc} extra={extra} style={style} />;
 
     case "faq":
-      return <Faq node={node} doc={doc} extra={extra} style={style} editing={!!editing} />;
+      return <Faq node={node} doc={doc} extra={extra} style={style} editing={!!editing} searchData={scripts !== false} />;
 
     case "slideshow":
       return <Slideshow node={node} doc={doc} extra={extra} style={style} linkTo={linkTo} editing={!!editing} />;
@@ -1102,7 +1108,7 @@ function frameSrc(ask: boolean, src: string) {
 }
 
 /** Fills in gated frames: one on Load; all when the visitor agrees (Always load, or the host's cookie banner). */
-export const GATE_SCRIPT = `(function(){var s=document.currentScript||document.querySelector("script[data-ks-consent]"),key=s&&s.getAttribute("data-ks-consent")||"ks-consent";
+export const GATE_SCRIPT = `(function(){var s=document.querySelector("[data-ks-consent]"),key=s&&s.getAttribute("data-ks-consent")||"ks-consent";
 function open(g){if(!g||g.getAttribute("data-ks-open"))return;g.setAttribute("data-ks-open","1");
 g.querySelectorAll("iframe").forEach(function(f){var a=f.getAttribute("data-ks-src"),d=f.getAttribute("data-ks-srcdoc");if(d!==null)f.srcdoc=d;if(a)f.src=a});
 }
@@ -1120,7 +1126,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
 /** Finds pages and items as visitors type in a search box (the page's index is in a data-ks-search-index script). */
 export const SEARCH_SCRIPT = `(function(){if(window.__ksSearch)return;window.__ksSearch=1;var idx;
-function index(){var el=document.querySelector("script[data-ks-search-index]");try{idx=JSON.parse(el?el.textContent:"[]")}catch(e){idx=[]}return idx}
+function index(){var el=document.querySelector("[data-ks-search-index]");try{idx=JSON.parse(el?(el.getAttribute("data-ks-search-index")||el.textContent):"[]")}catch(e){idx=[]}return idx}
 function fold(s){return(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase()}
 function find(q){var t=fold(q).split(/\\s+/).filter(Boolean);if(!t.length)return[];var r=[];
 index().forEach(function(e){var ti=fold(e.title),tx=fold(e.text);if(!t.every(function(w){return ti.indexOf(w)>=0||tx.indexOf(w)>=0}))return;
@@ -1210,6 +1216,7 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
     if (it) doc = { ...whole, nodes: fillCard(whole.nodes, page.rootId, { values: itemValues(whole, col, it) }) };
   }
   if (!page) return null;
+  const run = options.scripts !== false; // the page's own script tags (see RenderOptions.scripts)
   const fonts = designFontsHref(doc);
   return (
     <div lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
@@ -1218,10 +1225,11 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
       {!options.editing && scheduledNodes(withCopies(doc)).length > 0 && (
         <>
           <style>{scheduleCss(doc)}</style>
-          <script data-ks-when={scheduleJson(doc)} dangerouslySetInnerHTML={{ __html: SCHEDULE_SCRIPT }} />
+          <div hidden data-ks-when={scheduleJson(doc)} />
+          {run && <script dangerouslySetInnerHTML={{ __html: SCHEDULE_SCRIPT }} />}
         </>
       )}
-      {!options.editing && runningExperiments(doc).length > 0 && (
+      {!options.editing && run && runningExperiments(doc).length > 0 && (
         <script data-ks-ab={JSON.stringify({
           to: options.abEndpoint ?? "", here: page.path,
           exps: runningExperiments(doc).map((e) => ({ id: safeId(e.id), goal: e.goal, page: e.goalPage })),
@@ -1236,21 +1244,26 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
       {shared(doc, page.id, "bottom").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       {!options.editing && hasSearch(doc) && (
         <>
-          <script type="application/json" data-ks-search-index="" dangerouslySetInnerHTML={{ __html: searchIndexJson(doc, options.linkTo) }} />
-          <script dangerouslySetInnerHTML={{ __html: SEARCH_SCRIPT }} />
+          <div hidden data-ks-search-index={searchIndexJson(doc, options.linkTo)} />
+          {run && <script dangerouslySetInnerHTML={{ __html: SEARCH_SCRIPT }} />}
         </>
       )}
-      {!options.editing && hasGated(doc) && <script data-ks-consent={options.consentKey ?? "ks-consent"} dangerouslySetInnerHTML={{ __html: GATE_SCRIPT }} />}
-      {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
-      {!options.editing && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}
-      {!options.editing && hasWidgets(doc) && <script dangerouslySetInnerHTML={{ __html: WIDGETS_SCRIPT }} />}
+      {!options.editing && hasGated(doc) && (
+        <>
+          <div hidden data-ks-consent={options.consentKey ?? "ks-consent"} />
+          {run && <script dangerouslySetInnerHTML={{ __html: GATE_SCRIPT }} />}
+        </>
+      )}
+      {!options.editing && run && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
+      {!options.editing && run && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}
+      {!options.editing && run && hasWidgets(doc) && <script dangerouslySetInnerHTML={{ __html: WIDGETS_SCRIPT }} />}
       {!options.editing && hasMotion(doc) && (
         <>
           <div hidden data-ks-tilt={JSON.stringify(tiltIds(doc))} />
-          <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
+          {run && <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />}
         </>
       )}
-      {!options.editing && options.audio !== false && <AudioPieces doc={doc} pageId={page.id} />}
+      {!options.editing && options.audio !== false && <AudioPieces doc={doc} pageId={page.id} scripts={run} />}
     </div>
   );
 }

@@ -284,7 +284,7 @@ export function Canvas() {
       <div className="bs-frame" style={{ width: DEVICE_WIDTH[device] }}>
         {preview ? (
           <div onClick={onPreviewClick}>
-            <DesignRenderer doc={doc} pageId={page.id} renderPlugin={renderPlugin} lang={lang ?? undefined} abView={abView} item={previewItem[page.id]} />
+            <DesignRenderer doc={doc} pageId={page.id} renderPlugin={renderPlugin} lang={lang ?? undefined} abView={abView} item={previewItem[page.id]} scripts={false} />
           </div>
         ) : (
           <DesignRenderer
