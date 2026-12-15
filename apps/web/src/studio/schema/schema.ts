@@ -331,6 +331,15 @@ export const NodeSchema = z.discriminatedUnion("type", [
   }),
   // A block the HOST app provides (e.g. a live product grid). KIKI Studio stores its kind and settings;
   // the host's renderPlugin draws it. Without a host it shows as a labelled placeholder.
+  // A search box: visitors find pages and items as they type (results under the box)
+  z.object({
+    ...base,
+    type: z.literal("search"),
+    props: z.object({
+      placeholder: z.string().max(80),
+      empty: z.string().max(120).optional(), // shown when nothing matches
+    }),
+  }),
   z.object({
     ...base,
     type: z.literal("plugin"),
@@ -454,6 +463,7 @@ export type CountdownNode = Extract<DesignNode, { type: "countdown" }>;
 export type MenuItem = z.infer<typeof MenuItemSchema>;
 export type MenuVariant = (typeof MENU_VARIANTS)[number];
 export type ButtonNode = Extract<DesignNode, { type: "button" }>;
+export type SearchNode = Extract<DesignNode, { type: "search" }>;
 export type ContainerNode = Extract<DesignNode, { type: "container" }>;
 export type Popup = NonNullable<ContainerNode["props"]["popup"]>;
 export type Animation = NonNullable<Style["animate"]>;

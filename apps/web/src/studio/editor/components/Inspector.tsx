@@ -109,6 +109,13 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <ButtonLook node={node} />
           </>
         )}
+        {node.type === "search" && (
+          <>
+            <TextField label="Hint in the box" value={node.props.placeholder} onChange={(placeholder) => props({ placeholder: placeholder.slice(0, 80) })} />
+            <TextField label="When nothing matches" value={node.props.empty ?? ""} onChange={(empty) => props({ empty: empty.slice(0, 120) || undefined })} />
+            <p className="bs-hint">Visitors find your pages and the items of your lists (team, services…) that have their own page, as they type. Pages hidden from search engines, password-protected pages and the Not found page aren't searched. Try it in Preview.</p>
+          </>
+        )}
         {node.type === "progress" && (
           <>
             <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />

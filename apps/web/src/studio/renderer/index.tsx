@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -677,7 +677,7 @@ export function scheduleCss(doc: DesignDocument): string {
 /** The schedules SCHEDULE_SCRIPT reads (from its data-ks-when attribute). */
 export const scheduleJson = (doc: DesignDocument) => JSON.stringify(scheduledNodes(withCopies(doc)).map(({ id, show }) => ({ ...show, id: safeId(id) })));
 
-export const SCHEDULE_SCRIPT = `(function(){var s=document.currentScript,c;try{c=JSON.parse(s.getAttribute("data-ks-when"))}catch(e){return}
+export const SCHEDULE_SCRIPT = `(function(){var s=document.currentScript||document.querySelector("script[data-ks-when]"),c;if(!s)return;try{c=JSON.parse(s.getAttribute("data-ks-when"))}catch(e){return}
 var D=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function clock(tz){var o={year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"short",hourCycle:"h23"},p;
 try{p=new Intl.DateTimeFormat("en-US",Object.assign({timeZone:tz||undefined},o)).formatToParts(new Date())}catch(e){p=new Intl.DateTimeFormat("en-US",o).formatToParts(new Date())}
@@ -688,7 +688,7 @@ if(w.start&&w.end&&w.start!==w.end){var o=w.end<w.start,i=o?(c.time>=w.start||c.
 var day=o&&c.time<w.end?(c.day+6)%7:c.day;return!d||d.indexOf(day)>=0}
 return!d||d.indexOf(c.day)>=0}
 function run(){var h=document.documentElement.classList;c.forEach(function(w){if(on(w))h.add("ksw-"+w.id);else h.remove("ksw-"+w.id)})}
-run();setInterval(run,60000)})();`;
+run();if(window.__ksWhen)clearInterval(window.__ksWhen);window.__ksWhen=setInterval(run,60000)})();`;
 
 /** A/B tests: B hidden unless the visitor got B (then A hidden). Without the script, everyone sees A. */
 function abCss(doc: DesignDocument): string {
@@ -919,6 +919,19 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
     case "form":
       return <Form node={node} doc={doc} extra={extra} style={style} editing={!!editing} endpoint={formEndpoint} />;
 
+    case "search":
+      return (
+        <div {...extra} data-ks={node.id} style={{ width: "100%", position: "relative", ...style }}>
+          <form role="search" data-ks-search="" data-ks-empty={node.props.empty || "Nothing found"} action="#" style={{ margin: 0 }}>
+            <input type="search" name="q" placeholder={node.props.placeholder} aria-label={node.props.placeholder || "Search"} autoComplete="off"
+              readOnly={!!editing} tabIndex={editing ? -1 : undefined}
+              style={{ width: "100%", font: "inherit", color: "inherit", padding: "10px 14px 10px 38px", borderRadius: "inherit", border: "1px solid rgba(127,127,127,.35)", background: "rgba(255,255,255,.9) no-repeat 12px center / 16px url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E\")" }} />
+            <ul role="listbox" aria-label="Search results" hidden
+              style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 30, listStyle: "none", margin: 0, padding: 6, background: "#fff", color: "#111827", borderRadius: 10, boxShadow: "0 10px 30px rgba(0,0,0,.15)", maxHeight: 380, overflowY: "auto", textAlign: "left" }} />
+          </form>
+        </div>
+      );
+
     case "progress":
       return (
         <div {...extra} data-ks={node.id} className={["ksg", extra.className].filter(Boolean).join(" ")} style={style}>
@@ -1089,7 +1102,7 @@ function frameSrc(ask: boolean, src: string) {
 }
 
 /** Fills in gated frames: one on Load; all when the visitor agrees (Always load, or the host's cookie banner). */
-export const GATE_SCRIPT = `(function(){var s=document.currentScript,key=s&&s.getAttribute("data-ks-consent")||"ks-consent";
+export const GATE_SCRIPT = `(function(){var s=document.currentScript||document.querySelector("script[data-ks-consent]"),key=s&&s.getAttribute("data-ks-consent")||"ks-consent";
 function open(g){if(!g||g.getAttribute("data-ks-open"))return;g.setAttribute("data-ks-open","1");
 g.querySelectorAll("iframe").forEach(function(f){var a=f.getAttribute("data-ks-src"),d=f.getAttribute("data-ks-srcdoc");if(d!==null)f.srcdoc=d;if(a)f.src=a});
 }
@@ -1104,6 +1117,41 @@ var every=e.target.closest("[data-ks-gate-all]");if(every){try{localStorage.setI
 window.addEventListener("ks-consent",check);window.addEventListener("storage",function(e){if(e.key===key)check()});
 new MutationObserver(check).observe(document.documentElement,{childList:true,subtree:true});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",check);else check()})();`;
+
+/** Finds pages and items as visitors type in a search box (the page's index is in a data-ks-search-index script). */
+export const SEARCH_SCRIPT = `(function(){if(window.__ksSearch)return;window.__ksSearch=1;var idx;
+function index(){var el=document.querySelector("script[data-ks-search-index]");try{idx=JSON.parse(el?el.textContent:"[]")}catch(e){idx=[]}return idx}
+function fold(s){return(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase()}
+function find(q){var t=fold(q).split(/\\s+/).filter(Boolean);if(!t.length)return[];var r=[];
+index().forEach(function(e){var ti=fold(e.title),tx=fold(e.text);if(!t.every(function(w){return ti.indexOf(w)>=0||tx.indexOf(w)>=0}))return;
+var sc=0;t.forEach(function(w){if(ti.indexOf(w)>=0)sc+=10;if(ti.indexOf(w)===0)sc+=5;if(tx.indexOf(w)>=0)sc+=1});r.push({e:e,s:sc,at:tx.indexOf(t[0])})});
+r.sort(function(a,b){return b.s-a.s});return r.slice(0,8)}
+function snip(x,at){if(at<0)return x.slice(0,120)+(x.length>120?"…":"");var s=Math.max(0,at-40);return(s>0?"…":"")+x.slice(s,s+140)+(s+140<x.length?"…":"")}
+function show(f){var i=f.querySelector("input"),ul=f.querySelector("ul"),q=i.value.trim();ul.textContent="";
+if(!q){ul.hidden=true;i.setAttribute("aria-expanded","false");return}
+var res=find(q);if(!res.length){var li=document.createElement("li");li.textContent=f.getAttribute("data-ks-empty")||"Nothing found";li.style.cssText="padding:10px 12px;color:#6b7280";ul.appendChild(li)}
+res.forEach(function(r){var li=document.createElement("li"),a=document.createElement("a"),b=document.createElement("strong"),p=document.createElement("span");
+a.href=r.e.href;a.setAttribute("role","option");a.style.cssText="display:block;padding:8px 12px;border-radius:8px;color:inherit;text-decoration:none";
+b.textContent=r.e.title;b.style.display="block";p.textContent=snip(r.e.text,r.at);p.style.cssText="display:block;font-size:13px;color:#6b7280;margin-top:2px";
+a.appendChild(b);if(r.e.text)a.appendChild(p);a.addEventListener("mouseenter",function(){a.style.background="#f3f4f6"});a.addEventListener("mouseleave",function(){a.style.background=""});
+a.addEventListener("focus",function(){a.style.background="#f3f4f6"});a.addEventListener("blur",function(){a.style.background=""});li.appendChild(a);ul.appendChild(li)});
+ul.hidden=false;i.setAttribute("aria-expanded","true");
+var r=f.getBoundingClientRect(),below=window.innerHeight-r.bottom,up=below<Math.min(ul.scrollHeight+8,300)&&r.top>below;
+ul.style.top=up?"auto":"calc(100% + 4px)";ul.style.bottom=up?"calc(100% + 4px)":"auto"}
+document.addEventListener("input",function(e){var f=e.target.closest&&e.target.closest("[data-ks-search]");if(f)show(f)});
+document.addEventListener("submit",function(e){var f=e.target.closest&&e.target.closest("[data-ks-search]");if(!f)return;e.preventDefault();var a=f.querySelector("ul a");if(a)a.click()});
+document.addEventListener("keydown",function(e){var f=e.target.closest&&e.target.closest("[data-ks-search]");if(!f)return;var links=[].slice.call(f.querySelectorAll("ul a")),i=links.indexOf(document.activeElement);
+if(e.key==="ArrowDown"){e.preventDefault();(links[i+1]||links[0]||{focus:function(){}}).focus()}
+else if(e.key==="ArrowUp"){e.preventDefault();if(i<=0)f.querySelector("input").focus();else links[i-1].focus()}
+else if(e.key==="Escape"){var inp=f.querySelector("input");inp.value="";show(f);inp.focus()}});
+document.addEventListener("click",function(e){document.querySelectorAll("[data-ks-search] ul").forEach(function(ul){if(!ul.parentNode.contains(e.target))ul.hidden=true})})})();`;
+
+/** Whether a page has a search box (so it needs the index and SEARCH_SCRIPT). */
+export const hasSearch = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).some((n) => n.type === "search");
+
+/** The search index with links as the host serves them. */
+export const searchIndexJson = (doc: DesignDocument, linkTo?: (href: string) => string) =>
+  JSON.stringify(searchIndex(doc).map((e) => ({ ...e, href: linkTo ? linkTo(e.href) : e.href }))).replace(/</g, "\\u003c");
 
 /** Whether a page has outside content waiting for the visitor's OK. */
 export function hasGated(doc: DesignDocument): boolean {
@@ -1186,6 +1234,12 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
       {shared(doc, page.id, "top").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       <RenderNode id={page.rootId} doc={doc} {...options} />
       {shared(doc, page.id, "bottom").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
+      {!options.editing && hasSearch(doc) && (
+        <>
+          <script type="application/json" data-ks-search-index="" dangerouslySetInnerHTML={{ __html: searchIndexJson(doc, options.linkTo) }} />
+          <script dangerouslySetInnerHTML={{ __html: SEARCH_SCRIPT }} />
+        </>
+      )}
       {!options.editing && hasGated(doc) && <script data-ks-consent={options.consentKey ?? "ks-consent"} dangerouslySetInnerHTML={{ __html: GATE_SCRIPT }} />}
       {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
       {!options.editing && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}

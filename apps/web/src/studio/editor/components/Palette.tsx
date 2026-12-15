@@ -19,6 +19,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "embed", label: "Embed", icon: "</>" },
   { type: "collection", label: "Collection list", icon: "🗂" },
   { type: "social", label: "Social links", icon: "@" },
+  { type: "search", label: "Search box", icon: "🔍" },
   { type: "divider", label: "Divider", icon: "—" },
   { type: "spacer", label: "Spacer", icon: "↕" },
 ];

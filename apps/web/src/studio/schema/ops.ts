@@ -63,6 +63,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "search":
+      return { ...common, type, props: { placeholder: "Search this site" }, style: { maxWidth: 480 } };
     case "spacer":
       return { ...common, type, props: { height: 48 } };
     case "faq":

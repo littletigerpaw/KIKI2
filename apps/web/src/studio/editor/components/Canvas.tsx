@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { DesignRenderer, MOTION_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
-import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode, describeSchedule, hasSchedule } from "@kiki-studio/schema";
+import { DesignRenderer, GATE_SCRIPT, MOTION_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasGated, hasMotion, hasSearch, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
+import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode, describeSchedule, hasSchedule, scheduledNodes } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { useEditor, useHost, useViewDoc } from "../context";
 import type { DragItem } from "../store";
@@ -107,15 +107,20 @@ export function Canvas() {
 
   // Preview draws in the browser, so scripts inside the page don't run by themselves: start the motion
   // (tilting cards, headline effects) and widgets (slideshows, countdowns). Both keep watching the page.
-  const needsMotion = hasMotion(doc), needsWidgets = hasWidgets(doc);
+  // Also scheduled blocks (shown only when it's their time), privacy cards' Load buttons and search boxes.
+  const needsMotion = hasMotion(doc), needsWidgets = hasWidgets(doc), needsSchedule = scheduledNodes(doc).length > 0;
+  const needsGate = hasGated(doc), needsSearch = hasSearch(doc);
   useEffect(() => {
     if (!preview) return;
     const timer = setTimeout(() => {
       if (needsMotion) new Function(MOTION_SCRIPT)();
       if (needsWidgets) new Function(WIDGETS_SCRIPT)();
+      if (needsSchedule) new Function(SCHEDULE_SCRIPT)();
+      if (needsGate) new Function(GATE_SCRIPT)();
+      if (needsSearch) new Function(SEARCH_SCRIPT)();
     }, 50);
     return () => clearTimeout(timer);
-  }, [preview, needsMotion, needsWidgets]);
+  }, [preview, needsMotion, needsWidgets, needsSchedule, needsGate, needsSearch]);
 
   const finishEditing = (node: DesignNode, el: HTMLElement) => {
     const before = textOf(node) ?? "";

@@ -19,6 +19,8 @@ function describe(node: DesignNode): string {
       return node.props.brand || `${node.props.items.length} links`;
     case "progress":
       return `${node.props.label} ${node.props.value}%`;
+    case "search":
+      return node.props.placeholder;
     case "spacer":
       return `${node.props.height}px`;
     case "divider":

@@ -76,6 +76,7 @@ export function textFields(n: DesignNode): TextField[] {
     case "slideshow": n.props.slides.forEach((s, i) => { add(`slides.${i}.alt`, s.alt, "Slide description"); add(`slides.${i}.caption`, s.caption, "Slide caption"); }); break;
     case "countdown": add("label", n.props.label, "Countdown words"); add("done", n.props.done, "Countdown finished"); break;
     case "progress": add("label", n.props.label, "Progress label"); break;
+    case "search": add("placeholder", n.props.placeholder, "Search box hint"); add("empty", n.props.empty, "Search: nothing found"); break;
     case "video": add("title", n.props.title, "Video title"); break;
     case "embed": add("title", n.props.title, "Embed description"); break;
     case "plugin": if (typeof n.props.settings.title === "string") add("settings.title", n.props.settings.title, "Title"); break;
