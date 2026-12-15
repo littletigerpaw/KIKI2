@@ -7,7 +7,7 @@ import { TestSection } from "./ABTests";
 import { ScheduleSection } from "./Schedule";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
-import { RedirectsSection } from "./Redirects";
+import { PrivacySection, RedirectsSection } from "./Redirects";
 import { AnchorField, LinkField } from "./LinkField";
 import { EmbedFields } from "./EmbedFields";
 import { SearchPreview } from "./SearchPreview";
@@ -340,6 +340,7 @@ function PageInspector() {
 
       <MusicAndSounds />
       <RedirectsSection />
+      <PrivacySection />
 
       <Section title="Loading screen">
         <SelectField label="While a page opens" value={doc.theme.loader ?? "none"}

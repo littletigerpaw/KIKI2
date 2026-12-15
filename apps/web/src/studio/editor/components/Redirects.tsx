@@ -1,9 +1,29 @@
 import { useState } from "react";
 import { addRedirect, cleanRedirectPath, cleanRedirectTarget, redirectProblems, removeRedirect } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
-import { Section } from "./fields";
+import { CheckField, Section } from "./fields";
 
 /** Redirects (old addresses → where things are now) and the site's own Not found page. */
+/** Privacy: ask visitors before loading videos, maps and embeds that can set cookies. */
+export function PrivacySection() {
+  const doc = useEditor((s) => s.doc);
+  const commit = useEditor((s) => s.commit);
+  const on = !!doc.theme.privacy?.askFirst;
+  const outside = Object.values(doc.nodes).filter((n) => n.type === "video" || n.type === "map" || n.type === "embed").length;
+  return (
+    <Section title="Privacy">
+      <CheckField label="Ask visitors before loading videos, maps and embeds" checked={on}
+        onChange={(v) => commit((d) => ({ ...d, theme: { ...d.theme, privacy: v ? { askFirst: true } : undefined } }), "privacy")} />
+      <p className="bs-hint" style={{ marginTop: 0 }}>
+        YouTube, Google Maps and other embeds can set cookies and see who visits. When this is on they show a card with a
+        Load button until the visitor agrees; agreeing to your cookie banner loads them all. Recommended if you have
+        visitors in Europe, the UK or California.{outside ? ` Your site has ${outside} of these blocks.` : ""}
+      </p>
+      <p className="bs-hint">Add a 🍪 Cookie settings link (pick it in any button's Goes to) so visitors can change their mind.</p>
+    </Section>
+  );
+}
+
 export function RedirectsSection() {
   const doc = useEditor((s) => s.doc);
   const commit = useEditor((s) => s.commit);

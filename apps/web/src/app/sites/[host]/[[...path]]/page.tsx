@@ -10,6 +10,7 @@ import { StoreMenuExtras } from "@/components/store-frame";
 import { businessLd } from "@/lib/seo";
 import { loadReviews, loadSite, storeBase, toHost } from "@/lib/store";
 import { unlockToken } from "@/lib/page-locks";
+import { consentKey } from "@/lib/consent-key";
 import { LockScreen } from "@/components/lock-screen";
 import { matchItemPage, notFoundPage, parseDocument, resolveRedirect, translateDoc } from "@kiki-studio/schema";
 import type { PublicSite } from "@/lib/types";
@@ -106,7 +107,7 @@ async function Storefront({ params }: Props) {
         return (
           <>
             {site ? (
-              <SiteRenderer design={site.design} path={pagePath} base={base} lang={lang} abUrl={abEndpoint(host)} menuExtras={<StoreMenuExtras business={business} base={base} />} formEndpoint={messagesEndpoint(host)}
+              <SiteRenderer design={site.design} path={pagePath} base={base} lang={lang} abUrl={abEndpoint(host)} consentKey={consentKey(business.hostname)} menuExtras={<StoreMenuExtras business={business} base={base} />} formEndpoint={messagesEndpoint(host)}
                 renderPlugin={(node) => <LiveBlock kind={node.props.kind} settings={node.props.settings} business={business} host={host} base={base} />} />
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 pt-32 pb-12 text-center">

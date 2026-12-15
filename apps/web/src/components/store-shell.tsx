@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
+import { consentKey } from "@/lib/consent-key";
 import { SiteFooter, SiteMenu, hasSharedFooter, messagesEndpoint, pageMenu } from "@/components/site-renderer";
 import { StoreFrame, StoreMenuExtras, StoreNotFound } from "@/components/store-frame";
 import { storeMetadata, type PageSeo } from "@/lib/seo";
@@ -40,7 +41,7 @@ export async function StoreShell({
     <StoreFrame business={business} base={store.base} header={header}
       footer={site && hasSharedFooter(site.design)
         // The site's own footer replaces KIKI's standard one: drawn here on KIKI's pages, by the design on its own pages
-        ? (designPath === undefined ? <SiteFooter design={site.design} base={store.base} formEndpoint={messagesEndpoint(host)} /> : <></>) : undefined}>
+        ? (designPath === undefined ? <SiteFooter design={site.design} base={store.base} formEndpoint={messagesEndpoint(host)} consentKey={business ? consentKey(business.hostname) : undefined} /> : <></>) : undefined}>
       {await children(store)}
     </StoreFrame>
   );

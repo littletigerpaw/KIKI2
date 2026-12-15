@@ -376,6 +376,9 @@ export const DesignDocumentSchema = z.object({
     // The site's colors (swatches). Blocks use one as "$<id>" in any color, so changing it changes them all.
     // "$brand" is always the brand color (primaryColor); without this list, swatches come from the site's look.
     swatches: z.array(z.object({ id: z.string().max(30).regex(/^[a-z][a-z0-9-]*$/), name: z.string().max(40), value: z.string().max(40) })).max(24).optional(),
+    // Privacy: ask visitors before loading outside content (videos, maps, embeds) that can set cookies; they see a
+    // card with a Load button instead, until they agree (once, or for the whole site)
+    privacy: z.object({ askFirst: z.boolean() }).optional(),
     // Background music: starts on the visitor's first tap (browsers don't allow sound before that) or only from
     // the ♪ button, which is always there to pause it. On every page, or only the pages listed.
     music: z

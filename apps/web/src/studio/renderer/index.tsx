@@ -30,6 +30,8 @@ export interface RenderOptions {
   abView?: Record<string, "a" | "b">;
   /** Where A/B test views and goals are counted (the host; it gets JSON as text/plain). Without it nothing is counted. */
   abEndpoint?: string;
+  /** Where the visitor's cookie choice is kept (localStorage key; "granted" loads outside content). Default "ks-consent". */
+  consentKey?: string;
 }
 
 /** What a plugin block looks like when no host draws it (plain KIKI Studio, exports). */
@@ -672,6 +674,9 @@ export function scheduleCss(doc: DesignDocument): string {
  * Shows each scheduled block whose time it is (in its time zone), before the page draws, and checks again every
  * minute so a happy-hour notice comes and goes while the page is open. Same rules as isShowing in the schema.
  */
+/** The schedules SCHEDULE_SCRIPT reads (from its data-ks-when attribute). */
+export const scheduleJson = (doc: DesignDocument) => JSON.stringify(scheduledNodes(withCopies(doc)).map(({ id, show }) => ({ ...show, id: safeId(id) })));
+
 export const SCHEDULE_SCRIPT = `(function(){var s=document.currentScript,c;try{c=JSON.parse(s.getAttribute("data-ks-when"))}catch(e){return}
 var D=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function clock(tz){var o={year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"short",hourCycle:"h23"},p;
@@ -801,13 +806,14 @@ export function RenderNode(props: RenderNodeProps & { abSkip?: boolean }) {
   );
 }
 
-function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint }: RenderNodeProps) {
+function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint, consentKey }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(resolveStyle(doc, node.style)); // site colors ("$brand") become their colors
-  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey };
+  const ask = !editing && !!doc.theme.privacy?.askFirst; // outside content waits for the visitor's OK (not in the editor)
 
   switch (node.type) {
     case "container": {
@@ -864,9 +870,11 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
             <video src={embed.src} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: "inherit", display: "block" }} />
           ) : embed ? (
             <div style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "inherit", overflow: "hidden" }}>
-              <iframe src={embed.src} title={node.props.title || "Video"} loading="lazy" allowFullScreen
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
+              <Gated ask={ask} provider={providerOf(embed.src)} icon="▶">
+                <iframe {...frameSrc(ask, embed.src)} title={node.props.title || "Video"} loading="lazy" allowFullScreen
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
+              </Gated>
             </div>
           ) : (
             <div style={{ aspectRatio: "16 / 9", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(127,127,127,.12)", color: "#6b7280", fontSize: 14 }}>
@@ -881,15 +889,17 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       return <CollectionList node={node} doc={doc} options={options} extra={extra} style={style} />;
 
     case "embed":
-      return <Embed node={node} extra={extra} style={style} editing={editing} />;
+      return <Embed node={node} extra={extra} style={style} editing={editing} ask={ask} />;
 
     case "map":
       return (
         <div {...extra} data-ks={node.id} style={{ width: "100%", overflow: "hidden", height: node.style.height ?? 360, ...style }}>
           {node.props.address.trim() ? (
-            <iframe title={`Map: ${node.props.address}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade"
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(node.props.address)}&z=${Math.round(node.props.zoom)}&output=embed`}
-              style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
+            <Gated ask={ask} provider="Google Maps" icon="🗺">
+              <iframe title={`Map: ${node.props.address}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade"
+                {...frameSrc(ask, `https://maps.google.com/maps?q=${encodeURIComponent(node.props.address)}&z=${Math.round(node.props.zoom)}&output=embed`)}
+                style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
+            </Gated>
           ) : null}
         </div>
       );
@@ -1039,19 +1049,86 @@ function CollectionList({ node, doc, options, extra, style }: { node: Extract<De
 }
 
 /** Something from another service: its embed address in a frame, or pasted code in a sealed-off frame. */
-function Embed({ node, extra, style, editing }: { node: Extract<DesignNode, { type: "embed" }>; extra: NodeAttributes; style: CSSProperties; editing?: boolean }) {
+/** Whose content a block loads, for the "ask first" card ("YouTube", "Google Maps"…). */
+function providerOf(src: string): string {
+  const host = (() => { try { return new URL(src).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+  if (/youtube/.test(host)) return "YouTube";
+  if (/vimeo/.test(host)) return "Vimeo";
+  if (/google\./.test(host) && src.includes("/maps")) return "Google Maps";
+  if (/spotify/.test(host)) return "Spotify";
+  if (/calendly/.test(host)) return "Calendly";
+  return host || "another website";
+}
+
+/**
+ * Outside content behind a card until the visitor agrees (theme.privacy.askFirst): the frame is drawn without its
+ * address (kept in data-ks-src / data-ks-srcdoc), so nothing loads; GATE_SCRIPT fills it in on Load or consent.
+ */
+function Gated({ ask, provider, icon, children }: { ask: boolean; provider: string; icon: string; children: ReactNode }) {
+  if (!ask) return <>{children}</>;
+  return (
+    <div data-ks-gate="" style={{ position: "relative", width: "100%", height: "100%", minHeight: 160 }}>
+      {children}
+      <div data-ks-gate-card="" role="group" aria-label={`Content from ${provider}`}
+        style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, padding: 16, textAlign: "center", background: "#f3f4f6", color: "#374151", fontSize: 14, borderRadius: "inherit" }}>
+        <span aria-hidden style={{ fontSize: 28 }}>{icon}</span>
+        <strong style={{ fontSize: 15 }}>Content from {provider}</strong>
+        <span style={{ maxWidth: 360, color: "#6b7280" }}>Loading it lets {provider} set cookies and see your visit.</span>
+        <span style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+          <button type="button" data-ks-gate-load="" style={{ font: "inherit", fontWeight: 600, padding: "8px 14px", borderRadius: 8, border: 0, background: "#111827", color: "#fff", cursor: "pointer" }}>Load it</button>
+          <button type="button" data-ks-gate-all="" style={{ font: "inherit", padding: "8px 14px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", cursor: "pointer" }}>Always load outside content</button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Frame props: the address now, or kept aside until the visitor agrees. */
+function frameSrc(ask: boolean, src: string) {
+  return ask ? { "data-ks-src": src } : { src };
+}
+
+/** Fills in gated frames: one on Load; all when the visitor agrees (Always load, or the host's cookie banner). */
+export const GATE_SCRIPT = `(function(){var s=document.currentScript,key=s&&s.getAttribute("data-ks-consent")||"ks-consent";
+function open(g){if(!g||g.getAttribute("data-ks-open"))return;g.setAttribute("data-ks-open","1");
+g.querySelectorAll("iframe").forEach(function(f){var a=f.getAttribute("data-ks-src"),d=f.getAttribute("data-ks-srcdoc");if(d!==null)f.srcdoc=d;if(a)f.src=a});
+}
+function granted(){try{return localStorage.getItem(key)==="granted"}catch(e){return false}}
+function all(){document.querySelectorAll("[data-ks-gate]").forEach(open)}
+function check(){if(granted())all()}
+if(window.__ksGate){check();return}window.__ksGate=1;
+var st=document.createElement("style");st.textContent="[data-ks-open]>[data-ks-gate-card]{display:none!important}";document.head.appendChild(st);
+document.addEventListener("click",function(e){var t=e.target&&e.target.closest;if(!t)return;
+var one=e.target.closest("[data-ks-gate-load]");if(one){open(one.closest("[data-ks-gate]"));return}
+var every=e.target.closest("[data-ks-gate-all]");if(every){try{localStorage.setItem(key,"granted")}catch(x){}all();try{window.dispatchEvent(new Event("ks-consent"))}catch(x){}}});
+window.addEventListener("ks-consent",check);window.addEventListener("storage",function(e){if(e.key===key)check()});
+new MutationObserver(check).observe(document.documentElement,{childList:true,subtree:true});
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",check);else check()})();`;
+
+/** Whether a page has outside content waiting for the visitor's OK. */
+export function hasGated(doc: DesignDocument): boolean {
+  if (!doc.theme.privacy?.askFirst) return false;
+  return Object.values(withCopies(doc).nodes).some((n) =>
+    (n.type === "video" && videoEmbed(n.props.url)?.kind === "embed") || (n.type === "map" && !!n.props.address.trim()) || (n.type === "embed" && planEmbed(n.props.code).kind !== "none"));
+}
+
+function Embed({ node, extra, style, editing, ask }: { node: Extract<DesignNode, { type: "embed" }>; extra: NodeAttributes; style: CSSProperties; editing?: boolean; ask: boolean }) {
   const plan = planEmbed(node.props.code);
   const frame: CSSProperties = { width: "100%", height: "100%", border: 0, display: "block", pointerEvents: editing ? "none" : undefined };
   return (
     <div {...extra} data-ks={node.id} style={{ width: "100%", height: node.props.height, overflow: "hidden", ...style }}>
       {plan.kind === "frame" && (
-        <iframe src={plan.src} title={node.props.title || plan.provider} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"
-          allow="payment; clipboard-write; encrypted-media; fullscreen" style={frame} />
+        <Gated ask={ask} provider={plan.provider || providerOf(plan.src!)} icon="🧩">
+          <iframe {...frameSrc(ask, plan.src!)} title={node.props.title || plan.provider} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"
+            allow="payment; clipboard-write; encrypted-media; fullscreen" style={frame} />
+        </Gated>
       )}
       {plan.kind === "code" && (
         // No allow-same-origin: the code gets its own blank origin, so it can't read the site, its cookies or visitors' data
-        <iframe srcDoc={embedDocument(plan.code!)} title={node.props.title || "Embedded content"} loading="lazy"
-          sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" style={frame} />
+        <Gated ask={ask} provider="another website" icon="🧩">
+          <iframe {...(ask ? { "data-ks-srcdoc": embedDocument(plan.code!) } : { srcDoc: embedDocument(plan.code!) })} title={node.props.title || "Embedded content"} loading="lazy"
+            sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" style={frame} />
+        </Gated>
       )}
       {plan.kind === "none" && editing && (
         <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", border: "2px dashed #c7cbd4", borderRadius: 8, color: "#6b7280", fontSize: 14, padding: 16, textAlign: "center" }}>
@@ -1093,7 +1170,7 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
       {!options.editing && scheduledNodes(withCopies(doc)).length > 0 && (
         <>
           <style>{scheduleCss(doc)}</style>
-          <script data-ks-when={JSON.stringify(scheduledNodes(withCopies(doc)).map(({ id, show }) => ({ ...show, id: safeId(id) })))} dangerouslySetInnerHTML={{ __html: SCHEDULE_SCRIPT }} />
+          <script data-ks-when={scheduleJson(doc)} dangerouslySetInnerHTML={{ __html: SCHEDULE_SCRIPT }} />
         </>
       )}
       {!options.editing && runningExperiments(doc).length > 0 && (
@@ -1109,6 +1186,7 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
       {shared(doc, page.id, "top").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       <RenderNode id={page.rootId} doc={doc} {...options} />
       {shared(doc, page.id, "bottom").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
+      {!options.editing && hasGated(doc) && <script data-ks-consent={options.consentKey ?? "ks-consent"} dangerouslySetInnerHTML={{ __html: GATE_SCRIPT }} />}
       {!options.editing && hasAutoPopups(doc) && <script dangerouslySetInnerHTML={{ __html: POPUP_SCRIPT }} />}
       {!options.editing && Object.values(doc.nodes).some((n) => n.type === "form") && <script dangerouslySetInnerHTML={{ __html: FORM_SCRIPT }} />}
       {!options.editing && hasWidgets(doc) && <script dangerouslySetInnerHTML={{ __html: WIDGETS_SCRIPT }} />}

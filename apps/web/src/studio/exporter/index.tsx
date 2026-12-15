@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { AUDIO_SCRIPT, FORM_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, FORM_SCRIPT, GATE_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, WIDGETS_SCRIPT, hasGated, scheduleCss, scheduleJson, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
 import { designFontsHref, fillCard, findCollection, itemBase, itemSlugs, itemValues, safeFont, type DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -53,11 +53,14 @@ ${designFontsHref(doc) ? `<link rel="preconnect" href="https://fonts.gstatic.com
   body { margin: 0; font-family: ${safeFont(doc.theme.fontFamily)}; }
   main { container-type: inline-size; container-name: ks; }
   ${responsiveCss(doc)}
+  ${scheduleCss(doc)}
 </style>
+${scheduleCss(doc) ? `<script data-ks-when="${escapeHtml(scheduleJson(doc))}">${SCHEDULE_SCRIPT}</script>` : ""}
 </head>
 <body>
 ${loader(doc)}
 ${pages}
+${hasGated(doc) ? `<script>${GATE_SCRIPT}</script>` : ""}
 ${hasAutoPopups(doc) ? `<script>${POPUP_SCRIPT}</script>` : ""}
 ${audio(doc)}
 ${Object.values(doc.nodes).some((n) => n.type === "form") ? `<script>${FORM_SCRIPT}</script>` : ""}

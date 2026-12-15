@@ -145,8 +145,10 @@ export function hasLiveBlocks(design: Design, path: string): boolean {
   return walk(page.rootId);
 }
 
-export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras, formEndpoint, lang = null, abUrl }: {
+export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menuExtras, formEndpoint, lang = null, abUrl, consentKey }: {
   design: Design; path?: string; base?: string; renderPlugin?: (node: PluginNode) => ReactNode; menuExtras?: ReactNode; formEndpoint?: string;
+  /** Where the visitor's cookie choice is kept (videos and maps that ask first load once it's "granted"). */
+  consentKey?: string;
   /** Another of the site's languages (its words are shown; the main language when null). */
   lang?: string | null;
   /** Where A/B test counts go (see abEndpoint). */
@@ -161,7 +163,7 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menu
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
         <DesignRenderer doc={translateDoc(studio.data, lang)} pageId={page.id} item={hit?.item.id} renderPlugin={renderPlugin} formEndpoint={formEndpoint}
-          lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)} abEndpoint={abUrl}
+          lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)} abEndpoint={abUrl} consentKey={consentKey}
           menuExtras={<>{design.languages?.others.length ? <LanguageSwitcher design={design} path={path} lang={lang} base={base} /> : null}{menuExtras}</>} />
       </div>
     );
@@ -205,7 +207,7 @@ export const abEndpoint = (host: string) => `${API_URL}/shop/ab?host=${encodeURI
 export const messagesEndpoint = (host: string) => `${API_URL}/shop/messages?host=${encodeURIComponent(host)}`;
 
 /** The site's shared footer (Home sections set to show at the bottom of every page), for KIKI's own store pages. */
-export function SiteFooter({ design, base, formEndpoint }: { design: Design; base: string; formEndpoint?: string }) {
+export function SiteFooter({ design, base, formEndpoint, consentKey }: { design: Design; base: string; formEndpoint?: string; consentKey?: string }) {
   const studio = parseDocument(design);
   if (!studio.success) return null;
   const home = studio.data.pages[0];
@@ -220,7 +222,7 @@ export function SiteFooter({ design, base, formEndpoint }: { design: Design; bas
     pages: [{ id: "footer", name: "Footer", path: "/", rootId }],
     nodes: { ...studio.data.nodes, [rootId]: { id: rootId, type: "container", props: { direction: "column", gap: 0 }, style: {}, children: ids } },
   };
-  return <DesignRenderer doc={doc} linkTo={storeLink(base)} formEndpoint={formEndpoint} audio={false} />;
+  return <DesignRenderer doc={doc} linkTo={storeLink(base)} formEndpoint={formEndpoint} audio={false} consentKey={consentKey} />;
 }
 
 /** Whether the site has a shared footer. */

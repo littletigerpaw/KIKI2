@@ -120,3 +120,6 @@ export function redirectProblems(doc: DesignDocument, knownPaths: string[] = [])
   }
   return out;
 }
+
+/** A link that opens the visitor's cookie choices again (the host's cookie banner listens for it). */
+export const COOKIE_SETTINGS_LINK = "#cookies";

@@ -187,6 +187,10 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     const left = p.total - p.done;
     if (left) issues.push({ severity: "tip", pageId: doc.pages[0]!.id, message: `${languageName(lang)}: ${left} thing${left === 1 ? "" : "s"} not translated yet, so ${left === 1 ? "it shows" : "they show"} in your main language (🌐 → Translate the rest)` });
   }
+  // Outside content loading without asking (cookies from YouTube, Google Maps…)
+  const outside = Object.values(doc.nodes).filter((n) => (n.type === "video" && /youtu|vimeo/.test(n.props.url)) || (n.type === "map" && n.props.address.trim()) || (n.type === "embed" && n.props.code.trim()));
+  if (outside.length && !doc.theme.privacy?.askFirst)
+    issues.push({ severity: "tip", pageId: doc.pages[0]!.id, message: `${outside.length} video, map or embed block${outside.length === 1 ? " loads" : "s load"} content from other companies that can set cookies. If you have visitors in Europe, the UK or California, turn on Project → Privacy → Ask visitors first` });
   for (const r of redirectProblems(doc, options.knownPaths)) issues.push({ severity: r.severity, pageId: doc.pages[0]!.id, message: r.message });
   const order: Record<Severity, number> = { error: 0, warning: 1, tip: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);

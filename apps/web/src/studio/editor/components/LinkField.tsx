@@ -1,4 +1,4 @@
-import { collectionPage, itemBase, itemSlugs, matchItemPage, sectionAnchors, splitHref, suggestAnchor, type ContainerNode } from "@kiki-studio/schema";
+import { COOKIE_SETTINGS_LINK, collectionPage, itemBase, itemSlugs, matchItemPage, sectionAnchors, splitHref, suggestAnchor, type ContainerNode } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 import { CheckField, TextField } from "./fields";
 
@@ -22,16 +22,18 @@ export function LinkField({ label = "Goes to", value, onChange }: { label?: stri
     return [{ c, items: c.items.map((it) => ({ path: `${itemBase(pg)}/${slugs.get(it.id)}`, label: (title && it.values[title]) || slugs.get(it.id)! })) }];
   });
   const sections = page ? sectionAnchors(doc, page.id) : [];
-  const choice = itemHit ? `item:${path}` : page ? page.id : WEB;
+  const cookies = value === COOKIE_SETTINGS_LINK;
+  const choice = cookies ? COOKIE_SETTINGS_LINK : itemHit ? `item:${path}` : page ? page.id : WEB;
   return (
     <div className="bs-linkfield">
       <label className="bs-field">
         <span className="bs-field-label">{label}</span>
         <select className="bs-input" value={choice}
           onChange={(e) => {
+            if (e.target.value === COOKIE_SETTINGS_LINK) return onChange(COOKIE_SETTINGS_LINK);
             if (e.target.value.startsWith("item:")) return onChange(`#${e.target.value.slice(5)}`);
             const pg = doc.pages.find((p) => p.id === e.target.value);
-            onChange(pg ? `#${pg.path}` : isPage ? "https://" : value);
+            onChange(pg ? `#${pg.path}` : isPage || cookies ? "https://" : value);
           }}>
           {doc.pages.filter((p) => !p.collection).map((p) => <option key={p.id} value={p.id}>📄 {p.name} ({p.path})</option>)}
           {itemChoices.map(({ c, items }) => (
@@ -40,6 +42,7 @@ export function LinkField({ label = "Goes to", value, onChange }: { label?: stri
             </optgroup>
           ))}
           <option value={WEB}>🌐 A web address, email or phone…</option>
+          <option value={COOKIE_SETTINGS_LINK}>🍪 Cookie settings (visitors change their choice)</option>
         </select>
       </label>
       {page && (
@@ -53,7 +56,7 @@ export function LinkField({ label = "Goes to", value, onChange }: { label?: stri
           {sections.length === 0 && <span className="bs-hint" style={{ margin: 0 }}>To jump to a section, select it and give it a name for links.</span>}
         </label>
       )}
-      {!page && !itemHit && (
+      {!page && !itemHit && !cookies && (
         <TextField label="Address (https://…, mailto: or tel:)" value={value} onChange={onChange} />
       )}
     </div>

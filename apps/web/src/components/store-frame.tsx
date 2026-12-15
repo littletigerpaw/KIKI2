@@ -49,6 +49,7 @@ export function StoreFrame({ business, base, header, footer, children }: { busin
           </span>
           <span className="flex gap-4">
             <Link href={`${base}/app`} className="font-medium text-slate-500 hover:text-slate-700">📱 Get our app</Link>
+            <a href="#cookies" className="hover:text-slate-600">Cookie settings</a>
             <Link href={`${base}/staff`} className="hover:text-slate-600">
               Employee login
             </Link>

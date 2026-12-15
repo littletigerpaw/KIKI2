@@ -9,9 +9,9 @@
 
 import { useSyncExternalStore } from "react";
 import { API_URL } from "./config";
+import { consentKey } from "./consent-key";
 
 type Consent = "granted" | "denied";
-const consentKey = (host: string) => `kiki.consent:${host}`;
 const attributionKey = (host: string) => `kiki.attribution:${host}`;
 const ATTRIBUTION_DAYS = 30;
 const listeners = new Set<() => void>();
@@ -23,6 +23,7 @@ export function getConsent(host: string): Consent | null {
 export function setConsent(host: string, value: Consent) {
   localStorage.setItem(consentKey(host), value);
   listeners.forEach((l) => l());
+  window.dispatchEvent(new Event("ks-consent")); // KIKI Studio's waiting videos and maps load (or stay waiting)
 }
 
 export function useConsent(host: string): Consent | null | undefined {
