@@ -135,6 +135,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "component":
       return { ...common, type, props: { componentId: "" } };
+    case "collection":
+      return { ...common, type, props: { collectionId: "", templateId: "", columns: 3, gap: 24 }, style: { paddingY: 48, paddingX: 24 } };
     case "embed":
       return { ...common, type, props: { code: "", title: "Booking calendar", height: 640 } };
   }
@@ -161,7 +163,8 @@ export function parseDocument(data: unknown) {
 
 /** A page's top block, or a component original's top block (neither can be moved or deleted on its own). */
 export function isRootNode(doc: DesignDocument, id: string): boolean {
-  return doc.pages.some((p) => p.rootId === id) || !!doc.components?.some((c) => c.rootId === id) || !!doc.experiments?.some((e) => e.variantId === id);
+  return doc.pages.some((p) => p.rootId === id) || !!doc.components?.some((c) => c.rootId === id) || !!doc.experiments?.some((e) => e.variantId === id)
+    || Object.values(doc.nodes).some((n) => n.type === "collection" && n.props.templateId === id); // a list's card design
 }
 
 export function findParentId(doc: DesignDocument, id: string): string | null {
@@ -199,11 +202,16 @@ export function removeNode(doc: DesignDocument, id: string): DesignDocument {
   if (isRootNode(doc, id) || !doc.nodes[id]) return doc;
   const parentId = findParentId(doc, id);
   const nodes = { ...doc.nodes };
+  const lists: string[] = [];
   const drop = (nid: string) => {
-    nodes[nid]?.children.forEach(drop);
+    const n = nodes[nid];
+    if (n?.type === "collection") lists.push(n.props.templateId);
+    n?.children.forEach(drop);
     delete nodes[nid];
   };
   drop(id);
+  // A collection list's card design goes with it (unless another list still uses it)
+  for (const t of lists) if (!Object.values(nodes).some((n) => n.type === "collection" && n.props.templateId === t)) drop(t);
   const next = { ...doc, nodes };
   return parentId ? withChildren(next, parentId, (c) => c.filter((x) => x !== id)) : next;
 }

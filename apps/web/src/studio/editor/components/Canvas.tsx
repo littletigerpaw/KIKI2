@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { DesignRenderer, MOTION_SCRIPT, WIDGETS_SCRIPT, hasMotion, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
-import { type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
+import { cardTemplateOf, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { useEditor, useHost, useViewDoc } from "../context";
 import type { DragItem } from "../store";
@@ -61,6 +61,7 @@ export function Canvas() {
   const doc = useViewDoc(); // the words in the language being edited
   const lang = useEditor((s) => s.lang);
   const abView = useEditor((s) => s.abView);
+  const openContent = useEditor((s) => s.openContent);
   const pageId = useEditor((s) => s.pageId);
   const selectedId = useEditor((s) => s.selectedId);
   const drag = useEditor((s) => s.drag);
@@ -187,6 +188,8 @@ export function Canvas() {
         e.preventDefault();
         e.stopPropagation();
         select(node.id);
+        // Words that come from a collection's items are edited in 🗂 Content, not on the card design
+        if (node.bind?.text || node.bind?.label) { openContent(cardTemplateOf(doc, node.id)?.props.collectionId); return; }
         setEditingId(node.id);
       },
       onClick: (e: MouseEvent) => {

@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { Peer } from "./context";
+import { paletteFor } from "@kiki-studio/templates";
 import {
   addPage,
   makeReadable,
@@ -36,6 +37,9 @@ import {
   startExperiment,
   endExperiment,
   avoidReserved,
+  addCollection,
+  buildCardTemplate,
+  findCollection,
   applyPatch,
   type Patch,
   mainLanguage,
@@ -158,6 +162,15 @@ export interface EditorState {
   applyRemote: (patch: Patch) => void;
   /** Addresses the host serves itself (its knownPaths): new pages steer clear of them. */
   reserved: string[];
+  /** 🗂 Content (collections): open, and which collection it shows. */
+  contentOpen: boolean;
+  contentFocus: string | null;
+  openContent: (collectionId?: string) => void;
+  closeContent: () => void;
+  /** A new collection from a preset; returns its ID. */
+  createCollection: (presetId: string) => string;
+  /** Shows a collection in a list block, with a card design made from its fields (replacing the old design). */
+  connectList: (listId: string, collectionId: string) => void;
   /** The media library; `mediaPick` set = choosing a photo for a field (the library calls it with the address). */
   mediaOpen: boolean;
   mediaPick: ((url: string) => void) | null;
@@ -238,6 +251,34 @@ export function createEditorStore(initial: DesignDocument) {
         future: future.map((d) => applyPatch(d, patch)),
         pageId: stillThere(next, pageId),
         selectedId: selectedId && next.nodes[selectedId] ? selectedId : null,
+      });
+    },
+    contentOpen: false,
+    contentFocus: null,
+    openContent: (id) => set({ contentOpen: true, contentFocus: id ?? get().contentFocus ?? get().doc.collections?.[0]?.id ?? null }),
+    closeContent: () => set({ contentOpen: false }),
+    createCollection: (presetId) => {
+      let id = "";
+      get().commit((d) => { const r = addCollection(d, presetId); id = r.collection.id; return r.doc; });
+      set({ contentFocus: id });
+      return id;
+    },
+    connectList: (listId, collectionId) => {
+      const { doc, pageId } = get();
+      const list = doc.nodes[listId];
+      const c = findCollection(doc, collectionId);
+      if (list?.type !== "collection" || !c) return;
+      const pal = paletteFor(doc, doc.pages.some((p) => p.id === pageId) ? pageId : undefined);
+      const card = buildCardTemplate(c, { surface: pal.surface, text: pal.text, muted: pal.muted, primary: pal.primary, onPrimary: pal.onPrimary });
+      get().commit((d) => {
+        const nodes = { ...d.nodes, ...card.nodes };
+        const old = list.props.templateId;
+        if (old && !Object.values(d.nodes).some((n) => n.type === "collection" && n.id !== listId && n.props.templateId === old)) {
+          const drop = (id: string) => { nodes[id]?.children.forEach(drop); delete nodes[id]; };
+          drop(old);
+        }
+        nodes[listId] = { ...list, props: { ...list.props, collectionId, templateId: card.rootId } } as DesignNode;
+        return { ...d, nodes };
       });
     },
     mediaOpen: false,

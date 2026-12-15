@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, designFontsHref, embedDocument, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, designFontsHref, embedDocument, fillCard, findCollection, listItems, planEmbed, runningExperiments, safeFont, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -127,6 +127,7 @@ export function responsiveCss(doc: DesignDocument): string {
     if (px(pxx)) rules.push(`padding-left:${px(pxx)};padding-right:${px(pxx)}`);
     const h = px(m.height) ?? (typeof s.height === "number" && s.height > 320 ? px(s.height * 0.65) : null);
     if (h) rules.push(`height:${h}`);
+    if (node.type === "collection" && node.props.columns > 1) phone.push(`${sel}{grid-template-columns:minmax(0,1fr)!important}`);
     if (node.type === "container") {
       if (px(m.gap)) rules.push(`gap:${px(m.gap)}`);
       if (node.props.direction === "row" && node.props.stackOnMobile) {
@@ -851,6 +852,9 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       );
     }
 
+    case "collection":
+      return <CollectionList node={node} doc={doc} options={options} extra={extra} style={style} />;
+
     case "embed":
       return <Embed node={node} extra={extra} style={style} editing={editing} />;
 
@@ -983,6 +987,30 @@ function Copy({ node, doc, options, extra, parentAlign }: { node: ComponentNode;
   const outer = options.getNodeProps;
   const pick = outer ? (n: DesignNode) => (n.id === node.id ? outer(node) : {}) : undefined;
   return <RenderNode id={node.id} doc={view} {...options} getNodeProps={pick} renderEmpty={undefined} parentAlign={parentAlign} />;
+}
+
+/** A collection list: one card per item, all drawn from the list's card design with the item's fields filled in. */
+function CollectionList({ node, doc, options, extra, style }: { node: Extract<DesignNode, { type: "collection" }>; doc: DesignDocument; options: RenderOptions; extra: NodeAttributes; style: CSSProperties }) {
+  const c = findCollection(doc, node.props.collectionId);
+  const items = c ? listItems(c, node) : [];
+  const template = doc.nodes[node.props.templateId];
+  if (!c || !template || !items.length) {
+    return (
+      <div {...extra} data-ks={node.id} style={{ padding: 24, textAlign: "center", color: "#6b7280", ...(options.editing ? { border: "2px dashed #c7cbd4", borderRadius: 8 } : {}), ...style }}>
+        {!c ? (options.editing ? "Choose a collection for this list in its settings" : null) : node.props.empty || (options.editing ? "No items yet: add some in 🗂 Content" : null)}
+      </div>
+    );
+  }
+  return (
+    <div {...extra} data-ks={node.id} role="list"
+      style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, node.props.columns))}, minmax(0, 1fr))`, gap: node.props.gap, alignItems: "stretch", ...style }}>
+      {items.map((item) => (
+        <div key={item.id} role="listitem" style={{ display: "flex", minWidth: 0 }}>
+          <RenderNode id={node.props.templateId} doc={{ ...doc, nodes: fillCard(doc.nodes, node.props.templateId, item) }} {...options} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** Something from another service: its embed address in a frame, or pasted code in a sealed-off frame. */

@@ -6,6 +6,7 @@ import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
 import { AnchorField, LinkField } from "./LinkField";
 import { EmbedFields } from "./EmbedFields";
+import { BindField, CollectionFields } from "./CollectionFields";
 import { newLocal, saveLocal } from "../saved";
 import { AiSeo, AiText } from "./AiTools";
 import { FontField } from "./FontField";
@@ -63,6 +64,8 @@ function NodeInspector({ node }: { node: DesignNode }) {
       <Section title="Content">
         {node.type === "component" && <CopyFields node={node} />}
         {node.type === "embed" && <EmbedFields node={node} />}
+        {node.type === "collection" && <CollectionFields node={node} />}
+        <BindField node={node} />
         {node.type === "plugin" && <PluginFields node={node} />}
         {node.type === "menu" && <MenuFields node={node} />}
         {node.type === "heading" && (

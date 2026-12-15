@@ -13,3 +13,4 @@ export * from "./experiments";
 export * from "./collab";
 export * from "./typography";
 export * from "./embeds";
+export * from "./collections";

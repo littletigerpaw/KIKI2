@@ -98,7 +98,11 @@ const base = {
   id: z.string(),
   style: StyleSchema,
   children: z.array(z.string()), // IDs of child nodes, not the nodes themselves
+  // In a collection list's card: which of the item's fields this block shows ({ text: "name", src: "photo" })
+  bind: z.partialRecord(z.enum(["text", "label", "href", "src", "alt"]), z.string().max(40)).optional(),
 };
+
+export const FIELD_TYPES = ["text", "longtext", "image", "link", "number"] as const;
 
 // ---------- Nodes: each block type and its own props ----------
 /** One copy's own words, links and photos (by the original's block ID); blank = the original's. */
@@ -220,6 +224,20 @@ export const NodeSchema = z.discriminatedUnion("type", [
   // A YouTube or Vimeo video (privacy-friendly players), or a video file
   z.object({ ...base, type: z.literal("video"), props: z.object({ url: z.string().max(1000), title: z.string().max(120) }) }),
   // A map of an address
+  // A collection list: the collection's items as cards (each card drawn from one design, its blocks showing the item's fields)
+  z.object({
+    ...base,
+    type: z.literal("collection"),
+    props: z.object({
+      collectionId: z.string(),
+      templateId: z.string(), // the card design (kept off the page, like a component original)
+      columns: z.number().min(1).max(4), // on computers (phones always show one)
+      gap: z.number().min(0).max(80),
+      sort: z.string().max(60).optional(), // "field" or "-field" (newest/largest first); blank = the collection's own order
+      limit: z.number().min(1).max(500).optional(),
+      empty: z.string().max(200).optional(), // shown when there's nothing yet
+    }),
+  }),
   // Something from another service (a booking calendar, a form, a playlist…): a link to it, or the code it gives you.
   // Links to known services are shown directly; pasted code runs in a sealed-off frame that can't reach the site.
   z.object({
@@ -357,6 +375,13 @@ export const DesignDocumentSchema = z.object({
   pages: z.array(PageSchema).min(1),
   // Reusable components: each original's blocks live in `nodes` (not on any page); pages hold copies
   components: z.array(z.object({ id: z.string(), name: z.string().max(60), rootId: z.string() })).max(200).optional(),
+  // Collections: lists of things (team members, services, testimonials…) shown by collection list blocks
+  collections: z.array(z.object({
+    id: z.string().max(40),
+    name: z.string().max(60),
+    fields: z.array(z.object({ key: z.string().max(40).regex(/^[a-z][a-z0-9_]*$/), label: z.string().max(60), type: z.enum(FIELD_TYPES) })).min(1).max(20),
+    items: z.array(z.object({ id: z.string().max(40), values: z.record(z.string(), z.string().max(5000)) })).max(500),
+  })).max(20).optional(),
   // A/B tests: a block (nodeId, on a page) and its B version (variantId, kept off the page like a component original);
   // visitors see one or the other, and the goal (clicks in the block, a form sent, or reaching a page) is counted
   experiments: z.array(z.object({
@@ -402,6 +427,10 @@ export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 export type Sound = (typeof SOUNDS)[number];
 export type FormNode = Extract<DesignNode, { type: "form" }>;
 export type FormField = FormNode["props"]["fields"][number];
+export type Collection = NonNullable<DesignDocument["collections"]>[number];
+export type CollectionField = Collection["fields"][number];
+export type CollectionItem = Collection["items"][number];
+export type CollectionNode = Extract<DesignNode, { type: "collection" }>;
 export type Experiment = NonNullable<DesignDocument["experiments"]>[number];
 export type Component = NonNullable<DesignDocument["components"]>[number];
 export type ComponentNode = Extract<DesignNode, { type: "component" }>;

@@ -119,6 +119,11 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       if (n.type === "form" && !n.props.fields.some((f) => f.type === "email")) at("error", "This form has no email question, so you can't reply");
       if (n.type === "video" && !n.props.url.trim()) at("warning", "This video has no link");
       if (n.type === "map" && !n.props.address.trim()) at("warning", "This map has no address");
+      if (n.type === "collection") {
+        const col = doc.collections?.find((c) => c.id === n.props.collectionId);
+        if (!col) at("warning", "This collection list doesn't show a collection yet: choose one in its settings");
+        else if (!col.items.length) at("tip", `“${col.name}” has no items yet, so its list is empty`);
+      }
       if (n.type === "embed") {
         const plan = planEmbed(n.props.code);
         if (plan.kind === "none") at("warning", n.props.code.trim() ? `This embed can't be shown: ${plan.provider}` : "This embed is empty: paste a link or embed code");

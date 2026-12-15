@@ -23,6 +23,7 @@ import { TestsPanel } from "./components/ABTests";
 import { RebuildDialog } from "./components/Rebuild";
 import { PeerSelections, useLive } from "./components/Live";
 import { MediaLibrary } from "./components/MediaLibrary";
+import { ContentPanel } from "./components/ContentPanel";
 import { loadLocal } from "./saved";
 import "./editor.css";
 
@@ -94,7 +95,7 @@ export function KikiStudioEditor({
         s.setCommandOpen(!s.commandOpen);
         return;
       }
-      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen || s.rebuildOpen || s.mediaOpen) return;
+      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen || s.rebuildOpen || s.mediaOpen || s.contentOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -135,6 +136,7 @@ export function KikiStudioEditor({
               <button type="button" className="bs-add-section" onClick={() => store.getState().setSectionsOpen(true)}>
                 ＋ Add section
               </button>
+              <button type="button" className="bs-btn bs-media-open" onClick={() => store.getState().openContent()}>🗂 Content (lists)</button>
               {host.media && (
                 <button type="button" className="bs-btn bs-media-open" onClick={() => store.getState().openMedia()}>🖼 Media library</button>
               )}
@@ -165,6 +167,7 @@ export function KikiStudioEditor({
           <TestsPanel />
           <RebuildDialog />
           <MediaLibrary />
+          <ContentPanel />
           <PageGallery />
           <CommandBar templatesAvailable={templates.length > 0} />
           <Dialog />

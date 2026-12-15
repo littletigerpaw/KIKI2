@@ -41,6 +41,8 @@ function describe(node: DesignNode): string {
       return Object.keys(node.props.overrides ?? {}).length ? "own words" : "copy";
     case "embed":
       return node.props.title;
+    case "collection":
+      return "list";
   }
 }
 
