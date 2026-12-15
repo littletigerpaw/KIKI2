@@ -76,6 +76,28 @@ export interface VersionHost {
   checkpoint?: (label: string, doc: DesignDocument) => Promise<void>;
 }
 
+/** A team comment on the design: on a page and (usually) a block; replies have a parentId. */
+export interface StudioComment {
+  id: string;
+  parentId: string | null;
+  pageId: string;
+  nodeId: string | null;
+  body: string;
+  author: string;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+}
+
+/** The host's comments (kept apart from the design). `me` is who's signed in, to tell your comments from others'. */
+export interface CommentHost {
+  me: string;
+  list: () => Promise<StudioComment[]>;
+  add: (c: { pageId: string; nodeId: string | null; body: string; parentId?: string }) => Promise<StudioComment>;
+  resolve: (id: string, resolved: boolean) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
+
 /** The host's store of page passwords: which pages have one, and setting or removing it. */
 export interface PageLockHost {
   list: () => Promise<string[]>;
@@ -133,6 +155,8 @@ export interface HostFeatures {
   live?: LiveHost;
   /** Version history (published versions, checkpoints). Without it, checkpoints are kept in this browser. */
   versions?: VersionHost;
+  /** Team comments pinned to blocks (💬). Without it, the comments panel is hidden. */
+  comments?: CommentHost;
   /** Passwords for password-protected pages (kept by the host, never in the design). Without it, pages can't be protected. */
   pageLocks?: PageLockHost;
   /** Builds a downloadable desktop app from the design. Resolve when done; throw to show an error. */

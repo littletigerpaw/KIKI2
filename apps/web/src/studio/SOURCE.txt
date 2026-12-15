@@ -1,2 +1,2 @@
-Copied from the KIKI Studio project (/Users/tylerfaulkner/Desktop/BSTUDIO) at 293f521 on 2026-12-15 by scripts/sync-studio.sh.
+Copied from the KIKI Studio project (/Users/tylerfaulkner/Desktop/BSTUDIO) at 7485cb7 on 2026-12-15 by scripts/sync-studio.sh.
 Do not edit here; change the KIKI Studio project and sync.

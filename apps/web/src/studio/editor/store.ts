@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import type { Peer } from "./context";
+import type { Peer, StudioComment } from "./context";
 import { paletteFor } from "@kiki-studio/templates";
 import {
   addPage,
@@ -194,6 +194,13 @@ export interface EditorState {
   /** Version history and compare. */
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
+  /** 💬 Comments: the drawer, the comments loaded from the host, and the block a new comment is for. */
+  commentsOpen: boolean;
+  setCommentsOpen: (open: boolean) => void;
+  comments: StudioComment[];
+  setComments: (comments: StudioComment[]) => void;
+  commentTarget: { pageId: string; nodeId: string | null } | null;
+  commentOn: (target: { pageId: string; nodeId: string | null } | null) => void;
   /** The site map (pages as a tree). */
   mapOpen: boolean;
   setMapOpen: (open: boolean) => void;
@@ -250,6 +257,9 @@ export function createEditorStore(initial: DesignDocument) {
     commandOpen: false,
     mapOpen: false,
     historyOpen: false,
+    commentsOpen: false,
+    comments: [],
+    commentTarget: null,
     reserved: [],
     peers: [],
     me: null,
@@ -358,6 +368,9 @@ export function createEditorStore(initial: DesignDocument) {
       set({ abView, selectedId: e ? (keep === "b" ? e.variantId : e.nodeId) : null });
     },
     setHistoryOpen: (historyOpen) => set({ historyOpen }),
+    setCommentsOpen: (commentsOpen) => set(commentsOpen ? { commentsOpen } : { commentsOpen, commentTarget: null }),
+    setComments: (comments) => set({ comments }),
+    commentOn: (commentTarget) => set({ commentTarget, commentsOpen: true }),
     lang: null,
     setLang: (lang) => set({ lang: lang && lang !== mainLanguage(get().doc) ? lang : null }),
     languagesOpen: false,

@@ -45,6 +45,8 @@ function NodeInspector({ node }: { node: DesignNode }) {
   const paste = useEditor((s) => s.paste);
   const hasClipboard = useEditor((s) => !!s.clipboard);
   const copyStyle = useEditor((s) => s.copyStyle);
+  const commentOn = useEditor((s) => s.commentOn);
+  const hasComments = !!useHost().comments;
 
   const root = isRootNode(doc, node.id);
   const style = (patch: Partial<Style>) => setStyle(node.id, patch);
@@ -61,6 +63,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <button type="button" title="Move down" onClick={() => nudgeSelected(1)}>↓</button>
             <button type="button" title="Duplicate (⌘D)" onClick={duplicateSelected}>⧉</button>
             <button type="button" title="Copy (⌘C), then paste anywhere, even on another page" onClick={copySelected}>⎘</button>
+            {hasComments && <button type="button" title="Comment on this block (for your team)" onClick={() => commentOn({ pageId, nodeId: node.id })}>💬</button>}
             <button type="button" title="Copy style (⌥⌘C): its colors, font, spacing, corners and motion, to paste onto other blocks" onClick={copyStyle}>🖌</button>
             {hasClipboard && <button type="button" title="Paste (⌘V) after this" onClick={paste}>📋</button>}
             <button type="button" title="Delete (⌫)" className="is-danger" onClick={deleteSelected}>✕</button>

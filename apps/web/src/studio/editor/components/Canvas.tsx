@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { DesignRenderer, GATE_SCRIPT, MOTION_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasGated, hasMotion, hasSearch, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
 import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode, describeSchedule, hasSchedule, scheduledNodes } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
+import { openThreadsByNode } from "./Comments";
 import { useEditor, useHost, useViewDoc } from "../context";
 import type { DragItem } from "../store";
 
@@ -144,6 +145,9 @@ export function Canvas() {
   const sameTarget = (a: DropTarget | null, b: DropTarget | null) =>
     a?.parentId === b?.parentId && a?.index === b?.index;
 
+  const comments = useEditor((s) => s.comments);
+  const threads = useMemo(() => openThreadsByNode(comments, pageId), [comments, pageId]);
+
   // Attributes attached to every rendered block while editing
   const getNodeProps = (node: DesignNode): NodeAttributes => {
     const root = isRootNode(doc, node.id);
@@ -165,13 +169,15 @@ export function Canvas() {
     if (node.id === selectedId) classes.push("is-selected");
     if (node.id === hoverId && !drag) classes.push("is-hover");
     if (dropTarget?.parentId === node.id) classes.push("is-drop-target");
+    const talk = threads.get(node.id);
+    if (talk) classes.push("has-comments");
     const scheduled = hasSchedule(node.style.show);
     if (scheduled) classes.push("is-scheduled");
 
     return {
       className: classes.join(" "),
       "data-node-id": node.id,
-      ...(scheduled ? { title: `🕒 Scheduled: ${describeSchedule(node.style.show!)}` } : {}),
+      ...(scheduled || talk ? { title: [talk ? `💬 ${talk} open comment${talk === 1 ? "" : "s"}` : "", scheduled ? `🕒 Scheduled: ${describeSchedule(node.style.show!)}` : ""].filter(Boolean).join(" · ") } : {}),
       "data-insert": insert,
       "data-dir": parent?.type === "container" ? parent.props.direction : undefined,
       draggable: !root && !editing,

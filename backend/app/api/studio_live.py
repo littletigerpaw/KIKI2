@@ -8,6 +8,7 @@ Rooms live in this server process: hosting with several API processes needs the 
 """
 
 import asyncio
+from collections.abc import Awaitable
 import json
 import uuid
 from dataclasses import dataclass, field
@@ -63,6 +64,16 @@ async def _send(p: Person, message: dict) -> None:
         pass
 
 
+_pending: set[asyncio.Future] = set()  # "left" messages on their way (kept so they aren't garbage collected)
+
+
+async def _quiet(send: Awaitable[None]) -> None:
+    try:
+        await send
+    except Exception:  # noqa: BLE001 - they left too
+        pass
+
+
 async def _everyone_else(room: list[Person], me: Person, message: dict) -> None:
     await asyncio.gather(*(_send(p, message) for p in room if p is not me))
 
@@ -114,4 +125,14 @@ async def live(ws: WebSocket, business_id: uuid.UUID, site_id: uuid.UUID) -> Non
         if not room:
             _rooms.pop(str(site_id), None)
         else:
-            await _everyone_else(room, me, {"type": "left", "id": me.id})
+            # Handed straight to each other person's own connection: this one may be shutting down (its tasks
+            # cancelled) as we leave, and "left" must still arrive, or our avatar stays on their screens.
+            text = json.dumps({"type": "left", "id": me.id})
+            for p in room:
+                if p is me:
+                    continue
+                if p.loop is asyncio.get_running_loop():
+                    _pending.add(task := asyncio.ensure_future(_quiet(p.ws.send_text(text))))
+                    task.add_done_callback(_pending.discard)
+                else:
+                    asyncio.run_coroutine_threadsafe(_quiet(p.ws.send_text(text)), p.loop)

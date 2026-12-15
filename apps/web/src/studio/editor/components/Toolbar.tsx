@@ -109,6 +109,7 @@ export function Toolbar() {
         <button type="button" className="bs-btn" disabled={!canUndo} onClick={undo} title="Undo (⌘Z)">↶</button>
         <button type="button" className="bs-btn" disabled={!canRedo} onClick={redo} title="Redo (⇧⌘Z)">↷</button>
         <button type="button" className="bs-btn" onClick={() => setHistoryOpen(true)} title="History: compare with earlier versions and bring them back">🕘</button>
+        <CommentsButton />
         {!!doc.experiments?.length && <button type="button" className="bs-btn" onClick={() => setTestsOpen(true)} title="A/B tests and their results">🧪 {doc.experiments.length}</button>}
         <span className="bs-divider" />
         <div className="bs-segmented" role="group" aria-label="Device">
@@ -155,5 +156,18 @@ export function Toolbar() {
         )}
       </div>
     </header>
+  );
+}
+
+/** 💬 with the number of open comments (when the host keeps comments). */
+function CommentsButton() {
+  const { comments: host } = useHost();
+  const open = useEditor((s) => s.commentsOpen);
+  const setOpen = useEditor((s) => s.setCommentsOpen);
+  const count = useEditor((s) => s.comments.filter((c) => !c.parentId && !c.resolvedAt).length);
+  if (!host) return null;
+  return (
+    <button type="button" className={`bs-btn${open ? " is-active" : ""}`} onClick={() => setOpen(!open)}
+      title="Comments: notes for your team on any block" aria-label={`Comments (${count} open)`}>💬{count ? ` ${count}` : ""}</button>
   );
 }
