@@ -14,7 +14,8 @@ from app.auth import CurrentUser, require_member
 from app.config import get_settings
 from app.db import get_session
 from app.designs import check_design
-from app.models import Business, Site, SiteVersion
+from app import page_locks as page_locks_mod
+from app.models import Business, PageLock, Site, SiteVersion
 from app.schemas import DesignUpdate, SiteOut
 
 router = APIRouter(prefix="/businesses/{business_id}/sites", tags=["sites"])
@@ -148,3 +149,42 @@ def restore(business_id: uuid.UUID, site_id: uuid.UUID, version_id: uuid.UUID, u
     session.commit()
     session.refresh(site)
     return site
+
+
+# ---------- Password-protected pages ----------
+class PasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=6, max_length=100)
+
+
+@router.get("/{site_id}/locks")
+def page_locks(business_id: uuid.UUID, site_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> dict:
+    """Which pages have a password set (never the passwords)."""
+    require_member(session, user, business_id, minimum_role="admin")
+    site = _get_site(session, business_id, site_id)
+    return {"pages": sorted(page_locks_mod.hashes_for(session, site.id))}
+
+
+@router.put("/{site_id}/locks/{page_id}", status_code=status.HTTP_204_NO_CONTENT)
+def set_page_password(business_id: uuid.UUID, site_id: uuid.UUID, page_id: str, data: PasswordIn, user: CurrentUser, session: SessionDep) -> None:
+    """Sets (or changes) a page's password. Changing it signs out everyone who had opened the page."""
+    require_member(session, user, business_id, minimum_role="admin")
+    site = _get_site(session, business_id, site_id)
+    if not page_id or len(page_id) > 64:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown page")
+    lock = session.scalar(select(PageLock).where(PageLock.site_id == site.id, PageLock.page_id == page_id))
+    if lock is None:
+        lock = PageLock(business_id=business_id, site_id=site.id, page_id=page_id, password_hash="")
+        session.add(lock)
+    lock.password_hash = page_locks_mod.hash_password(data.password)
+    session.commit()
+
+
+@router.delete("/{site_id}/locks/{page_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_page_password(business_id: uuid.UUID, site_id: uuid.UUID, page_id: str, user: CurrentUser, session: SessionDep) -> None:
+    require_member(session, user, business_id, minimum_role="admin")
+    site = _get_site(session, business_id, site_id)
+    lock = session.scalar(select(PageLock).where(PageLock.site_id == site.id, PageLock.page_id == page_id))
+    if lock is not None:
+        session.delete(lock)
+        session.commit()

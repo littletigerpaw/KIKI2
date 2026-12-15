@@ -354,6 +354,9 @@ export const PageSchema = z.object({
     title: z.string().max(70).optional(), description: z.string().max(170).optional(), image: z.string().max(1000).optional(),
     noindex: z.boolean().optional(), // hide this page from search engines (and leave it out of the sitemap)
   }).optional(),
+  // Password-protected: visitors see a password screen (with this hint) until they type the password, which the
+  // host keeps (never in the design). Not for the home page or item pages.
+  lock: z.object({ hint: z.string().max(120).optional() }).optional(),
   // This page's music: its own song, or none (blank = the site's music, if it plays on this page)
   music: z.union([z.literal("off"), z.object({ src: z.string().max(1000) })]).optional(),
 });

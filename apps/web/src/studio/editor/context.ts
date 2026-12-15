@@ -76,6 +76,13 @@ export interface VersionHost {
   checkpoint?: (label: string, doc: DesignDocument) => Promise<void>;
 }
 
+/** The host's store of page passwords: which pages have one, and setting or removing it. */
+export interface PageLockHost {
+  list: () => Promise<string[]>;
+  set: (pageId: string, password: string) => Promise<void>;
+  remove: (pageId: string) => Promise<void>;
+}
+
 /** Someone else editing the same design. */
 export interface Peer { id: string; name: string; email?: string; color: string; pageId?: string; selectedId?: string }
 /** A live connection to the others editing this design (the host relays patches and whereabouts). */
@@ -126,6 +133,8 @@ export interface HostFeatures {
   live?: LiveHost;
   /** Version history (published versions, checkpoints). Without it, checkpoints are kept in this browser. */
   versions?: VersionHost;
+  /** Passwords for password-protected pages (kept by the host, never in the design). Without it, pages can't be protected. */
+  pageLocks?: PageLockHost;
   /** Builds a downloadable desktop app from the design. Resolve when done; throw to show an error. */
   onExportApp?: (doc: DesignDocument) => Promise<void>;
 }

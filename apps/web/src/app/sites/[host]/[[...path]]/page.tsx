@@ -8,6 +8,8 @@ import { StoreShell, storeTitle } from "@/components/store-shell";
 import { StoreMenuExtras } from "@/components/store-frame";
 import { businessLd } from "@/lib/seo";
 import { loadReviews, loadSite, toHost } from "@/lib/store";
+import { unlockToken } from "@/lib/page-locks";
+import { LockScreen } from "@/components/lock-screen";
 import { matchItemPage, parseDocument, translateDoc } from "@kiki-studio/schema";
 
 type Props = PageProps<"/sites/[host]/[[...path]]">;
@@ -65,9 +67,22 @@ async function Storefront({ params }: Props) {
     const parsed = parseDocument(published.design);
     if (!parsed.success || !matchItemPage(parsed.data, designPath)) notFound();
   }
+  // A password-protected page: its blocks come only with the visitor's unlock token (from entering the password)
+  const lockedPage = published?.design.pages.find((p) => p.path === designPath && published.locked?.includes(p.id));
+  let unlocked = published;
+  if (lockedPage) {
+    const token = await unlockToken(lockedPage.id);
+    unlocked = token ? await loadSite(toHost(hostParam), [token]) : null;
+    if (unlocked?.locked?.includes(lockedPage.id)) unlocked = null;
+  }
   return (
     <StoreShell hostParam={hostParam} designPath={designPath}>
-      {async ({ business, host, base, site }) => {
+      {async ({ business, host, base, site: shellSite }) => {
+        if (lockedPage && !unlocked) {
+          const words = lang ? published?.design.translations?.[lang]?.pages?.[lockedPage.id] : undefined;
+          return <LockScreen host={hostParam} pageId={lockedPage.id} back={`${base}/${(segments ?? []).join("/")}`} name={words?.name || lockedPage.name} hint={lockedPage.lock?.hint} />;
+        }
+        const site = lockedPage ? unlocked : shellSite;
         const pagePath = designPath;
         const ownLayout = !!site && hasLiveBlocks(site.design, pagePath); // they placed live blocks themselves
         return (

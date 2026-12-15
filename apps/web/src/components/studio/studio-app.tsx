@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection, type VersionHost, type MediaHost } from "@kiki-studio/editor";
+import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection, type VersionHost, type MediaHost, type PageLockHost } from "@kiki-studio/editor";
 import { checkDocument, parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
@@ -197,6 +197,13 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
     },
   }), [path, save]);
 
+  // Passwords for password-protected pages (KIKI keeps only a hash; they never go into the design)
+  const pageLocks = useMemo<PageLockHost>(() => ({
+    list: async () => (await api<{ pages: string[] }>(`${path}/locks`)).pages,
+    set: (pageId, password) => api<void>(`${path}/locks/${encodeURIComponent(pageId)}`, { method: "PUT", body: JSON.stringify({ password }) }),
+    remove: (pageId) => api<void>(`${path}/locks/${encodeURIComponent(pageId)}`, { method: "DELETE" }),
+  }), [path]);
+
   const label = { saved: "All changes saved", unsaved: "Unsaved changes…", saving: "Saving…", error: "Couldn't save" }[state];
   return (
     <div className="relative flex h-screen flex-col bg-[#1c1c1f]">
@@ -236,6 +243,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
           onDescribeImage={aiOn ? (src) => describeImage(business.id, src) : undefined}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
           versions={versions}
+          pageLocks={pageLocks}
           live={team}
           media={media}
           siteAddress={primary?.hostname}

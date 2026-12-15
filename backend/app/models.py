@@ -2054,6 +2054,20 @@ class SiteVersion(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class PageLock(Base):
+    """A password-protected page's password (a salted hash only; app/page_locks.py)."""
+
+    __tablename__ = "page_locks"
+    __table_args__ = (UniqueConstraint("site_id", "page_id"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    business_id: Mapped[uuid.UUID] = _business_fk()
+    site_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"), nullable=False)
+    page_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(200), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class SavedSection(Base):
     """A section saved in KIKI Studio to reuse on any page (app/api/sites.py)."""
 

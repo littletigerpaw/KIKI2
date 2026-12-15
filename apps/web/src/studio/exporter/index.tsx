@@ -26,6 +26,10 @@ export function exportHtml(doc: DesignDocument): string {
     .flatMap((page) => {
       // An item page becomes one page per item ("/team/alex-rivera"…)
       const col = page.collection ? findCollection(doc, page.collection) : undefined;
+      // A password-protected page can't be protected in a plain file, so its blocks are left out
+      if (page.lock && page.path !== "/" && !page.collection) {
+        return [`<main data-bs-page="${escapeHtml(page.path)}" hidden><div style="max-width:420px;margin:120px auto;padding:0 24px;text-align:center"><h1>🔒 ${escapeHtml(page.name)}</h1><p>This page is private.</p></div></main>`];
+      }
       if (!page.collection) return [draw(page, doc, page.path)];
       if (!col) return [];
       const slugs = itemSlugs(col);

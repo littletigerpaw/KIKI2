@@ -6,6 +6,7 @@ import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
 import { ScheduleSection } from "./Schedule";
 import { StyleClipBar } from "./StyleClip";
+import { PageLockFields } from "./PageLock";
 import { AnchorField, LinkField } from "./LinkField";
 import { EmbedFields } from "./EmbedFields";
 import { SearchPreview } from "./SearchPreview";
@@ -311,6 +312,7 @@ function PageInspector() {
           <ItemPathField pageId={page.id} path={page.path} />
         ) : page.id !== doc.pages[0]!.id ? <PathField pageId={page.id} path={page.path} /> : <p className="bs-hint" style={{ marginTop: 0 }}>Address: / (the home page)</p>}
         <PageTranslation pageId={page.id} />
+        <PageLockFields page={page} home={page.id === doc.pages[0]!.id || page.path === "/"} />
         <PageMusic pageId={page.id} />
         <h4 className="bs-subhead">Search and sharing</h4>
         <TextField label={`Title in Google (${(page.seo?.title ?? "").length}/60)`} value={page.seo?.title ?? ""}

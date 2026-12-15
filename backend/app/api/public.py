@@ -7,11 +7,12 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import feeds, profile
+from app import feeds, page_locks, profile
 from app.designs import TAGLINES
 from app import hours as module_hours
 from app.partners import footer_lines
@@ -28,21 +29,58 @@ HostQuery = Annotated[str, Query(max_length=253, description="The address the vi
 DEFAULT_COLOR = "#4f46e5"
 
 
-@router.get("/site", response_model=PublicSite)
-def site_for_host(session: SessionDep, host: HostQuery) -> PublicSite:
-    """Finds which business owns this address and returns its published site."""
-    business, hostname = business_for_host(session, host)
+def _published(session: Session, business_id: uuid.UUID) -> Site:
     site = session.scalar(
         select(Site)
-        .where(Site.business_id == business.id, Site.published_design.is_not(None))
+        .where(Site.business_id == business_id, Site.published_design.is_not(None))
         .order_by(Site.published_at.desc())
         .limit(1)
     )
     if site is None or site.published_at is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This site is not published yet")
+    return site
+
+
+@router.get("/site", response_model=PublicSite)
+def site_for_host(
+    session: SessionDep, host: HostQuery,
+    unlock: Annotated[list[str], Query(max_length=20, description="Unlock tokens for password-protected pages")] = [],  # noqa: B006
+) -> PublicSite:
+    """Finds which business owns this address and returns its published site. Password-protected pages come
+    without their blocks unless an unlock token for them is given."""
+    business, hostname = business_for_host(session, host)
+    site = _published(session, business.id)
+    design = site.published_design or {}
+    protected = page_locks.locked_pages(design)
+    opened: set[str] = set()
+    if protected and unlock:
+        hashes = page_locks.hashes_for(session, site.id)
+        opened = {p for t in unlock[:20] if (p := page_locks.token_page(t[:300], hashes))}
     return PublicSite(
-        business_name=business.name, hostname=hostname, design=site.published_design or {}, published_at=site.published_at
+        business_name=business.name, hostname=hostname, design=page_locks.strip_locked(design, opened),
+        published_at=site.published_at, locked=[p for p in protected if p not in opened],  # type: ignore[arg-type]
     )
+
+
+class UnlockIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page_id: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/site/unlock")
+def unlock_page(session: SessionDep, host: HostQuery, data: UnlockIn) -> dict:
+    """The right password for a protected page gives an unlock token (good for 30 days, or until the password changes)."""
+    business, _ = business_for_host(session, host)
+    site = _published(session, business.id)
+    if data.page_id not in page_locks.locked_pages(site.published_design or {}):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This page isn't password-protected")
+    if not page_locks.allow_try(business.id, data.page_id):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tries. Wait a minute and try again.")
+    stored = page_locks.hashes_for(session, site.id).get(data.page_id)
+    if not stored or not page_locks.check_password(data.password, stored):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "That password isn't right")
+    return {"token": page_locks.make_token(data.page_id, stored)}
 
 
 def _store_links(session: Session, business_id: uuid.UUID) -> dict:

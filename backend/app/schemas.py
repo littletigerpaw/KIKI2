@@ -108,6 +108,7 @@ class PublicSite(BaseModel):
     hostname: str
     design: dict[str, Any]
     published_at: datetime
+    locked: list[str] = []  # password-protected pages still locked for this visitor (their blocks left out)
 
 
 class MemberOut(BaseModel):

@@ -70,6 +70,8 @@ export interface PublicSite {
   hostname: string;
   design: Design;
   published_at: string;
+  /** Password-protected pages still locked for this visitor (sent without their blocks). */
+  locked?: string[];
 }
 
 // KIKI Studio document (the full format arrives with KIKI Studio in milestone 3).
@@ -85,7 +87,7 @@ export interface Design {
   version: number;
   name?: string;
   theme?: { primaryColor?: string; fontFamily?: string };
-  pages: { id: string; name: string; path: string; rootId: string; seo?: { title?: string; description?: string; image?: string; noindex?: boolean } }[];
+  pages: { id: string; name: string; path: string; rootId: string; seo?: { title?: string; description?: string; image?: string; noindex?: boolean }; lock?: { hint?: string } }[];
   nodes: Record<string, DesignNode>;
   /** KIKI Studio languages: the main one and more, served at /<code>/… */
   languages?: { main: string; others: string[] };

@@ -704,3 +704,6 @@ textarea.bs-input { resize: vertical; }
 .bs-styleclip { margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; border: 1px dashed var(--bs-accent); background: rgba(79, 139, 255, 0.08); }
 .bs-styleclip-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-weight: 600; }
 .bs-styleclip-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Password-protected pages */
+.bs-pagelock { margin: 4px 0 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--bs-border); background: var(--bs-panel-2); }
+.bs-pagelock-warn { color: #f59e0b; margin: 0 0 8px; font-size: 12px; }

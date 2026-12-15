@@ -141,7 +141,7 @@ export function SiteMap() {
           <Thumb doc={doc} pageId={p.id} />
         </button>
         <div className="bs-map-info">
-          <strong title={p.name}>{isHome ? "🏠 " : ""}{p.name}</strong>
+          <strong title={p.name}>{isHome ? "🏠 " : ""}{p.lock && !isHome ? <span title="Password-protected">🔒 </span> : null}{p.name}</strong>
           <code>{p.path}</code>
           {orphan && <span className="bs-map-warn" title="No menu link or button goes to this page">⚠ Not linked anywhere</span>}
         </div>

@@ -45,9 +45,11 @@ export function appIconUrl(b: PublicBusiness, base: string, size: number): strin
 }
 
 /** The business's published KIKI Studio site (null if it hasn't published one). */
-export async function loadSite(host: string): Promise<PublicSite | null> {
+/** The published site; unlock tokens bring back the password-protected pages they open. */
+export async function loadSite(host: string, unlock: string[] = []): Promise<PublicSite | null> {
   try {
-    const res = await fetch(`${API_URL}/public/site?host=${encodeURIComponent(host)}`, { cache: "no-store", headers: serverHeaders() });
+    const extra = unlock.map((t) => `&unlock=${encodeURIComponent(t)}`).join("");
+    const res = await fetch(`${API_URL}/public/site?host=${encodeURIComponent(host)}${extra}`, { cache: "no-store", headers: serverHeaders() });
     return res.ok ? res.json() : null;
   } catch {
     return null;
