@@ -106,6 +106,12 @@ export function KikiStudioEditor({
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         s.redo();
+      } else if (mod && e.altKey && e.code === "KeyC" && s.selectedId) {
+        e.preventDefault();
+        s.copyStyle();
+      } else if (mod && e.altKey && e.code === "KeyV" && s.styleClip) {
+        e.preventDefault();
+        s.pasteStyle("one");
       } else if (mod && e.key.toLowerCase() === "c" && s.selectedId && !window.getSelection()?.toString()) {
         e.preventDefault();
         s.copySelected();

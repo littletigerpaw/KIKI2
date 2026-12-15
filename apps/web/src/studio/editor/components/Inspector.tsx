@@ -5,6 +5,7 @@ import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
 import { ScheduleSection } from "./Schedule";
+import { StyleClipBar } from "./StyleClip";
 import { AnchorField, LinkField } from "./LinkField";
 import { EmbedFields } from "./EmbedFields";
 import { SearchPreview } from "./SearchPreview";
@@ -41,6 +42,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
   const copySelected = useEditor((s) => s.copySelected);
   const paste = useEditor((s) => s.paste);
   const hasClipboard = useEditor((s) => !!s.clipboard);
+  const copyStyle = useEditor((s) => s.copyStyle);
 
   const root = isRootNode(doc, node.id);
   const style = (patch: Partial<Style>) => setStyle(node.id, patch);
@@ -57,11 +59,14 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <button type="button" title="Move down" onClick={() => nudgeSelected(1)}>↓</button>
             <button type="button" title="Duplicate (⌘D)" onClick={duplicateSelected}>⧉</button>
             <button type="button" title="Copy (⌘C), then paste anywhere, even on another page" onClick={copySelected}>⎘</button>
+            <button type="button" title="Copy style (⌥⌘C): its colors, font, spacing, corners and motion, to paste onto other blocks" onClick={copyStyle}>🖌</button>
             {hasClipboard && <button type="button" title="Paste (⌘V) after this" onClick={paste}>📋</button>}
             <button type="button" title="Delete (⌫)" className="is-danger" onClick={deleteSelected}>✕</button>
           </div>
         )}
       </div>
+
+      <StyleClipBar />
 
       <Section title="Content">
         {node.type === "component" && <CopyFields node={node} />}

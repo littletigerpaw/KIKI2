@@ -58,6 +58,7 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
   const setOpen = useEditor((s) => s.setCommandOpen);
   const doc = useEditor((s) => s.doc);
   const selectedId = useEditor((s) => s.selectedId);
+  const hasStyleClip = useEditor((s) => !!s.styleClip);
   const store = useEditorStore();
   const { ai, media } = useHost();
   const [query, setQuery] = useState("");
@@ -112,6 +113,12 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
       ...(selectedId ? [
         { id: "dup", group: "Selected block", icon: "⧉", label: "Duplicate it", hint: `${MOD}D`, keywords: "copy clone", run: (s: EditorState) => s.duplicateSelected() },
         { id: "copy", group: "Selected block", icon: "⎘", label: "Copy it (to paste on any page)", hint: `${MOD}C`, run: (s: EditorState) => s.copySelected() },
+        { id: "copystyle", group: "Selected block", icon: "🖌", label: "Copy its style", hint: `⌥${MOD}C`, keywords: "format painter look appearance", run: (s: EditorState) => s.copyStyle() },
+        ...(hasStyleClip ? [
+          { id: "pastestyle", group: "Selected block", icon: "🖌", label: "Paste the copied style here", hint: `⌥${MOD}V`, keywords: "format painter look apply", run: (s: EditorState) => { s.pasteStyle("one"); } },
+          { id: "pastestyle-page", group: "Selected block", icon: "🖌", label: "Paste the copied style on every similar block on this page", keywords: "format painter match all same", run: (s: EditorState) => { s.pasteStyle("page"); } },
+          { id: "pastestyle-site", group: "Selected block", icon: "🖌", label: "Paste the copied style on every similar block on the site", keywords: "format painter match all same everywhere", run: (s: EditorState) => { s.pasteStyle("site"); } },
+        ] : []),
         { id: "up", group: "Selected block", icon: "↑", label: "Move it up", keywords: "earlier", run: (s: EditorState) => s.nudgeSelected(-1) },
         { id: "down", group: "Selected block", icon: "↓", label: "Move it down", keywords: "later", run: (s: EditorState) => s.nudgeSelected(1) },
         { id: "delete", group: "Selected block", icon: "✕", label: "Delete it", hint: "⌫", keywords: "remove", run: (s: EditorState) => s.deleteSelected() },
@@ -138,7 +145,7 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
       ...FONT_PAIRS.map((f) => ({ id: `font:${f.id}`, group: "Fonts", icon: "Aa", label: `${f.name} fonts`, keywords: "typography typeface style", run: (s: EditorState) => s.restyleSite({ fonts: f }) })),
     ];
     return [...list, ...findable(doc)];
-  }, [open, doc, selectedId, templatesAvailable, ai, media]);
+  }, [open, doc, selectedId, templatesAvailable, ai, media, hasStyleClip]);
 
   const results = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);

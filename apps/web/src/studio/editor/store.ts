@@ -52,8 +52,7 @@ import {
   languageName,
   applyMotion,
   type MotionLevel,
-  applyTextStyles,
-} from "@kiki-studio/schema";
+  applyTextStyles, copyLook, pasteLook, similarBlocks, type LookCopy } from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
 
@@ -96,6 +95,12 @@ export interface EditorState {
   /** A copied block (and what's inside it), ready to paste, on any page. */
   clipboard: Fragment | null;
   copySelected: () => void;
+  /** A block's look, copied to paste onto other blocks (Copy style). */
+  styleClip: LookCopy | null;
+  copyStyle: () => void;
+  clearStyleClip: () => void;
+  /** Pastes the copied look onto the selected block, or every similar block on this page or the whole site. Returns how many changed. */
+  pasteStyle: (scope: "one" | "page" | "site") => number;
   paste: () => void;
   /** A question or message shown in the editor's own dialog (browsers in some apps block confirm/alert). */
   dialog: { message: string; okLabel?: string; danger?: boolean; input?: string; onOk?: (value: string) => void } | null;
@@ -375,6 +380,24 @@ export function createEditorStore(initial: DesignDocument) {
     clipboard: null,
     saved: [],
     setSaved: (saved) => set({ saved }),
+    styleClip: null,
+    clearStyleClip: () => set({ styleClip: null }),
+    copyStyle: () => {
+      const { selectedId, doc } = get();
+      const n = selectedId ? doc.nodes[selectedId] : undefined;
+      if (!n || isRootNode(doc, n.id)) return;
+      set({ styleClip: copyLook(n) });
+    },
+    pasteStyle: (scope) => {
+      const { styleClip, selectedId, doc, pageId } = get();
+      if (!styleClip) return 0;
+      const ids = scope === "one"
+        ? (selectedId && doc.nodes[selectedId] && !isRootNode(doc, selectedId) ? [selectedId] : [])
+        : similarBlocks(doc, styleClip, scope === "site" ? "site" : { pageRootId: rootOf(doc, pageId) });
+      if (!ids.length) return 0;
+      get().commit((d) => pasteLook(d, ids, styleClip));
+      return ids.length;
+    },
     copySelected: () => {
       const { selectedId, doc } = get();
       if (!selectedId || isRootNode(doc, selectedId)) return;
