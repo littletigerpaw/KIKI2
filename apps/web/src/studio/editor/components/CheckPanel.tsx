@@ -29,7 +29,7 @@ export function CheckPanel() {
     if (i.nodeId) setTimeout(() => select(i.nodeId!), 0);
   };
   return (
-    <aside className="bs-check" aria-label="Site check">
+    <aside className="bs-checkpanel" aria-label="Site check">
       <header className="bs-check-head">
         <strong>Site check</strong>
         <button type="button" className="bs-btn" onClick={() => setOpen(false)} aria-label="Close">✕</button>

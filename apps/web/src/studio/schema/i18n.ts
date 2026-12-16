@@ -94,7 +94,7 @@ export function textFields(n: DesignNode): TextField[] {
 }
 
 /** A copy of `obj` with the string at `key` ("items.2.q") replaced. */
-function setAt<T>(obj: T, key: string, value: string): T {
+export function setAt<T>(obj: T, key: string, value: string): T {
   const [head, ...rest] = key.split(".");
   const container = (obj ?? {}) as Record<string, unknown>;
   const current = container[head!];

@@ -195,6 +195,9 @@ export interface EditorState {
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
   /** 💬 Comments: the drawer, the comments loaded from the host, and the block a new comment is for. */
+  /** 🔎 Find and replace across the site. */
+  findOpen: boolean;
+  setFindOpen: (open: boolean) => void;
   commentsOpen: boolean;
   setCommentsOpen: (open: boolean) => void;
   comments: StudioComment[];
@@ -257,6 +260,8 @@ export function createEditorStore(initial: DesignDocument) {
     commandOpen: false,
     mapOpen: false,
     historyOpen: false,
+    findOpen: false,
+    setFindOpen: (findOpen) => set({ findOpen }),
     commentsOpen: false,
     comments: [],
     commentTarget: null,

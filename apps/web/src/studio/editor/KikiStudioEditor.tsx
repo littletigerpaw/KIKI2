@@ -1,4 +1,5 @@
 import { CommentsPanel, CommentsSync } from "./components/Comments";
+import { FindReplace } from "./components/FindReplace";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createEmptyDocument, type DesignDocument } from "@kiki-studio/schema";
 import { templates as defaultTemplates, type Template } from "@kiki-studio/templates";
@@ -96,7 +97,12 @@ export function KikiStudioEditor({
         s.setCommandOpen(!s.commandOpen);
         return;
       }
-      if (s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen || s.rebuildOpen || s.mediaOpen || s.contentOpen) return;
+      if (mod0 && e.shiftKey && e.code === "KeyF" && inEditor && !s.dialog) {
+        e.preventDefault();
+        s.setFindOpen(true);
+        return;
+      }
+      if (s.findOpen || s.commandOpen || s.pagesOpen || s.mapOpen || s.languagesOpen || s.historyOpen || s.testsOpen || s.rebuildOpen || s.mediaOpen || s.contentOpen) return;
       if (!inEditor || typing || s.templatesOpen || s.sectionsOpen || s.dialog || (active as HTMLElement | null)?.isContentEditable) return;
 
       const mod = e.metaKey || e.ctrlKey;
@@ -174,6 +180,7 @@ export function KikiStudioEditor({
           <SiteMap />
           <LanguagesPanel />
           <HistoryPanel />
+          <FindReplace />
           <TestsPanel />
           <RebuildDialog />
           <MediaLibrary />

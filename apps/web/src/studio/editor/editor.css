@@ -392,7 +392,7 @@ textarea.bs-input { resize: vertical; }
 .bs-saved-delete:hover { background: var(--bs-danger); }
 
 /* ---------- Site check ---------- */
-.bs-check { width: 320px; flex-shrink: 0; overflow-y: auto; background: var(--bs-panel); border-left: 1px solid var(--bs-border); padding: 12px; }
+.bs-checkpanel { width: 320px; flex-shrink: 0; overflow-y: auto; background: var(--bs-panel); border-left: 1px solid var(--bs-border); padding: 12px; }
 .bs-check-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .bs-check-sum { margin: 0 0 12px; color: var(--bs-muted); }
 .bs-check-page { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--bs-muted); }
@@ -734,3 +734,15 @@ textarea.bs-input { resize: vertical; }
 .bs-thread-actions .bs-input { flex: 1; margin: 0; }
 .bs-node.has-comments:not(.is-selected) { outline: 2px solid rgba(245, 158, 11, 0.85); outline-offset: -2px; }
 .bs-form-step { border-left: 3px solid var(--bs-accent); background: rgba(79, 139, 255, 0.08); }
+/* Find and replace */
+.bs-find { width: min(860px, 96vw); max-height: min(780px, 92vh); display: flex; flex-direction: column; }
+.bs-find-form { display: flex; flex-direction: column; gap: 8px; padding: 0 18px 12px; border-bottom: 1px solid var(--bs-border); }
+.bs-find-list { list-style: none; margin: 0; padding: 8px 12px; overflow-y: auto; flex: 1; min-height: 120px; }
+.bs-find-list li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--bs-border); }
+.bs-find-item { flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 8px 6px; color: var(--bs-text); cursor: pointer; border-radius: 6px; min-width: 0; }
+.bs-find-item:hover { background: var(--bs-panel-2); }
+.bs-find-item em { font-size: 11px; opacity: 0.7; font-style: normal; }
+.bs-find-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-find-item mark { background: rgba(250, 204, 21, 0.45); color: inherit; border-radius: 3px; padding: 0 1px; }
+.bs-find-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.bs-find-opts .bs-check { margin: 0; }
