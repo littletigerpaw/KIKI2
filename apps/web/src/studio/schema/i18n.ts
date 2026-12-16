@@ -239,3 +239,25 @@ export function languagePath(doc: DesignDocument, lang: string, path: string): s
   if (!lang || lang === mainLanguage(doc)) return path;
   return `/${lang}${path === "/" ? "" : path}`;
 }
+
+/**
+ * A closable section's key: its ID and a short fingerprint of its words, so a visitor who closed it sees it again
+ * once the words change (a new announcement), but not after a restyle.
+ */
+export function dismissKey(doc: DesignDocument, id: string): string {
+  const words: string[] = [];
+  const seen = new Set<string>();
+  const walk = (nid: string) => {
+    if (seen.has(nid)) return;
+    seen.add(nid);
+    const n = doc.nodes[nid];
+    if (!n) return;
+    for (const f of textFields(n)) words.push(f.value);
+    if (n.type === "button") words.push(n.props.href);
+    n.children.forEach(walk);
+  };
+  walk(id);
+  let h = 5381;
+  for (const ch of words.join("\u0001")) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return `${id.replace(/[^a-zA-Z0-9_-]/g, "")}-${h.toString(36)}`;
+}

@@ -1,3 +1,4 @@
+import { CardButton } from "./fields";
 import { useEffect, useMemo, useState } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import { createEmptyDocument, type DesignDocument } from "@kiki-studio/schema";
@@ -10,7 +11,7 @@ const PAGE_WIDTH = 1280; // thumbnails show the design as it looks on a desktop 
 /** A scaled-down, non-interactive live render of a design. */
 function Thumbnail({ doc }: { doc: DesignDocument }) {
   return (
-    <div className="bs-thumb" aria-hidden>
+    <div className="bs-thumb" aria-hidden inert>
       <div className="bs-thumb-inner" style={{ width: PAGE_WIDTH, transform: `scale(${THUMB_WIDTH / PAGE_WIDTH})` }}>
         <DesignRenderer doc={doc} editing />
       </div>
@@ -88,10 +89,10 @@ export function TemplateGallery({ templates, initialCategory }: { templates: Tem
             </button>
           )}
           {shown.map(({ template, doc }) => (
-            <button
+            <CardButton
               key={template.id}
-              type="button"
               className="bs-template-card"
+              label={template.name}
               // create() again so the user gets brand-new IDs, not the preview's
               onClick={() => replaceDocument(template.create())}
             >
@@ -103,7 +104,7 @@ export function TemplateGallery({ templates, initialCategory }: { templates: Tem
                   {template.category} · {doc.pages.length} page{doc.pages.length > 1 ? "s" : ""}
                 </em>
               </div>
-            </button>
+            </CardButton>
           ))}
         </div>
       </div>

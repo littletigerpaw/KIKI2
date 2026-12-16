@@ -129,6 +129,10 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "container" && !root && <PopupFields node={node} />}
         {node.type === "container" && !root && <EveryPage node={node} />}
         {node.type === "container" && !root && !node.props.popup && <AnchorField node={node} />}
+        {node.type === "container" && !root && !node.props.popup && (
+          <CheckField label="✕ Visitors can close it (stays closed on their device until you change its words)" checked={!!node.props.dismiss}
+            onChange={(dismiss) => props({ dismiss: dismiss || undefined })} />
+        )}
         {node.type === "container" && !root && <SectionLightbox node={node} />}
         {node.type === "container" && !root && <SaveSection id={node.id} />}
         {!root && node.type !== "component" && !(node.type === "container" && node.props.popup) && <MakeComponent />}

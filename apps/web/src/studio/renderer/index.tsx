@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -612,6 +612,8 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .ksf-field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
 .ksf input:not([type=checkbox]),.ksf textarea,.ksf select{width:100%;font:inherit;font-weight:400;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:rgba(255,255,255,.95);color:#111;min-height:46px}
 .ksf input:focus,.ksf textarea:focus,.ksf select:focus{outline:2px solid currentColor;outline-offset:1px}
+.ksd-close{position:absolute;top:50%;right:10px;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1;cursor:pointer;opacity:.75}
+.ksd-close:hover,.ksd-close:focus-visible{opacity:1;background:rgba(127,127,127,.2)}
 .ksf [hidden]{display:none!important}
 .ksf-step{display:flex;flex-direction:column;gap:14px}.ksf-step+.ksf-step{margin-top:18px}
 .ksf-progress{margin:0;font-size:13px;opacity:.85;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
@@ -870,11 +872,13 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
   switch (node.type) {
     case "container": {
       const popup = node.props.popup;
+      const closable = !!node.props.dismiss && !popup;
       const box = (
         <div
           id={!node.props.popup && node.props.anchor ? node.props.anchor : undefined}
-          {...extra} data-ks={node.id}
+          {...extra} data-ks={node.id} data-ks-dismiss={closable ? dismissKey(doc, node.id) : undefined}
           style={{
+            ...(closable && node.style.scroll !== "sticky" ? { position: "relative" as const } : {}),
             display: "flex",
             flexDirection: node.props.direction,
             gap: node.props.gap,
@@ -891,6 +895,10 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
           {node.children.map((childId) => (
             <RenderNode key={childId} id={childId} doc={doc} parentAlign={node.props.align} {...options} />
           ))}
+          {closable && (editing
+            // In the editor (and its galleries, which are buttons themselves) just the look of it
+            ? <span className="ksd-close" aria-hidden style={{ pointerEvents: "none", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</span>
+            : <button type="button" className="ksd-close" data-ks-close="" aria-label="Close">✕</button>)}
         </div>
       );
       if (!popup || editing) return box;
@@ -1202,6 +1210,20 @@ else if(e.key==="ArrowUp"){e.preventDefault();if(i<=0)f.querySelector("input").f
 else if(e.key==="Escape"){var inp=f.querySelector("input");inp.value="";show(f);inp.focus()}});
 document.addEventListener("click",function(e){document.querySelectorAll("[data-ks-search] ul").forEach(function(ul){if(!ul.parentNode.contains(e.target))ul.hidden=true})})})();`;
 
+/** The closable sections a page has (their keys), for DISMISS_SCRIPT and the style that hides closed ones. */
+export function dismissKeys(doc: DesignDocument): string[] {
+  const d = withCopies(doc);
+  return Object.values(d.nodes).filter((n) => n.type === "container" && n.props.dismiss && !n.props.popup).map((n) => dismissKey(d, n.id));
+}
+
+/** Hides sections the visitor closed before (from the start, so they don't flash), and closes them on ✕. */
+export const DISMISS_SCRIPT = `(function(){var el=document.querySelector("[data-ks-dismiss-keys]"),keys=[];try{keys=JSON.parse(el.getAttribute("data-ks-dismiss-keys"))}catch(e){}
+function got(k){try{return localStorage.getItem("ks-closed:"+k)==="1"}catch(e){return false}}
+keys.forEach(function(k){if(got(k))document.documentElement.classList.add("ksd-"+k)});
+if(window.__ksDismiss)return;window.__ksDismiss=1;
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-ks-close]");if(!b)return;var s=b.closest("[data-ks-dismiss]");if(!s)return;e.preventDefault();
+var k=s.getAttribute("data-ks-dismiss");try{localStorage.setItem("ks-closed:"+k,"1")}catch(x){}document.documentElement.classList.add("ksd-"+k)})})();`;
+
 /** Whether a page has photos that enlarge when tapped. */
 export const hasLightbox = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).some((n) => n.type === "image" && !!n.props.lightbox);
 
@@ -1308,6 +1330,13 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
     <div data-ks-page="" lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
       {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
+      {!options.editing && dismissKeys(doc).length > 0 && (
+        <>
+          <style>{dismissKeys(doc).map((k) => `html.ksd-${k} [data-ks-dismiss="${k}"]{display:none!important}`).join("")}</style>
+          <div hidden data-ks-dismiss-keys={JSON.stringify(dismissKeys(doc))} />
+          {run && <script dangerouslySetInnerHTML={{ __html: DISMISS_SCRIPT }} />}
+        </>
+      )}
       {!options.editing && scheduledNodes(withCopies(doc)).length > 0 && (
         <>
           <style>{scheduleCss(doc)}</style>

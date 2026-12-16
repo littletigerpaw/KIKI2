@@ -1,3 +1,4 @@
+import { CardButton } from "./fields";
 import { useEffect, useMemo, useState } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import type { DesignDocument } from "@kiki-studio/schema";
@@ -125,7 +126,7 @@ export function SectionGallery() {
           {savedPreviews.map(({ saved: x, doc: preview }) => (
             <div key={x.id} className="bs-template-card bs-saved-card">
               <button type="button" className="bs-saved-pick" onClick={() => addSaved(x.fragment)}>
-                <div className="bs-thumb bs-thumb-section" aria-hidden>
+                <div className="bs-thumb bs-thumb-section" aria-hidden inert>
                   <div className="bs-thumb-inner" style={{ width: PAGE_WIDTH, transform: `scale(${THUMB_WIDTH / PAGE_WIDTH})` }}>
                     <DesignRenderer doc={preview} editing />
                   </div>
@@ -136,8 +137,8 @@ export function SectionGallery() {
             </div>
           ))}
           {shown.map(({ preset, doc: preview }) => (
-            <button key={preset.id} type="button" className="bs-template-card" onClick={() => add(preset)}>
-              <div className="bs-thumb bs-thumb-section" aria-hidden>
+            <CardButton key={preset.id} className="bs-template-card" label={preset.name} onClick={() => add(preset)}>
+              <div className="bs-thumb bs-thumb-section" aria-hidden inert>
                 <div className="bs-thumb-inner" style={{ width: PAGE_WIDTH, transform: `scale(${THUMB_WIDTH / PAGE_WIDTH})` }}>
                   <DesignRenderer doc={preview} editing />
                 </div>
@@ -146,7 +147,7 @@ export function SectionGallery() {
                 <strong>{preset.name}</strong>
                 <em>{preset.category}</em>
               </div>
-            </button>
+            </CardButton>
           ))}
         </div>
       </div>

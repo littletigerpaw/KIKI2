@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { DesignRenderer, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, hasLightbox, MOTION_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasGated, hasMotion, hasSearch, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
+import { DesignRenderer, DISMISS_SCRIPT, dismissKeys, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, hasLightbox, MOTION_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasGated, hasMotion, hasSearch, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
 import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode, describeSchedule, hasSchedule, scheduledNodes } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { openThreadsByNode } from "./Comments";
@@ -111,7 +111,7 @@ export function Canvas() {
   // Also scheduled blocks (shown only when it's their time), privacy cards' Load buttons and search boxes.
   const needsMotion = hasMotion(doc), needsWidgets = hasWidgets(doc), needsSchedule = scheduledNodes(doc).length > 0;
   const needsGate = hasGated(doc), needsSearch = hasSearch(doc), needsForms = Object.values(doc.nodes).some((n) => n.type === "form");
-  const needsLightbox = hasLightbox(doc);
+  const needsLightbox = hasLightbox(doc), needsDismiss = dismissKeys(doc).length > 0;
   useEffect(() => {
     if (!preview) return;
     const timer = setTimeout(() => {
@@ -121,10 +121,11 @@ export function Canvas() {
       if (needsGate) new Function(GATE_SCRIPT)();
       if (needsSearch) new Function(SEARCH_SCRIPT)();
       if (needsLightbox) new Function(LIGHTBOX_SCRIPT)();
+      if (needsDismiss) new Function(DISMISS_SCRIPT)();
       if (needsForms) new Function(FORM_SCRIPT)(); // steps and questions that show for some answers (sending needs the host)
     }, 50);
     return () => clearTimeout(timer);
-  }, [preview, needsMotion, needsWidgets, needsSchedule, needsGate, needsSearch, needsForms, needsLightbox]);
+  }, [preview, needsMotion, needsWidgets, needsSchedule, needsGate, needsSearch, needsForms, needsLightbox, needsDismiss]);
 
   const finishEditing = (node: DesignNode, el: HTMLElement) => {
     const before = textOf(node) ?? "";

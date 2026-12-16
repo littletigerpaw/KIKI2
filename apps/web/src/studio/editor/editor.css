@@ -286,6 +286,9 @@ textarea.bs-input { resize: vertical; }
   display: flex;
   flex-direction: column;
   padding: 0;
+  cursor: pointer;
+  color: var(--bs-text);
+  font: inherit;
   text-align: left;
   background: var(--bs-panel-2);
   border: 1px solid var(--bs-border);

@@ -128,3 +128,16 @@ export function Section({ title, children }: { title: string; children: ReactNod
     </section>
   );
 }
+
+/**
+ * A clickable card holding a live preview (galleries). Not a <button>: previews contain buttons and links
+ * themselves, and buttons can't hold those. Works like one: Tab to it, Enter or Space picks it.
+ */
+export function CardButton({ className, onClick, children, label }: { className: string; onClick: () => void; children: ReactNode; label?: string }) {
+  return (
+    <div role="button" tabIndex={0} className={className} aria-label={label} onClick={onClick}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } }}>
+      {children}
+    </div>
+  );
+}

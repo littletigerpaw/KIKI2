@@ -1,3 +1,4 @@
+import { CardButton } from "./fields";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import { buildAiPage, buildPage, pagePresets, type PagePreset } from "@kiki-studio/templates";
@@ -135,8 +136,8 @@ export function PageGallery() {
         <AiPageBuilder />
         <div className="bs-template-grid">
           {previews.map(({ preset, doc: preview }) => (
-            <button key={preset.id} type="button" className="bs-template-card" onClick={() => add(preset)}>
-              <div className="bs-thumb bs-thumb-page" aria-hidden>
+            <CardButton key={preset.id} className="bs-template-card" label={preset.name} onClick={() => add(preset)}>
+              <div className="bs-thumb bs-thumb-page" aria-hidden inert>
                 {preset.id === "blank" ? (
                   <div className="bs-thumb-blank">＋</div>
                 ) : (
@@ -149,7 +150,7 @@ export function PageGallery() {
                 <strong>{preset.icon} {preset.name}</strong>
                 <em>{preset.description}</em>
               </div>
-            </button>
+            </CardButton>
           ))}
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { AUDIO_SCRIPT, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, SEARCH_SCRIPT, hasLightbox, hasSearch, searchIndexJson, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, WIDGETS_SCRIPT, hasGated, scheduleCss, scheduleJson, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, DISMISS_SCRIPT, dismissKeys, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, SEARCH_SCRIPT, hasLightbox, hasSearch, searchIndexJson, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, WIDGETS_SCRIPT, hasGated, scheduleCss, scheduleJson, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
 import { designFontsHref, fillCard, findCollection, itemBase, itemSlugs, itemValues, safeFont, type DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -55,6 +55,7 @@ ${designFontsHref(doc) ? `<link rel="preconnect" href="https://fonts.gstatic.com
   ${responsiveCss(doc)}
   ${scheduleCss(doc)}
 </style>
+${dismissKeys(doc).length ? `<style>${dismissKeys(doc).map((k) => `html.ksd-${k} [data-ks-dismiss="${k}"]{display:none!important}`).join("")}</style><script data-ks-dismiss-keys="${escapeHtml(JSON.stringify(dismissKeys(doc)))}">${DISMISS_SCRIPT}</script>` : ""}
 ${scheduleCss(doc) ? `<script data-ks-when="${escapeHtml(scheduleJson(doc))}">${SCHEDULE_SCRIPT}</script>` : ""}
 </head>
 <body>

@@ -150,6 +150,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
       everyPage: z.enum(["top", "bottom"]).optional(),
       // The section's name for links ("prices" → a button can go to #/#prices and the page scrolls there)
       anchor: z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
+      // Visitors can close it (✕); it stays closed on their device until its words change (an announcement bar)
+      dismiss: z.boolean().optional(),
       // A pop-up: hidden until a button opens it, or it opens by itself after a delay
       popup: z
         .object({

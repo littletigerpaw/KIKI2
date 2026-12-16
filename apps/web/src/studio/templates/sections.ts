@@ -2,7 +2,7 @@
  * Ready-made page sections people add one at a time ("Add section"). Each one is built with the page's own
  * colors and font (see paletteFor), so it looks native in any design.
  */
-import { resolveColor, type DesignDocument } from "@kiki-studio/schema";
+import { contrast, resolveColor, type DesignDocument } from "@kiki-studio/schema";
 import {
   contact, cta, features, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
   type Palette,
@@ -84,6 +84,17 @@ export const sectionPresets: SectionPreset[] = [
   { id: "popup-button", name: "Pop-up: opens from a button", category: "Pop-ups",
     build: (c) => popupSpec(c, { name: "More info", title: "Here's how it works", text: "Explain something without leaving the page. Connect any button to this pop-up.", button: "Got it", opens: "button" }) },
 
+  // Header
+  { id: "announcement-bar", name: "Announcement bar (top of every page)", category: "Header",
+    build: (c) => {
+      // White or black, whichever has more contrast on the brand color (the site check's measure; one of
+      // them always reaches 4.5:1)
+      const onBrand = contrast(rgb(c.primary), [255, 255, 255]) >= contrast(rgb(c.primary), [0, 0, 0]) ? "#ffffff" : "#000000";
+      return row([
+        p("🎉 Holiday hours: we're open until 9pm all week.", { color: onBrand, fontSize: 14, fontWeight: 600, textAlign: "center" }),
+        { ...btn("See hours →", "#/", {}), props: { label: "See hours →", href: "#/", variant: "link" }, style: { color: onBrand, fontSize: 14 } },
+      ], { backgroundColor: "$brand", color: onBrand, paddingY: 10, paddingX: 48 }, { gap: 12, align: "center", justify: "center", everyPage: "top", dismiss: true });
+    } },
   // Header
   { id: "nav", name: "Menu: Classic", category: "Header",
     build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"]) },
