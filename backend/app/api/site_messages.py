@@ -27,7 +27,7 @@ class MessageIn(BaseModel):
     email: EmailStr
     phone: str | None = Field(default=None, max_length=40)
     message: str = Field(default="", max_length=5000)
-    fields: list[tuple[str, str]] = Field(default=[], max_length=20)  # the form's other questions: [label, answer]
+    fields: list[tuple[str, str]] = Field(default=[], max_length=30)  # the form's other questions: [label, answer]
     form: str = Field(default="", max_length=80)
     page: str = Field(default="", max_length=200)
     website: str = Field(default="", max_length=200)  # a hidden field people never see: bots fill it in

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { DesignRenderer, GATE_SCRIPT, MOTION_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasGated, hasMotion, hasSearch, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
+import { DesignRenderer, FORM_SCRIPT, GATE_SCRIPT, MOTION_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasGated, hasMotion, hasSearch, hasWidgets, type NodeAttributes } from "@kiki-studio/renderer";
 import { cardTemplateOf, matchItemPage, type PageLike, pageOrComponent, findParentId, isDescendant, isRootNode, type DesignDocument, type DesignNode, type PluginNode, describeSchedule, hasSchedule, scheduledNodes } from "@kiki-studio/schema";
 import { PluginPlaceholder } from "@kiki-studio/renderer";
 import { openThreadsByNode } from "./Comments";
@@ -110,7 +110,7 @@ export function Canvas() {
   // (tilting cards, headline effects) and widgets (slideshows, countdowns). Both keep watching the page.
   // Also scheduled blocks (shown only when it's their time), privacy cards' Load buttons and search boxes.
   const needsMotion = hasMotion(doc), needsWidgets = hasWidgets(doc), needsSchedule = scheduledNodes(doc).length > 0;
-  const needsGate = hasGated(doc), needsSearch = hasSearch(doc);
+  const needsGate = hasGated(doc), needsSearch = hasSearch(doc), needsForms = Object.values(doc.nodes).some((n) => n.type === "form");
   useEffect(() => {
     if (!preview) return;
     const timer = setTimeout(() => {
@@ -119,9 +119,10 @@ export function Canvas() {
       if (needsSchedule) new Function(SCHEDULE_SCRIPT)();
       if (needsGate) new Function(GATE_SCRIPT)();
       if (needsSearch) new Function(SEARCH_SCRIPT)();
+      if (needsForms) new Function(FORM_SCRIPT)(); // steps and questions that show for some answers (sending needs the host)
     }, 50);
     return () => clearTimeout(timer);
-  }, [preview, needsMotion, needsWidgets, needsSchedule, needsGate, needsSearch]);
+  }, [preview, needsMotion, needsWidgets, needsSchedule, needsGate, needsSearch, needsForms]);
 
   const finishEditing = (node: DesignNode, el: HTMLElement) => {
     const before = textOf(node) ?? "";

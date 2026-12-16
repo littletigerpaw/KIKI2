@@ -730,3 +730,4 @@ textarea.bs-input { resize: vertical; }
 .bs-thread-actions { display: flex; gap: 6px; align-items: center; }
 .bs-thread-actions .bs-input { flex: 1; margin: 0; }
 .bs-node.has-comments:not(.is-selected) { outline: 2px solid rgba(245, 158, 11, 0.85); outline-offset: -2px; }
+.bs-form-step { border-left: 3px solid var(--bs-accent); background: rgba(79, 139, 255, 0.08); }

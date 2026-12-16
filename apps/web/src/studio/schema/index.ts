@@ -19,3 +19,4 @@ export * from "./schedule";
 export * from "./lookcopy";
 export * from "./redirects";
 export * from "./search";
+export * from "./forms";

@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -217,36 +217,59 @@ function Button({ node, doc, extra, style, parentAlign, href }: { node: ButtonNo
 function Form({ node, doc, extra, style, editing, endpoint }: { node: FormNode; doc: DesignDocument; extra: NodeAttributes; style: CSSProperties; editing: boolean; endpoint?: string }) {
   const p = node.props;
   const name = (f: FormNode["props"]["fields"][number]) => (["name", "email", "phone", "message"].includes(f.type) ? f.type : `f:${f.label}`);
+  const steps = formSteps(p.fields);
+  const many = steps.length > 1;
+  const button = (label: string, cls: string, type: "submit" | "button" = "button") => (
+    <button type={type} className={`ksb ${cls}`} style={{ background: doc.theme.primaryColor, color: textOn(doc.theme.primaryColor) }}>{label}</button>
+  );
+  const question = (f: FormNode["props"]["fields"][number]) => {
+    const id = `ksf-${safeId(node.id)}-${safeId(f.id)}`;
+    const req = f.required ? <span aria-hidden className="ksf-req"> *</span> : null;
+    // A question asked only for some answers: the script shows it then (and leaves it out of what's sent otherwise)
+    const cond = f.showIf ? { "data-show-if": `ksf-${safeId(node.id)}-${safeId(f.showIf.field)}`, "data-equals": f.showIf.equals } : {};
+    if (f.type === "checkbox") {
+      return <label key={f.id} className="ksf-check" {...cond}><input id={id} type="checkbox" name={name(f)} required={f.required} value="Yes" /> {f.label}{req}</label>;
+    }
+    return (
+      <label key={f.id} className="ksf-field" htmlFor={id} {...cond}>
+        <span>{f.label}{req}</span>
+        {f.type === "message" ? (
+          <textarea id={id} name={name(f)} required={f.required} rows={5} maxLength={5000} />
+        ) : f.type === "choice" ? (
+          <select id={id} name={name(f)} required={f.required} defaultValue="">
+            <option value="" disabled>Choose…</option>
+            {(f.options ?? []).map((o) => <option key={o}>{o}</option>)}
+          </select>
+        ) : (
+          <input id={id} name={name(f)} required={f.required} maxLength={f.type === "phone" ? 40 : 300}
+            type={f.type === "email" ? "email" : f.type === "phone" ? "tel" : f.type === "date" ? "date" : "text"}
+            autoComplete={f.type === "name" ? "name" : f.type === "email" ? "email" : f.type === "phone" ? "tel" : "off"} />
+        )}
+      </label>
+    );
+  };
   return (
-    <form {...(extra as object)} data-ks={node.id} className={["ksf", extra.className].filter(Boolean).join(" ")} style={{ width: "100%", ...style }}
+    <form {...(extra as object)} data-ks={node.id} className={["ksf", many ? "ksf-steps" : "", extra.className].filter(Boolean).join(" ")} style={{ width: "100%", ...style }}
       data-endpoint={editing ? undefined : endpoint} data-form={p.title} data-success={p.success} onSubmit={editing ? (e) => e.preventDefault() : undefined}>
       <fieldset disabled={editing} style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 14 }}>
-        {p.fields.map((f) => {
-          const id = `ksf-${safeId(node.id)}-${safeId(f.id)}`;
-          const req = f.required ? <span aria-hidden className="ksf-req"> *</span> : null;
-          if (f.type === "checkbox") {
-            return <label key={f.id} className="ksf-check"><input type="checkbox" name={name(f)} required={f.required} value="Yes" /> {f.label}{req}</label>;
-          }
-          return (
-            <label key={f.id} className="ksf-field" htmlFor={id}>
-              <span>{f.label}{req}</span>
-              {f.type === "message" ? (
-                <textarea id={id} name={name(f)} required={f.required} rows={5} maxLength={5000} />
-              ) : f.type === "choice" ? (
-                <select id={id} name={name(f)} required={f.required} defaultValue="">
-                  <option value="" disabled>Choose…</option>
-                  {(f.options ?? []).map((o) => <option key={o}>{o}</option>)}
-                </select>
-              ) : (
-                <input id={id} name={name(f)} required={f.required} maxLength={f.type === "phone" ? 40 : 300}
-                  type={f.type === "email" ? "email" : f.type === "phone" ? "tel" : f.type === "date" ? "date" : "text"}
-                  autoComplete={f.type === "name" ? "name" : f.type === "email" ? "email" : f.type === "phone" ? "tel" : "off"} />
-              )}
-            </label>
-          );
-        })}
+        {many ? steps.map((st, i) => (
+          // Without JavaScript every step shows (one long form); the script shows one at a time
+          <div key={i} className="ksf-step" data-step={i} role="group" aria-label={st.title || `Step ${i + 1}`}>
+            <p className="ksf-progress"><span>Step {i + 1} of {steps.length}</span>{st.title ? <> · <strong>{st.title}</strong></> : null}
+              <i aria-hidden><b style={{ width: `${((i + 1) / steps.length) * 100}%`, background: doc.theme.primaryColor }} /></i></p>
+            {st.fields.map(question)}
+            <div className="ksf-nav">
+              {i > 0 && <button type="button" className="ksf-back">← Back</button>}
+              {i < steps.length - 1 ? button("Next →", "ksf-next") : button(p.button, "ksf-send", "submit")}
+            </div>
+          </div>
+        )) : (
+          <>
+            {steps[0]?.fields.map(question)}
+            {button(p.button, "ksf-send", "submit")}
+          </>
+        )}
         <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="ksf-trap" />
-        <button type="submit" className="ksb ksf-send" style={{ background: doc.theme.primaryColor, color: textOn(doc.theme.primaryColor) }}>{p.button}</button>
         <p className="ksf-status" role="status" aria-live="polite" />
       </fieldset>
     </form>
@@ -254,11 +277,27 @@ function Form({ node, doc, extra, style, editing, endpoint }: { node: FormNode; 
 }
 
 /** Sends contact forms to the host's inbox and shows the thank-you message in place. */
-export const FORM_SCRIPT = `(function(){if(window.__ksForms)return;window.__ksForms=1;document.addEventListener("submit",function(e){var f=e.target;
+export const FORM_SCRIPT = `(function(){if(window.__ksForms)return;window.__ksForms=1;
+function asked(f){f.querySelectorAll("[data-show-if]").forEach(function(q){var src=document.getElementById(q.getAttribute("data-show-if")),want=q.getAttribute("data-equals");
+var srcShown=src&&!src.disabled;var v=src?(src.type==="checkbox"?(src.checked?"Yes":""):src.value):"";var on=!src||(srcShown&&v===want);
+q.hidden=!on;q.querySelectorAll("input,select,textarea").forEach(function(el){el.disabled=!on})})}
+function settle(f){for(var i=0;i<4;i++)asked(f)}
+function step(f,n){var all=f.querySelectorAll(".ksf-step");if(!all.length)return;f.setAttribute("data-at",n);all.forEach(function(s,i){s.hidden=i!==n});
+var first=all[n]&&all[n].querySelector("input:not([type=hidden]):not(:disabled),select:not(:disabled),textarea:not(:disabled)");if(first&&f.getAttribute("data-moved"))first.focus()}
+function okStep(f){var at=+(f.getAttribute("data-at")||0),s=f.querySelectorAll(".ksf-step")[at];if(!s)return true;
+var els=s.querySelectorAll("input,select,textarea");for(var i=0;i<els.length;i++){var el=els[i];if(el.disabled||el.name==="website")continue;if(!el.checkValidity()){el.reportValidity();return false}}return true}
+function init(){document.querySelectorAll("form.ksf").forEach(function(f){if(f.getAttribute("data-ksf"))return;f.setAttribute("data-ksf","1");settle(f);if(f.classList.contains("ksf-steps"))step(f,0)})}
+document.addEventListener("change",function(e){var f=e.target.closest&&e.target.closest("form.ksf");if(f)settle(f)});
+document.addEventListener("input",function(e){var f=e.target.closest&&e.target.closest("form.ksf");if(f)settle(f)});
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".ksf-next,.ksf-back");if(!b)return;var f=b.closest("form.ksf");e.preventDefault();
+var at=+(f.getAttribute("data-at")||0);if(b.classList.contains("ksf-next")){if(!okStep(f))return;at++}else at--;f.setAttribute("data-moved","1");step(f,Math.max(0,at))});
+new MutationObserver(init).observe(document.documentElement,{childList:true,subtree:true});if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+document.addEventListener("submit",function(e){var f=e.target;
 if(!f||!f.classList||!f.classList.contains("ksf"))return;e.preventDefault();var st=f.querySelector(".ksf-status"),btn=f.querySelector(".ksf-send");
 var url=f.getAttribute("data-endpoint");if(!url){st.textContent="This form isn't connected yet.";return}
 var body={name:"",email:"",phone:null,message:"",fields:[],form:f.getAttribute("data-form")||"",page:location.pathname,website:""};
-Array.prototype.forEach.call(f.elements,function(el){if(!el.name)return;var v=el.type==="checkbox"?(el.checked?"Yes":"No"):String(el.value||"").trim();
+if(f.classList.contains("ksf-steps")&&!okStep(f)){e.preventDefault();return}
+Array.prototype.forEach.call(f.elements,function(el){if(!el.name||el.disabled)return;var v=el.type==="checkbox"?(el.checked?"Yes":"No"):String(el.value||"").trim();
 if(el.name==="website")body.website=v;else if(el.name==="name"||el.name==="email"||el.name==="message")body[el.name]=v;else if(el.name==="phone")body.phone=v||null;
 else if(el.name.indexOf("f:")===0)body.fields.push([el.name.slice(2),v])});
 btn.disabled=true;st.textContent="Sending…";
@@ -573,6 +612,13 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .ksf-field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
 .ksf input:not([type=checkbox]),.ksf textarea,.ksf select{width:100%;font:inherit;font-weight:400;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:rgba(255,255,255,.95);color:#111;min-height:46px}
 .ksf input:focus,.ksf textarea:focus,.ksf select:focus{outline:2px solid currentColor;outline-offset:1px}
+.ksf [hidden]{display:none!important}
+.ksf-step{display:flex;flex-direction:column;gap:14px}.ksf-step+.ksf-step{margin-top:18px}
+.ksf-progress{margin:0;font-size:13px;opacity:.85;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.ksf-progress i{flex-basis:100%;height:6px;border-radius:99px;background:rgba(127,127,127,.2);overflow:hidden;margin-top:6px}.ksf-progress b{display:block;height:100%;border-radius:99px}
+.ksf-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ksf-next{padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}
+.ksf-back{padding:12px 18px;border:1px solid rgba(127,127,127,.4);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:48px}
 .ksf-check{display:flex;gap:10px;align-items:center;font-size:15px}.ksf-check input{width:20px;height:20px}
 .ksf-req{color:#e11d48}.ksf-trap{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important}
 .ksf-send{align-self:flex-start;padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}.ksf-send:disabled{opacity:.6}

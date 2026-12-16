@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SYNTH_JS, safeUrl } from "@kiki-studio/renderer";
-import { sectionAnchors, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, changePath, copyFragment, expandCopies, findParentId, hasOwnTextSettings, pageOrComponent, resetToTextStyle, type TextStyleKey } from "@kiki-studio/schema";
+import { conditionSources, formSteps, tidyFormFields, triggerAnswers, sectionAnchors, TEXT_STYLE_KEYS, TEXT_STYLE_LABELS, changePath, copyFragment, expandCopies, findParentId, hasOwnTextSettings, pageOrComponent, resetToTextStyle, type TextStyleKey } from "@kiki-studio/schema";
 import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
@@ -927,13 +927,14 @@ function PageMusic({ pageId }: { pageId: string }) {
 
 const FIELD_LABELS: Record<string, string> = {
   name: "Name", email: "Email", phone: "Phone", message: "Message (long)", text: "Short answer", choice: "Choose one (dropdown)", checkbox: "Tick box", date: "Date",
+  step: "— Next step starts here —",
 };
 
 /** A contact form: its fields, button and thank-you message. Messages go to the host's inbox. */
 function FormFields({ node }: { node: FormNode }) {
   const setProps = useEditor((s) => s.setProps);
   const p = node.props;
-  const fields = (next: FormField[]) => setProps(node.id, { fields: next });
+  const fields = (next: FormField[]) => setProps(node.id, { fields: tidyFormFields(next) });
   const edit = (i: number, patch: Partial<FormField>) => fields(p.fields.map((f, k) => (k === i ? { ...f, ...patch } : f)));
   const move = (i: number, by: -1 | 1) => {
     const j = i + by;
@@ -943,34 +944,43 @@ function FormFields({ node }: { node: FormNode }) {
     fields(next);
   };
   const emails = p.fields.filter((f) => f.type === "email").length;
+  const questions = p.fields.filter((f) => f.type !== "step").length;
+  const steps = formSteps(p.fields).length;
+  let q = 0;
   return (
     <>
       <TextField label="Form name (shown in your inbox)" value={p.title} onChange={(title) => setProps(node.id, { title })} />
       <h4 className="bs-subhead">Questions</h4>
+      {steps > 1 && <p className="bs-hint" style={{ marginTop: 0 }}>{steps} steps: visitors see one at a time, with a progress bar, Back and Next.</p>}
       {p.fields.map((f, i) => (
-        <div key={f.id} className="bs-menu-item">
+        <div key={f.id} className={`bs-menu-item${f.type === "step" ? " bs-form-step" : ""}`}>
           <div className="bs-row">
-            <TextField label={`Question ${i + 1}`} value={f.label} onChange={(label) => edit(i, { label })} />
+            <TextField label={f.type === "step" ? "Step title (e.g. Your event)" : `Question ${++q}`} value={f.label} onChange={(label) => edit(i, { label })} />
             <div className="bs-actions" style={{ alignSelf: "flex-end" }}>
               <button type="button" title="Move up" onClick={() => move(i, -1)}>↑</button>
               <button type="button" title="Move down" onClick={() => move(i, 1)}>↓</button>
               <button type="button" title={f.type === "email" && emails === 1 ? "Forms need an email so you can reply" : "Remove"} className="is-danger"
-                disabled={(f.type === "email" && emails === 1) || p.fields.length === 1} onClick={() => fields(p.fields.filter((_, k) => k !== i))}>✕</button>
+                disabled={(f.type === "email" && emails === 1) || (f.type !== "step" && questions === 1)} onClick={() => fields(p.fields.filter((_, k) => k !== i))}>✕</button>
             </div>
           </div>
-          <div className="bs-row">
+          {f.type !== "step" && <div className="bs-row">
             <SelectField label="Kind" value={f.type} options={FORM_FIELD_TYPES.map((t) => ({ value: t, label: FIELD_LABELS[t] ?? t }))}
               onChange={(type) => edit(i, { type, ...(type === "choice" && !f.options?.length ? { options: ["Option 1", "Option 2"] } : {}) })} />
             <CheckField label="Required" checked={!!f.required} onChange={(required) => edit(i, { required })} />
-          </div>
+          </div>}
           {f.type === "choice" && (
             <TextField label="Choices (one per line)" multiline value={(f.options ?? []).join("\n")}
               onChange={(v) => edit(i, { options: v.split("\n").map((o) => o.trim()).filter(Boolean).slice(0, 20) })} />
           )}
+          {f.type !== "step" && <ShowIfField fields={p.fields} index={i} onChange={(showIf) => edit(i, { showIf })} />}
         </div>
       ))}
-      {p.fields.length < 15 && (
-        <button type="button" className="bs-btn" onClick={() => fields([...p.fields, { id: createId("q"), label: "Your question", type: "text" }])}>＋ Add a question</button>
+      {p.fields.length < 25 && (
+        <div className="bs-row">
+          <button type="button" className="bs-btn" onClick={() => fields([...p.fields, { id: createId("q"), label: "Your question", type: "text" }])}>＋ Add a question</button>
+          <button type="button" className="bs-btn" title="Split the form: the questions after this come on the next step"
+            onClick={() => fields([...p.fields, { id: createId("step"), label: `Step ${steps + 1}`, type: "step" }])}>＋ Add a step break</button>
+        </div>
       )}
       <h4 className="bs-subhead">After they press send</h4>
       <TextField label="Button text" value={p.button} onChange={(button) => setProps(node.id, { button })} />
@@ -980,6 +990,34 @@ function FormFields({ node }: { node: FormNode }) {
   );
 }
 
+
+/** "Show only if": a question asked only when an earlier choice or tick box has a certain answer. */
+function ShowIfField({ fields, index, onChange }: { fields: FormField[]; index: number; onChange: (showIf: FormField["showIf"]) => void }) {
+  const f = fields[index]!;
+  const sources = conditionSources(fields, index);
+  if (!sources.length) return null;
+  const src = sources.find((x) => x.id === f.showIf?.field);
+  return (
+    <div className="bs-row">
+      <label className="bs-field"><span className="bs-field-label">Ask this</span>
+        <select className="bs-input" value={f.showIf?.field ?? ""} onChange={(e) => {
+          const s = sources.find((x) => x.id === e.target.value);
+          onChange(s ? { field: s.id, equals: triggerAnswers(s)[0]! } : undefined);
+        }}>
+          <option value="">Always</option>
+          {sources.map((x) => <option key={x.id} value={x.id}>Only if “{x.label.slice(0, 30)}” is…</option>)}
+        </select>
+      </label>
+      {src && (
+        <label className="bs-field"><span className="bs-field-label">Answer</span>
+          <select className="bs-input" value={f.showIf?.equals ?? ""} onChange={(e) => onChange({ field: src.id, equals: e.target.value })}>
+            {triggerAnswers(src).map((a) => <option key={a} value={a}>{src.type === "checkbox" ? "Ticked" : a}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
 
 /** Home-page sections can show on every page (e.g. a shared footer). */
 function EveryPage({ node }: { node: ContainerNode }) {

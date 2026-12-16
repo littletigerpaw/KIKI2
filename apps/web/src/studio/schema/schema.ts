@@ -15,7 +15,8 @@ const TextStyleSchema = z.object({
 });
 /** The whole site's motion, chosen in Site style. */
 export const MOTION_LEVELS = ["none", "subtle", "smooth", "lively", "playful"] as const;
-export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "checkbox", "date"] as const;
+// "step" isn't a question: it starts the next step of the form (its label is the step's title)
+export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "checkbox", "date", "step"] as const;
 export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
 export const SoundSchema = z.enum(SOUNDS);
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
@@ -282,7 +283,9 @@ export const NodeSchema = z.discriminatedUnion("type", [
         type: z.enum(FORM_FIELD_TYPES),
         required: z.boolean().optional(),
         options: z.array(z.string().max(80)).max(20).optional(), // for "choice"
-      })).min(1).max(15),
+        // Asked only when another question (by id) has this answer (a choice, or "Yes" for a tick box)
+        showIf: z.object({ field: z.string().max(40), equals: z.string().max(80) }).optional(),
+      })).min(1).max(25),
       button: z.string().max(40),
       success: z.string().max(300), // shown after sending
     }),
