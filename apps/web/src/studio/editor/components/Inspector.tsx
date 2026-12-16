@@ -133,6 +133,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
           <CheckField label="✕ Visitors can close it (stays closed on their device until you change its words)" checked={!!node.props.dismiss}
             onChange={(dismiss) => props({ dismiss: dismiss || undefined })} />
         )}
+        {node.type === "container" && !root && !node.props.popup && <TabsFields node={node} />}
         {node.type === "container" && !root && <SectionLightbox node={node} />}
         {node.type === "container" && !root && <SaveSection id={node.id} />}
         {!root && node.type !== "component" && !(node.type === "container" && node.props.popup) && <MakeComponent />}
@@ -995,6 +996,44 @@ function FormFields({ node }: { node: FormNode }) {
   );
 }
 
+
+/** Tabs: each block inside the section is one tab, with its name; visitors see one at a time. */
+function TabsFields({ node }: { node: ContainerNode }) {
+  const doc = useEditor((s) => s.doc);
+  const setProps = useEditor((s) => s.setProps);
+  if (node.children.length < 2 && !node.props.tabs) return null;
+  const tabs = node.props.tabs;
+  // A tab's suggested name: the first heading inside its block
+  const suggest = (id: string, i: number): string => {
+    const find = (nid: string): string | undefined => {
+      const n = doc.nodes[nid];
+      if (!n) return undefined;
+      if (n.type === "heading") return n.props.text;
+      for (const c of n.children) { const t = find(c); if (t) return t; }
+      return undefined;
+    };
+    return (find(id) ?? `Tab ${i + 1}`).slice(0, 40);
+  };
+  const labels = node.children.map((id, i) => tabs?.labels[i] ?? suggest(id, i));
+  return (
+    <>
+      <CheckField label="🗂 Show as tabs (each block inside is one tab)" checked={!!tabs}
+        onChange={(on) => setProps(node.id, { tabs: on ? { labels: node.children.map((id, i) => suggest(id, i)).slice(0, 12) } : undefined })} />
+      {tabs && (
+        <div className="bs-menu-sub">
+          {node.children.length > 12 && <p className="bs-pagelock-warn">Tabs show the first 12 blocks only.</p>}
+          {labels.slice(0, 12).map((label, i) => (
+            <TextField key={node.children[i]} label={`Tab ${i + 1}`} value={label}
+              onChange={(v) => setProps(node.id, { tabs: { ...tabs, labels: labels.slice(0, 12).map((l, k) => (k === i ? v.slice(0, 40) : l)) } })} />
+          ))}
+          <SelectField label="Look" value={tabs.look ?? "underline"} options={[{ value: "underline", label: "Underlined" }, { value: "pills", label: "Pills" }]}
+            onChange={(look) => setProps(node.id, { tabs: { ...tabs, labels, look } })} />
+          <p className="bs-hint">Here you see every tab, one under the other, to edit them. Try them in Preview. To add a tab, add a block (or a section) inside this one.</p>
+        </div>
+      )}
+    </>
+  );
+}
 
 /** One click: every photo in this section enlarges when tapped (or none does). */
 function SectionLightbox({ node }: { node: ContainerNode }) {

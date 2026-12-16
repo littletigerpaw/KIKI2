@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -163,10 +163,13 @@ export function responsiveCss(doc: DesignDocument): string {
 }
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "");
+/** Text on a color: white when it reads well (4.5:1, the site check's measure), else near-black, else black. */
 const textOn = (hex: string) => {
   const h = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
-  return (0.299 * r! + 0.587 * g! + 0.114 * b!) / 255 > 0.6 ? "#111111" : "#ffffff";
+  const full = h.length === 3 ? h.split("").map((x) => x + x).join("") : h;
+  const rgb = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0) as [number, number, number];
+  if (contrast(rgb, [255, 255, 255]) >= 4.5) return "#ffffff";
+  return contrast(rgb, [17, 17, 17]) >= 4.5 ? "#111111" : "#000000";
 };
 
 /** Buttons: 6 looks, 3 shapes, 3 sizes, an icon, hover effects, full width, or opening a pop-up. Buttons made
@@ -612,6 +615,14 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .ksf-field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
 .ksf input:not([type=checkbox]),.ksf textarea,.ksf select{width:100%;font:inherit;font-weight:400;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:rgba(255,255,255,.95);color:#111;min-height:46px}
 .ksf input:focus,.ksf textarea:focus,.ksf select:focus{outline:2px solid currentColor;outline-offset:1px}
+.kst{display:flex;flex-direction:column;gap:20px}
+.kst-r{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.kst-list{display:flex;flex-wrap:wrap;gap:4px 8px;border-bottom:1px solid rgba(127,127,127,.25)}
+.kst-list label{cursor:pointer;padding:10px 14px;border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:600;opacity:.85}
+.kst-list label:hover{opacity:1}
+.kst-pills .kst-list{border-bottom:0;gap:8px}.kst-pills .kst-list label{border:0;border-radius:999px;background:rgba(127,127,127,.12);padding:9px 18px;margin:0}
+.kst-p{display:none}
+.kst-r:nth-of-type(1):checked~.kst-panels>.kst-p:nth-child(1){display:block}.kst-r:nth-of-type(1):checked~.kst-list>label:nth-child(1){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(1):checked~.kst-list>label:nth-child(1){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(1):focus-visible~.kst-list>label:nth-child(1){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(2):checked~.kst-panels>.kst-p:nth-child(2){display:block}.kst-r:nth-of-type(2):checked~.kst-list>label:nth-child(2){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(2):checked~.kst-list>label:nth-child(2){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(2):focus-visible~.kst-list>label:nth-child(2){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(3):checked~.kst-panels>.kst-p:nth-child(3){display:block}.kst-r:nth-of-type(3):checked~.kst-list>label:nth-child(3){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(3):checked~.kst-list>label:nth-child(3){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(3):focus-visible~.kst-list>label:nth-child(3){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(4):checked~.kst-panels>.kst-p:nth-child(4){display:block}.kst-r:nth-of-type(4):checked~.kst-list>label:nth-child(4){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(4):checked~.kst-list>label:nth-child(4){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(4):focus-visible~.kst-list>label:nth-child(4){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(5):checked~.kst-panels>.kst-p:nth-child(5){display:block}.kst-r:nth-of-type(5):checked~.kst-list>label:nth-child(5){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(5):checked~.kst-list>label:nth-child(5){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(5):focus-visible~.kst-list>label:nth-child(5){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(6):checked~.kst-panels>.kst-p:nth-child(6){display:block}.kst-r:nth-of-type(6):checked~.kst-list>label:nth-child(6){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(6):checked~.kst-list>label:nth-child(6){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(6):focus-visible~.kst-list>label:nth-child(6){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(7):checked~.kst-panels>.kst-p:nth-child(7){display:block}.kst-r:nth-of-type(7):checked~.kst-list>label:nth-child(7){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(7):checked~.kst-list>label:nth-child(7){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(7):focus-visible~.kst-list>label:nth-child(7){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(8):checked~.kst-panels>.kst-p:nth-child(8){display:block}.kst-r:nth-of-type(8):checked~.kst-list>label:nth-child(8){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(8):checked~.kst-list>label:nth-child(8){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(8):focus-visible~.kst-list>label:nth-child(8){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(9):checked~.kst-panels>.kst-p:nth-child(9){display:block}.kst-r:nth-of-type(9):checked~.kst-list>label:nth-child(9){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(9):checked~.kst-list>label:nth-child(9){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(9):focus-visible~.kst-list>label:nth-child(9){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(10):checked~.kst-panels>.kst-p:nth-child(10){display:block}.kst-r:nth-of-type(10):checked~.kst-list>label:nth-child(10){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(10):checked~.kst-list>label:nth-child(10){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(10):focus-visible~.kst-list>label:nth-child(10){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(11):checked~.kst-panels>.kst-p:nth-child(11){display:block}.kst-r:nth-of-type(11):checked~.kst-list>label:nth-child(11){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(11):checked~.kst-list>label:nth-child(11){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(11):focus-visible~.kst-list>label:nth-child(11){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(12):checked~.kst-panels>.kst-p:nth-child(12){display:block}.kst-r:nth-of-type(12):checked~.kst-list>label:nth-child(12){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(12):checked~.kst-list>label:nth-child(12){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(12):focus-visible~.kst-list>label:nth-child(12){outline:3px solid var(--kst-accent);outline-offset:2px}
 .ksd-close{position:absolute;top:50%;right:10px;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1;cursor:pointer;opacity:.75}
 .ksd-close:hover,.ksd-close:focus-visible{opacity:1;background:rgba(127,127,127,.2)}
 .ksf [hidden]{display:none!important}
@@ -873,6 +884,8 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
     case "container": {
       const popup = node.props.popup;
       const closable = !!node.props.dismiss && !popup;
+      const tabs = node.children.length > 1 ? node.props.tabs : undefined;
+      const tabLabel = (i: number) => tabs?.labels[i]?.trim() || `Tab ${i + 1}`;
       const box = (
         <div
           id={!node.props.popup && node.props.anchor ? node.props.anchor : undefined}
@@ -889,10 +902,32 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
           }}
         >
           {node.children.length === 0 && renderEmpty?.(node)}
+          {tabs && editing && (
+            <div className="ksp-tag kst-tag">Tabs: {node.children.map((_, i) => tabLabel(i)).join(" · ")} (each block inside is one tab)</div>
+          )}
           {popup && editing && (
             <div className="ksp-tag">Pop-up: {popup.name || "untitled"} · {popup.opens === "delay" ? `opens after ${popup.delay ?? 0}s` : popup.opens === "leave" ? "opens when leaving" : "opens from a button"}</div>
           )}
-          {node.children.map((childId) => (
+          {tabs && !editing ? (
+            // Tabs with no script: one radio button per tab (arrow keys move between them), labels as the tab bar,
+            // and CSS showing the panel of the checked one (see .kst in the base styles)
+            <div className={`kst kst-${tabs.look ?? "underline"}`} style={{ width: "100%" }}>
+              {node.children.map((_, i) => (
+                <input key={i} type="radio" className="kst-r" name={`kst-${safeId(node.id)}`} id={`kst-${safeId(node.id)}-${i}`} defaultChecked={i === 0}
+                  aria-controls={`kstp-${safeId(node.id)}-${i}`} />
+              ))}
+              <div className="kst-list">
+                {node.children.map((_, i) => <label key={i} htmlFor={`kst-${safeId(node.id)}-${i}`} style={{ "--kst-accent": doc.theme.primaryColor, "--kst-on": textOn(doc.theme.primaryColor) } as CSSProperties}>{tabLabel(i)}</label>)}
+              </div>
+              <div className="kst-panels">
+                {node.children.map((childId, i) => (
+                  <div key={childId} className="kst-p" id={`kstp-${safeId(node.id)}-${i}`} role="region" aria-label={tabLabel(i)}>
+                    <RenderNode id={childId} doc={doc} parentAlign={node.props.align} {...options} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : node.children.map((childId) => (
             <RenderNode key={childId} id={childId} doc={doc} parentAlign={node.props.align} {...options} />
           ))}
           {closable && (editing

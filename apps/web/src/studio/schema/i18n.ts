@@ -75,6 +75,7 @@ export function textFields(n: DesignNode): TextField[] {
     case "faq": n.props.items.forEach((it, i) => { add(`items.${i}.q`, it.q, "Question"); add(`items.${i}.a`, it.a, "Answer"); }); break;
     case "slideshow": n.props.slides.forEach((s, i) => { add(`slides.${i}.alt`, s.alt, "Slide description"); add(`slides.${i}.caption`, s.caption, "Slide caption"); }); break;
     case "countdown": add("label", n.props.label, "Countdown words"); add("done", n.props.done, "Countdown finished"); break;
+    case "container": n.props.tabs?.labels.forEach((l, i) => add(`tabs.labels.${i}`, l, "Tab name")); break;
     case "progress": add("label", n.props.label, "Progress label"); break;
     case "search": add("placeholder", n.props.placeholder, "Search box hint"); add("empty", n.props.empty, "Search: nothing found"); break;
     case "video": add("title", n.props.title, "Video title"); break;

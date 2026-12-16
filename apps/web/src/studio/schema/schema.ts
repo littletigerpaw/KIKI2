@@ -150,6 +150,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
       everyPage: z.enum(["top", "bottom"]).optional(),
       // The section's name for links ("prices" → a button can go to #/#prices and the page scrolls there)
       anchor: z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
+      // Tabs: each block inside is one tab (labels in order); visitors see one at a time
+      tabs: z.object({ labels: z.array(z.string().max(40)).max(12), look: z.enum(["underline", "pills"]).optional() }).optional(),
       // Visitors can close it (✕); it stays closed on their device until its words change (an announcement bar)
       dismiss: z.boolean().optional(),
       // A pop-up: hidden until a button opens it, or it opens by itself after a delay

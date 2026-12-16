@@ -157,6 +157,20 @@ export const sectionPresets: SectionPreset[] = [
       { image: photo("kiki-s2"), title: "Second service", text: "A short description.", meta: "From $60" },
       { image: photo("kiki-s3"), title: "Third service", text: "A short description.", meta: "From $80" },
     ] }) },
+  { id: "tabs-menu", name: "Tabs: menu by time of day", category: "Services",
+    build: (c) => {
+      const panel = (items: [string, string, string][]) => col(items.map(([name, desc, price]) =>
+        row([col([h(name, 3, { fontSize: 18, color: c.text }), p(desc, { color: c.muted, fontSize: 15 })], {}, { gap: 4 }), p(price, { fontWeight: 700, color: c.text })],
+          { paddingY: 10 }, { justify: "between", align: "start", wrap: false })), {}, { gap: 4 });
+      return col([
+        h("Our menu", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+        col([
+          panel([["Avocado toast", "Sourdough, chili, lime", "$12"], ["Pancake stack", "Maple, berries, whipped butter", "$11"], ["Morning bowl", "Granola, yogurt, honey", "$9"]]),
+          panel([["Club sandwich", "Turkey, bacon, tomato, fries", "$15"], ["Garden salad", "Greens, feta, citrus dressing", "$13"], ["Soup of the day", "With fresh bread", "$8"]]),
+          panel([["Steak frites", "Sirloin, herb butter, fries", "$28"], ["Roast salmon", "Greens, lemon, new potatoes", "$24"], ["Mushroom risotto", "Parmesan, thyme", "$19"]]),
+        ], {}, { gap: 0, tabs: { labels: ["Breakfast", "Lunch", "Dinner"] } }),
+      ], { backgroundColor: c.bg, paddingY: 72, paddingX: 24, maxWidth: 760 }, { gap: 24 });
+    } },
   { id: "menu-list", name: "Price list", category: "Services",
     build: (c) => list(c, { title: "Prices", groups: [{ name: "Popular", rows: [
       { title: "First item", text: "What's included", right: "$25" },
