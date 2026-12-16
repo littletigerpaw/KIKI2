@@ -195,6 +195,9 @@ export interface EditorState {
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
   /** 💬 Comments: the drawer, the comments loaded from the host, and the block a new comment is for. */
+  /** 🧭 The Studio Guide drawer. */
+  guideOpen: boolean;
+  setGuideOpen: (open: boolean) => void;
   /** 🔎 Find and replace across the site. */
   findOpen: boolean;
   setFindOpen: (open: boolean) => void;
@@ -260,6 +263,8 @@ export function createEditorStore(initial: DesignDocument) {
     commandOpen: false,
     mapOpen: false,
     historyOpen: false,
+    guideOpen: false,
+    setGuideOpen: (guideOpen) => set(guideOpen ? { guideOpen, commentsOpen: false } : { guideOpen }),
     findOpen: false,
     setFindOpen: (findOpen) => set({ findOpen }),
     commentsOpen: false,
@@ -373,9 +378,9 @@ export function createEditorStore(initial: DesignDocument) {
       set({ abView, selectedId: e ? (keep === "b" ? e.variantId : e.nodeId) : null });
     },
     setHistoryOpen: (historyOpen) => set({ historyOpen }),
-    setCommentsOpen: (commentsOpen) => set(commentsOpen ? { commentsOpen } : { commentsOpen, commentTarget: null }),
+    setCommentsOpen: (commentsOpen) => set(commentsOpen ? { commentsOpen, guideOpen: false } : { commentsOpen, commentTarget: null }),
     setComments: (comments) => set({ comments }),
-    commentOn: (commentTarget) => set({ commentTarget, commentsOpen: true }),
+    commentOn: (commentTarget) => set({ commentTarget, commentsOpen: true, guideOpen: false }),
     lang: null,
     setLang: (lang) => set({ lang: lang && lang !== mainLanguage(get().doc) ? lang : null }),
     languagesOpen: false,

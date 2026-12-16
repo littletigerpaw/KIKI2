@@ -98,6 +98,13 @@ export interface CommentHost {
   remove: (id: string) => Promise<void>;
 }
 
+/** The Studio Guide (an AI assistant on the host's server): whether it can answer, and a streamed answer. */
+export interface GuideHost {
+  status: () => Promise<{ available: boolean; reason: string | null; left: number }>;
+  /** Streams the answer to the conversation (the last message is the new question), calling onText with each piece. */
+  ask: (messages: { role: "user" | "assistant"; content: string }[], context: Record<string, string>, onText: (text: string) => void, signal?: AbortSignal) => Promise<void>;
+}
+
 /** The host's store of page passwords: which pages have one, and setting or removing it. */
 export interface PageLockHost {
   list: () => Promise<string[]>;
@@ -155,6 +162,8 @@ export interface HostFeatures {
   live?: LiveHost;
   /** Version history (published versions, checkpoints). Without it, checkpoints are kept in this browser. */
   versions?: VersionHost;
+  /** 🧭 The Studio Guide: step-by-step help from AI. Without it, the Guide is hidden. */
+  guide?: GuideHost;
   /** Team comments pinned to blocks (💬). Without it, the comments panel is hidden. */
   comments?: CommentHost;
   /** Passwords for password-protected pages (kept by the host, never in the design). Without it, pages can't be protected. */

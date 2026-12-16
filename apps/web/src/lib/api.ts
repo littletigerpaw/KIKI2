@@ -107,3 +107,31 @@ export async function uploadPhoto(businessId: string, file: File): Promise<strin
   if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
   return (await res.json()).url;
 }
+
+/** Streams a text answer from the KIKI API (the Studio Guide), calling onText with each piece as it arrives. */
+export async function streamText(path: string, body: unknown, onText: (text: string) => void, signal?: AbortSignal): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST", signal,
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw new ApiError(0, "Can't reach the KIKI API. Check your connection and try again.");
+  }
+  if (res.status === 401) signOut();
+  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  if (!res.body) return onText(await res.text());
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const text = decoder.decode(value, { stream: true });
+    if (text) onText(text);
+  }
+  const rest = decoder.decode();
+  if (rest) onText(rest);
+}

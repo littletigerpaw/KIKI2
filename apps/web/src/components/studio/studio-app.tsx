@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection, type VersionHost, type MediaHost, type PageLockHost, type CommentHost, type StudioComment } from "@kiki-studio/editor";
+import { KikiStudioEditor, templates as generalTemplates, type PluginDefinition, type SavedSection, type VersionHost, type MediaHost, type PageLockHost, type CommentHost, type StudioComment, type GuideHost } from "@kiki-studio/editor";
 import { checkDocument, parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
 import { aiHelp, aiStatus, describeImage } from "@/lib/ai";
 import { liveHost } from "@/lib/live";
-import { api, uploadAudio, uploadPhoto } from "@/lib/api";
+import { api, streamText, uploadAudio, uploadPhoto } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
 import { KIKI_BLOCKS } from "@/lib/kiki-blocks";
@@ -211,6 +211,12 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
     };
   }, [path, me]);
 
+  // 🧭 The Studio Guide: step-by-step help from Claude through KIKI's API (Growth plans and up)
+  const guide = useMemo<GuideHost>(() => ({
+    status: () => api(`/businesses/${business.id}/assistant`),
+    ask: (messages, context, onText, signal) => streamText(`/businesses/${business.id}/assistant/chat`, { messages, context }, onText, signal),
+  }), [business.id]);
+
   // Passwords for password-protected pages (KIKI keeps only a hash; they never go into the design)
   const pageLocks = useMemo<PageLockHost>(() => ({
     list: async () => (await api<{ pages: string[] }>(`${path}/locks`)).pages,
@@ -259,6 +265,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
           versions={versions}
           pageLocks={pageLocks}
           comments={comments}
+          guide={guide}
           live={team}
           media={media}
           siteAddress={primary?.hostname}

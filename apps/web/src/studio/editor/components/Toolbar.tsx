@@ -110,6 +110,7 @@ export function Toolbar() {
         <button type="button" className="bs-btn" disabled={!canRedo} onClick={redo} title="Redo (⇧⌘Z)">↷</button>
         <button type="button" className="bs-btn" onClick={() => setHistoryOpen(true)} title="History: compare with earlier versions and bring them back">🕘</button>
         <CommentsButton />
+        <GuideButton />
         {!!doc.experiments?.length && <button type="button" className="bs-btn" onClick={() => setTestsOpen(true)} title="A/B tests and their results">🧪 {doc.experiments.length}</button>}
         <span className="bs-divider" />
         <div className="bs-segmented" role="group" aria-label="Device">
@@ -169,5 +170,17 @@ function CommentsButton() {
   return (
     <button type="button" className={`bs-btn${open ? " is-active" : ""}`} onClick={() => setOpen(!open)}
       title="Comments: notes for your team on any block" aria-label={`Comments (${count} open)`}>💬{count ? ` ${count}` : ""}</button>
+  );
+}
+
+/** 🧭 The Studio Guide (when the host offers it). */
+function GuideButton() {
+  const { guide } = useHost();
+  const open = useEditor((s) => s.guideOpen);
+  const setOpen = useEditor((s) => s.setGuideOpen);
+  if (!guide) return null;
+  return (
+    <button type="button" className={`bs-btn${open ? " is-active" : ""}`} onClick={() => setOpen(!open)}
+      title="Studio Guide: ask how to do anything, step by step">🧭 Guide</button>
   );
 }

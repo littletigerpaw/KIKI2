@@ -1,5 +1,6 @@
 import { CommentsPanel, CommentsSync } from "./components/Comments";
 import { FindReplace } from "./components/FindReplace";
+import { GuidePanel } from "./components/Guide";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createEmptyDocument, type DesignDocument } from "@kiki-studio/schema";
 import { templates as defaultTemplates, type Template } from "@kiki-studio/templates";
@@ -173,6 +174,7 @@ export function KikiStudioEditor({
             </aside>
             <StylePanel />
             <CommentsPanel />
+            <GuidePanel />
           </div>
           <CommentsSync />
           <TemplateGallery templates={templates} initialCategory={templateCategory} />

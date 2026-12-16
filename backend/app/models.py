@@ -2121,6 +2121,16 @@ class Post(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
+class AssistantUsage(Base):
+    """How many questions a business asked the Studio Guide on a day (app/api/assistant.py), for the daily limit."""
+
+    __tablename__ = "assistant_usage"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class AiUsage(Base):
     """How many AI writing requests a business made on a day (app/api/ai.py), for the daily limit."""
 

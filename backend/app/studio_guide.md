@@ -1,0 +1,176 @@
+# KIKI Studio: the complete guide
+
+KIKI Studio is KIKI's website editor. A business designs its website here, then presses **Publish** to make it
+live at its KIKI address (and its own domain, if connected). Everything below uses the exact names of buttons
+and panels as they appear on screen.
+
+## The screen
+
+- **Top bar (KIKI)**: `← Dashboard` (back to the dashboard), the save state ("All changes saved", "Saving…",
+  "Couldn't save"), **Preview ↗** (the whole site in a new tab, as visitors will see it), **View live site ↗**
+  (the published site), and **Publish** (makes the current design live).
+- **Toolbar (Studio)**: the page picker (which page you're editing), `＋ Page`, `🗺 Map` (site map), `🌐`
+  (languages), `🎨 Style` (colors and fonts for the whole site), `✓ Check` (site check), `↶` Undo, `↷` Redo,
+  `🕘` History, `💬` Comments, `🧭 Guide` (this assistant), **Desktop / Tablet / Mobile** (see the page at that
+  size), and **Preview** (try the page inside Studio: buttons, tabs, forms, pop-ups work).
+- **Left panel**: `＋ Add section` (ready-made sections), `🗂 Content (lists)`, `🖼 Media library`, then
+  **BLOCKS**: Section, Heading, Text, Button, Image, Menu, Progress bar, Contact form, Slideshow, FAQ, Countdown,
+  Video, Map, Embed, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
+  ("Live from KIKI": products, booking, menu, reviews and more, filled from the business's dashboard).
+  **Layers** below shows the page's blocks as a tree.
+- **Right panel (Inspector)**: the settings of the selected block. With nothing selected it shows the
+  **Project** settings: This page, Redirects and Not found, Privacy, Loading screen, Theme, Publish to, and more.
+- **⌘K** (Ctrl+K on Windows): the command bar. Type what you want ("add a page", "colors", "preview",
+  "find and replace", "go to About") and press Enter. It also finds words anywhere on the site.
+
+## Keyboard shortcuts
+
+⌘K command bar · ⌘Z undo · ⇧⌘Z redo · ⌘C / ⌘V copy and paste a block (even onto another page) · ⌘D duplicate ·
+⌫ delete the selected block · Esc deselect · ⌥⌘C copy a block's style · ⌥⌘V paste the style · ⇧⌘F find and
+replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
+
+## Starting a site
+
+1. **Start from a template**: the first time Studio opens it offers templates by industry (restaurants,
+   salons, fitness, real estate, events, shops and many more, each in several styles). Click one to start; it
+   comes with pages, words and photos to replace. Later: ⌘K → "Start from a template" (this replaces the whole
+   design, so it asks first; Undo brings the old one back).
+2. **Rebuild an old website**: ⌘K → "Rebuild my old website from screenshots". Drop up to 5 screenshots of the
+   old site's pages (and paste its words if you like); the AI builds matching pages. Nothing is fetched from the
+   old site.
+3. **Blank**: start with an empty page and add sections.
+
+## Editing words, photos and blocks
+
+- **Click a block** to select it; its settings open on the right. **Double-click words** to type straight on the
+  page; click elsewhere (or press Esc) when done.
+- **Move** a block: drag it, or use ↑ ↓ in the Inspector's top bar. **Duplicate** ⧉, **copy** ⎘, **paste** 📋,
+  **delete** ✕ are there too.
+- **Add a block**: drag it from BLOCKS onto the page (a blue line shows where it will land), or select a section
+  and click the block.
+- **Photos**: select an image → Upload, or **🖼 Library** to reuse an earlier photo. Crop to a shape (square,
+  circle, wide…), tap the photo to set the point that stays in view, zoom. Always write a **description** (alt
+  text) of what the photo shows (✨ Write it for me can do it); tick "Decorative only" for pure decoration.
+  "🔍 Enlarge when tapped" opens the photo full screen.
+- **Sections** are the boxes that hold blocks side by side (a row) or one under another (a column): set the
+  direction, gap, alignment, background color, photo or gradient, padding and corners.
+- **Buttons**: label, where it goes ("Goes to": a page, a section of a page, a list item's page, a web
+  address, email, phone, or 🍪 Cookie settings), a look (solid, outline, soft, ghost, gradient, link), shape,
+  size, icon. A button can also open a pop-up.
+- **Undo** anything with ⌘Z. Studio saves by itself; visitors see nothing until you Publish.
+
+## Ready-made sections and pages
+
+- **＋ Add section** opens a gallery in your site's colors: Header (menus, the announcement bar), Pop-ups,
+  Intro (big headlines, photo backgrounds, countdowns), About, Services (cards, price lists, tabs), Gallery
+  (photo grids, slideshows, video), Social proof (quotes, logos), Pricing, Contact (forms, maps, details) and
+  Footer. Click one to add it after the selected section. Saved sections (yours) appear here too ("Saved by you"): select a
+  section → "★ Save as a section to reuse".
+- **＋ Page** opens a gallery of whole pages (About, Services, Pricing, Gallery, Contact, FAQ, Reviews, Coming
+  soon, Blank) built in your style. You can also describe a page and the AI plans and writes it.
+
+## The whole site's look: 🎨 Style
+
+- **Color styles**: one click restyles every page (16 styles, 3 made from your brand color, Shuffle). Text and
+  buttons are kept readable.
+- **Fonts**: 12 font pairings, or pick a main font and a headings font (33 fonts).
+- **Your colors (swatches)**: Brand, Background, Surface, Text, Muted, and your own. Any color picker shows
+  them; a block using a swatch changes when the swatch changes. ✨ Link colors connects existing colors to the
+  swatches.
+- **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
+  Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
+- **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Copy style**: select a block → 🖌 (⌥⌘C) → select another → Paste here (⌥⌘V), or "All N buttons on this
+  page / on the site".
+
+## Pages, menus and addresses
+
+- **🗺 Map** (site map): every page as a tree. Drag to reorder or nest (addresses and links follow), rename,
+  change the address, duplicate, delete. "Update menus to match" rebuilds menus from the map. Pages nothing
+  links to are flagged.
+- **This page** (Project panel, nothing selected): page name, address, Google title and description (✨ can
+  write them), the picture shown when shared, "Hide this page from search engines", 🔒 password protection.
+- **Menus**: select the menu → links (drag order, drop-downs), the brand name or logo, a button, style
+  (classic, centered, pill, underline, bold), a hamburger on phones.
+- **Sections on every page**: select a section on the Home page → "Show on every page" (top or bottom), e.g. a
+  shared footer.
+- **Redirects and Not found** (Project panel): changing a page's address adds a redirect from the old one by
+  itself; add your own (old address → page, or /blog/* → /news/*). Choose a page as the "Not found" page.
+
+## Phones and tablets
+
+Click **Mobile** or **Tablet** in the toolbar to see the page at that size. Big text and spacing shrink on phones
+by themselves. Per block (**Phones** section): text size and alignment on phones, padding, "Hide on phones" /
+"Hide on computers"; rows: "Stack items on phones". Check every page on Mobile before publishing.
+
+## Lists of things (a simple CMS): 🗂 Content
+
+Content holds lists edited like a spreadsheet: Team members, Services, Testimonials, Portfolio, Price list,
+Events, or your own (text, long text, photo, link, number fields). Show a list with the **Collection list** block
+(cards in 1–4 columns; click any card to style them all; each heading/photo/button shows the field you choose).
+"Give each item its own page" makes one page design for every item (e.g. /team/alex-rivera).
+
+## Interactive blocks
+
+- **Contact form**: questions of 8 kinds (name, email, phone, message, short answer, choose one, tick box,
+  date), required or not. ＋ Add a step break splits a long form into steps with a progress bar. Any question
+  can show "Only if" an earlier choice or tick box has an answer. Messages arrive in the dashboard inbox with
+  an email. A hidden trap stops spam bots.
+- **FAQ** (tap to open), **Slideshow** (swipe, arrows, autoplay), **Countdown**, **Progress bar**, **Video**
+  (YouTube, Vimeo or a video file), **Map** (an address), **Embed** (booking calendars, forms, playlists: paste a
+  link or embed code), **Social links**, **Search box** (visitors find pages and list items as they type).
+- **Tabs**: select a section with 2+ blocks → "🗂 Show as tabs" (each block is one tab; name them; underlined or
+  pills). Ready-made: "Tabs: menu by time of day".
+- **Pop-ups**: a section that opens from a button, after a delay, or when the visitor is about to leave
+  (Pop-ups in Add section).
+- **Announcement bar**: Add section → Header → "Announcement bar (top of every page)". Any section can have
+  "✕ Visitors can close it" (stays closed until you change its words).
+- **Schedule** (any block): show it only between dates, on some days, and/or between times (holiday hours,
+  happy hour). It switches by itself; no need to publish again.
+- **Reusable components**: select a block → "🧩 Make it a component"; add copies from Components or ⌘K; edit the
+  original once and every copy changes.
+- **A/B tests**: select a block → 🧪 A/B test → "Test a B version"; half the visitors see each; results show which wins.
+
+## Languages: 🌐
+
+Add up to 10 languages. Switch the editing language in the toolbar; typing then saves translations while the
+layout stays shared. ✨ Translate the rest fills in what's missing. Visitors get /fr/…, /es/… addresses.
+
+## Before publishing: ✓ Check
+
+The site check lists things to fix: photos without descriptions, broken links, hard-to-read text, tiny text,
+missing main headlines, missing Google titles, redirects that go nowhere, and more. "Show me" jumps to each one.
+Fix errors (red) before publishing; tips are optional.
+
+## Publishing and your web address
+
+1. Press **Publish** (top right). If the check found errors, it says so first. Visitors see the new version right
+   away; the draft keeps autosaving separately.
+2. Your free KIKI address always works (shown in the dashboard). To use your own domain: Dashboard → Store
+   settings → **Web addresses** → connect your domain and add the records it shows at your domain company.
+3. **🕘 History**: every published version and saved checkpoint; compare with a before/after slider, bring back
+   one page or a whole version. "＋ Save a version" saves a checkpoint by name.
+4. **Getting found on Google**: Store settings → Google & search engines (verification codes for Google Search
+   Console and Bing). Give each page a Google title and description (This page).
+
+## Privacy, protection and more
+
+- **🔒 Password-protect a page** (This page): visitors type the password; set it there, change it any time.
+- **Privacy** (Project panel): "Ask visitors before loading videos, maps and embeds" for visitors in Europe, the
+  UK or California. Add a 🍪 Cookie settings link to a button.
+- **Music and sounds** (Project panel): background music and click sounds.
+- **Loading screen**: a bar or a splash with your name while pages open.
+- **💬 Comments**: select a block → 💬 to leave a note for your team; reply, resolve.
+- **🔎 Find and replace** (⇧⌘F): change a phone number, price or name everywhere at once.
+
+## Common questions
+
+- **"My changes aren't on the live site"**: press Publish. Studio saves a draft; only Publish makes it live.
+- **"I deleted something by mistake"**: ⌘Z, or 🕘 History to bring back an earlier version.
+- **"Text is hard to read"**: ✓ Check finds it; change the text color or the background, or pick another color
+  style in 🎨 Style (it keeps text readable).
+- **"It looks wrong on phones"**: click Mobile, select the block, use the Phones section.
+- **"How do I add a booking button / products / menu?"**: drag a block from "Live from KIKI" (filled from the
+  dashboard), or a Button that goes to the booking page.
+- **"Can I get help from a person?"**: Dashboard → Help & support. KIKI also offers design packages where a
+  designer builds the site for you.

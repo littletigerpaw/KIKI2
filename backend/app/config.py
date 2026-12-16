@@ -119,6 +119,8 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     ai_model: str = "claude-opus-5-5"
     ai_daily_limit: int = 100  # AI requests per business per day
+    assistant_model: str = "claude-opus-5-5"  # the Studio Guide (claude-sonnet-5-5 is about half the cost)
+    assistant_daily_limit: int = 200  # Studio Guide questions per business per day
 
     # Largest site design the API accepts, in bytes.
     max_design_bytes: int = 2_000_000
