@@ -36,6 +36,13 @@ export interface RenderOptions {
    * on hidden elements: data-ks-when, data-ks-consent, data-ks-search-index…).
    */
   scripts?: boolean;
+  /**
+   * Smaller copies of a photo for phones and narrow columns (e.g. the host's image optimizer): a srcset value,
+   * or nothing to use the photo as it is. The layout's own width estimate goes in `sizes`.
+   */
+  imageSrcSet?: (src: string) => string | undefined;
+  /** How wide each photo shows, as a share of the screen (filled in by DesignRenderer from the layout). */
+  imageShare?: Map<string, number>;
   /** Where the visitor's cookie choice is kept (localStorage key; "granted" loads outside content). Default "ks-consent". */
   consentKey?: string;
 }
@@ -871,13 +878,13 @@ export function RenderNode(props: RenderNodeProps & { abSkip?: boolean }) {
   );
 }
 
-function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint, consentKey, scripts }: RenderNodeProps) {
+function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = toCss(resolveStyle(doc, node.style)); // site colors ("$brand") become their colors
-  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey, scripts };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare };
   const ask = !editing && !!doc.theme.privacy?.askFirst; // outside content waits for the visitor's OK (not in the editor)
 
   switch (node.type) {
@@ -1075,6 +1082,11 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       const zoom = p.zoom && p.zoom > 100 ? p.zoom / 100 : 0;
       const shape: CSSProperties = { aspectRatio: ratio, borderRadius: circle ? "50%" : undefined };
       const alt = p.decorative ? "" : p.alt;
+      // Smaller copies where the host has them; `sizes` from how wide the photo shows (phones: full width)
+      const srcSet = !editing && imageSrcSet ? imageSrcSet(p.src) : undefined;
+      const share = imageShare?.get(node.id) ?? 1;
+      const vw = Math.max(10, Math.round(share * 100));
+      const sizes = srcSet ? `(max-width: 640px) 100vw, ${node.style.maxWidth ? `min(${vw}vw, ${Math.round(node.style.maxWidth)}px)` : `${vw}vw`}` : undefined;
       // Enlargeable: a button for keyboards and screen readers; LIGHTBOX_SCRIPT opens it
       const big = p.lightbox && !editing
         ? { "data-ks-zoom": p.src, "data-ks-caption": alt, role: "button", tabIndex: 0, "aria-label": `Enlarge photo${alt ? `: ${alt}` : ""}`, "aria-haspopup": "dialog" as const }
@@ -1083,7 +1095,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
         // Zoomed in: the photo is scaled inside a frame that hides the edges, keeping the focus point in view
         return (
           <div {...extra} {...big} data-ks={node.id} style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
-            <img src={p.src} alt={alt} loading="lazy" draggable={false}
+            <img src={p.src} srcSet={srcSet} sizes={sizes} alt={alt} loading="lazy" draggable={false}
               style={{ display: "block", width: "100%", height: sized ? "100%" : "auto", objectFit: fit ?? "cover", objectPosition: pos, transform: `scale(${zoom})`, transformOrigin: pos ?? "center" }} />
           </div>
         );
@@ -1092,6 +1104,8 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
         <img
           {...extra} {...big} data-ks={node.id}
           src={p.src}
+          srcSet={srcSet}
+          sizes={sizes}
           alt={alt}
           loading="lazy"
           style={{
@@ -1346,6 +1360,36 @@ interface DesignRendererProps extends RenderOptions {
   pageId?: string;
 }
 
+/**
+ * How wide each photo shows, as a share of the page width: every row it sits in splits the width between its
+ * blocks (by their flex shares), a block's max width narrows it no further here (sizes caps that). Rough, but
+ * it's what lets a browser fetch a third-width copy for a photo in a 3-column row.
+ */
+export function imageShares(doc: DesignDocument, rootIds: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const seen = new Set<string>();
+  const walk = (id: string, share: number) => {
+    const n = doc.nodes[id];
+    if (!n || seen.has(id)) return;
+    seen.add(id);
+    if (n.type === "image") out.set(id, share);
+    if (n.type === "component") {
+      const c = doc.components?.find((x) => x.id === n.props.componentId);
+      if (c) walk(c.rootId, share);
+      return;
+    }
+    if (n.type === "collection") {
+      walk(n.props.templateId, share / Math.max(1, n.props.columns));
+      return;
+    }
+    const row = n.type === "container" && n.props.direction === "row" && !n.props.tabs;
+    const total = row ? n.children.reduce((t, c) => t + (doc.nodes[c]?.style.flex ?? 1), 0) || 1 : 1;
+    for (const c of n.children) walk(c, row ? share * ((doc.nodes[c]?.style.flex ?? 1) / total) : share);
+  };
+  for (const r of rootIds) walk(r, 1);
+  return out;
+}
+
 /** Renders one page of a design document. */
 export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: DesignRendererProps) {
   const original = whole.components?.find((c) => c.id === pageId);
@@ -1360,6 +1404,9 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
   }
   if (!page) return null;
   const run = options.scripts !== false; // the page's own script tags (see RenderOptions.scripts)
+  if (options.imageSrcSet && !options.imageShare) {
+    options = { ...options, imageShare: imageShares(doc, [page.rootId, ...shared(doc, page.id, "top"), ...shared(doc, page.id, "bottom")]) };
+  }
   const fonts = designFontsHref(doc);
   return (
     <div data-ks-page="" lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>

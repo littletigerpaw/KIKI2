@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
+import { optimizedSrcSet } from "@/lib/images";
 import { AUDIO_SCRIPT, DesignRenderer, DISMISS_SCRIPT, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
 import { messagesEndpoint } from "@/components/site-renderer";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
@@ -123,7 +124,7 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
         <p className="p-10 text-center text-slate-600">This page doesn&apos;t exist in your design. <Link href={base} className="font-semibold text-indigo-600">Go to the home page</Link></p>
       ) : (
         <div style={{ "--store": doc.theme.primaryColor } as CSSProperties}>
-          <DesignRenderer doc={doc} pageId={page.id} linkTo={linkTo} formEndpoint={host ? messagesEndpoint(host) : undefined} scripts={false}
+          <DesignRenderer doc={doc} pageId={page.id} linkTo={linkTo} formEndpoint={host ? messagesEndpoint(host) : undefined} scripts={false} imageSrcSet={optimizedSrcSet}
             renderPlugin={(node) => <BlockPreview node={node} host={host} interactive base={host ? siteUrl(host) : ""} />} />
         </div>
       )}

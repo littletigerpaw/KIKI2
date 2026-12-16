@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
+import { optimizedSrcSet } from "@/lib/images";
 import { API_URL } from "@/lib/config";
 import { languageNative, matchItemPage, parseDocument, translateDoc, type DesignDocument, type PluginNode } from "@kiki-studio/schema";
 import type { Design, DesignNode } from "@/lib/types";
@@ -163,7 +164,7 @@ export function SiteRenderer({ design, path = "/", base = "", renderPlugin, menu
     return (
       <div style={{ color: "#111827", background: "#fff" }}>
         <DesignRenderer doc={translateDoc(studio.data, lang)} pageId={page.id} item={hit?.item.id} renderPlugin={renderPlugin} formEndpoint={formEndpoint}
-          lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)} abEndpoint={abUrl} consentKey={consentKey}
+          lang={lang ?? studio.data.languages?.main} linkTo={storeLink(base, lang, studio.data)} abEndpoint={abUrl} consentKey={consentKey} imageSrcSet={optimizedSrcSet}
           menuExtras={<>{design.languages?.others.length ? <LanguageSwitcher design={design} path={path} lang={lang} base={base} /> : null}{menuExtras}</>} />
       </div>
     );
@@ -222,7 +223,7 @@ export function SiteFooter({ design, base, formEndpoint, consentKey }: { design:
     pages: [{ id: "footer", name: "Footer", path: "/", rootId }],
     nodes: { ...studio.data.nodes, [rootId]: { id: rootId, type: "container", props: { direction: "column", gap: 0 }, style: {}, children: ids } },
   };
-  return <DesignRenderer doc={doc} linkTo={storeLink(base)} formEndpoint={formEndpoint} audio={false} consentKey={consentKey} />;
+  return <DesignRenderer doc={doc} linkTo={storeLink(base)} formEndpoint={formEndpoint} audio={false} consentKey={consentKey} imageSrcSet={optimizedSrcSet} />;
 }
 
 /** Whether the site has a shared footer. */

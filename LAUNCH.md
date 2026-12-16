@@ -56,6 +56,7 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
 ## 4. The web app (Vercel)
 
 - ⬜ Settings: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_PLATFORM_DOMAIN`, `NEXT_PUBLIC_APP_HOSTS`, `KIKI_WEB_SECRET`
+- ⬜ `NEXT_PUBLIC_MEDIA_URL` = the photos bucket's public address (the same as the API's `S3_PUBLIC_URL`), set at build time: KIKI sites then send phones small copies of uploaded photos (Next's image optimizer, `/_next/image`, which only accepts KIKI's own uploads and the template stock photos). Without it, uploaded photos are sent full size.
   (same value as the API's `WEB_SERVER_SECRET`).
 - ⬜ Wildcard domain `*.<domain>` and `app.<domain>` on the Vercel project.
 - ✅ Security headers on every page (`next.config.ts`).

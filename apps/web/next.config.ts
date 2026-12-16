@@ -16,6 +16,21 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // Photos on KIKI sites come in smaller copies for phones and narrow columns (src/lib/images.ts): only from
+  // KIKI's own uploads and the templates' stock photos
+  images: {
+    remotePatterns: [
+      new URL(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/uploads/**`),
+      ...(process.env.NEXT_PUBLIC_MEDIA_URL ? [new URL(`${process.env.NEXT_PUBLIC_MEDIA_URL.replace(/\/$/, "")}/**`)] : []),
+      new URL("https://picsum.photos/**"),
+      new URL("https://fastly.picsum.photos/**"),
+    ],
+    qualities: [75],
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2678400, // 31 days: uploads never change (each has a new name)
+    // In development the API runs on this computer, which Next otherwise refuses to fetch photos from
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
+  },
   cacheComponents: true,
   experimental: {
     // Instant-navigation checks (development only) for the routes that ask for them: the storefront pages do
