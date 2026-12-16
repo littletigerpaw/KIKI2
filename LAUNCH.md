@@ -57,7 +57,7 @@ Secrets (keys, passwords) only ever go into the hosting provider's secret settin
 
 - ⬜ Settings: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_PLATFORM_DOMAIN`, `NEXT_PUBLIC_APP_HOSTS`, `KIKI_WEB_SECRET`
 - ⬜ `NEXT_PUBLIC_MEDIA_URL` = the photos bucket's public address (the same as the API's `S3_PUBLIC_URL`), set at build time: KIKI sites then send phones small copies of uploaded photos (Next's image optimizer, `/_next/image`, which only accepts KIKI's own uploads and the template stock photos). Without it, uploaded photos are sent full size.
-- ⬜ The 🧭 Studio Guide (AI help inside Studio, Growth plans and up) answers once `ANTHROPIC_API_KEY` is set on the API. It uses `ASSISTANT_MODEL` (default `claude-opus-5-5`; `claude-sonnet-5-5` costs about half) and `ASSISTANT_DAILY_LIMIT` questions per business per day (default 200). Its knowledge is `backend/app/studio_guide.md`: update it when Studio gains features.
+- ⬜ The 🧭 Studio Guide works for every client with no AI and no cost: a built-in manual of Studio (`apps/web/src/studio/editor/guide/`, from BSTUDIO). After adding or renaming Studio controls, run `node scripts/scan-guide.mjs` in BSTUDIO and add how-to topics in `guide/topics.ts`. Optional: with `ANTHROPIC_API_KEY` set, Growth+ clients also get "✨ Ask AI instead" for questions the manual can't answer (`ASSISTANT_MODEL`, default `claude-opus-5-5`; `claude-haiku-5-5` costs about 1/30th; `ASSISTANT_DAILY_LIMIT` 200; its knowledge is `backend/app/studio_guide.md`).
   (same value as the API's `WEB_SERVER_SECRET`).
 - ⬜ Wildcard domain `*.<domain>` and `app.<domain>` on the Vercel project.
 - ✅ Security headers on every page (`next.config.ts`).

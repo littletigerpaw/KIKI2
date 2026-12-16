@@ -173,12 +173,10 @@ function CommentsButton() {
   );
 }
 
-/** 🧭 The Studio Guide (when the host offers it). */
+/** 🧭 The Studio Guide (built in: the manual of everything, answering for free). */
 function GuideButton() {
-  const { guide } = useHost();
   const open = useEditor((s) => s.guideOpen);
   const setOpen = useEditor((s) => s.setGuideOpen);
-  if (!guide) return null;
   return (
     <button type="button" className={`bs-btn${open ? " is-active" : ""}`} onClick={() => setOpen(!open)}
       title="Studio Guide: ask how to do anything, step by step">🧭 Guide</button>

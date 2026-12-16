@@ -763,3 +763,13 @@ textarea.bs-input { resize: vertical; }
 .bs-guide-turn ul { list-style: disc; }
 .bs-guide-turn li { display: list-item; }
 .bs-guide-turn li::marker { color: var(--bs-accent); font-weight: 700; }
+.bs-guide-control { background: rgba(250, 204, 21, 0.08); border: 1px solid rgba(250, 204, 21, 0.35); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
+.bs-guide-control p { margin: 0 0 4px; }
+.bs-guide-tip { opacity: 0.85; }
+.bs-guide-next { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; font-size: 12px; }
+.bs-guide-next > span { opacity: 0.7; margin-right: 2px; }
+.bs-guide-chapter { margin: 12px 0 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.65; }
+.bs-guide-topic { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; color: var(--bs-text); cursor: pointer; font: inherit; font-size: 13px; }
+.bs-guide-topic:hover, .bs-guide-topic:focus-visible { background: var(--bs-panel-2); }
+.bs-guide-all { margin-top: 12px; }
+.bs-guide-all summary { cursor: pointer; font-size: 12px; font-weight: 600; margin-bottom: 8px; }

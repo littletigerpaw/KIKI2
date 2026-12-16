@@ -60,7 +60,6 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
   const selectedId = useEditor((s) => s.selectedId);
   const hasStyleClip = useEditor((s) => !!s.styleClip);
   const hasCommentHost = !!useHost().comments;
-  const hasGuide = !!useHost().guide;
   const store = useEditorStore();
   const { ai, media } = useHost();
   const [query, setQuery] = useState("");
@@ -87,7 +86,7 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
       ...(selectedId && !doc.experiments?.some((e) => e.nodeId === selectedId || e.variantId === selectedId) ? [{ id: "abstart", group: "Selected block", icon: "🧪", label: "Test a B version of it (A/B test)", keywords: "experiment split", run: (s: EditorState) => s.showDialog({ message: "Name this test", input: "My A/B test", okLabel: "Start test", onOk: (name) => s.startTest(name) }) }] : []),
       ...(hasCommentHost ? [{ id: "comments", group: "Do", icon: "💬", label: "Comments from your team", keywords: "feedback notes review discuss resolve", run: (s: EditorState) => s.setCommentsOpen(true) }] : []),
       ...(hasCommentHost && selectedId ? [{ id: "comment-on", group: "Selected block", icon: "💬", label: "Comment on it", keywords: "feedback note review", run: (s: EditorState) => s.commentOn({ pageId: s.pageId, nodeId: selectedId }) }] : []),
-      ...(hasGuide ? [{ id: "guide", group: "Do", icon: "🧭", label: "Ask the Studio Guide (step-by-step help)", keywords: "help how do i tutorial question assistant ai learn", run: (s: EditorState) => s.setGuideOpen(true) }] : []),
+      { id: "guide", group: "Do", icon: "🧭", label: "Ask the Studio Guide (step-by-step help and the manual)", keywords: "help how do i tutorial question assistant manual learn", run: (s: EditorState) => s.setGuideOpen(true) },
       { id: "find", group: "Do", icon: "🔎", label: "Find and replace words everywhere", hint: `⇧${MOD}F`, keywords: "search change phone number price rename update text all pages", run: (s: EditorState) => s.setFindOpen(true) },
       { id: "history", group: "Do", icon: "🕘", label: "History: compare and bring back versions", keywords: "versions restore compare backup earlier undo published checkpoint", run: (s) => s.setHistoryOpen(true) },
       { id: "languages", group: "Do", icon: "🌐", label: "Languages: translate the site", keywords: "multilingual translation international french spanish locale", run: (s) => s.setLanguagesOpen(true) },
@@ -151,7 +150,7 @@ export function CommandBar({ templatesAvailable }: { templatesAvailable: boolean
       ...FONT_PAIRS.map((f) => ({ id: `font:${f.id}`, group: "Fonts", icon: "Aa", label: `${f.name} fonts`, keywords: "typography typeface style", run: (s: EditorState) => s.restyleSite({ fonts: f }) })),
     ];
     return [...list, ...findable(doc)];
-  }, [open, doc, selectedId, templatesAvailable, ai, media, hasStyleClip, hasCommentHost, hasGuide]);
+  }, [open, doc, selectedId, templatesAvailable, ai, media, hasStyleClip, hasCommentHost]);
 
   const results = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
