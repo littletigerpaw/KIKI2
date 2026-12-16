@@ -129,6 +129,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "container" && !root && <PopupFields node={node} />}
         {node.type === "container" && !root && <EveryPage node={node} />}
         {node.type === "container" && !root && !node.props.popup && <AnchorField node={node} />}
+        {node.type === "container" && !root && <SectionLightbox node={node} />}
         {node.type === "container" && !root && <SaveSection id={node.id} />}
         {!root && node.type !== "component" && !(node.type === "container" && node.props.popup) && <MakeComponent />}
         {node.type === "spacer" && (
@@ -990,6 +991,23 @@ function FormFields({ node }: { node: FormNode }) {
   );
 }
 
+
+/** One click: every photo in this section enlarges when tapped (or none does). */
+function SectionLightbox({ node }: { node: ContainerNode }) {
+  const doc = useEditor((s) => s.doc);
+  const commit = useEditor((s) => s.commit);
+  const photos: string[] = [];
+  const walk = (id: string) => { const n = doc.nodes[id]; if (!n) return; if (n.type === "image") photos.push(id); n.children.forEach(walk); };
+  node.children.forEach(walk);
+  if (photos.length < 2) return null;
+  const on = photos.every((id) => { const n = doc.nodes[id]; return n?.type === "image" && !!n.props.lightbox; });
+  const set = (value: boolean) => commit((d) => {
+    const nodes = { ...d.nodes };
+    for (const id of photos) { const n = nodes[id]; if (n?.type === "image") nodes[id] = { ...n, props: { ...n.props, lightbox: value || undefined } }; }
+    return { ...d, nodes };
+  });
+  return <CheckField label={`🔍 Visitors can enlarge the ${photos.length} photos in this section (and swipe through them)`} checked={on} onChange={set} />;
+}
 
 /** "Show only if": a question asked only when an earlier choice or tick box has a certain answer. */
 function ShowIfField({ fields, index, onChange }: { fields: FormField[]; index: number; onChange: (showIf: FormField["showIf"]) => void }) {

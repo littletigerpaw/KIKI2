@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { AUDIO_SCRIPT, FORM_SCRIPT, GATE_SCRIPT, SEARCH_SCRIPT, hasSearch, searchIndexJson, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, WIDGETS_SCRIPT, hasGated, scheduleCss, scheduleJson, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, SEARCH_SCRIPT, hasLightbox, hasSearch, searchIndexJson, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, WIDGETS_SCRIPT, hasGated, scheduleCss, scheduleJson, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
 import { designFontsHref, fillCard, findCollection, itemBase, itemSlugs, itemValues, safeFont, type DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -61,6 +61,7 @@ ${scheduleCss(doc) ? `<script data-ks-when="${escapeHtml(scheduleJson(doc))}">${
 ${loader(doc)}
 ${pages}
 ${hasGated(doc) ? `<script>${GATE_SCRIPT}</script>` : ""}
+${hasLightbox(doc) ? `<script>${LIGHTBOX_SCRIPT}</script>` : ""}
 ${hasSearch(doc) ? `<script type="application/json" data-ks-search-index>${searchIndexJson(doc)}</script><script>${SEARCH_SCRIPT}</script>` : ""}
 ${hasAutoPopups(doc) ? `<script>${POPUP_SCRIPT}</script>` : ""}
 ${audio(doc)}

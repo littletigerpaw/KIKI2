@@ -207,6 +207,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
       focus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(),
       zoom: z.number().min(100).max(400).optional(),
       fit: z.enum(["cover", "contain"]).optional(), // "contain" shows the whole photo inside the shape
+      // Tapping opens the whole photo full screen, with the section's other enlargeable photos to swipe through
+      lightbox: z.boolean().optional(),
     }),
   }),
   // The site's menu: drop-downs, a hamburger on phones, across the top or down the side, in 5 styles.

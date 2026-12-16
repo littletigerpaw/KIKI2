@@ -158,6 +158,8 @@ function AltText({ node }: { node: ImageNode }) {
   };
   return (
     <div className="bs-alt">
+      <CheckField label="🔍 Enlarge when tapped (full screen, swipe through this section's photos)" checked={!!p.lightbox}
+        onChange={(on) => props({ lightbox: on || undefined })} />
       <CheckField label="Decorative only (no description needed)" checked={!!p.decorative}
         onChange={(on) => props({ decorative: on || undefined })} />
       {!p.decorative && (

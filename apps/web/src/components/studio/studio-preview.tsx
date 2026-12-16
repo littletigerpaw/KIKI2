@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
-import { AUDIO_SCRIPT, DesignRenderer, FORM_SCRIPT, GATE_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, DesignRenderer, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, SEARCH_SCRIPT, WIDGETS_SCRIPT, hasAutoPopups } from "@kiki-studio/renderer";
 import { messagesEndpoint } from "@/components/site-renderer";
 import { parseDocument, type DesignDocument } from "@kiki-studio/schema";
 import { BlockPreview } from "@/components/studio/block-preview";
@@ -78,6 +78,7 @@ export function StudioPreview({ businessId, path }: { businessId: string; path: 
       if (document.querySelector("[data-ks-when]")) new Function(SCHEDULE_SCRIPT)();
       if (document.querySelector("[data-ks-consent]")) new Function(GATE_SCRIPT)();
       if (document.querySelector("[data-ks-search-index]")) new Function(SEARCH_SCRIPT)();
+      if (document.querySelector("[data-ks-zoom]")) new Function(LIGHTBOX_SCRIPT)();
     }, 50);
     return () => clearTimeout(timer);
   }, [hasDoc, path]);

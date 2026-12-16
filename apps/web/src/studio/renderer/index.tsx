@@ -1032,10 +1032,14 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       const zoom = p.zoom && p.zoom > 100 ? p.zoom / 100 : 0;
       const shape: CSSProperties = { aspectRatio: ratio, borderRadius: circle ? "50%" : undefined };
       const alt = p.decorative ? "" : p.alt;
+      // Enlargeable: a button for keyboards and screen readers; LIGHTBOX_SCRIPT opens it
+      const big = p.lightbox && !editing
+        ? { "data-ks-zoom": p.src, "data-ks-caption": alt, role: "button", tabIndex: 0, "aria-label": `Enlarge photo${alt ? `: ${alt}` : ""}`, "aria-haspopup": "dialog" as const }
+        : {};
       if (zoom) {
         // Zoomed in: the photo is scaled inside a frame that hides the edges, keeping the focus point in view
         return (
-          <div {...extra} data-ks={node.id} style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
+          <div {...extra} {...big} data-ks={node.id} style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
             <img src={p.src} alt={alt} loading="lazy" draggable={false}
               style={{ display: "block", width: "100%", height: sized ? "100%" : "auto", objectFit: fit ?? "cover", objectPosition: pos, transform: `scale(${zoom})`, transformOrigin: pos ?? "center" }} />
           </div>
@@ -1043,7 +1047,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       }
       return (
         <img
-          {...extra} data-ks={node.id}
+          {...extra} {...big} data-ks={node.id}
           src={p.src}
           alt={alt}
           loading="lazy"
@@ -1198,6 +1202,42 @@ else if(e.key==="ArrowUp"){e.preventDefault();if(i<=0)f.querySelector("input").f
 else if(e.key==="Escape"){var inp=f.querySelector("input");inp.value="";show(f);inp.focus()}});
 document.addEventListener("click",function(e){document.querySelectorAll("[data-ks-search] ul").forEach(function(ul){if(!ul.parentNode.contains(e.target))ul.hidden=true})})})();`;
 
+/** Whether a page has photos that enlarge when tapped. */
+export const hasLightbox = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).some((n) => n.type === "image" && !!n.props.lightbox);
+
+/**
+ * Photo viewer: tapping an enlargeable photo (data-ks-zoom) shows it whole, full screen, with its description;
+ * arrows, swipes and the arrow keys go through the enlargeable photos of the same section; Esc, ✕ or a tap
+ * outside closes it and puts the focus back on the photo.
+ */
+export const LIGHTBOX_SCRIPT = `(function(){if(window.__ksLightbox)return;window.__ksLightbox=1;
+var st=document.createElement("style");st.textContent="[data-ks-zoom]{cursor:zoom-in}[data-ks-zoom]:focus-visible{outline:3px solid #4f8bff;outline-offset:3px}"+
+".kslb{position:fixed;inset:0;z-index:2147483000;background:rgba(10,10,14,.92);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:56px 64px;color:#fff;font-family:system-ui,sans-serif}"+
+".kslb img{max-width:100%;max-height:calc(100vh - 150px);object-fit:contain;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);user-select:none}"+
+".kslb p{margin:0;max-width:70ch;text-align:center;font-size:15px;line-height:1.4;opacity:.9}.kslb span{font-size:13px;opacity:.7}"+
+".kslb button{position:absolute;background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:99px;width:48px;height:48px;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center}"+
+".kslb button:hover,.kslb button:focus-visible{background:rgba(255,255,255,.25);outline:none}.kslb-x{top:12px;right:12px}.kslb-p{left:12px;top:50%;transform:translateY(-50%)}.kslb-n{right:12px;top:50%;transform:translateY(-50%)}"+
+"@media (max-width:640px){.kslb{padding:56px 8px 24px}.kslb-p,.kslb-n{top:auto;bottom:12px;transform:none}}";document.head.appendChild(st);
+var box=null,list=[],at=0,back=null,x0=null;
+function pg(x){return!!x&&x.nodeType===1&&(x.hasAttribute("data-ks-page")||x.hasAttribute("data-bs-page"))}
+function sectionOf(el){var p=el;while(p.parentElement&&p.parentElement!==document.body){var up=p.parentElement;if(pg(up)||pg(up.parentElement))return p;p=up}return document.body}
+function show(){var el=list[at],img=box.querySelector("img"),cap=box.querySelector("p"),n=box.querySelector("span");img.src=el.getAttribute("data-ks-zoom");img.alt=el.getAttribute("data-ks-caption")||"";
+cap.textContent=el.getAttribute("data-ks-caption")||"";cap.hidden=!cap.textContent;n.textContent=list.length>1?(at+1)+" / "+list.length:"";
+box.querySelector(".kslb-p").hidden=box.querySelector(".kslb-n").hidden=list.length<2}
+function close(){if(!box)return;box.remove();box=null;document.documentElement.style.overflow="";if(back)back.focus()}
+function go(d){at=(at+d+list.length)%list.length;show()}
+function open(el){back=el;list=[].slice.call(sectionOf(el).querySelectorAll("[data-ks-zoom]"));if(list.indexOf(el)<0)list=[el];at=list.indexOf(el);
+box=document.createElement("div");box.className="kslb";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","Photo");
+box.innerHTML='<button type="button" class="kslb-x" aria-label="Close">✕</button><button type="button" class="kslb-p" aria-label="Previous photo">‹</button><img alt=""><p></p><span aria-live="polite"></span><button type="button" class="kslb-n" aria-label="Next photo">›</button>';
+box.addEventListener("click",function(e){var t=e.target;if(t.closest(".kslb-x")||t===box)close();else if(t.closest(".kslb-p"))go(-1);else if(t.closest(".kslb-n"))go(1)});
+box.addEventListener("touchstart",function(e){x0=e.touches[0].clientX},{passive:true});
+box.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50&&list.length>1)go(dx<0?1:-1)});
+document.body.appendChild(box);document.documentElement.style.overflow="hidden";show();box.querySelector(".kslb-x").focus()}
+document.addEventListener("click",function(e){var el=e.target.closest&&e.target.closest("[data-ks-zoom]");if(el&&!box){e.preventDefault();open(el)}});
+document.addEventListener("keydown",function(e){if(box){if(e.key==="Escape")close();else if(e.key==="ArrowRight"&&list.length>1)go(1);else if(e.key==="ArrowLeft"&&list.length>1)go(-1);
+else if(e.key==="Tab"){var b=[].slice.call(box.querySelectorAll("button:not([hidden])")),i=b.indexOf(document.activeElement);e.preventDefault();b[(i+(e.shiftKey?-1:1)+b.length)%b.length].focus()}return}
+var el=e.target.closest&&e.target.closest("[data-ks-zoom]");if(el&&(e.key==="Enter"||e.key===" ")){e.preventDefault();open(el)}})})();`;
+
 /** Whether a page has a search box (so it needs the index and SEARCH_SCRIPT). */
 export const hasSearch = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).some((n) => n.type === "search");
 
@@ -1265,7 +1305,7 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
   const run = options.scripts !== false; // the page's own script tags (see RenderOptions.scripts)
   const fonts = designFontsHref(doc);
   return (
-    <div lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
+    <div data-ks-page="" lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
       {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
       {!options.editing && scheduledNodes(withCopies(doc)).length > 0 && (
@@ -1288,6 +1328,7 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
       {shared(doc, page.id, "top").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       <RenderNode id={page.rootId} doc={doc} {...options} />
       {shared(doc, page.id, "bottom").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
+      {!options.editing && run && hasLightbox(doc) && <script dangerouslySetInnerHTML={{ __html: LIGHTBOX_SCRIPT }} />}
       {!options.editing && hasSearch(doc) && (
         <>
           <div hidden data-ks-search-index={searchIndexJson(doc, options.linkTo)} />
