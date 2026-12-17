@@ -873,3 +873,10 @@ textarea.bs-input { resize: vertical; }
 .bs-palette-head { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--bs-muted); }
 .bs-palette-none { margin: 4px 0 8px; }
 .bs-palette-none .bs-link { margin-left: 0; cursor: pointer; }
+
+/* While editing, videos, maps and embeds don't take clicks or drags (they'd swallow them): the block is selected,
+   and blocks dragged over them land on the page */
+.bs-canvas:not(.is-preview) iframe { pointer-events: none; }
+.bs-drop-hint { position: sticky; bottom: 16px; z-index: 20; margin: 0 auto; width: fit-content; max-width: min(520px, 92%); padding: 10px 14px; border-radius: 10px;
+  background: #111827; color: #fff; font: 13px/1.45 system-ui, -apple-system, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.25); display: flex; gap: 10px; align-items: flex-start; }
+.bs-drop-hint button { background: none; border: 0; color: #9ca3af; cursor: pointer; font-size: 14px; padding: 0 2px; }

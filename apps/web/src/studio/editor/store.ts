@@ -594,10 +594,15 @@ export function createEditorStore(initial: DesignDocument) {
 
     addNode: (type, parentId, index, plugin) => {
       const { doc, pageId, selectedId } = get();
-      // Default target: the selected container, else the selected node's parent, else the page root
+      // Default target: into the selected section (at its end), else right after the selected block, else the end of the page
       let target = parentId;
       if (!target && selectedId) {
-        target = doc.nodes[selectedId]?.type === "container" ? selectedId : (findParentId(doc, selectedId) ?? undefined);
+        if (doc.nodes[selectedId]?.type === "container") target = selectedId;
+        else {
+          const parent = findParentId(doc, selectedId) ?? undefined;
+          target = parent;
+          if (parent && index === undefined) index = doc.nodes[parent]!.children.indexOf(selectedId) + 1;
+        }
       }
       target ??= rootOf(doc, pageId);
 

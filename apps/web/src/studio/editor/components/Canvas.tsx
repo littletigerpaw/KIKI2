@@ -141,7 +141,24 @@ export function Canvas() {
 
   const page: PageLike = pageOrComponent(doc, pageId) ?? doc.pages[0]!;
 
+  // The selected block in view (one just added, or picked in Layers): only scrolls when it's off screen
+  useEffect(() => {
+    if (!selectedId || preview) return;
+    const el = document.querySelector(`.bs-canvas [data-node-id="${CSS.escape(selectedId)}"]`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selectedId, preview]);
+
+  // A block let go somewhere it can't go (off the page, over a panel) springs back: say why, briefly
+  const dropped = useRef(false);
+  const [dropHint, setDropHint] = useState(false);
+  useEffect(() => {
+    if (!dropHint) return;
+    const t = setTimeout(() => setDropHint(false), 6000);
+    return () => clearTimeout(t);
+  }, [dropHint]);
+
   const finishDrop = (target: DropTarget | null) => {
+    if (target) dropped.current = true;
     if (target && drag?.kind === "new") addNode(drag.type, target.parentId, target.index, drag.plugin);
     if (target && drag?.kind === "move") moveNode(drag.id, target.parentId, target.index);
     setDrag(null);
@@ -229,10 +246,14 @@ export function Canvas() {
         e.stopPropagation();
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", node.id);
+        dropped.current = false;
+        setDropHint(false);
         setDrag({ kind: "move", id: node.id });
         select(node.id);
       },
-      onDragEnd: () => {
+      onDragEnd: (e: DragEvent) => {
+        // Let go somewhere it can't go (Esc cancels on purpose: no hint then)
+        if (!dropped.current && e.dataTransfer?.dropEffect === "none" && (e.clientX !== 0 || e.clientY !== 0)) setDropHint(true);
         setDrag(null);
         setDropTarget(null);
       },
@@ -310,6 +331,15 @@ export function Canvas() {
           />
         )}
       </div>
+      {dropHint && (
+        <div className="bs-drop-hint" role="status" onClick={(e) => e.stopPropagation()}>
+          <span>
+            That spot isn't on the page, so the block went back. Let go where the <b>blue line</b> shows: between two
+            blocks or inside a section. Or select it and use <b>↑ ↓</b> at the top of its settings, or drag it in Layers.
+          </span>
+          <button type="button" aria-label="Close" onClick={() => setDropHint(false)}>✕</button>
+        </div>
+      )}
     </div>
   );
 }

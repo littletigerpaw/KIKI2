@@ -101,7 +101,7 @@ export const TOPICS: GuideTopic[] = [
     steps: [
       "Find the block in **BLOCKS** on the left, grouped into Basics, Photos and media, Lists and numbers, Social proof and Interactive. Or type in **🔍 Find a block** (try “stars”, “hours” or “logos”).",
       "**Drag** it onto the page: a blue line shows where it will go.",
-      "Or click a section first, then click the block to add it there.",
+      "Or click a block on the page first, then click the new block in BLOCKS: it goes right after it (or inside, at the end, if you picked a section).",
     ],
     tip: "For a whole ready-made part of a page, use **＋ Add section** instead.",
     next: ["sections", "move-blocks"],
