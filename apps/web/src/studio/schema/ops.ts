@@ -24,6 +24,15 @@ export interface PluginInit {
 }
 
 /** A new node of the given type with sensible defaults (`plugin` blocks also need their kind). */
+/** Ready-made tables to start from. */
+export const OPENING_HOURS = [["Monday", "Closed"], ["Tuesday", "9:00 – 18:00"], ["Wednesday", "9:00 – 18:00"], ["Thursday", "9:00 – 20:00"], ["Friday", "9:00 – 20:00"], ["Saturday", "10:00 – 16:00"], ["Sunday", "Closed"]];
+export const TABLE_STARTS: { id: string; label: string; caption: string; rows: string[][]; headerRow?: boolean; headerCol?: boolean; today?: boolean; alignLast?: boolean }[] = [
+  { id: "hours", label: "Opening hours", caption: "Opening hours", rows: OPENING_HOURS, headerCol: true, today: true, alignLast: true },
+  { id: "prices", label: "Price list", caption: "Prices", rows: [["Service", "Time", "Price"], ["Haircut", "45 min", "$40"], ["Color", "2 h", "$95"], ["Blow-dry", "30 min", "$30"]], headerRow: true, alignLast: true },
+  { id: "compare", label: "Comparison", caption: "Plans compared", rows: [["", "Basic", "Plus", "Pro"], ["Visits a month", "4", "8", "Unlimited"], ["Guest passes", "—", "1", "4"], ["Personal coaching", "—", "—", "✓"]], headerRow: true, headerCol: true },
+  { id: "timetable", label: "Class timetable", caption: "Class timetable", rows: [["", "Morning", "Evening"], ["Mon", "Yoga 7:00", "HIIT 18:30"], ["Wed", "Pilates 7:00", "Spin 18:30"], ["Fri", "Yoga 7:00", "Boxing 18:30"]], headerRow: true, headerCol: true, today: true },
+];
+
 export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
   const id = createId(type);
   const common = { id, style: {}, children: [] as string[] };
@@ -63,6 +72,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "table":
+      return { ...common, type, props: { rows: OPENING_HOURS.map((r) => [...r]), headerCol: true, look: "lines", alignLast: true, today: true, caption: "Opening hours" }, style: { maxWidth: 520 } };
     case "search":
       return { ...common, type, props: { placeholder: "Search this site" }, style: { maxWidth: 480 } };
     case "spacer":

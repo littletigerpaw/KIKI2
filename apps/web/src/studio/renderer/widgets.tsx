@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes } from "react";
-import type { CountdownNode, DesignDocument, FaqNode, SlideshowNode } from "@kiki-studio/schema";
+import type { CountdownNode, DesignDocument, DesignNode, FaqNode, SlideshowNode } from "@kiki-studio/schema";
 
 type Extra = HTMLAttributes<HTMLElement>;
 const cls = (base: string, extra: Extra) => [base, extra.className].filter(Boolean).join(" ");
@@ -107,7 +107,38 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
   );
 }
 
-export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown");
+export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || (n.type === "table" && !!n.props.today));
+
+type TableNode = Extract<DesignNode, { type: "table" }>;
+
+/** A table: header row and/or first column as headers, scrolls sideways on narrow screens instead of squashing. */
+export function Table({ node, doc, extra, style }: { node: TableNode; doc: DesignDocument; extra: Extra; style: CSSProperties }) {
+  const p = node.props;
+  const cols = Math.max(1, ...p.rows.map((r) => r.length));
+  const full = (r: string[]) => [...r, ...Array(cols - r.length).fill("")] as string[];
+  const [head, ...body] = p.headerRow && p.rows.length > 1 ? [p.rows[0]!, ...p.rows.slice(1)] : [null, ...p.rows];
+  const cell = (text: string, j: number, rowHead: boolean) => {
+    const last = p.alignLast && j === cols - 1 && cols > 1;
+    const className = last ? "kstb-r" : undefined;
+    return rowHead && j === 0 ? <th key={j} className={className} scope="row">{text}</th> : <td key={j} className={className}>{text}</td>;
+  };
+  return (
+    <div {...extra} data-ks={node.id} className={cls(`kstb kstb-${p.look}`, extra)} data-today={p.today ? "" : undefined}
+      style={{ "--ks-brand": doc.theme.primaryColor, width: "100%", ...style } as CSSProperties}>
+      <div className="kstb-scroll">
+        <table>
+          {p.caption && <caption className={p.showCaption ? undefined : "kstb-sr"}>{p.caption}</caption>}
+          {head && (
+            <thead><tr>{full(head).map((t, j) => <th key={j} scope="col" className={p.alignLast && j === cols - 1 && cols > 1 ? "kstb-r" : undefined}>{t}</th>)}</tr></thead>
+          )}
+          <tbody>
+            {(body as string[][]).map((r: string[], i: number) => <tr key={i}>{full(r).map((t, j) => cell(t, j, !!p.headerCol))}</tr>)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 /** Slideshows (arrows, dots, autoplay that pauses while someone is looking) and countdowns. Safe to run more than once. */
 export const WIDGETS_SCRIPT = `(function(){if(window.__ksWidgets)return;window.__ksWidgets=1;
@@ -131,9 +162,28 @@ document.querySelectorAll(".ksc[data-to]").forEach(function(c){var end=Date.pars
 if(!(left>0)){var u=c.querySelector(".ksc-units");if(u){var p=document.createElement("p");p.className="ksc-done";p.textContent=c.getAttribute("data-done")||"";u.replaceWith(p)}c.removeAttribute("data-to");return}
 var v={d:Math.floor(left/86400),h:Math.floor(left%86400/3600),m:Math.floor(left%3600/60),s:left%60};
 c.querySelectorAll("[data-u]").forEach(function(b){b.textContent=pad(v[b.getAttribute("data-u")],b.getAttribute("data-u"))})})}
-tick();setInterval(tick,1000)})();`;
+tick();setInterval(tick,1000);
+function today(){var langs=[document.documentElement.lang||"en","en"],d=new Date(),wd=d.getDay(),names=[];
+langs.forEach(function(l){for(var i=0;i<7;i++){var t=new Date(2024,0,7+i);try{["long","short"].forEach(function(f){names.push([new Intl.DateTimeFormat(l,{weekday:f}).format(t).toLowerCase().replace(/\\.$/,""),i])})}catch(e){}}});
+names.sort(function(a,b){return b[0].length-a[0].length});
+function days(text){var t=text.toLowerCase(),out=[],at=0;while(at<t.length){var hit=null;for(var k=0;k<names.length;k++){if(names[k][0]&&t.substr(at,names[k][0].length)===names[k][0]){hit=names[k];break}}
+if(hit){out.push(hit[1]);at+=hit[0].length}else at++}return out}
+document.querySelectorAll(".kstb[data-today] tr").forEach(function(tr){var c=tr.cells[0];if(!c||tr.parentNode.tagName==="THEAD")return;
+var ds=days(c.textContent||""),on=false;if(ds.length===1)on=ds[0]===wd;else if(ds.length>=2&&/[-–—]|\\bto\\b|bis|à|a /i.test(c.textContent)){var a=ds[0],b=ds[1];on=a<=b?wd>=a&&wd<=b:wd>=a||wd<=b}else on=ds.indexOf(wd)>=0;
+if(on){tr.classList.add("kstb-today");tr.setAttribute("aria-current","date")}else{tr.classList.remove("kstb-today");tr.removeAttribute("aria-current")}})}
+today();setInterval(today,600000)})();`;
 
-export const WIDGET_CSS = `.ksq{display:grid;gap:10px;width:100%}
+export const WIDGET_CSS = `.kstb{min-width:0}.kstb-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.kstb table{width:100%;border-collapse:collapse;font:inherit;color:inherit}
+.kstb caption{text-align:inherit;font-weight:600;padding:0 0 8px}.kstb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.kstb th,.kstb td{padding:10px 12px;text-align:left;vertical-align:top}.kstb th{font-weight:600}.kstb .kstb-r{text-align:right;white-space:nowrap}
+.kstb thead th{border-bottom:2px solid color-mix(in srgb,currentColor 25%,transparent)}
+.kstb-lines tbody tr+tr>*{border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.kstb-striped tbody tr:nth-child(odd)>*{background:color-mix(in srgb,currentColor 6%,transparent)}
+.kstb-boxed table{border:1px solid color-mix(in srgb,currentColor 18%,transparent)}.kstb-boxed th,.kstb-boxed td{border:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.kstb-plain th,.kstb-plain td{padding:6px 10px}
+.kstb tr.kstb-today>*{background:color-mix(in srgb,var(--ks-brand) 14%,transparent);font-weight:600}
+.kstb tr.kstb-today>:first-child{box-shadow:inset 3px 0 0 var(--ks-brand)}
+.ksq{display:grid;gap:10px;width:100%}
 .ksq-item{border-radius:12px}
 .ksq-cards .ksq-item{background:rgba(127,127,127,.08);padding:0 18px}
 .ksq-lines{gap:0}.ksq-lines .ksq-item{border-bottom:1px solid rgba(127,127,127,.25);border-radius:0}

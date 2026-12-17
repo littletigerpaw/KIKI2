@@ -2,7 +2,7 @@
  * Ready-made page sections people add one at a time ("Add section"). Each one is built with the page's own
  * colors and font (see paletteFor), so it looks native in any design.
  */
-import { contrast, resolveColor, type DesignDocument } from "@kiki-studio/schema";
+import { OPENING_HOURS, contrast, resolveColor, type DesignDocument } from "@kiki-studio/schema";
 import {
   contact, cta, features, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
   type Palette,
@@ -253,6 +253,19 @@ export const sectionPresets: SectionPreset[] = [
       ], { flex: 1, minWidth: 280 }, { gap: 14, justify: "center" }),
       { type: "map", props: { address: "123 Main Street", zoom: 15 }, style: { flex: 1.4, minWidth: 300, height: 380, borderRadius: c.radius * 1.5 }, children: [] },
     ], { maxWidth: 1120 }, { gap: 40, align: "center", stackOnMobile: true })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+  { id: "hours", name: "Opening hours (today highlighted)", category: "Contact",
+    build: (c) => col([col([
+      h("Opening hours", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p("Walk-ins welcome; booking ahead guarantees your spot.", { color: c.muted, textAlign: "center" }),
+      { type: "table", props: { rows: OPENING_HOURS.map((r) => [...r]), headerCol: true, look: "lines", alignLast: true, today: true, caption: "Opening hours" },
+        style: { color: c.text, fontSize: 17 }, children: [] },
+    ], { maxWidth: 520 }, { gap: 16 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+  { id: "compare", name: "Plans compared (table)", category: "Pricing",
+    build: (c) => col([col([
+      h("Compare plans", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+      { type: "table", props: { rows: [["", "Basic", "Plus", "Pro"], ["Price a month", "$29", "$59", "$99"], ["Visits a month", "4", "8", "Unlimited"], ["Guest passes", "—", "1", "4"], ["Personal coaching", "—", "—", "✓"]], headerRow: true, headerCol: true, look: "striped", caption: "Plans compared" },
+        style: { color: c.text }, children: [] },
+    ], { maxWidth: 860 }, { gap: 24 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
   { id: "faq", name: "Questions & answers", category: "Contact",
     build: (c) => col([
       h("Questions? We've got answers", 2, { fontSize: 32, fontWeight: 800, color: c.text, textAlign: "center" }),

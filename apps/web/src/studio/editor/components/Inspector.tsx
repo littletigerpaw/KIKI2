@@ -7,6 +7,7 @@ import { TestSection } from "./ABTests";
 import { ScheduleSection } from "./Schedule";
 import { SectionLayerFields } from "./SectionLayers";
 import { MultiInspector, UngroupButton } from "./MultiSelect";
+import { TableFields } from "./TableFields";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -124,6 +125,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <p className="bs-hint">Visitors find your pages and the items of your lists (team, services…) that have their own page, as they type. Pages hidden from search engines, password-protected pages and the Not found page aren't searched. Try it in Preview.</p>
           </>
         )}
+        {node.type === "table" && <TableFields node={node} />}
         {node.type === "progress" && (
           <>
             <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />

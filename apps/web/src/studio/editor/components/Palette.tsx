@@ -10,6 +10,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "image", label: "Image", icon: "▨" },
   { type: "menu", label: "Menu", icon: "☰" },
   { type: "progress", label: "Progress bar", icon: "▬" },
+  { type: "table", label: "Table", icon: "▦" },
   { type: "form", label: "Contact form", icon: "✉" },
   { type: "slideshow", label: "Slideshow", icon: "⇆" },
   { type: "faq", label: "FAQ", icon: "?" },

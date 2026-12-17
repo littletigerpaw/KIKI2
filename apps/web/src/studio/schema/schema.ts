@@ -352,6 +352,22 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
+  // A table (opening hours, a price list, a comparison): rows of cells, a header row and/or first column, a look,
+  // the last column on the right (prices), and today's row highlighted (opening hours, in the visitor's language)
+  z.object({
+    ...base,
+    type: z.literal("table"),
+    props: z.object({
+      rows: z.array(z.array(z.string().max(300)).min(1).max(8)).min(1).max(60),
+      headerRow: z.boolean().optional(),
+      headerCol: z.boolean().optional(),
+      look: z.enum(["lines", "striped", "boxed", "plain"]),
+      alignLast: z.boolean().optional(),
+      today: z.boolean().optional(),
+      caption: z.string().max(200).optional(), // what the table is, for screen readers (and shown above it if `showCaption`)
+      showCaption: z.boolean().optional(),
+    }),
+  }),
   // A block the HOST app provides (e.g. a live product grid). KIKI Studio stores its kind and settings;
   // the host's renderPlugin draws it. Without a host it shows as a labelled placeholder.
   // A search box: visitors find pages and items as they type (results under the box)

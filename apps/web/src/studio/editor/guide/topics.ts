@@ -370,6 +370,20 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "table", title: "Opening hours, price lists and other tables",
+    words: ["opening hours", "business hours", "hours", "open hours", "table", "price table", "price list table", "timetable", "schedule table", "class schedule", "comparison table", "compare plans", "rows and columns", "spreadsheet", "paste from excel", "google sheets"],
+    blocks: ["table"],
+    steps: [
+      "Drag **Table** from BLOCKS onto the page, or **＋ Add section** → Contact → **Opening hours** (or Pricing → **Plans compared**).",
+      "Click the table and type in the cells on the right. **＋ Row** and **＋ Column** add more, **↑ ↓** move rows, **✕** removes.",
+      "Have it in Excel, Google Sheets or Numbers? Copy the cells, click **📋 Paste from a spreadsheet**, paste, **Use these cells**.",
+      "Tick **First row is headings** / **First column is headings**, **Last column on the right** for prices, and pick a **Look** (lines, striped, boxes, plain).",
+      "**Highlight today's row** lights up the row for today (Monday, Tue, Mon – Fri…) for each visitor. See it in Preview.",
+    ],
+    tip: "On phones a wide table scrolls sideways, so keep it to 3–4 columns if you can.",
+    next: ["widgets", "phones"],
+  },
+  {
     id: "tabs", title: "Tabs (e.g. Breakfast · Lunch · Dinner)",
     words: ["tabs", "tab", "tabbed", "switch between", "categories", "menu by time"],
     steps: [
@@ -403,7 +417,7 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "schedule", title: "Show something only on certain dates or times",
-    words: ["schedule", "dates", "only show", "holiday", "temporary", "happy hour", "weekends", "expire", "hide after", "seasonal", "timed"],
+    words: ["schedule", "dates", "only show", "holiday", "temporary", "happy hour", "weekends", "expire", "hide after", "seasonal", "timed", "only in december", "only during", "notice", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "christmas", "summer", "winter"],
     steps: [
       "Click the block or section.",
       "On the right, find **Schedule** and click **🕒 Add a schedule**.",
