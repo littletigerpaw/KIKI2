@@ -14,7 +14,7 @@ and panels as they appear on screen.
   `🕘` History, `💬` Comments, `🧭 Guide` (this assistant), **Desktop / Tablet / Mobile** (see the page at that
   size), and **Preview** (try the page inside Studio: buttons, tabs, forms, pop-ups work).
 - **Left panel**: `＋ Add section` (ready-made sections), `🗂 Content (lists)`, `🖼 Media library`, then
-  **BLOCKS**: Section, Heading, Text, Button, Image, Menu, List, Number, Progress bar, Contact form, Slideshow, FAQ, Countdown,
+  **BLOCKS**: Section, Heading, Text, Button, Image, Menu, List, Number, Scrolling text, Progress bar, Contact form, Slideshow, FAQ, Countdown,
   Video, Map, Embed, Table, Before / after, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
   ("Live from KIKI": products, booking, menu, reviews and more, filled from the business's dashboard).
   **Layers** below shows the page's blocks as a tree.
@@ -129,6 +129,11 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
 - **FAQ** (tap to open), **Slideshow** (swipe, arrows, autoplay), **Countdown**, **Progress bar**, **Video**
   (YouTube, Vimeo or a video file), **Map** (an address), **Embed** (booking calendars, forms, playlists: paste a
   link or embed code), **Social links**, **Search box** (visitors find pages and list items as they type).
+- **Scrolling text** block: words that glide across the page in a loop (offers, news, "Walk-ins welcome"). Type
+  **The words** one per line; pick what goes between them (stars, dots, diamonds, slashes, dashes, hearts, a space),
+  the speed and direction, ALL CAPITALS; colors, size and height are under Style. It's still in the editor (so it can
+  be clicked) and moves in Preview and on the site; it pauses on hover or keyboard focus and stands still for people
+  who turn off motion. Ready-made: Add section → Header → **Scrolling banner**.
 - **List** block: lines with a mark before each one (ticks, dots, numbers, arrows, stars, hearts, crosses or your own
   emoji), in 1–3 columns (one on phones). Type **The list** one line per point; pasting a list drops its old bullets.
   "In a circle" and "Mark in the site's main color" change the mark. Ready-made: Add section → Services → **Why choose

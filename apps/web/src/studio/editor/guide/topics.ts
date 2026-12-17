@@ -370,6 +370,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "scrolling-text", title: "Scrolling text (a moving banner)",
+    words: ["scrolling text", "moving text", "marquee", "ticker", "news ticker", "scrolling banner", "moving banner", "text that moves", "text moving across", "sliding text", "running text", "announcement ticker", "scrolling words", "scroll text", "infinite text", "text that scrolls", "scrolls across", "scrolling speed", "scrolling text slower", "scrolling text faster"],
+    blocks: ["ticker"],
+    steps: [
+      "Drag **Scrolling text** from BLOCKS onto the page, or **＋ Add section** → Header → **Scrolling banner**.",
+      "Click it; on the right, type **The words**, one per line (Free delivery, New arrivals, Book online…).",
+      "Pick what goes **between the words**, the **speed** and which way it **moves**. Colors, size and height are under Style.",
+      "It stays still in the editor so you can click it; watch it move in Preview.",
+    ],
+    tip: "It pauses when visitors point at it or tab to it, and stands still for people who turn off motion on their device.",
+    next: ["announcement"],
+  },
+  {
     id: "bullet-lists", title: "Lists with ticks, numbers or emoji (bullet points)",
     words: ["list in columns", "list in two columns", "list columns", "why choose us section", "list block", "bullet", "bullets", "bullet points", "bullet list", "bulleted list", "numbered list", "checklist", "check list", "tick list", "ticks", "checkmarks", "check marks", "what's included", "whats included", "why choose us", "list of features", "features list", "steps list", "points"],
     blocks: ["list"],

@@ -77,6 +77,7 @@ export function textFields(n: DesignNode): TextField[] {
     case "countdown": add("label", n.props.label, "Countdown words"); add("done", n.props.done, "Countdown finished"); break;
     case "container": n.props.tabs?.labels.forEach((l, i) => add(`tabs.labels.${i}`, l, "Tab name")); break;
     case "progress": add("label", n.props.label, "Progress label"); break;
+    case "ticker": n.props.items.forEach((it, i) => add(`items.${i}`, it, "Scrolling words")); break;
     case "list": n.props.items.forEach((it, i) => add(`items.${i}`, it, "List line")); break;
     case "stat":
       add("prefix", n.props.prefix, "Before the number"); add("suffix", n.props.suffix, "After the number");

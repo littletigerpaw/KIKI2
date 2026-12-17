@@ -95,6 +95,14 @@ export const sectionPresets: SectionPreset[] = [
         { ...btn("See hours →", "#/", {}), props: { label: "See hours →", href: "#/", variant: "link" }, style: { color: onBrand, fontSize: 14 } },
       ], { backgroundColor: "$brand", color: onBrand, paddingY: 10, paddingX: 48 }, { gap: 12, align: "center", justify: "center", everyPage: "top", dismiss: true });
     } },
+  { id: "ticker-banner", name: "Scrolling banner", category: "Header",
+    build: (c) => {
+      const onBrand = contrast(rgb(c.primary), [255, 255, 255]) >= contrast(rgb(c.primary), [0, 0, 0]) ? "#ffffff" : "#000000";
+      return col([
+        { type: "ticker", props: { items: ["Now booking for next week", "Gift cards available", "Free parking on site", "Walk-ins welcome"], separator: "star", speed: "normal", direction: "left", uppercase: true },
+          style: { color: onBrand, fontSize: 16, fontWeight: 700, letterSpacing: 0.06 }, children: [] },
+      ], { backgroundColor: "$brand", color: onBrand, paddingY: 12 }, { gap: 0 });
+    } },
   // Header
   { id: "nav", name: "Menu: Classic", category: "Header",
     build: (c, brand) => nav(c, brand, MENU_LINKS, ["Book now", "#/"]) },

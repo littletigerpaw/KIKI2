@@ -72,6 +72,9 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "ticker":
+      return { ...common, type, props: { items: ["Free delivery over $50", "New arrivals every week", "Book online in seconds"], separator: "star", speed: "normal", direction: "left", uppercase: true },
+        style: { backgroundColor: "#111827", color: "#ffffff", paddingY: 14, fontSize: 18, fontWeight: 700, letterSpacing: 0.04 } };
     case "list":
       return { ...common, type, props: { items: ["Free consultation", "No hidden fees", "Same-week appointments", "Satisfaction guaranteed"], marker: "check", circle: true, accent: true, columns: 1, spacing: "normal" },
         style: { maxWidth: 560 } };

@@ -27,6 +27,9 @@ const EdgeSchema = z.object({
 });
 export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
 export const SoundSchema = z.enum(SOUNDS);
+/** What goes between the words of Scrolling text. */
+export const TICKER_SEPARATORS = ["star", "dot", "diamond", "slash", "dash", "heart", "none"] as const;
+
 /** The marks a List block can put before each line. */
 export const LIST_MARKERS = ["check", "dot", "number", "arrow", "star", "heart", "cross", "custom"] as const;
 
@@ -354,6 +357,19 @@ export const NodeSchema = z.discriminatedUnion("type", [
     ...base,
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
+  }),
+  // Scrolling text: words that glide across in a loop ("Free delivery ✦ New arrivals ✦ Book online"), pausing on
+  // hover or focus, and standing still for people who turn off motion (and in the editor)
+  z.object({
+    ...base,
+    type: z.literal("ticker"),
+    props: z.object({
+      items: z.array(z.string().max(120)).max(20),
+      separator: z.enum(TICKER_SEPARATORS),
+      speed: z.enum(["slow", "normal", "fast"]),
+      direction: z.enum(["left", "right"]),
+      uppercase: z.boolean().optional(),
+    }),
   }),
   // A list with a mark before each line (✓ what's included, 1 2 3 steps, an emoji…), in 1–3 columns
   z.object({

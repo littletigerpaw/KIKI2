@@ -17,6 +17,8 @@ function describe(node: DesignNode): string {
       return String(node.props.settings.title ?? "");
     case "menu":
       return node.props.brand || `${node.props.items.length} links`;
+    case "ticker":
+      return node.props.items.filter((i) => i.trim()).join(" ✦ ");
     case "list":
       return node.props.items.filter((i) => i.trim()).join(" · ");
     case "stat":

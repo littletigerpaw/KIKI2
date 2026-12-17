@@ -109,6 +109,41 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
 
 export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
+type TickerNode = Extract<DesignNode, { type: "ticker" }>;
+const SEPARATORS: Record<string, string> = { star: "✦", dot: "•", diamond: "◆", slash: "/", dash: "—", heart: "♥", none: "" };
+const PACE = { slow: 0.42, normal: 0.26, fast: 0.15 } as const;
+
+/**
+ * Scrolling text: the words, repeated so one copy is wider than a screen, then that copy again, slid left by half
+ * in a loop, so it never jumps. Pure CSS. Screen readers get the words once; the moving copies are hidden from
+ * them. Hover or focus pauses it; people who turn off motion see the words still, wrapped; the editor shows it still.
+ */
+export function Ticker({ node, extra, style, editing }: { node: TickerNode; extra: Extra; style: CSSProperties; editing: boolean }) {
+  const p = node.props;
+  const items = p.items.filter((i) => i.trim());
+  const sep = SEPARATORS[p.separator] ?? "";
+  const chars = items.reduce((t, i) => t + i.length + 4, 0) || 1;
+  const repeat = Math.max(1, Math.ceil(140 / chars));
+  const size = typeof style.fontSize === "number" ? style.fontSize : 18;
+  const seconds = Math.max(8, Math.round(chars * repeat * PACE[p.speed] * Math.max(0.6, size / 18)));
+  const set = (dup: boolean) => (
+    <div className={dup ? "kstk-set kstk-dup" : "kstk-set"}>
+      {Array.from({ length: repeat }, (_, r) => items.map((t, i) => (
+        <span key={`${r}-${i}`} className={r > 0 ? "kstk-i kstk-rep" : i === items.length - 1 ? "kstk-i kstk-end" : "kstk-i"}>{t}{sep && <i className="kstk-sep">{sep}</i>}</span>
+      )))}
+    </div>
+  );
+  const run = !editing && items.length > 0;
+  return (
+    <div {...extra} data-ks={node.id} className={cls(`kstk${run ? " kstk-run" : ""} kstk-${p.direction}${p.uppercase ? " kstk-up" : ""}`, extra)}
+      tabIndex={run ? 0 : undefined} role={run ? "region" : undefined} aria-label={run ? "Scrolling text (hover or focus to pause)" : undefined}
+      style={{ "--kstk-dur": `${seconds}s`, ...style } as CSSProperties}>
+      <p className="kstk-sr">{items.join(" · ")}</p>
+      <div className="kstk-track" aria-hidden>{set(false)}{set(true)}</div>
+    </div>
+  );
+}
+
 type ListNode = Extract<DesignNode, { type: "list" }>;
 const MARKS: Record<string, string> = { check: "✓", dot: "•", arrow: "→", star: "★", heart: "♥", cross: "✕" };
 
@@ -263,7 +298,16 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksli{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--ksli-cols,1),minmax(0,1fr));gap:10px 28px;width:100%}
+export const WIDGET_CSS = `.kstk{overflow:hidden;width:100%;white-space:nowrap;position:relative}
+.kstk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+.kstk-track{display:flex;width:max-content}.kstk-set{display:flex;flex:none;align-items:center}
+.kstk-i{display:inline-flex;align-items:center}.kstk-sep{font-style:normal;opacity:.6;padding:0 .9em}.kstk-i:not(:has(.kstk-sep)){padding-right:1.6em}
+.kstk-up{text-transform:uppercase}
+.kstk-run .kstk-track{animation:kstk var(--kstk-dur,30s) linear infinite}.kstk-run.kstk-right .kstk-track{animation-direction:reverse}
+.kstk-run:hover .kstk-track,.kstk-run:focus .kstk-track{animation-play-state:paused}.kstk-run:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+@keyframes kstk{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.kstk-run .kstk-track{animation:none;width:auto;justify-content:center}.kstk-run .kstk-dup,.kstk-run .kstk-rep{display:none}.kstk-run .kstk-set{flex-wrap:wrap;justify-content:center;white-space:normal;row-gap:.3em}.kstk-run .kstk-end .kstk-sep{display:none}}
+.ksli{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--ksli-cols,1),minmax(0,1fr));gap:10px 28px;width:100%}
 .ksli-tight{gap:4px 24px}.ksli-roomy{gap:18px 32px}
 .ksli li{display:flex;align-items:flex-start;gap:.65em;line-height:1.5;margin:0}
 .ksli-m{flex:none;min-width:1.1em;text-align:center;font-weight:700;line-height:1.5}

@@ -60,7 +60,7 @@ const HISTORY_LIMIT = 100;
 /** Settings that hold a block's words (in another language they become translations). */
 const WORD_KEYS: Partial<Record<DesignNode["type"], string[]>> = {
   heading: ["text"], text: ["text"], button: ["label"], image: ["alt"], menu: ["brand", "items", "cta"], form: ["fields", "button", "success"],
-  faq: ["items"], slideshow: ["slides"], countdown: ["label", "done"], progress: ["label"], stat: ["prefix", "suffix", "label"], list: ["items"], table: ["rows", "caption"], compare: ["beforeAlt", "afterAlt", "beforeLabel", "afterLabel"], video: ["title"], plugin: ["settings"], component: ["overrides"],
+  faq: ["items"], slideshow: ["slides"], countdown: ["label", "done"], progress: ["label"], stat: ["prefix", "suffix", "label"], list: ["items"], ticker: ["items"], table: ["rows", "caption"], compare: ["beforeAlt", "afterAlt", "beforeLabel", "afterLabel"], video: ["title"], plugin: ["settings"], component: ["overrides"],
 };
 
 /** The top block of the page (or component original) being edited. */
