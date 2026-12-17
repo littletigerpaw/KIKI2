@@ -57,6 +57,7 @@ export function MediaLibrary() {
     const s = store.getState();
     const sel = s.selectedId ? s.doc.nodes[s.selectedId] : undefined;
     if (sel?.type === "image") s.setProps(sel.id, { src: m.url });
+    else if (sel?.type === "gallery") { if (sel.props.photos.length < 60) s.setProps(sel.id, { photos: [...sel.props.photos, { src: m.url, alt: "" }] }); }
     else {
       s.addNode("image");
       const id = store.getState().selectedId;
@@ -93,7 +94,7 @@ export function MediaLibrary() {
         <header className="bs-modal-head">
           <div>
             <h2 className="bs-modal-title">🖼 {pick ? "Choose a photo" : "Media library"}</h2>
-            <p className="bs-modal-sub">{pick ? "Click a photo to use it." : "Every photo and music file you've uploaded. Click a photo to add it to the page (or into the selected image)."}</p>
+            <p className="bs-modal-sub">{pick ? "Click a photo to use it." : "Every photo and music file you've uploaded. Click a photo to add it to the page (or into the selected image or gallery)."}</p>
           </div>
           <div className="bs-row" style={{ gap: 6, alignItems: "flex-start" }}>
             {onUploadImage && (

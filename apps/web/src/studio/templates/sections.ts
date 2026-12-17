@@ -233,7 +233,15 @@ export const sectionPresets: SectionPreset[] = [
         style: { color: c.text }, children: [] },
       primaryBtn(c, "Get notified", "#/"),
     ], { backgroundColor: c.surface, paddingY: 72, paddingX: 24 }, { gap: 24, align: "center" }) },
-  { id: "gallery", name: "Photo grid", category: "Gallery",
+  { id: "gallery-masonry", name: "Photo wall (masonry)", category: "Gallery",
+    build: (c) => col([col([
+      h("Our work", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p("Tap any photo to see it bigger.", { color: c.muted, textAlign: "center" }),
+      { type: "gallery", props: {
+        photos: [[1200, 800], [800, 1200], [1000, 1000], [800, 1100], [1200, 900], [900, 1200], [1200, 800], [1000, 1250]].map(([w, hh], i) => ({ src: `https://picsum.photos/seed/kiki-wall-${i + 1}/${w}/${hh}`, alt: `Our work ${i + 1}` })),
+        layout: "masonry", columns: 3, ratio: "4:3", gap: 14, radius: Math.min(40, c.radius), lightbox: true, captions: "none" }, style: {}, children: [] },
+    ], { maxWidth: 1120 }, { gap: 18 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+  { id: "gallery", name: "Photo gallery (tap to enlarge)", category: "Gallery",
     build: (c) => gallery(c, { title: "Gallery", images: ["kiki-g1", "kiki-g2", "kiki-g3", "kiki-g4", "kiki-g5", "kiki-g6"].map(photo) }) },
 
   // Social proof

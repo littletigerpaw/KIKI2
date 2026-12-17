@@ -112,6 +112,12 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!n.props.before.trim() || !n.props.after.trim()) at("warning", "A before-and-after block is missing a photo");
         if (!n.props.beforeAlt.trim() || !n.props.afterAlt.trim()) at("error", "A before-and-after photo has no description (alt text)");
       }
+      if (n.type === "gallery") {
+        if (!n.props.photos.length) at("warning", "A gallery has no photos yet");
+        const missing = n.props.photos.filter((ph) => !ph.alt.trim()).length;
+        if (missing) at("error", `${missing} gallery photo${missing === 1 ? " has" : "s have"} no description (alt text)`);
+        for (const ph of n.props.photos) if (ph.alt.trim() && looksLikeFileName(ph.alt)) { at("warning", `"${ph.alt.slice(0, 40)}" looks like a file name: describe what the photo shows instead`); break; }
+      }
       if (n.type === "ticker" && !n.props.items.some((i) => i.trim())) at("warning", "Scrolling text has no words in it yet");
       if (n.type === "list" && !n.props.items.some((i) => i.trim())) at("warning", "A list has nothing in it yet");
       if (n.type === "stat" && !n.props.label.trim()) at("warning", "A number has no words under it, so visitors won't know what it counts");

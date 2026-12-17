@@ -72,6 +72,11 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "gallery":
+      return { ...common, type, props: {
+        photos: [1, 2, 3, 4, 5, 6].map((i) => ({ src: `https://picsum.photos/seed/kiki-gallery-${i}/1200/900`, alt: `Gallery photo ${i}` })),
+        layout: "grid", columns: 3, ratio: "4:3", gap: 12, radius: 10, lightbox: true, captions: "none",
+      }, style: { maxWidth: 1120 } };
     case "ticker":
       return { ...common, type, props: { items: ["Free delivery over $50", "New arrivals every week", "Book online in seconds"], separator: "star", speed: "normal", direction: "left", uppercase: true },
         style: { backgroundColor: "#111827", color: "#ffffff", paddingY: 14, fontSize: 18, fontWeight: 700, letterSpacing: 0.04 } };

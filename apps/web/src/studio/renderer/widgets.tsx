@@ -109,6 +109,40 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
 
 export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
+type GalleryNode = Extract<DesignNode, { type: "gallery" }>;
+
+/**
+ * A photo gallery: an even grid (every photo cropped to one shape) or a masonry wall (each photo its own shape),
+ * 2–5 columns, 2 on phones. Enlargeable photos open in the photo viewer (LIGHTBOX_SCRIPT), which goes through
+ * the section's photos with arrows, swipes and the arrow keys. Smaller copies where the host has them.
+ */
+export function Gallery({ node, extra, style, editing, srcSet, share = 1 }: { node: GalleryNode; extra: Extra; style: CSSProperties; editing: boolean; srcSet?: (src: string) => string | undefined; share?: number }) {
+  const p = node.props;
+  const photos = p.photos.filter((ph) => ph.src.trim());
+  const cols = Math.max(2, Math.min(5, p.columns));
+  const vw = Math.max(10, Math.round((share * 100) / cols));
+  const sizes = `(max-width: 640px) 50vw, ${node.style.maxWidth ? `min(${vw}vw, ${Math.round(node.style.maxWidth / cols)}px)` : `${vw}vw`}`;
+  const grid = p.layout === "grid";
+  return (
+    <div {...extra} data-ks={node.id} className={cls(`ksgl ksgl-${p.layout} ksgl-c${cols}${p.captions === "hover" ? " ksgl-hover" : ""}`, extra)}
+      style={{ "--ksgl-gap": `${Math.round(p.gap)}px`, "--ksgl-r": `${Math.round(p.radius)}px`, ...(grid ? { "--ksgl-ratio": p.ratio.replace(":", " / ") } : {}), width: "100%", ...style } as CSSProperties}>
+      {photos.map((ph, i) => {
+        const set = srcSet?.(ph.src);
+        const words = ph.caption || ph.alt;
+        const big = p.lightbox && !editing
+          ? { "data-ks-zoom": ph.src, "data-ks-caption": words, role: "button", tabIndex: 0, "aria-label": `Enlarge photo${ph.alt ? `: ${ph.alt}` : ""}`, "aria-haspopup": "dialog" as const }
+          : {};
+        return (
+          <figure key={i} className="ksgl-i">
+            <img src={ph.src} srcSet={set} sizes={set ? sizes : undefined} alt={ph.alt} loading="lazy" draggable={false} {...big} />
+            {p.captions !== "none" && ph.caption && <figcaption>{ph.caption}</figcaption>}
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
 type TickerNode = Extract<DesignNode, { type: "ticker" }>;
 const SEPARATORS: Record<string, string> = { star: "✦", dot: "•", diamond: "◆", slash: "/", dash: "—", heart: "♥", none: "" };
 const PACE = { slow: 0.42, normal: 0.26, fast: 0.15 } as const;
@@ -298,7 +332,19 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.kstk{overflow:hidden;width:100%;white-space:nowrap;position:relative}
+export const WIDGET_CSS = `.ksgl{--ksgl-gap:12px;--ksgl-r:10px;min-width:0}.ksgl-i{margin:0;position:relative;min-width:0}
+.ksgl img{display:block;width:100%;max-width:none;border-radius:var(--ksgl-r);margin:0}
+.ksgl-grid{display:grid;gap:var(--ksgl-gap)}.ksgl-grid img{aspect-ratio:var(--ksgl-ratio,4 / 3);object-fit:cover}
+.ksgl-grid.ksgl-c2{grid-template-columns:repeat(2,minmax(0,1fr))}.ksgl-grid.ksgl-c3{grid-template-columns:repeat(3,minmax(0,1fr))}.ksgl-grid.ksgl-c4{grid-template-columns:repeat(4,minmax(0,1fr))}.ksgl-grid.ksgl-c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.ksgl-masonry{column-gap:var(--ksgl-gap)}.ksgl-masonry .ksgl-i{break-inside:avoid;margin-bottom:var(--ksgl-gap)}
+.ksgl-masonry.ksgl-c2{columns:2}.ksgl-masonry.ksgl-c3{columns:3}.ksgl-masonry.ksgl-c4{columns:4}.ksgl-masonry.ksgl-c5{columns:5}
+.ksgl figcaption{font-size:14px;line-height:1.4;padding:6px 2px 0;opacity:.8}
+.ksgl-hover figcaption{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 10px;color:#fff;opacity:0;background:linear-gradient(transparent,rgba(0,0,0,.65));border-radius:0 0 var(--ksgl-r) var(--ksgl-r);transition:opacity .2s;pointer-events:none}
+.ksgl-hover .ksgl-i:hover figcaption,.ksgl-hover .ksgl-i:focus-within figcaption{opacity:1}
+@media (hover:none){.ksgl-hover figcaption{opacity:1}}
+.ksgl [data-ks-zoom]{transition:transform .25s ease,filter .25s ease}.ksgl [data-ks-zoom]:hover{filter:brightness(1.06)}
+@container ks (max-width:640px){.ksgl-grid.ksgl-c3,.ksgl-grid.ksgl-c4,.ksgl-grid.ksgl-c5{grid-template-columns:repeat(2,minmax(0,1fr))}.ksgl-masonry.ksgl-c3,.ksgl-masonry.ksgl-c4,.ksgl-masonry.ksgl-c5{columns:2}}
+.kstk{overflow:hidden;width:100%;white-space:nowrap;position:relative}
 .kstk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
 .kstk-track{display:flex;width:max-content}.kstk-set{display:flex;flex:none;align-items:center}
 .kstk-i{display:inline-flex;align-items:center}.kstk-sep{font-style:normal;opacity:.6;padding:0 .9em}.kstk-i:not(:has(.kstk-sep)){padding-right:1.6em}

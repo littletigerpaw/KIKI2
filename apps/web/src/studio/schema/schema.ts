@@ -358,6 +358,22 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
+  // A photo gallery: many photos in an even grid (cropped to one shape) or a masonry wall (each its own shape),
+  // 2–5 columns (2 on phones), enlarging full screen when tapped to swipe through
+  z.object({
+    ...base,
+    type: z.literal("gallery"),
+    props: z.object({
+      photos: z.array(z.object({ src: z.string().max(1000), alt: z.string().max(250), caption: z.string().max(200).optional() })).max(60),
+      layout: z.enum(["grid", "masonry"]),
+      columns: z.number().int().min(2).max(5),
+      ratio: z.enum(["1:1", "4:3", "3:2", "16:9", "3:4", "2:3"]), // grid only
+      gap: z.number().min(0).max(40),
+      radius: z.number().min(0).max(40),
+      lightbox: z.boolean(),
+      captions: z.enum(["none", "below", "hover"]),
+    }),
+  }),
   // Scrolling text: words that glide across in a loop ("Free delivery ✦ New arrivals ✦ Book online"), pausing on
   // hover or focus, and standing still for people who turn off motion (and in the editor)
   z.object({

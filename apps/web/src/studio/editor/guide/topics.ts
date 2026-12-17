@@ -71,7 +71,7 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "photos", title: "Add or change a photo",
-    words: ["photo", "photos", "picture", "pictures", "image", "images", "pic", "logo", "upload", "replace photo", "crop", "gallery", "change picture"],
+    words: ["photo", "photos", "picture", "pictures", "image", "images", "pic", "logo", "upload", "replace photo", "crop", "change picture"],
     blocks: ["image"],
     steps: [
       "Click the photo on the page.",
@@ -368,6 +368,19 @@ export const TOPICS: GuideTopic[] = [
       "Click it to fill it in on the right.",
     ],
     next: ["add-block"],
+  },
+  {
+    id: "gallery", title: "A photo gallery (grid or masonry, tap to enlarge)",
+    words: ["gallery", "photo gallery", "image gallery", "picture gallery", "portfolio photos", "grid of photos", "photo grid", "image grid", "masonry", "lots of photos", "many photos", "several photos", "multiple photos", "upload many photos", "upload several photos", "photo wall", "our work photos", "lightbox", "enlarge photos", "swipe through photos", "gallery captions", "photos at once", "pictures at once", "grid of pictures", "pictures of our work", "masonry layout", "masonry grid"],
+    blocks: ["gallery"],
+    steps: [
+      "Drag **Gallery** from BLOCKS onto the page, or **＋ Add section** → Gallery → **Photo gallery**.",
+      "Click it; on the right, **＋ Upload photos** (pick several at once) or add them from **🖼 Library**.",
+      "Say what each photo shows (✨ can write the missing ones), add captions if you like, and put them in order with ↑ ↓.",
+      "Choose **Even grid** or **Masonry**, 2–5 columns, the photo shape, spacing and corners. **Enlarge when tapped** lets visitors swipe through them full screen.",
+    ],
+    tip: "Phones show 2 columns. With a gallery selected, clicking a photo in 🖼 Library adds it to the gallery.",
+    next: ["photos"],
   },
   {
     id: "scrolling-text", title: "Scrolling text (a moving banner)",

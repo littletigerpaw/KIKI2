@@ -1,7 +1,7 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
 import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
-import { Compare, Countdown, Faq, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
+import { Compare, Countdown, Faq, Gallery, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
 import type { Animation, ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
@@ -164,7 +164,7 @@ export function responsiveCss(doc: DesignDocument): string {
     effectsCss(doc),
     abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
-    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker") ? WIDGET_CSS : "",
+    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery") ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
@@ -1057,6 +1057,9 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
     case "social":
       return <Social node={node} doc={doc} extra={extra} style={style} />;
 
+    case "gallery":
+      return <Gallery node={node} extra={extra} style={style} editing={!!editing} srcSet={!editing ? imageSrcSet : undefined} share={imageShare?.get(node.id) ?? 1} />;
+
     case "ticker":
       return <Ticker node={node} extra={extra} style={style} editing={!!editing} />;
 
@@ -1340,7 +1343,7 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 var k=s.getAttribute("data-ks-dismiss");try{localStorage.setItem("ks-closed:"+k,"1")}catch(x){}document.documentElement.classList.add("ksd-"+k)})})();`;
 
 /** Whether a page has photos that enlarge when tapped. */
-export const hasLightbox = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).some((n) => n.type === "image" && !!n.props.lightbox);
+export const hasLightbox = (doc: DesignDocument) => Object.values(withCopies(doc).nodes).some((n) => (n.type === "image" || n.type === "gallery") && !!n.props.lightbox);
 
 /**
  * Photo viewer: tapping an enlargeable photo (data-ks-zoom) shows it whole, full screen, with its description;
@@ -1438,7 +1441,7 @@ export function imageShares(doc: DesignDocument, rootIds: string[]): Map<string,
     const n = doc.nodes[id];
     if (!n || seen.has(id)) return;
     seen.add(id);
-    if (n.type === "image" || n.type === "compare") out.set(id, share);
+    if (n.type === "image" || n.type === "compare" || n.type === "gallery") out.set(id, share);
     if (n.type === "component") {
       const c = doc.components?.find((x) => x.id === n.props.componentId);
       if (c) walk(c.rootId, share);

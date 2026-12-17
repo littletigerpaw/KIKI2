@@ -249,16 +249,28 @@ export function gallery(
     [
       o.title && titles(c, o.title, o.subtitle)[0],
       o.title && o.subtitle && titles(c, o.title, o.subtitle)[1],
-      row(
-        o.images.map((seed, i) =>
-          img(seed, `Gallery image ${i + 1}`, { flex: 1, minWidth: o.minWidth ?? 280, height: o.height ?? 280, borderRadius: c.radius }),
-        ),
-        {},
-        { gap: 16 },
-      ),
+      galleryBlock(c, o.images, o.height ?? 280),
     ],
     { bg: o.bg },
   );
+}
+
+const RATIOS = [["1:1", 1], ["4:3", 4 / 3], ["3:2", 3 / 2], ["16:9", 16 / 9], ["3:4", 3 / 4], ["2:3", 2 / 3]] as const;
+
+/** A Gallery block (tap to enlarge, 2 columns on phones) with about the photo height asked for. */
+function galleryBlock(c: Palette, images: string[], height: number): Spec {
+  const columns = Math.max(2, Math.min(images.length <= 5 ? images.length : 3, 5));
+  const width = (WIDTH - 16 * (columns - 1)) / columns;
+  const ratio = RATIOS.reduce((best, r) => (Math.abs(r[1] - width / height) < Math.abs(best[1] - width / height) ? r : best))[0];
+  return {
+    type: "gallery",
+    props: {
+      photos: images.map((seed, i) => ({ src: seed.startsWith("http") ? seed : `https://picsum.photos/seed/${seed}/1200/800`, alt: `Gallery image ${i + 1}` })),
+      layout: "grid", columns, ratio, gap: 16, radius: Math.min(40, c.radius), lightbox: true, captions: "none",
+    },
+    style: {},
+    children: [],
+  };
 }
 
 export function pricing(
