@@ -109,6 +109,35 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
 
 export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
+type QuoteNode = Extract<DesignNode, { type: "quote" }>;
+
+/**
+ * A testimonial: stars (read out as "5 out of 5 stars"), the words in the page language's quote marks, and who
+ * said it, with their photo (decorative: the name says who). "Big" is one large centered quote.
+ */
+export function Quote({ node, doc, extra, style, srcSet }: { node: QuoteNode; doc: DesignDocument; extra: Extra; style: CSSProperties; srcSet?: (src: string) => string | undefined }) {
+  const p = node.props;
+  const stars = Math.max(0, Math.min(5, Math.round(p.stars)));
+  const set = p.photo ? srcSet?.(p.photo) : undefined;
+  return (
+    <figure {...(extra as HTMLAttributes<HTMLElement>)} data-ks={node.id} className={cls(`ksqt ksqt-${p.look}`, extra)} style={{ "--ks-brand": doc.theme.primaryColor, ...style } as CSSProperties}>
+      {p.look === "big" && <span className="ksqt-mark" aria-hidden>“</span>}
+      {stars > 0 && (
+        <div className="ksqt-stars" role="img" aria-label={`${stars} out of 5 stars`}>
+          {"★".repeat(stars)}<span className="ksqt-off">{"★".repeat(5 - stars)}</span>
+        </div>
+      )}
+      <blockquote><p>{p.quote}</p></blockquote>
+      {(p.name || p.role || p.photo) && (
+        <figcaption>
+          {p.photo && <img src={p.photo} srcSet={set} sizes={set ? "56px" : undefined} alt="" loading="lazy" width={48} height={48} />}
+          <span><strong>{p.name}</strong>{p.role && <small>{p.role}</small>}</span>
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
 type GalleryNode = Extract<DesignNode, { type: "gallery" }>;
 
 /**
@@ -332,7 +361,19 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksgl{--ksgl-gap:12px;--ksgl-r:10px;min-width:0}.ksgl-i{margin:0;position:relative;min-width:0}
+export const WIDGET_CSS = `.ksqt{margin:0;display:flex;flex-direction:column;gap:14px;min-width:0;quotes:auto}
+.ksqt-card{background:color-mix(in srgb,currentColor 5%,transparent);border-radius:16px;padding:28px}
+.ksqt-stars{color:#f5a623;font-size:18px;letter-spacing:2px;line-height:1}.ksqt-off{opacity:.25;color:currentColor}
+.ksqt blockquote{margin:0}.ksqt blockquote p{margin:0;font-size:18px;line-height:1.6;white-space:pre-line}
+.ksqt blockquote p::before{content:open-quote}.ksqt blockquote p::after{content:close-quote}
+.ksqt figcaption{display:flex;align-items:center;gap:12px}.ksqt figcaption img{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none;margin:0}
+.ksqt figcaption span{display:flex;flex-direction:column;gap:2px;min-width:0}.ksqt figcaption small{opacity:.7;font-size:14px}
+.ksqt-big{text-align:center;align-items:center;max-width:820px;margin-left:auto;margin-right:auto}
+.ksqt-big .ksqt-mark{font:700 96px/1 Georgia,serif;color:var(--ks-brand);height:52px;overflow:hidden;margin-bottom:-6px}
+.ksqt-big blockquote p{font-size:26px;line-height:1.5;font-weight:500}.ksqt-big blockquote p::before,.ksqt-big blockquote p::after{content:none}
+.ksqt-big figcaption{justify-content:center;text-align:left}
+@container ks (max-width:640px){.ksqt-big blockquote p{font-size:21px}.ksqt-card{padding:22px}}
+.ksgl{--ksgl-gap:12px;--ksgl-r:10px;min-width:0}.ksgl-i{margin:0;position:relative;min-width:0}
 .ksgl img{display:block;width:100%;max-width:none;border-radius:var(--ksgl-r);margin:0}
 .ksgl-grid{display:grid;gap:var(--ksgl-gap)}.ksgl-grid img{aspect-ratio:var(--ksgl-ratio,4 / 3);object-fit:cover}
 .ksgl-grid.ksgl-c2{grid-template-columns:repeat(2,minmax(0,1fr))}.ksgl-grid.ksgl-c3{grid-template-columns:repeat(3,minmax(0,1fr))}.ksgl-grid.ksgl-c4{grid-template-columns:repeat(4,minmax(0,1fr))}.ksgl-grid.ksgl-c5{grid-template-columns:repeat(5,minmax(0,1fr))}

@@ -1,7 +1,7 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
 import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
-import { Compare, Countdown, Faq, Gallery, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
+import { Compare, Countdown, Faq, Gallery, Quote, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
 export { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
@@ -166,7 +166,7 @@ export function responsiveCss(doc: DesignDocument): string {
     effectsCss(doc),
     abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
-    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery") ? WIDGET_CSS : "",
+    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote") ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
@@ -1058,6 +1058,9 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
 
     case "social":
       return <Social node={node} doc={doc} extra={extra} style={style} />;
+
+    case "quote":
+      return <Quote node={node} doc={doc} extra={extra} style={style} srcSet={!editing ? imageSrcSet : undefined} />;
 
     case "gallery":
       return <Gallery node={node} extra={extra} style={style} editing={!!editing} srcSet={!editing ? imageSrcSet : undefined} share={imageShare?.get(node.id) ?? 1} />;

@@ -334,13 +334,12 @@ export function testimonials(
     [
       ...titles(c, o.title),
       row(
-        o.items.map((t) =>
-          col(
-            [p(`“${t.quote}”`, { fontSize: 18, lineHeight: 1.6, color: c.text }), p(`— ${t.name}`, { color: c.muted, fontWeight: 600 })],
-            { flex: 1, minWidth: 260, padding: 28, borderRadius: c.radius, backgroundColor: c.surface },
-            { gap: 14 },
-          ),
-        ),
+        o.items.map((t): Spec => ({
+          type: "quote",
+          props: { quote: t.quote.replace(/^[“"]|[”"]$/g, ""), name: t.name, stars: 5, look: "card" },
+          style: { flex: 1, minWidth: 260, padding: 28, borderRadius: c.radius, backgroundColor: c.surface, color: c.text },
+          children: [],
+        })),
         {},
         { gap: 24 },
       ),

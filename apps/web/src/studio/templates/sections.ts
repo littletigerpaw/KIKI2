@@ -251,6 +251,11 @@ export const sectionPresets: SectionPreset[] = [
       { quote: "Friendly, professional and easy to book.", name: "A regular" },
       { quote: "I recommend them to everyone I know.", name: "A loyal fan" },
     ], bg: c.surface }) },
+  { id: "big-quote", name: "One big testimonial", category: "Social proof",
+    build: (c) => col([
+      { type: "quote", props: { quote: "They took the time to understand exactly what I wanted, and the result was better than I imagined. I tell everyone about them.", name: "Alex Morgan", role: "Customer since 2023", stars: 5, look: "big" },
+        style: { color: c.text }, children: [] },
+    ], { backgroundColor: c.surface, paddingY: 88, paddingX: 24 }, { gap: 0, align: "center" }) },
   { id: "logos", name: "As seen in", category: "Social proof",
     build: (c) => logos(c, { label: "As featured in", names: ["Local News", "City Magazine", "Best of 2026", "Neighborhood Guide"] }) },
 

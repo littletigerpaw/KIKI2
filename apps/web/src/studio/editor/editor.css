@@ -845,3 +845,10 @@ textarea.bs-input { resize: vertical; }
 .bs-canvas .kscb-right .kscb-in { right: 16px; }
 .bs-canvas .kscb-left .kscb-in { left: 16px; }
 .bs-canvas span.kscb-b { cursor: default; }
+
+/* Testimonial block */
+.bs-stars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.bs-stars button { padding: 5px 2px; border: 1px solid var(--bs-border); border-radius: 6px; background: var(--bs-panel-2); color: #f5a623; font-size: 12px; letter-spacing: 1px; cursor: pointer; }
+.bs-stars button:first-child { color: var(--bs-text); letter-spacing: 0; }
+.bs-stars button.is-on { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb inset; }
+.bs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

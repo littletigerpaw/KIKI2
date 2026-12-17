@@ -370,6 +370,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "testimonials", title: "Testimonials (what customers say, with stars)",
+    words: ["testimonial", "testimonials", "customer quote", "customer quotes", "quote", "quotes", "add testimonial", "add a testimonial", "testimonial block", "what people say", "what customers say", "star rating", "stars", "5 stars", "five stars", "rating stars", "kind words", "client feedback", "feedback"],
+    blocks: ["quote"],
+    steps: [
+      "Drag **Testimonial** from BLOCKS onto the page, or **＋ Add section** → Social proof for a ready-made row of them.",
+      "Click it; on the right, type **What they said** (no need for quote marks), pick the **Stars**, and write **Their name** and **Who they are**.",
+      "Add **Their photo** if you like (ask them first), and pick a look: in a card, plain, or big and centered.",
+    ],
+    tip: "Real reviews your customers leave on KIKI can show by themselves with the Reviews block under Live from KIKI.",
+    next: ["widgets"],
+  },
+  {
     id: "contact-buttons", title: "Quick contact buttons (call, WhatsApp, book) in the corner",
     words: ["call button", "click to call", "tap to call", "phone button", "whatsapp button", "whatsapp", "text button", "sms button", "email button", "floating button", "floating buttons", "sticky button", "button in the corner", "corner button", "back to top", "scroll to top", "book now button on every page", "contact button", "quick contact", "chat button", "message button", "add whatsapp button", "whatsapp us", "floating book", "floating book now", "stays in the corner", "every page button"],
     steps: [

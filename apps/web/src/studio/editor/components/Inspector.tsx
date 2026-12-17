@@ -13,6 +13,7 @@ import { StatFields } from "./StatFields";
 import { ListFields } from "./ListFields";
 import { TickerFields } from "./TickerFields";
 import { GalleryFields } from "./GalleryFields";
+import { QuoteFields } from "./QuoteFields";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -137,6 +138,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "list" && <ListFields node={node} />}
         {node.type === "ticker" && <TickerFields node={node} />}
         {node.type === "gallery" && <GalleryFields node={node} />}
+        {node.type === "quote" && <QuoteFields node={node} />}
         {node.type === "progress" && (
           <>
             <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />

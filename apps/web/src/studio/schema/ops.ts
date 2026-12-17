@@ -72,6 +72,9 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "quote":
+      return { ...common, type, props: { quote: "The best experience I've had in years. Friendly, on time, and the results speak for themselves.", name: "Jamie R.", role: "Customer since 2024", stars: 5, look: "card" },
+        style: { maxWidth: 520 } };
     case "gallery":
       return { ...common, type, props: {
         photos: [1, 2, 3, 4, 5, 6].map((i) => ({ src: `https://picsum.photos/seed/kiki-gallery-${i}/1200/900`, alt: `Gallery photo ${i}` })),

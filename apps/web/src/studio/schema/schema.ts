@@ -361,6 +361,19 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
+  // A testimonial: what a customer said, their stars, name, what they are ("Bride, June 2026") and their photo
+  z.object({
+    ...base,
+    type: z.literal("quote"),
+    props: z.object({
+      quote: z.string().max(1000),
+      name: z.string().max(80),
+      role: z.string().max(80).optional(),
+      photo: z.string().max(1000).optional(), // a round photo by the name (decorative: the name says who)
+      stars: z.number().int().min(0).max(5), // 0 = no stars
+      look: z.enum(["card", "plain", "big"]), // big: one large centered quote, for a section of its own
+    }),
+  }),
   // A photo gallery: many photos in an even grid (cropped to one shape) or a masonry wall (each its own shape),
   // 2–5 columns (2 on phones), enlarging full screen when tapped to swipe through
   z.object({
