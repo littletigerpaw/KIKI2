@@ -5,7 +5,8 @@
 type Highlight = [icon: string, title: string, text: string];
 type Link = [label: string, href: string];
 
-export type StyleId = "classic" | "bold" | "warm" | "minimal" | "luxe" | "fresh" | "vibrant" | "modern" | "cozy" | "editorial";
+export type StyleId = "classic" | "bold" | "warm" | "minimal" | "luxe" | "fresh" | "vibrant" | "modern" | "cozy" | "editorial"
+  | "sunny" | "midnight" | "botanical" | "blush" | "gallery" | "coastal" | "retro" | "pro" | "neon";
 
 export interface Niche {
   id: string;

@@ -32,7 +32,9 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 ## Starting a site
 
 1. **Start from a template**: the first time Studio opens it offers templates by industry (restaurants,
-   salons, fitness, real estate, events, shops and many more, each in several styles). Click one to start; it
+   salons, fitness, real estate, events, shops and many more: at least 30 designs for every kind of business, in
+   19 looks such as Classic, Bold, Luxe, Sunny, Botanical, Gallery, Professional and Neon; the chips show how many
+   each has, and "All" shows every one). Click one to start; it
    comes with pages, words and photos to replace. Later: ⌘K → "Start from a template" (this replaces the whole
    design, so it asks first; Undo brings the old one back).
 2. **Rebuild an old website**: ⌘K → "Rebuild my old website from screenshots". Drop up to 5 screenshots of the

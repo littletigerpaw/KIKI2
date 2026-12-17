@@ -503,3 +503,110 @@ export function footer(c: Palette, o: { text: string; links?: Link[]; bg?: strin
     { bg: o.bg ?? c.surface, py: 36 },
   );
 }
+
+/* ---------- Sections built on the newer blocks ---------- */
+
+/** "How it works": numbered steps side by side (a Steps block), or a timeline with labels (dates). */
+export function steps(c: Palette, o: { title: string; subtitle?: string; items: [title: string, text: string, label?: string][]; timeline?: boolean; bg?: string }): Spec {
+  return section(
+    c,
+    [
+      ...titles(c, o.title, o.subtitle, !o.timeline),
+      { type: "steps", props: { look: o.timeline ? "timeline" : "row", marker: o.timeline ? "dot" : "number", accent: true,
+        items: o.items.map(([title, text, label]) => ({ title, text, ...(label ? { label } : {}) })) }, style: { color: c.text }, children: [] },
+    ],
+    { bg: o.bg, width: o.timeline ? 760 : 1000, gap: 28 },
+  );
+}
+
+/** A checklist ("Why choose us", "What's included"): a List block with ticks in circles. */
+export function checklist(c: Palette, o: { title: string; subtitle?: string; items: string[]; columns?: 1 | 2 | 3; bg?: string }): Spec {
+  return section(
+    c,
+    [
+      ...titles(c, o.title, o.subtitle),
+      { type: "list", props: { items: o.items, marker: "check", circle: true, accent: true, columns: o.columns ?? 2, spacing: "roomy" },
+        style: { color: c.text, fontSize: 18 }, children: [] },
+    ],
+    { bg: o.bg, width: 820, gap: 24, center: false },
+  );
+}
+
+/** A band of Scrolling text in the brand color (or the colors given). */
+export function ticker(c: Palette, o: { items: string[]; bg?: string; color?: string }): Spec {
+  const fg = o.color ?? c.onPrimary;
+  return col(
+    [{ type: "ticker", props: { items: o.items, separator: "star", speed: "normal", direction: "left", uppercase: true },
+      style: { color: fg, fontSize: 16, fontWeight: 700, letterSpacing: 0.06 }, children: [] }],
+    { backgroundColor: o.bg ?? c.primary, color: fg, paddingY: 14 },
+    { gap: 0 },
+  );
+}
+
+/** One big testimonial, centered, with stars. */
+export function bigQuote(c: Palette, o: { quote: string; name: string; role?: string; bg?: string }): Spec {
+  return section(
+    c,
+    [{ type: "quote", props: { quote: o.quote, name: o.name, ...(o.role ? { role: o.role } : {}), stars: 5, look: "big" }, style: { color: c.text }, children: [] }],
+    { bg: o.bg, py: 88, center: true },
+  );
+}
+
+/** Numbers that count up (Number blocks in a row), with a title. */
+export function counters(c: Palette, o: { title?: string; items: [value: string, label: string][]; bg?: string }): Spec {
+  const inner = stats(c, { items: o.items, bg: o.bg });
+  return o.title ? section(c, [...titles(c, o.title), inner], { bg: o.bg, py: 64, gap: 8 }) : inner;
+}
+
+/** Opening hours: a Table block with today's row lit up for each visitor. */
+export function hours(c: Palette, o: { title?: string; rows?: [day: string, time: string][]; bg?: string }): Spec {
+  const rows = o.rows ?? [["Monday", "Closed"], ["Tuesday – Friday", "9:00 – 18:00"], ["Saturday", "9:00 – 17:00"], ["Sunday", "10:00 – 15:00"]];
+  return section(
+    c,
+    [
+      ...titles(c, o.title ?? "Opening hours"),
+      { type: "table", props: { rows: rows.map((r) => [...r]), headerCol: true, look: "lines", alignLast: true, today: true, caption: o.title ?? "Opening hours" },
+        style: { color: c.text, maxWidth: 520 }, children: [] },
+    ],
+    { bg: o.bg, width: 560, gap: 20, center: true },
+  );
+}
+
+/** Questions and answers (an FAQ block). */
+export function faqs(c: Palette, o: { title?: string; items: [q: string, a: string][]; bg?: string }): Spec {
+  return section(
+    c,
+    [
+      ...titles(c, o.title ?? "Questions & answers"),
+      { type: "faq", props: { look: "lines", openFirst: true, items: o.items.map(([q, a]) => ({ q, a })) }, style: { color: c.text, maxWidth: 760 }, children: [] },
+    ],
+    { bg: o.bg, width: 760, gap: 24, center: true },
+  );
+}
+
+/** A masonry photo wall that enlarges on tap (a Gallery block). */
+export function photoWall(c: Palette, o: { title?: string; subtitle?: string; images: string[]; columns?: 2 | 3 | 4; bg?: string }): Spec {
+  return section(
+    c,
+    [
+      o.title && titles(c, o.title, o.subtitle)[0],
+      o.title && o.subtitle && titles(c, o.title, o.subtitle)[1],
+      { type: "gallery", props: { photos: o.images.map((src, i) => ({ src, alt: `${o.title ?? "Our work"} ${i + 1}` })), layout: "masonry", columns: o.columns ?? 3,
+        ratio: "4:3", gap: 14, radius: Math.min(40, c.radius), lightbox: true, captions: "none" }, style: {}, children: [] },
+    ],
+    { bg: o.bg, gap: 24 },
+  );
+}
+
+/** Testimonial cards with stars in a row (the same as testimonials, with each person's role). */
+export function reviewCards(c: Palette, o: { title: string; items: [quote: string, name: string, role?: string][]; bg?: string }): Spec {
+  return section(
+    c,
+    [
+      ...titles(c, o.title),
+      row(o.items.map(([quote, name, role]): Spec => ({ type: "quote", props: { quote, name, ...(role ? { role } : {}), stars: 5, look: "card" },
+        style: { flex: 1, minWidth: 260, padding: 28, borderRadius: c.radius, backgroundColor: c.surface === (o.bg ?? c.bg) ? c.bg : c.surface, color: c.text }, children: [] })), {}, { gap: 24 }),
+    ],
+    { bg: o.bg },
+  );
+}

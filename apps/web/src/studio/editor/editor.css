@@ -880,3 +880,9 @@ textarea.bs-input { resize: vertical; }
 .bs-drop-hint { position: sticky; bottom: 16px; z-index: 20; margin: 0 auto; width: fit-content; max-width: min(520px, 92%); padding: 10px 14px; border-radius: 10px;
   background: #111827; color: #fff; font: 13px/1.45 system-ui, -apple-system, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.25); display: flex; gap: 10px; align-items: flex-start; }
 .bs-drop-hint button { background: none; border: 0; color: #9ca3af; cursor: pointer; font-size: 14px; padding: 0 2px; }
+
+/* Template gallery: a placeholder until a card's preview is drawn; how many designs in each category */
+.bs-thumb-wait { background: linear-gradient(90deg, var(--bs-panel-2), var(--bs-panel), var(--bs-panel-2)); background-size: 200% 100%; animation: bs-wait 1.2s linear infinite; }
+@keyframes bs-wait { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .bs-thumb-wait { animation: none; } }
+.bs-chip-count { opacity: .65; font-size: 11px; margin-left: 2px; }

@@ -1,11 +1,11 @@
-// KIKI Studio's industry templates: 10 designs for every KIKI industry, filled with that industry's wording
+// KIKI Studio's industry templates: 19 designs for every KIKI industry (and at least 30 with its kinds of business), filled with that industry's wording
 // and colors and the business's own name, and built around KIKI live blocks (real services, classes, events,
 // products, rooms...). The gallery opens on the business's industry. Photos are placeholders to replace.
 
 import { FONTS, FONT_OPTIONS, contrast, readableDoc, type DesignDocument } from "@kiki-studio/schema";
 import { blocks, buildDocument, col, type Child, type PageSpec, type Spec, type Template } from "@kiki-studio/templates";
 import type { BlockKind } from "@/lib/kiki-blocks";
-import { NICHES } from "@/lib/studio-niches";
+import { NICHES, type Niche, type StyleId } from "@/lib/studio-niches";
 
 type Palette = Parameters<typeof blocks.hero>[0];
 type Link = [label: string, href: string];
@@ -186,7 +186,7 @@ const I: Record<string, Industry> = {
   },
 };
 
-// ---------- The 10 designs ----------
+// ---------- The 19 designs ----------
 
 const lum = (hex: string) => {
   const h = hex.replace("#", "");
@@ -222,6 +222,15 @@ const LOOKS: Record<string, Look> = {
   modern: { bg: "#f8fafc", surface: "#eef2f7", text: "#0f172a", muted: "#64748b", font: FONTS.system, radius: 12, heading: web("Manrope") },
   cozy: { bg: "#fffaf3", surface: "#f6ecdf", text: "#2d2416", muted: "#7d6e5b", font: FONTS.serif, radius: 16, heading: web("Fraunces") },
   editorial: { bg: "#ffffff", surface: "#f2f2f0", text: "#111111", muted: "#6b6b6b", font: FONTS.serif, radius: 0, heading: web("Playfair Display") },
+  sunny: { bg: "#fffdf6", surface: "#fff3cf", text: "#2a2210", muted: "#6b5d3a", font: web("DM Sans"), radius: 20, heading: web("Rubik") },
+  midnight: { bg: "#0b1120", surface: "#131c31", text: "#e5eaf3", muted: "#9aa7bd", font: web("Inter"), radius: 14, heading: web("Manrope") },
+  botanical: { bg: "#f4f6f0", surface: "#e4eadc", text: "#1e2b1c", muted: "#5d6b58", font: web("Lato"), radius: 16, heading: web("DM Serif Display") },
+  blush: { bg: "#fff8f8", surface: "#fbe9ec", text: "#3a1f27", muted: "#7d5c66", font: web("Raleway"), radius: 24, heading: web("Cormorant Garamond") },
+  gallery: { bg: "#f6f5f3", surface: "#ebe9e5", text: "#1c1917", muted: "#6f6a64", font: web("Work Sans"), radius: 4, heading: web("Archivo Black") },
+  coastal: { bg: "#f5f9fb", surface: "#e2eef4", text: "#0c2a3a", muted: "#4f6b7a", font: web("Nunito"), radius: 14, heading: web("Montserrat") },
+  retro: { bg: "#fdf1dc", surface: "#f7dcb0", text: "#3a1d0c", muted: "#7a5232", font: web("Rubik"), radius: 18, heading: web("Righteous") },
+  pro: { bg: "#ffffff", surface: "#f1f4f9", text: "#162033", muted: "#5b677d", font: web("Open Sans"), radius: 8, heading: web("Montserrat") },
+  neon: { bg: "#07070a", surface: "#121218", text: "#f4f4f7", muted: "#a3a3b2", font: web("Outfit"), radius: 12, heading: web("Bebas Neue") },
 };
 
 /** Each design's menu style. */
@@ -229,6 +238,8 @@ const MENUS: Record<string, Parameters<typeof blocks.nav>[4]> = {
   classic: { variant: "classic" }, bold: { variant: "bold" }, warm: { variant: "classic" }, minimal: { variant: "underline" },
   luxe: { variant: "centered" }, fresh: { variant: "pill" }, vibrant: { variant: "pill" }, modern: { variant: "classic", sticky: true },
   cozy: { variant: "centered" }, editorial: { variant: "underline" },
+  sunny: { variant: "pill" }, midnight: { variant: "classic", sticky: true }, botanical: { variant: "centered" }, blush: { variant: "centered" },
+  gallery: { variant: "underline" }, coastal: { variant: "classic" }, retro: { variant: "pill" }, pro: { variant: "classic", sticky: true }, neon: { variant: "bold" },
 };
 
 const STYLES: { id: keyof typeof LOOKS; name: string; description: string; accent: 0 | 1 | 2 }[] = [
@@ -242,6 +253,15 @@ const STYLES: { id: keyof typeof LOOKS; name: string; description: string; accen
   { id: "modern", name: "Modern", description: "Crisp and professional, with About and Contact pages.", accent: 1 },
   { id: "cozy", name: "Cozy", description: "Cream tones and storytelling, like a neighborhood favorite.", accent: 2 },
   { id: "editorial", name: "Editorial", description: "Magazine-style: big type and a photo gallery.", accent: 0 },
+  { id: "sunny", name: "Sunny", description: "Bright and cheerful, with a scrolling banner and how it works in 3 steps.", accent: 2 },
+  { id: "midnight", name: "Midnight", description: "Deep navy and calm, with numbers that count up and one big review.", accent: 1 },
+  { id: "botanical", name: "Botanical", description: "Sage greens and a story told as a timeline, with opening hours.", accent: 2 },
+  { id: "blush", name: "Blush", description: "Soft pinks and elegant type, with a photo wall and a checklist.", accent: 0 },
+  { id: "gallery", name: "Gallery", description: "Photos first: a big masonry wall that enlarges on tap.", accent: 0 },
+  { id: "coastal", name: "Coastal", description: "Sea blues and sand, with opening hours and common questions.", accent: 1 },
+  { id: "retro", name: "Retro", description: "Warm 70s colors, rounded type and a scrolling banner.", accent: 1 },
+  { id: "pro", name: "Professional", description: "Trustworthy and clear: logos, steps, numbers and About and Contact pages.", accent: 1 },
+  { id: "neon", name: "Neon", description: "Black with a bright accent, big condensed type and a photo wall.", accent: 0 },
 ];
 
 const photo = (seed: string, w = 1200, h = 800) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
@@ -251,6 +271,28 @@ function live(kind: BlockKind, c: Palette, title = "", dark = false): Spec {
   const block: Spec = { type: "plugin", props: { kind, settings: { title, link: true } }, style: dark ? { borderRadius: 16, maxWidth: 1200 } : {}, children: [] };
   return dark ? col([block], { backgroundColor: c.bg, paddingY: 24, paddingX: 24 }, { gap: 0 }) : block;
 }
+
+/** "How it works" in three steps, from the industry's main thing to do. */
+const howItWorks = (ind: Industry): [string, string][] => [
+  [ind.cta[0], "Online in under a minute, any time of day."],
+  [ind.highlights[0]![1], ind.highlights[0]![2]],
+  ["Come back any time", "We'll remember what you like for next time."],
+];
+/** A short story as a timeline. */
+const storyOf = (ind: Industry): [string, string, string][] => [
+  ["Where it started", ind.about, "The beginning"],
+  ["Growing with our neighbors", "More people, more ideas, and the same care in everything we do.", "Along the way"],
+  ["Still just getting started", ind.intro, "Today"],
+];
+/** Reasons to choose them, as a checklist. */
+const whyUs = (ind: Industry): string[] => [...ind.highlights.map(([, title, text]) => `${title}: ${text.replace(/\.$/, "")}`), ...ind.stats.map(([v, l]) => `${v} ${l.toLowerCase()}`)];
+const reviewsOf = (ind: Industry): [string, string, string][] => ind.quotes.map((q, i) => [q, ["Jamie R.", "Sam T.", "Alex M."][i]!, ["Customer since 2022", "Regular", "First visit"][i]!]);
+const faqsOf = (ind: Industry): [string, string][] => [
+  [`How do I ${ind.cta[0].toLowerCase()}?`, `Tap “${ind.cta[0]}” at the top of the page. It only takes a minute.`],
+  ["Can I change or cancel?", "Of course. Just let us know as early as you can and we'll sort it out."],
+  ["Where are you, and when are you open?", "Our address and opening hours are at the bottom of this page."],
+  ["Do you offer gift cards?", "Yes! They make a lovely present, and they're sent by email in seconds."],
+];
 
 function design(key: string, ind: Industry, style: (typeof STYLES)[number], name: string): DesignDocument {
   const look = LOOKS[style.id];
@@ -273,6 +315,8 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
   const contact = B.contact(c, { title: "Visit us", text: "We'd love to see you.", lines: ["Your address here", "Your phone number", "Your opening hours"], button: ind.cta });
   const story = (reverse = false, bg?: string) => B.split(c, { eyebrow: ind.aboutTitle, title: `About ${name}`, text: ind.about, image: p(2), reverse, bg });
   const nav = (links: Link[] = [["Home", "#/"]]) => B.nav(c, name, links, ind.cta, MENUS[style.id]);
+  // Photos in different shapes, for masonry walls
+  const tall = (n: number) => photo(`kiki-${key}-${n}`, 1000, [800, 1250, 1000, 1150, 760, 1300][n % 6]);
 
   let pages: PageSpec[];
   const home = (body: Child[]): PageSpec => ({ name: "Home", path: "/", body });
@@ -326,6 +370,66 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       pages = [home([nav(), B.hero(c, { layout: "split", title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
         B.textBlock(c, { eyebrow: ind.aboutTitle, title: `Welcome to ${name}`, paragraphs: [ind.about], bg: c.surface }), main, menu,
         B.gallery(c, { images: [3, 4, 5].map(p) }), quotes, contact, footer])];
+      break;
+    case "sunny":
+      pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta] }),
+        B.ticker(c, { items: [ind.cta[0], ...ind.highlights.map(([, title]) => title)] }),
+        B.steps(c, { title: "How it works", items: howItWorks(ind) }), main, menu,
+        B.checklist(c, { title: `Why ${name}`, items: whyUs(ind), bg: c.surface }), B.reviewCards(c, { title: "What people say", items: reviewsOf(ind) }), contact, footer])];
+      break;
+    case "midnight":
+      pages = [
+        home([nav([["Home", "#/"], ["Contact", "#/contact"]]), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
+          B.stats(c, { items: ind.stats, bg: c.surface }), main, menu, second, B.bigQuote(c, { quote: ind.quotes[0]!, name: "A happy customer", bg: c.surface }),
+          B.cta(c, { title: ind.headline, button: ind.cta, bg: c.primary, color: c.onPrimary }), footer]),
+        { name: "Contact", path: "/contact", body: [nav([["Home", "#/"], ["Contact", "#/contact"]]), contact, B.hours(c, { bg: c.surface }), footer] },
+      ];
+      break;
+    case "botanical":
+      pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
+        B.textBlock(c, { eyebrow: ind.aboutTitle, title: `Welcome to ${name}`, paragraphs: [ind.about], bg: c.surface }), main, menu,
+        B.steps(c, { title: "Our story", timeline: true, items: storyOf(ind) }), B.photoWall(c, { title: "Take a look", images: [3, 4, 5, 6, 7, 8].map(tall) , bg: c.surface }),
+        B.hours(c, {}), contact, footer])];
+      break;
+    case "blush":
+      pages = [home([nav(), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
+        B.photoWall(c, { title: "Take a look", images: [3, 4, 5, 6, 7, 8].map(tall), bg: c.surface }), main, menu,
+        B.checklist(c, { title: `Why ${name}`, items: whyUs(ind) }), B.reviewCards(c, { title: "Kind words", items: reviewsOf(ind), bg: c.surface }),
+        B.cta(c, { title: "We'd love to see you", button: ind.cta, bg: c.primary, color: c.onPrimary }), footer])];
+      break;
+    case "gallery":
+      pages = [home([nav(), B.hero(c, { title: ind.headline, text: ind.intro, actions: [B.linkBtn(c, `${ind.cta[0]} →`, ind.cta[1], { color: c.primary, fontWeight: 700 })] }),
+        B.photoWall(c, { images: [1, 3, 4, 5, 6, 7, 8, 9, 10].map(tall) }), main, menu, story(false, c.surface),
+        B.logos(c, { label: "As featured in", names: ["Local News", "City Magazine", "Best of the Year"] }), footer])];
+      break;
+    case "coastal":
+      pages = [home([nav(navLinks), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }), features, main, menu,
+        B.hours(c, { bg: c.surface }), B.faqs(c, { items: faqsOf(ind) }), contact, footer]),
+        { name: "About", path: "/about", body: [nav(navLinks), story(), B.stats(c, { items: ind.stats, bg: c.surface }), quotes, footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, B.hours(c, { bg: c.surface }), footer] },
+      ];
+      break;
+    case "retro":
+      pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [B.primaryBtn(c, ind.cta[0], ind.cta[1], { backgroundColor: c.onPrimary, color: c.primary })], bg: c.primary, titleColor: c.onPrimary, textColor: c.onPrimary }),
+        B.ticker(c, { items: [ind.eyebrow, ...ind.highlights.map(([, title]) => title)], bg: c.text, color: c.bg }),
+        B.cards(c, { title: `Why ${name}`, items: ind.highlights.map(([, title, text], i) => ({ image: p(10 + i), title, text })) }), main, menu,
+        B.stats(c, { items: ind.stats, bg: c.surface }), B.reviewCards(c, { title: "What people say", items: reviewsOf(ind) }), footer])];
+      break;
+    case "pro":
+      pages = [
+        home([nav(navLinks), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta, B.ghostBtn(c, "About us", "#/about")], image: p(1) }),
+          B.logos(c, { label: "Trusted by our neighbors and featured in", names: ["Local News", "City Magazine", "Best of the Year", "Business Awards"] }),
+          B.steps(c, { title: "How it works", items: howItWorks(ind), bg: c.surface }), main, menu, B.stats(c, { items: ind.stats }),
+          B.reviewCards(c, { title: "What clients say", items: reviewsOf(ind), bg: c.surface }), B.faqs(c, { items: faqsOf(ind) }),
+          B.cta(c, { title: "Ready to get started?", text: ind.intro, button: ind.cta, bg: c.primary, color: c.onPrimary }), footer]),
+        { name: "About", path: "/about", body: [nav(navLinks), story(), B.steps(c, { title: "Our story", timeline: true, items: storyOf(ind), bg: c.surface }), features, footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, B.hours(c, { bg: c.surface }), footer] },
+      ];
+      break;
+    case "neon":
+      pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline.toUpperCase(), text: ind.intro, actions: [cta] }),
+        B.ticker(c, { items: [ind.cta[0], ...ind.highlights.map(([, title]) => title)] }), main, menu, second,
+        B.photoWall(c, { title: "The vibe", images: [3, 4, 5, 6, 7, 8].map(tall), bg: c.surface }), B.bigQuote(c, { quote: ind.quotes[0]!, name: "A regular" }), footer])];
       break;
     default: // editorial
       pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [B.linkBtn(c, `${ind.cta[0]} →`, ind.cta[1], { color: c.primary, fontWeight: 700 })] }),
@@ -391,18 +495,43 @@ function polish(doc: DesignDocument, look: string): DesignDocument {
 /** The gallery category for an industry ("Salons & beauty"), or null for "something else". */
 export const templateCategory = (industry: string) => I[industry]?.label ?? null;
 
-/** Every industry's 10 designs, then its specific kinds of business (a bakery, a barbershop…), made for this business. */
+/** Every industry offers at least this many designs. */
+export const DESIGNS_PER_INDUSTRY = 30;
+
+/**
+ * Every industry's 19 designs, then its specific kinds of business (a bakery, a barbershop…) in the styles that
+ * suit them, then, where an industry still has fewer than 30, its kinds of business in more styles (taking turns).
+ */
 export function industryTemplates(businessName: string): Template[] {
   const name = businessName.trim() || "Your business";
-  return Object.entries(I).flatMap(([key, ind]) => [
-    ...STYLES.map((style) => ({
+  return Object.entries(I).flatMap(([key, ind]) => {
+    const niches = NICHES[key] ?? [];
+    const base = niches.reduce((t, n) => t + n.styles.length, STYLES.length);
+    // More styles for the kinds of business, in turn, until the industry reaches 30
+    const extra = niches.map((n) => ({ ...n, styles: [] as typeof n.styles }));
+    const left = niches.map((n) => STYLES.map((s) => s.id as StyleId).filter((id) => !n.styles.includes(id)).sort((a, b) => (hash(n.id + a) % 97) - (hash(n.id + b) % 97)));
+    for (let need = DESIGNS_PER_INDUSTRY - base, i = 0; need > 0 && left.some((l) => l.length); i++) {
+      const k = i % niches.length;
+      const sid = left[k]!.shift();
+      if (sid) { extra[k]!.styles.push(sid); need--; }
+    }
+    return [...build(key, ind, niches, name), ...build(key, ind, extra, name, false)];
+  });
+}
+
+/** A small stable number from a string (to vary which styles each kind of business gets). */
+const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+
+function build(key: string, ind: Industry, niches: Niche[], name: string, withStyles = true): Template[] {
+  return [
+    ...(withStyles ? STYLES : []).map((style) => ({
       id: `kiki-${key}-${style.id}`,
       name: style.name,
       category: ind.label,
       description: style.description,
       create: () => readableDoc(design(key, ind, style, name)),
     })),
-    ...(NICHES[key] ?? []).flatMap((n) => n.styles.map((sid) => {
+    ...niches.flatMap((n) => n.styles.map((sid) => {
       const style = STYLES.find((x) => x.id === sid)!;
       const merged: Industry = { ...ind, ...n, label: ind.label, accents: n.accents ?? ind.accents, aboutTitle: n.aboutTitle ?? ind.aboutTitle,
         stats: n.stats ?? ind.stats, mainTitle: n.mainTitle ?? ind.mainTitle, cta: n.cta ?? ind.cta, menu: n.menu ?? ind.menu };
@@ -414,7 +543,7 @@ export function industryTemplates(businessName: string): Template[] {
         create: () => readableDoc(design(`${key}-${n.id}`, merged, style, name)),
       };
     })),
-  ]);
+  ];
 }
 
 /**
@@ -426,10 +555,12 @@ const GENERAL_HOME: Record<string, string> = {
   restaurant: "restaurant", cafe: "restaurant", fitness: "fitness", "real-estate": "real_estate",
   photographer: "creative", "designer-portfolio": "creative", "creative-agency": "creative", consultant: "services",
   "online-store": "retail", "product-launch": "retail",
+  florist: "retail", bakery: "restaurant", dental: "services", "law-firm": "services", musician: "creative",
+  cleaning: "home_services", "personal-trainer": "fitness",
 };
 const GENERAL_OTHER: Record<string, string> = {
   "startup-landing": "Startups & apps", "saas-dark": "Startups & apps", "mobile-app": "Startups & apps", "coming-soon": "Startups & apps",
-  conference: "Events & weddings", wedding: "Events & weddings", nonprofit: "Nonprofits & community",
+  conference: "Events & weddings", wedding: "Events & weddings", "wedding-planner": "Events & weddings", nonprofit: "Nonprofits & community", church: "Nonprofits & community",
   resume: "Personal & blogs", blog: "Personal & blogs", "link-in-bio": "Personal & blogs",
 };
 export function kikiGeneralTemplates(general: Template[]): Template[] {

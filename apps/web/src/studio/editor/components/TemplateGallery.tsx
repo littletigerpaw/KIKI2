@@ -1,5 +1,5 @@
 import { CardButton } from "./fields";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DesignRenderer } from "@kiki-studio/renderer";
 import { createEmptyDocument, type DesignDocument } from "@kiki-studio/schema";
 import type { Template } from "@kiki-studio/templates";
@@ -19,6 +19,33 @@ function Thumbnail({ doc }: { doc: DesignDocument }) {
   );
 }
 
+/**
+ * A template's card. Its preview is built and drawn only once the card is near the screen, so a gallery of
+ * hundreds of designs opens at once and scrolls smoothly.
+ */
+function TemplateCard({ template, onPick }: { template: Template; onPick: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [doc, setDoc] = useState<DesignDocument | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || doc) return;
+    if (!("IntersectionObserver" in window)) { setDoc(template.create()); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); setDoc(template.create()); } }, { rootMargin: "600px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [template, doc]);
+  return (
+    <CardButton className="bs-template-card" label={template.name} onClick={onPick}>
+      <div ref={ref}>{doc ? <Thumbnail doc={doc} /> : <div className="bs-thumb bs-thumb-wait" aria-hidden />}</div>
+      <div className="bs-template-info">
+        <strong>{template.name}</strong>
+        <span>{template.description}</span>
+        <em>{template.category}{doc ? ` · ${doc.pages.length} page${doc.pages.length > 1 ? "s" : ""}` : ""}</em>
+      </div>
+    </CardButton>
+  );
+}
+
 export function TemplateGallery({ templates, initialCategory }: { templates: Template[]; initialCategory?: string }) {
   const open = useEditor((s) => s.templatesOpen);
   const setOpen = useEditor((s) => s.setTemplatesOpen);
@@ -33,12 +60,9 @@ export function TemplateGallery({ templates, initialCategory }: { templates: Tem
     const all = [...new Set(templates.map((t) => t.category))];
     return first === "All" ? ["All", ...all] : [first, ...all.filter((c) => c !== first), "All"];
   }, [templates, first]);
-  // Previews are built only for the category on screen, so big galleries stay quick
-  const previews = useMemo(
-    () => (open ? templates.filter((t) => category === "All" || t.category === category).map((t) => ({ template: t, doc: t.create() })) : []),
-    [open, templates, category],
-  );
-  const shown = previews;
+  // The category on screen; each card builds its preview when it scrolls near (see TemplateCard)
+  const shown = useMemo(() => templates.filter((t) => category === "All" || t.category === category), [templates, category]);
+  const counts = useMemo(() => { const m = new Map<string, number>(); for (const t of templates) m.set(t.category, (m.get(t.category) ?? 0) + 1); return m; }, [templates]);
 
   useEffect(() => {
     if (!open) return;
@@ -73,7 +97,7 @@ export function TemplateGallery({ templates, initialCategory }: { templates: Tem
               className={`bs-chip${category === cat ? " is-active" : ""}`}
               onClick={() => setCategory(cat)}
             >
-              {cat}
+              {cat} <small className="bs-chip-count">{cat === "All" ? templates.length : counts.get(cat) ?? 0}</small>
             </button>
           ))}
         </div>
@@ -88,23 +112,9 @@ export function TemplateGallery({ templates, initialCategory }: { templates: Tem
               </div>
             </button>
           )}
-          {shown.map(({ template, doc }) => (
-            <CardButton
-              key={template.id}
-              className="bs-template-card"
-              label={template.name}
-              // create() again so the user gets brand-new IDs, not the preview's
-              onClick={() => replaceDocument(template.create())}
-            >
-              <Thumbnail doc={doc} />
-              <div className="bs-template-info">
-                <strong>{template.name}</strong>
-                <span>{template.description}</span>
-                <em>
-                  {template.category} · {doc.pages.length} page{doc.pages.length > 1 ? "s" : ""}
-                </em>
-              </div>
-            </CardButton>
+          {shown.map((template) => (
+            // create() again on pick, so the user gets brand-new IDs, not the preview's
+            <TemplateCard key={template.id} template={template} onPick={() => replaceDocument(template.create())} />
           ))}
         </div>
       </div>
