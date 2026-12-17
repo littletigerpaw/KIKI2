@@ -178,7 +178,7 @@ function GuideButton() {
   const open = useEditor((s) => s.guideOpen);
   const setOpen = useEditor((s) => s.setGuideOpen);
   return (
-    <button type="button" className={`bs-btn${open ? " is-active" : ""}`} onClick={() => setOpen(!open)}
+    <button type="button" className={`bs-btn bs-guide-btn${open ? " is-active" : ""}`} onClick={() => setOpen(!open)}
       title="Studio Guide: ask how to do anything, step by step">🧭 Guide</button>
   );
 }

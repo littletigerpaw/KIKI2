@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useEditor, useEditorStore, useHost, type MediaItem } from "../context";
 
-type Filter = "all" | "image" | "audio" | "unused";
+type Filter = "all" | "image" | "audio" | "video" | "unused";
 const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
 /**
@@ -12,6 +12,7 @@ export function MediaLibrary() {
   const open = useEditor((s) => s.mediaOpen);
   const pick = useEditor((s) => s.mediaPick);
   const close = useEditor((s) => s.closeMedia);
+  const sectionSelected = useEditor((st) => (st.selectedId ? st.doc.nodes[st.selectedId]?.type === "container" : false));
   const doc = useEditor((s) => s.doc);
   const showDialog = useEditor((s) => s.showDialog);
   const store = useEditorStore();
@@ -44,6 +45,13 @@ export function MediaLibrary() {
 
   const use = (m: MediaItem) => {
     if (pick) { pick(m.url); close(); return; }
+    const s0 = store.getState();
+    const box = s0.selectedId ? s0.doc.nodes[s0.selectedId] : undefined;
+    if (m.kind === "video") {
+      // A moving background for the selected section
+      if (box?.type === "container") { s0.setStyle(box.id, { backgroundVideo: m.url }); close(); }
+      return;
+    }
     if (m.kind !== "image") return;
     // Into the selected image, or as a new image block after the selection
     const s = store.getState();
@@ -57,7 +65,7 @@ export function MediaLibrary() {
     close();
   };
   const remove = (m: MediaItem) => showDialog({
-    message: `Delete this ${m.kind === "audio" ? "music file" : "photo"} for good? Nothing uses it any more.`, okLabel: "Delete", danger: true,
+    message: `Delete this ${m.kind === "audio" ? "music file" : m.kind === "video" ? "video" : "photo"} for good? Nothing uses it any more.`, okLabel: "Delete", danger: true,
     onOk: async () => {
       setBusy(true);
       try { await media.remove!(m); setItems((list) => (list ?? []).filter((x) => x.url !== m.url)); }
@@ -99,9 +107,9 @@ export function MediaLibrary() {
         </header>
         <div className="bs-media-tools">
           <div className="bs-segmented" role="group" aria-label="Show">
-            {(["all", "image", "audio", "unused"] as Filter[]).map((f) => (
+            {(["all", "image", "audio", "video", "unused"] as Filter[]).map((f) => (
               <button key={f} type="button" className={filter === f ? "is-active" : ""} onClick={() => setFilter(f)}>
-                {{ all: "All", image: "Photos", audio: "Music", unused: `Not used (${unusedCount})` }[f]}
+                {{ all: "All", image: "Photos", audio: "Music", video: "Videos", unused: `Not used (${unusedCount})` }[f]}
               </button>
             ))}
           </div>
@@ -117,8 +125,9 @@ export function MediaLibrary() {
             const free = !m.used && !here;
             return (
               <figure key={m.url} className={`bs-media-item${free ? " is-unused" : ""}`}>
-                <button type="button" className="bs-media-thumb" onClick={() => use(m)} disabled={m.kind === "audio" && !pick} title={m.kind === "image" ? (pick ? "Use this photo" : "Add to the page") : m.name}>
-                  {m.kind === "image" ? <img src={m.url} alt="" loading="lazy" /> : <span aria-hidden>♪</span>}
+                <button type="button" className="bs-media-thumb" onClick={() => use(m)} disabled={(m.kind === "audio" && !pick) || (m.kind === "video" && (!!pick || !sectionSelected))}
+                  title={m.kind === "image" ? (pick ? "Use this photo" : "Add to the page") : m.kind === "video" ? (sectionSelected ? "Play it behind the selected section" : "Select a section first to play it behind it") : m.name}>
+                  {m.kind === "image" ? <img src={m.url} alt="" loading="lazy" /> : m.kind === "video" ? <video src={m.url} muted preload="metadata" aria-hidden /> : <span aria-hidden>♪</span>}
                 </button>
                 <figcaption>
                   <span>{here ? "On this site" : m.used ? "In use" : "Not used"} · {size(m.size)}</span>

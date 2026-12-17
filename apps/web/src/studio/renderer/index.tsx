@@ -1,4 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
+import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
 import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Countdown, Faq, Slideshow, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
@@ -71,7 +72,7 @@ const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
   const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, show: _sh, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
-    backgroundImage, backgroundFocus, overlay, gradient, ...rest } = style;
+    backgroundImage, backgroundFocus, overlay, gradient, backgroundVideo: _bv, videoOnPhones: _vp, edges: _e, ...rest } = style;
   const css: CSSProperties = { ...rest };
   if (letterSpacing !== undefined) css.letterSpacing = `${letterSpacing}em`;
   // Photo (with its darkening overlay) and/or gradient backgrounds, layered over the background color
@@ -630,6 +631,9 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .kst-pills .kst-list{border-bottom:0;gap:8px}.kst-pills .kst-list label{border:0;border-radius:999px;background:rgba(127,127,127,.12);padding:9px 18px;margin:0}
 .kst-p{display:none}
 .kst-r:nth-of-type(1):checked~.kst-panels>.kst-p:nth-child(1){display:block}.kst-r:nth-of-type(1):checked~.kst-list>label:nth-child(1){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(1):checked~.kst-list>label:nth-child(1){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(1):focus-visible~.kst-list>label:nth-child(1){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(2):checked~.kst-panels>.kst-p:nth-child(2){display:block}.kst-r:nth-of-type(2):checked~.kst-list>label:nth-child(2){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(2):checked~.kst-list>label:nth-child(2){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(2):focus-visible~.kst-list>label:nth-child(2){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(3):checked~.kst-panels>.kst-p:nth-child(3){display:block}.kst-r:nth-of-type(3):checked~.kst-list>label:nth-child(3){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(3):checked~.kst-list>label:nth-child(3){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(3):focus-visible~.kst-list>label:nth-child(3){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(4):checked~.kst-panels>.kst-p:nth-child(4){display:block}.kst-r:nth-of-type(4):checked~.kst-list>label:nth-child(4){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(4):checked~.kst-list>label:nth-child(4){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(4):focus-visible~.kst-list>label:nth-child(4){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(5):checked~.kst-panels>.kst-p:nth-child(5){display:block}.kst-r:nth-of-type(5):checked~.kst-list>label:nth-child(5){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(5):checked~.kst-list>label:nth-child(5){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(5):focus-visible~.kst-list>label:nth-child(5){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(6):checked~.kst-panels>.kst-p:nth-child(6){display:block}.kst-r:nth-of-type(6):checked~.kst-list>label:nth-child(6){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(6):checked~.kst-list>label:nth-child(6){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(6):focus-visible~.kst-list>label:nth-child(6){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(7):checked~.kst-panels>.kst-p:nth-child(7){display:block}.kst-r:nth-of-type(7):checked~.kst-list>label:nth-child(7){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(7):checked~.kst-list>label:nth-child(7){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(7):focus-visible~.kst-list>label:nth-child(7){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(8):checked~.kst-panels>.kst-p:nth-child(8){display:block}.kst-r:nth-of-type(8):checked~.kst-list>label:nth-child(8){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(8):checked~.kst-list>label:nth-child(8){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(8):focus-visible~.kst-list>label:nth-child(8){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(9):checked~.kst-panels>.kst-p:nth-child(9){display:block}.kst-r:nth-of-type(9):checked~.kst-list>label:nth-child(9){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(9):checked~.kst-list>label:nth-child(9){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(9):focus-visible~.kst-list>label:nth-child(9){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(10):checked~.kst-panels>.kst-p:nth-child(10){display:block}.kst-r:nth-of-type(10):checked~.kst-list>label:nth-child(10){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(10):checked~.kst-list>label:nth-child(10){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(10):focus-visible~.kst-list>label:nth-child(10){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(11):checked~.kst-panels>.kst-p:nth-child(11){display:block}.kst-r:nth-of-type(11):checked~.kst-list>label:nth-child(11){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(11):checked~.kst-list>label:nth-child(11){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(11):focus-visible~.kst-list>label:nth-child(11){outline:3px solid var(--kst-accent);outline-offset:2px}.kst-r:nth-of-type(12):checked~.kst-panels>.kst-p:nth-child(12){display:block}.kst-r:nth-of-type(12):checked~.kst-list>label:nth-child(12){border-color:var(--kst-accent);font-weight:700;opacity:1}.kst-pills .kst-r:nth-of-type(12):checked~.kst-list>label:nth-child(12){background:var(--kst-accent);color:var(--kst-on)}.kst-r:nth-of-type(12):focus-visible~.kst-list>label:nth-child(12){outline:3px solid var(--kst-accent);outline-offset:2px}
+.ksbg-v{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}.ksbg-v video{display:block;width:100%;height:100%;object-fit:cover}.ksbg-v i{position:absolute;inset:0}
+.ksbg-e{position:absolute;left:0;width:100%;z-index:-1;display:block;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.ksbg-v{display:none}}@container ks (max-width:${PHONE_MAX}px){.ksbg-v:not([data-phones]){display:none}}
 .ksd-close{position:absolute;top:50%;right:10px;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:99px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1;cursor:pointer;opacity:.75}
 .ksd-close:hover,.ksd-close:focus-visible{opacity:1;background:rgba(127,127,127,.2)}
 .ksf [hidden]{display:none!important}
@@ -878,6 +882,47 @@ export function RenderNode(props: RenderNodeProps & { abSkip?: boolean }) {
   );
 }
 
+const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/**
+ * What's drawn behind a section's blocks: a looping video (silent; the background photo shows while it loads, for
+ * people who turn off motion and, unless allowed, on phones) and shaped top/bottom edges. They sit at z-index -1
+ * inside the section (which isolates them), so they're above its background and below its blocks.
+ */
+function sectionLayers(doc: DesignDocument, id: string): ReactNode {
+  const node = doc.nodes[id];
+  if (!node) return null;
+  const s = node.style;
+  const video = safeUrl(s.backgroundVideo);
+  const edges = (["top", "bottom"] as const).filter((side) => s.edges?.[side]);
+  if (!video && !edges.length) return null;
+  const photo = safeUrl(s.backgroundImage);
+  const focus = s.backgroundFocus ? `${s.backgroundFocus.x}% ${s.backgroundFocus.y}%` : "center";
+  const dark = s.overlay ? Math.min(90, s.overlay) / 100 : 0;
+  return (
+    <>
+      {video && (
+        // As HTML so "muted" is in the page itself (React leaves it out when drawing on a server, and browsers only
+        // play videos by themselves when they're muted)
+        <div className="ksbg-v" aria-hidden data-phones={s.videoOnPhones ? "" : undefined}
+          dangerouslySetInnerHTML={{ __html: `<video src="${attr(video)}"${photo ? ` poster="${attr(photo)}"` : ""} autoplay muted loop playsinline preload="metadata" disablepictureinpicture style="object-position:${focus}"></video>${dark ? `<i style="background:rgba(0,0,0,${dark})"></i>` : ""}` }} />
+      )}
+      {edges.map((side) => <EdgeShape key={side} side={side} edge={s.edges![side]!} color={edgeColor(doc, id, side, s.edges![side]!)} />)}
+    </>
+  );
+}
+
+function EdgeShape({ side, edge, color }: { side: "top" | "bottom"; edge: Edge; color: string }) {
+  const h = Math.max(8, Math.min(240, Math.round(edge.height)));
+  const flips = [side === "top" ? "scaleY(-1)" : "", edge.flip ? "scaleX(-1)" : ""].filter(Boolean).join(" ");
+  return (
+    <svg className="ksbg-e" aria-hidden viewBox="0 0 1200 120" preserveAspectRatio="none"
+      style={{ [side]: -1, height: `min(${h}px, ${(h / 12).toFixed(2)}cqw)`, transform: flips || undefined }}>
+      {edgePaths(edge.shape).map(([d, opacity], i) => <path key={i} d={d} fill={color} opacity={opacity < 1 ? opacity : undefined} />)}
+    </svg>
+  );
+}
+
 function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
@@ -893,12 +938,14 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       const closable = !!node.props.dismiss && !popup;
       const tabs = node.children.length > 1 ? node.props.tabs : undefined;
       const tabLabel = (i: number) => tabs?.labels[i]?.trim() || `Tab ${i + 1}`;
+      const layers = sectionLayers(doc, node.id);
       const box = (
         <div
           id={!node.props.popup && node.props.anchor ? node.props.anchor : undefined}
           {...extra} data-ks={node.id} data-ks-dismiss={closable ? dismissKey(doc, node.id) : undefined}
           style={{
-            ...(closable && node.style.scroll !== "sticky" ? { position: "relative" as const } : {}),
+            ...((closable || layers) && node.style.scroll !== "sticky" ? { position: "relative" as const } : {}),
+            ...(layers ? { isolation: "isolate" as const } : {}),
             display: "flex",
             flexDirection: node.props.direction,
             gap: node.props.gap,
@@ -908,6 +955,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
             ...style,
           }}
         >
+          {layers}
           {node.children.length === 0 && renderEmpty?.(node)}
           {tabs && editing && (
             <div className="ksp-tag kst-tag">Tabs: {node.children.map((_, i) => tabLabel(i)).join(" · ")} (each block inside is one tab)</div>

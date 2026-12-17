@@ -33,13 +33,21 @@ export function resolveColor(doc: DesignDocument, v: string | undefined): string
 
 /** A block's style with swatches turned into their colors (for drawing it). */
 export function resolveStyle(doc: DesignDocument, style: Style): Style {
-  if (!isSwatchRef(style.color) && !isSwatchRef(style.backgroundColor) && !isSwatchRef(style.borderColor) && !isSwatchRef(style.gradient?.from) && !isSwatchRef(style.gradient?.to)) return style;
+  if (!isSwatchRef(style.color) && !isSwatchRef(style.backgroundColor) && !isSwatchRef(style.borderColor) && !isSwatchRef(style.gradient?.from) && !isSwatchRef(style.gradient?.to)
+    && !isSwatchRef(style.edges?.top?.color) && !isSwatchRef(style.edges?.bottom?.color)) return style;
   const out: Style = { ...style };
   if (isSwatchRef(out.color)) out.color = resolveColor(doc, out.color);
   if (isSwatchRef(out.backgroundColor)) out.backgroundColor = resolveColor(doc, out.backgroundColor);
   if (isSwatchRef(out.borderColor)) out.borderColor = resolveColor(doc, out.borderColor);
   if (out.gradient) out.gradient = { ...out.gradient, from: resolveColor(doc, out.gradient.from) ?? out.gradient.from, to: resolveColor(doc, out.gradient.to) ?? out.gradient.to };
+  if (out.edges) out.edges = mapEdges(out.edges, (c) => resolveColor(doc, c) ?? c);
   return out;
+}
+
+/** A section's edges with each color changed by `fix` (blank colors stay blank). */
+export function mapEdges(edges: NonNullable<Style["edges"]>, fix: (c: string) => string | undefined): NonNullable<Style["edges"]> {
+  const one = (e: typeof edges.top) => (e && e.color ? { ...e, color: fix(e.color) } : e);
+  return { ...(edges.top ? { top: one(edges.top) } : {}), ...(edges.bottom ? { bottom: one(edges.bottom) } : {}) };
 }
 
 /** The site's own swatch list (the defaults, the first time it's edited). */
@@ -71,9 +79,10 @@ export function deleteSwatch(doc: DesignDocument, id: string): DesignDocument {
   const nodes: Record<string, DesignNode> = {};
   for (const [k, n] of Object.entries(doc.nodes)) {
     const s = n.style;
-    const uses = [s.color, s.backgroundColor, s.borderColor, s.gradient?.from, s.gradient?.to].includes(ref);
+    const uses = [s.color, s.backgroundColor, s.borderColor, s.gradient?.from, s.gradient?.to, s.edges?.top?.color, s.edges?.bottom?.color].includes(ref);
     nodes[k] = uses
-      ? ({ ...n, style: { ...s, color: fix(s.color), backgroundColor: fix(s.backgroundColor), borderColor: fix(s.borderColor), ...(s.gradient ? { gradient: { ...s.gradient, from: fix(s.gradient.from)!, to: fix(s.gradient.to)! } } : {}) } } as DesignNode)
+      ? ({ ...n, style: { ...s, color: fix(s.color), backgroundColor: fix(s.backgroundColor), borderColor: fix(s.borderColor), ...(s.gradient ? { gradient: { ...s.gradient, from: fix(s.gradient.from)!, to: fix(s.gradient.to)! } } : {}),
+        ...(s.edges ? { edges: mapEdges(s.edges, fix) } : {}) } } as DesignNode)
       : n;
   }
   return { ...doc, nodes, theme: { ...doc.theme, swatches: own(doc).filter((s) => s.id !== id) } };
@@ -83,7 +92,7 @@ export function deleteSwatch(doc: DesignDocument, id: string): DesignDocument {
 export function swatchUses(doc: DesignDocument): Record<string, number> {
   const out: Record<string, number> = {};
   for (const n of Object.values(doc.nodes)) {
-    for (const v of [n.style.color, n.style.backgroundColor, n.style.borderColor, n.style.gradient?.from, n.style.gradient?.to]) {
+    for (const v of [n.style.color, n.style.backgroundColor, n.style.borderColor, n.style.gradient?.from, n.style.gradient?.to, n.style.edges?.top?.color, n.style.edges?.bottom?.color]) {
       if (isSwatchRef(v)) out[v.slice(1)] = (out[v.slice(1)] ?? 0) + 1;
     }
   }

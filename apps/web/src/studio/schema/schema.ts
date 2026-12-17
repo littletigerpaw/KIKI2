@@ -17,6 +17,14 @@ const TextStyleSchema = z.object({
 export const MOTION_LEVELS = ["none", "subtle", "smooth", "lively", "playful"] as const;
 // "step" isn't a question: it starts the next step of the form (its label is the step's title)
 export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "checkbox", "date", "step"] as const;
+/** Shaped section edges: the section's top or bottom drawn as a wave, curve, slant… in the next section's color. */
+export const EDGE_SHAPES = ["wave", "waves", "curve", "arch", "slant", "triangle", "zigzag", "drips"] as const;
+const EdgeSchema = z.object({
+  shape: z.enum(EDGE_SHAPES),
+  height: z.number().min(8).max(240), // px on a computer; phones get less
+  color: z.string().max(60).optional(), // the color it cuts into (blank = the site's background)
+  flip: z.boolean().optional(), // mirrored left to right
+});
 export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
 export const SoundSchema = z.enum(SOUNDS);
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
@@ -81,6 +89,12 @@ export const StyleSchema = z.object({
     backgroundFocus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(), // the photo's point kept in view
     overlay: z.number().min(0).max(90).optional(), // % darkness over the photo
     gradient: z.object({ from: z.string(), to: z.string(), angle: z.number().min(0).max(360) }).optional(),
+    // A short silent video looping behind the content (MP4 or WebM file); the background photo shows while it loads,
+    // for people who turn off motion, and on phones unless videoOnPhones
+    backgroundVideo: z.string().max(1000).optional(),
+    videoOnPhones: z.boolean().optional(),
+    // Shaped top and bottom edges (sections)
+    edges: z.object({ top: EdgeSchema.optional(), bottom: EdgeSchema.optional() }).optional(),
     // Fade/slide/zoom in as it scrolls into view (and optionally out as it leaves)
     animate: z
       .object({

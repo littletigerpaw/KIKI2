@@ -116,6 +116,19 @@ function AiAnswer({ text, run }: { text: string; run: (id: string) => void }) {
   return <>{out}</>;
 }
 
+/** The "Need help?" bubble in the corner of the page being edited (where people look for a help bot). */
+export function GuideBubble() {
+  const open = useEditor((s) => s.guideOpen);
+  const preview = useEditor((s) => s.preview);
+  const setOpen = useEditor((s) => s.setGuideOpen);
+  if (open || preview) return null;
+  return (
+    <button type="button" className="bs-guide-bubble" onClick={() => setOpen(true)} title="Studio Guide: ask how to do anything, step by step (free)">
+      <span aria-hidden>🧭</span> Need help? Ask the Guide
+    </button>
+  );
+}
+
 /** 🧭 The Studio Guide: the manual of everything in Studio, answering questions for free in the browser. */
 export function GuidePanel() {
   const { guide: ai } = useHost();

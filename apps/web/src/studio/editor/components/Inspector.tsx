@@ -5,6 +5,7 @@ import { ComponentInspector, CopyFields } from "./ComponentsPanel";
 import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
 import { ScheduleSection } from "./Schedule";
+import { SectionLayerFields } from "./SectionLayers";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -755,6 +756,7 @@ function BackgroundFields({ node }: { node: DesignNode }) {
           <NumberField label="Angle (°)" min={0} max={360} step={15} value={st.gradient.angle} onChange={(angle) => setStyle(node.id, { gradient: { ...st.gradient!, angle: angle ?? 135 } })} />
         </>
       )}
+      {node.type === "container" && <SectionLayerFields node={node} />}
     </>
   );
 }

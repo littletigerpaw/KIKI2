@@ -54,6 +54,12 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
   "🔍 Enlarge when tapped" opens the photo full screen.
 - **Sections** are the boxes that hold blocks side by side (a row) or one under another (a column): set the
   direction, gap, alignment, background color, photo or gradient, padding and corners.
+- **Moving background**: select a section → Style → "Moving background (video)" → Upload a video (MP4 or WebM, a
+  short silent loop, up to 30 MB). Add a background photo too: it shows while the video loads, on phones (unless
+  "Play on phones too") and for people who turn off motion. Darken it so words stay readable.
+- **Edges**: select a section → Style → Edges → a Top or Bottom edge shape (Wave, Layered waves, Curve, Arch, Slant,
+  Point, Zigzag, Drips), its height and Mirror. It's painted in the next section's color (or pick "Color it cuts
+  into"), so the section looks shaped; Studio adds room so blocks don't sit on it.
 - **Buttons**: label, where it goes ("Goes to": a page, a section of a page, a list item's page, a web
   address, email, phone, or 🍪 Cookie settings), a look (solid, outline, soft, ghost, gradient, link), shape,
   size, icon. A button can also open a pop-up.

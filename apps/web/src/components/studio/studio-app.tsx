@@ -9,7 +9,7 @@ import { BlockPreview } from "@/components/studio/block-preview";
 import { Loading } from "@/components/ui";
 import { aiHelp, aiStatus, describeImage } from "@/lib/ai";
 import { liveHost } from "@/lib/live";
-import { api, streamText, uploadAudio, uploadPhoto } from "@/lib/api";
+import { api, streamText, uploadAudio, uploadPhoto, uploadVideo } from "@/lib/api";
 import { confirmAction } from "@/lib/dialog";
 import { siteUrl } from "@/lib/industries";
 import { KIKI_BLOCKS } from "@/lib/kiki-blocks";
@@ -176,7 +176,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
 
   // The media library: every photo and music file the business uploaded (and whether anything still uses it)
   const media = useMemo<MediaHost>(() => ({
-    list: async () => (await api<{ url: string; name: string; kind: "image" | "audio"; size: number; uploaded_at: string; used: boolean }[]>(`/businesses/${business.id}/uploads`))
+    list: async () => (await api<{ url: string; name: string; kind: "image" | "audio" | "video"; size: number; uploaded_at: string; used: boolean }[]>(`/businesses/${business.id}/uploads`))
       .map((m) => ({ url: m.url, name: m.name, kind: m.kind, size: m.size, uploadedAt: m.uploaded_at, used: m.used })),
     remove: (m) => api(`/businesses/${business.id}/uploads/${encodeURIComponent(m.name)}`, { method: "DELETE" }),
   }), [business.id]);
@@ -262,6 +262,7 @@ function Editor({ business, site, doc: startDoc, saved }: { business: BusinessDe
           ai={aiOn ? aiHelp(business.id) : undefined}
           onDescribeImage={aiOn ? (src) => describeImage(business.id, src) : undefined}
           onUploadAudio={(file) => uploadAudio(business.id, file)}
+          onUploadVideo={(file) => uploadVideo(business.id, file)}
           versions={versions}
           pageLocks={pageLocks}
           comments={comments}

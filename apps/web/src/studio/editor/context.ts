@@ -57,8 +57,8 @@ export interface AiHelp {
   translate?: (language: string, items: { id: string; text: string }[]) => Promise<{ id: string; text: string }[]>;
 }
 
-/** A photo or music file the business uploaded (the media library). */
-export interface MediaItem { url: string; name: string; kind: "image" | "audio"; size: number; uploadedAt: string; used: boolean }
+/** A photo, music or video file the business uploaded (the media library). */
+export interface MediaItem { url: string; name: string; kind: "image" | "audio" | "video"; size: number; uploadedAt: string; used: boolean }
 export interface MediaHost {
   /** Everything uploaded, newest first; `used` = something (a page, product, setting…) uses it, anywhere. */
   list: () => Promise<MediaItem[]>;
@@ -142,6 +142,8 @@ export interface HostFeatures {
   onDescribeImage?: (src: string) => Promise<string>;
   /** Stores a music file (MP3, M4A…) and resolves with its address. Without it, music is added by link. */
   onUploadAudio?: (file: File) => Promise<string>;
+  /** Stores a video file (MP4, WebM) for a section's moving background. Without it, videos are added by link. */
+  onUploadVideo?: (file: File) => Promise<string>;
   /** Addresses the host app serves itself (e.g. "/book"), so the checker doesn't call links to them broken. */
   knownPaths?: string[];
   /** The site's web address (e.g. "luna.kiki.com"), for search and link previews. */

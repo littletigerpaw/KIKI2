@@ -91,6 +91,19 @@ export async function uploadAudio(businessId: string, file: File): Promise<strin
   return (await res.json()).url;
 }
 
+export async function uploadVideo(businessId: string, file: File): Promise<string> {
+  const body = new FormData();
+  body.append("file", file);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/businesses/${businessId}/uploads/video`, { method: "POST", body, headers: authHeaders() });
+  } catch {
+    throw new ApiError(0, "Can't reach the KIKI API to upload the video.");
+  }
+  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  return (await res.json()).url;
+}
+
 export async function uploadPhoto(businessId: string, file: File): Promise<string> {
   const body = new FormData();
   body.append("file", file);

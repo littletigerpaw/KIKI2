@@ -7,7 +7,7 @@
  * left alone. Afterwards any text that ended up hard to read is fixed (makeReadable).
  */
 import { contrast, makeReadable } from "./checks";
-import { resolveColor } from "./swatches";
+import { mapEdges, resolveColor } from "./swatches";
 import { FONT_OPTIONS } from "./fonts";
 import type { DesignDocument, DesignNode, Style } from "./schema";
 
@@ -226,6 +226,7 @@ export function restyle(doc: DesignDocument, o: RestyleOptions): DesignDocument 
       if (s.borderColor) s.borderColor = map(s.borderColor, "fill", brandHere);
       if (s.color && !photoHere) s.color = map(s.color, "text", brandHere);
       if (s.gradient) s.gradient = { ...s.gradient, from: map(s.gradient.from, "fill", false) ?? s.gradient.from, to: map(s.gradient.to, "fill", false) ?? s.gradient.to };
+      if (s.edges) s.edges = mapEdges(s.edges, (c) => map(c, "fill", false) ?? c);
       let next = { ...n, style: s } as DesignNode;
       if (next.type === "divider" && next.props.color) next = { ...next, props: { ...next.props, color: map(next.props.color, "fill", brandHere) } };
       out[id] = next;

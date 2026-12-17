@@ -96,21 +96,51 @@ async def upload_audio(
     return UploadOut(url=storage.save(business_id, data, kind, AUDIO_TYPES[kind]))
 
 
+VIDEO_TYPES = {"mp4": "video/mp4", "webm": "video/webm"}
+# MP4 "brands" a browser plays as video (audio-only M4A/M4B files are refused here)
+VIDEO_BRANDS = (b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"dash", b"MSNV")
+
+
+def video_kind(head: bytes) -> str | None:
+    """The video type from the file's first bytes (not its name), or None if it isn't MP4 or WebM."""
+    if head[4:8] == b"ftyp" and head[8:12] in VIDEO_BRANDS:
+        return "mp4"
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return "webm"
+    return None
+
+
+@router.post("/video", status_code=status.HTTP_201_CREATED, response_model=UploadOut)
+async def upload_video(
+    business_id: uuid.UUID, file: UploadFile, user: CurrentUser, session: Annotated[Session, Depends(get_session)]
+) -> UploadOut:
+    """A short looping video behind a section of the business's KIKI Studio site (MP4 or WebM). Owners and admins."""
+    require_member(session, user, business_id, "admin")
+    limit = get_settings().max_video_bytes
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"Videos can be up to {limit // 1_000_000} MB (a short loop is best)")
+    kind = video_kind(data[:16])
+    if kind is None:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Please upload an MP4 or WebM video")
+    return UploadOut(url=storage.save(business_id, data, kind, VIDEO_TYPES[kind]))
+
+
 class MediaOut(BaseModel):
     url: str
     name: str
-    kind: str  # image | audio
+    kind: str  # image | audio | video
     size: int
     uploaded_at: datetime
     used: bool  # anything (a page, product, post, setting…) still uses it
 
 
-MEDIA_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp|gif|mp3|m4a|ogg|wav)$")
+MEDIA_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp|gif|mp3|m4a|ogg|wav|mp4|webm)$")
 
 
 @router.get("", response_model=list[MediaOut])
 def media(business_id: uuid.UUID, user: CurrentUser, session: Annotated[Session, Depends(get_session)]) -> list[MediaOut]:
-    """Every photo and music file the business uploaded (newest first), and whether it's still used: KIKI Studio's
+    """Every photo, music and video file the business uploaded (newest first), and whether it's still used: KIKI Studio's
     media library. Owners and admins."""
     require_member(session, user, business_id, "admin")
     used = cleanup.used_files(session, business_id)
@@ -118,7 +148,8 @@ def media(business_id: uuid.UUID, user: CurrentUser, session: Annotated[Session,
     for name, size, modified in storage.list_files(business_id):
         if not MEDIA_NAME.match(name):
             continue
-        kind = "audio" if name.rsplit(".", 1)[1] in AUDIO_TYPES else "image"
+        ext = name.rsplit(".", 1)[1]
+        kind = "audio" if ext in AUDIO_TYPES else "video" if ext in VIDEO_TYPES else "image"
         out.append(MediaOut(url=storage.url_for(business_id, name), name=name, kind=kind, size=size,
                             uploaded_at=datetime.fromtimestamp(modified, UTC), used=name in used))
     return sorted(out, key=lambda m: m.uploaded_at, reverse=True)
