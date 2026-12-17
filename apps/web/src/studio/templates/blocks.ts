@@ -2,7 +2,7 @@
  * Reusable page sections. Every block takes a Palette, so the same "pricing"
  * or "hero" block looks native in a dark agency site or a soft wedding page.
  */
-import type { MenuVariant, Style } from "@kiki-studio/schema";
+import { parseStat, type MenuVariant, type Style } from "@kiki-studio/schema";
 import { btn, col, h, img, p, row, type Child, type Spec } from "./builder";
 
 export interface Palette {
@@ -342,16 +342,20 @@ export function stats(c: Palette, o: { items: [value: string, label: string][]; 
     c,
     [
       row(
-        o.items.map(([value, label]) =>
-          col(
-            [
-              h(value, 2, { fontSize: 46, fontWeight: 800, color: c.primary, textAlign: "center" }),
-              p(label, { color: c.muted, textAlign: "center" }),
-            ],
-            { flex: 1, minWidth: 160 },
-            { gap: 4, align: "center" },
-          ),
-        ),
+        o.items.map(([value, label]) => {
+          // A Number block that counts up; anything that isn't a number stays a heading
+          const n = parseStat(value);
+          return n
+            ? { type: "stat" as const, props: { ...n, label, countUp: true, look: "plain" as const, size: "m" as const, accent: true }, style: { flex: 1, minWidth: 160, color: c.text, textAlign: "center" as const }, children: [] }
+            : col(
+                [
+                  h(value, 2, { fontSize: 46, fontWeight: 800, color: c.primary, textAlign: "center" }),
+                  p(label, { color: c.muted, textAlign: "center" }),
+                ],
+                { flex: 1, minWidth: 160 },
+                { gap: 4, align: "center" },
+              );
+        }),
         {},
         { gap: 24 },
       ),

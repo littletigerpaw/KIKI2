@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes } from "react";
-import type { CountdownNode, DesignDocument, DesignNode, FaqNode, SlideshowNode } from "@kiki-studio/schema";
+import { canCount, formatStatNumber, mainLanguage, type CountdownNode, type DesignDocument, type DesignNode, type FaqNode, type SlideshowNode } from "@kiki-studio/schema";
 
 type Extra = HTMLAttributes<HTMLElement>;
 const cls = (base: string, extra: Extra) => [base, extra.className].filter(Boolean).join(" ");
@@ -107,7 +107,37 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
   );
 }
 
-export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || (n.type === "table" && !!n.props.today));
+export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
+
+type StatNode = Extract<DesignNode, { type: "stat" }>;
+
+/**
+ * A number with words under it. The page holds the real number (search engines, screen readers and no-JavaScript
+ * visitors get it); the widgets script writes it in the page's language and counts up to it once it's in view.
+ * An invisible copy of the final number keeps its width, so nothing moves while it counts.
+ */
+export function Stat({ node, doc, extra, style, editing }: { node: StatNode; doc: DesignDocument; extra: Extra; style: CSSProperties; editing: boolean }) {
+  const p = node.props;
+  const num = formatStatNumber(p.value, p.decimals, mainLanguage(doc));
+  const count = !editing && p.countUp && canCount(p);
+  return (
+    <div {...extra} data-ks={node.id} className={cls(`ksn ksn-${p.look} ksn-${p.size}`, extra)} style={{ "--ks-brand": doc.theme.primaryColor, ...style } as CSSProperties}>
+      <p className="ksn-n" style={p.accent ? { color: doc.theme.primaryColor } : undefined}>
+        <span className="ksn-sr">{`${p.prefix ?? ""}${num}${p.suffix ?? ""}`}</span>
+        <span aria-hidden>
+          {p.prefix}
+          <span className="ksn-box">
+            <span className="ksn-g">{num}</span>
+            <span className="ksn-v" data-to={editing ? undefined : p.value} data-dec={editing ? undefined : p.decimals} data-count={count ? "" : undefined}>{num}</span>
+          </span>
+          {p.suffix}
+        </span>
+      </p>
+      {p.look === "line" && <div className="ksn-bar" aria-hidden><i /></div>}
+      {p.label && <p className="ksn-t">{p.label}</p>}
+    </div>
+  );
+}
 
 type CompareNode = Extract<DesignNode, { type: "compare" }>;
 
@@ -201,9 +231,27 @@ if(hit){out.push(hit[1]);at+=hit[0].length}else at++}return out}
 document.querySelectorAll(".kstb[data-today] tr").forEach(function(tr){var c=tr.cells[0];if(!c||tr.parentNode.tagName==="THEAD")return;
 var ds=days(c.textContent||""),on=false;if(ds.length===1)on=ds[0]===wd;else if(ds.length>=2&&/[-–—]|\\bto\\b|bis|à|a /i.test(c.textContent)){var a=ds[0],b=ds[1];on=a<=b?wd>=a&&wd<=b:wd>=a||wd<=b}else on=ds.indexOf(wd)>=0;
 if(on){tr.classList.add("kstb-today");tr.setAttribute("aria-current","date")}else{tr.classList.remove("kstb-today");tr.removeAttribute("aria-current")}})}
-today();setInterval(today,600000)})();`;
+today();setInterval(today,600000);
+function lang(el){var l=el.closest("[lang]");return(l&&l.getAttribute("lang"))||"en"}
+function fmt(el,v){var d=+el.getAttribute("data-dec")||0;try{return new Intl.NumberFormat(lang(el),{minimumFractionDigits:d,maximumFractionDigits:d}).format(v)}catch(e){return v.toFixed(d)}}
+function done(el){var to=+el.getAttribute("data-to");el.textContent=fmt(el,to);var g=el.previousSibling;if(g)g.textContent=el.textContent}
+function count(el){var to=+el.getAttribute("data-to"),t0=null,ms=Math.min(2200,1200+String(Math.round(Math.abs(to))).length*120);
+function f(t){if(t0===null)t0=t;var k=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-k,3);if(k<1){el.textContent=fmt(el,to*e);requestAnimationFrame(f)}else done(el)}requestAnimationFrame(f)}
+var nio="IntersectionObserver" in window&&!still?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){nio.unobserve(e.target);count(e.target)}})},{threshold:.6}):null;
+function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").forEach(function(el){el.setAttribute("data-ksn","");done(el);
+if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
+numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksba{position:relative;overflow:hidden;width:100%;-webkit-user-select:none;user-select:none}
+export const WIDGET_CSS = `.ksn{min-width:0}.ksn p{margin:0}
+.ksn-n{font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.ksn-s .ksn-n{font-size:32px}.ksn-m .ksn-n{font-size:46px}.ksn-l .ksn-n{font-size:64px}
+.ksn-box{display:inline-grid}.ksn-box>*{grid-area:1/1}.ksn-g{visibility:hidden}
+.ksn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ksn-t{opacity:.75;line-height:1.4;margin-top:6px!important}
+.ksn-card{background:color-mix(in srgb,currentColor 6%,transparent);border-radius:16px;padding:24px 20px}
+.ksn-bar{line-height:0;margin:12px 0 4px}.ksn-bar i{display:inline-block;width:40px;height:4px;border-radius:2px;background:var(--ks-brand)}
+@container ks (max-width:640px){.ksn-m .ksn-n{font-size:38px}.ksn-l .ksn-n{font-size:48px}}
+.ksba{position:relative;overflow:hidden;width:100%;-webkit-user-select:none;user-select:none}
 .ksba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;margin:0;max-width:none}
 .ksba .ksba-b{clip-path:inset(0 calc(100% - var(--ksba)) 0 0)}
 .ksba-line{position:absolute;top:0;bottom:0;left:var(--ksba);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 8px rgba(0,0,0,.35);pointer-events:none}

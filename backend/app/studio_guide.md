@@ -14,7 +14,7 @@ and panels as they appear on screen.
   `🕘` History, `💬` Comments, `🧭 Guide` (this assistant), **Desktop / Tablet / Mobile** (see the page at that
   size), and **Preview** (try the page inside Studio: buttons, tabs, forms, pop-ups work).
 - **Left panel**: `＋ Add section` (ready-made sections), `🗂 Content (lists)`, `🖼 Media library`, then
-  **BLOCKS**: Section, Heading, Text, Button, Image, Menu, Progress bar, Contact form, Slideshow, FAQ, Countdown,
+  **BLOCKS**: Section, Heading, Text, Button, Image, Menu, Number, Progress bar, Contact form, Slideshow, FAQ, Countdown,
   Video, Map, Embed, Table, Before / after, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
   ("Live from KIKI": products, booking, menu, reviews and more, filled from the business's dashboard).
   **Layers** below shows the page's blocks as a tree.
@@ -129,6 +129,10 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
 - **FAQ** (tap to open), **Slideshow** (swipe, arrows, autoplay), **Countdown**, **Progress bar**, **Video**
   (YouTube, Vimeo or a video file), **Map** (an address), **Embed** (booking calendars, forms, playlists: paste a
   link or embed code), **Social links**, **Search box** (visitors find pages and list items as they type).
+- **Number** block: a big number with words under it (2,500+ happy clients, 4.9★ average rating) that counts up
+  from 0 the first time visitors scroll to it. Type **The number** as it should look ($1.2M, 98%, 10 years); pick a
+  look (plain, in a box, with a line), a size and the site's color. ＋ Add section → About → **Numbers** adds a row
+  of them. People who turn off motion just see the number; numbers like 24/7 never count.
 - **Before / after** block: two photos with a handle visitors drag (or arrow-key) to compare: makeovers, cleans,
   renovations. Upload the Before and After photos (same spot), describe each, labels, where the handle starts, shape;
   ⇄ Swap. Ready-made: Add section → Gallery → Before and after.

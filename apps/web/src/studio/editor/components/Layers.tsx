@@ -17,6 +17,8 @@ function describe(node: DesignNode): string {
       return String(node.props.settings.title ?? "");
     case "menu":
       return node.props.brand || `${node.props.items.length} links`;
+    case "stat":
+      return `${node.props.prefix ?? ""}${node.props.value}${node.props.suffix ?? ""} ${node.props.label}`;
     case "progress":
       return `${node.props.label} ${node.props.value}%`;
     case "compare":

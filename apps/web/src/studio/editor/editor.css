@@ -808,3 +808,7 @@ textarea.bs-input { resize: vertical; }
 /* Before / after block settings */
 .bs-compare-side { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .bs-compare-thumb { width: 100%; max-height: 110px; object-fit: cover; border-radius: 6px; border: 1px solid var(--bs-border); }
+
+/* Numbers block */
+.bs-stat-input { font-weight: 700; font-size: 16px; }
+.bs-hint.bs-warn { color: #b45309; }

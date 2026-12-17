@@ -370,6 +370,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "numbers", title: "Numbers that count up (stats)",
+    words: ["count up", "counting numbers", "counter", "counters", "animated number", "animated numbers", "number counter", "stats", "statistics", "stat", "numbers", "big numbers", "happy clients", "years in business", "how many customers", "rating number", "numbers section", "add stats", "stats to my page", "stats section", "statistics section", "words under the number", "number label"],
+    blocks: ["stat"],
+    steps: [
+      "Drag **Number** from BLOCKS onto the page, or **＋ Add section** → About → **Numbers** for a row of them.",
+      "Click it; on the right, type **The number** the way it should look: 2,500+, $1.2M, 98%, 4.9★ or 10 years.",
+      "Write the **Words under it** (Happy clients, Average rating…), then pick the look, size and color.",
+      "On your site it counts up from 0 the first time visitors scroll to it. Try it in Preview.",
+    ],
+    tip: "People who turn off motion on their phone or computer just see the number. Search engines and screen readers always get the real number.",
+    next: ["widgets"],
+  },
+  {
     id: "before-after", title: "Before and after photos (drag to compare)",
     words: ["before and after", "before after", "before/after", "compare two photos", "comparison slider", "makeover", "transformation", "renovation photos", "results photos", "slide to compare", "compare pictures", "compare photos", "compare two pictures", "makeover photos", "makeover slider", "photo comparison"],
     blocks: ["compare"],

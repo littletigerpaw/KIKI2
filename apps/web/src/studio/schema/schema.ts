@@ -352,6 +352,24 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
+  // A number that counts up as it scrolls into view ("2,500+ happy clients", "4.9★ average rating"): what goes
+  // before and after it, how many decimals, the words under it, and whether it counts (it never does for people
+  // who turn off motion, and the page always holds the real number)
+  z.object({
+    ...base,
+    type: z.literal("stat"),
+    props: z.object({
+      value: z.number().min(-1e12).max(1e12),
+      decimals: z.number().int().min(0).max(2),
+      prefix: z.string().max(12).optional(), // "$", "£", "~"
+      suffix: z.string().max(16).optional(), // "+", "%", "k", "★", " years"
+      label: z.string().max(120), // the words under it
+      countUp: z.boolean(),
+      look: z.enum(["plain", "card", "line"]), // card: a soft box; line: a short line in the site's color under the number
+      size: z.enum(["s", "m", "l"]),
+      accent: z.boolean(), // the number in the site's main color
+    }),
+  }),
   // Before and after: two photos on top of each other with a handle visitors drag (or arrow-key) to compare
   z.object({
     ...base,

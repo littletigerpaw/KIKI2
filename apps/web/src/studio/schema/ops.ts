@@ -72,6 +72,9 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "stat":
+      return { ...common, type, props: { value: 500, decimals: 0, suffix: "+", label: "Happy clients", countUp: true, look: "plain", size: "m", accent: true },
+        style: { textAlign: "center" } };
     case "compare":
       return { ...common, type, props: {
         before: "https://picsum.photos/seed/kiki-before/1200/900?grayscale", beforeAlt: "The room before",
