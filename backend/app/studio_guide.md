@@ -129,6 +129,11 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
 - **FAQ** (tap to open), **Slideshow** (swipe, arrows, autoplay), **Countdown**, **Progress bar**, **Video**
   (YouTube, Vimeo or a video file), **Map** (an address), **Embed** (booking calendars, forms, playlists: paste a
   link or embed code), **Social links**, **Search box** (visitors find pages and list items as they type).
+- **Quick contact buttons** (Project, with nothing selected): up to 4 round buttons floating in a bottom corner of
+  every page: Call, WhatsApp (number with the country code), Text message, Email, a page or website (like booking),
+  Back to top (fades in once visitors scroll). Corner (bottom right/left), Every screen or Phones only, and "Show the
+  words next to the icon". A number too short to dial or an incomplete email shows a warning there and in the site
+  check. In the editor they sit in the canvas corner; on the site they stay put while visitors scroll.
 - **Gallery** block: many photos in an **Even grid** (one shape) or **Masonry** (each its own shape), 2–5 columns
   (2 on phones). **＋ Upload photos** takes several at once; 🖼 Library adds one (with a gallery selected, clicking a
   photo in the library adds it too). Each photo: what it shows (✨ writes the missing ones), a caption, ↑ ↓ to order,

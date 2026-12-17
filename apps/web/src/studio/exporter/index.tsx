@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { AUDIO_SCRIPT, DISMISS_SCRIPT, dismissKeys, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, SEARCH_SCRIPT, hasLightbox, hasSearch, searchIndexJson, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, WIDGETS_SCRIPT, hasGated, scheduleCss, scheduleJson, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss } from "@kiki-studio/renderer";
+import { AUDIO_SCRIPT, DISMISS_SCRIPT, dismissKeys, FORM_SCRIPT, GATE_SCRIPT, LIGHTBOX_SCRIPT, SEARCH_SCRIPT, hasLightbox, hasSearch, searchIndexJson, MOTION_SCRIPT, POPUP_SCRIPT, SCHEDULE_SCRIPT, WIDGETS_SCRIPT, hasGated, scheduleCss, scheduleJson, hasMotion, hasWidgets, tiltIds, RenderNode, shared, hasAutoPopups, pageMusic, responsiveCss, CONTACT_CSS, ContactButtons, hasContactButtons } from "@kiki-studio/renderer";
 import { designFontsHref, fillCard, findCollection, itemBase, itemSlugs, itemValues, safeFont, type DesignDocument } from "@kiki-studio/schema";
 
 function escapeHtml(text: string): string {
@@ -61,6 +61,7 @@ ${scheduleCss(doc) ? `<script data-ks-when="${escapeHtml(scheduleJson(doc))}">${
 <body>
 ${loader(doc)}
 ${pages}
+${hasContactButtons(doc) ? `<style>${CONTACT_CSS}</style><div style="container:ks/inline-size">${renderToStaticMarkup(<ContactButtons doc={doc} />)}</div>` : ""}
 ${hasGated(doc) ? `<script>${GATE_SCRIPT}</script>` : ""}
 ${hasLightbox(doc) ? `<script>${LIGHTBOX_SCRIPT}</script>` : ""}
 ${hasSearch(doc) ? `<script type="application/json" data-ks-search-index>${searchIndexJson(doc)}</script><script>${SEARCH_SCRIPT}</script>` : ""}
@@ -71,8 +72,11 @@ ${hasWidgets(doc) ? `<script>${WIDGETS_SCRIPT}</script>` : ""}
 ${hasMotion(doc) ? `<div hidden data-ks-tilt='${JSON.stringify(tiltIds(doc))}'></div><script>${MOTION_SCRIPT}</script>` : ""}
 <script>
   (function () {
-    var pages = document.querySelectorAll("[data-bs-page]");
+    var pages = document.querySelectorAll("[data-bs-page]"), last = "";
     function show() {
+      // "Back to top" (#ks-top) scrolls up and stays on this page
+      if (location.hash === "#ks-top") { history.replaceState(null, "", last || location.pathname); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      last = location.hash;
       var parts = location.hash.replace(/^#/, "").split("#");
       var path = parts[0] || ${firstPath};
       var anchor = parts[1];

@@ -10,6 +10,7 @@ import { matchItemPage } from "./collections";
 import { resolveColor } from "./swatches";
 import { describeSchedule, hasSchedule, scheduleState } from "./schedule";
 import { redirectProblems, resolveRedirect } from "./redirects";
+import { CONTACT_WORDS, contactProblem } from "./contact";
 import { DEFAULT_TEXT_STYLES, textStyles, type TextStyle } from "./typography";
 
 /** A block's text size and weight as visitors see them (its own, else its text style's, else the browser's). */
@@ -205,6 +206,11 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
   const outside = Object.values(doc.nodes).filter((n) => (n.type === "video" && /youtu|vimeo/.test(n.props.url)) || (n.type === "map" && n.props.address.trim()) || (n.type === "embed" && n.props.code.trim()));
   if (outside.length && !doc.theme.privacy?.askFirst)
     issues.push({ severity: "tip", pageId: doc.pages[0]!.id, message: `${outside.length} video, map or embed block${outside.length === 1 ? " loads" : "s load"} content from other companies that can set cookies. If you have visitors in Europe, the UK or California, turn on Project → Privacy → Ask visitors first` });
+  for (const b of doc.theme.contactButtons?.buttons ?? []) {
+    const bad = b.kind === "link" && b.value.trim().startsWith("#/") ? badLink(b.value) : null;
+    const problem = contactProblem(b) ?? (bad ? `The “${b.label || CONTACT_WORDS.link}” button ${bad}` : undefined);
+    if (problem) issues.push({ severity: "error", pageId: doc.pages[0]!.id, message: `${problem} (Project → Quick contact buttons)` });
+  }
   for (const r of redirectProblems(doc, options.knownPaths)) issues.push({ severity: r.severity, pageId: doc.pages[0]!.id, message: r.message });
   const order: Record<Severity, number> = { error: 0, warning: 1, tip: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);

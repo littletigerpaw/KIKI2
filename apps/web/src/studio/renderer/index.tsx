@@ -4,6 +4,8 @@ import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocume
 import { Compare, Countdown, Faq, Gallery, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
+export { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
+import { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
 import type { Animation, ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
 type HeadingNode = Extract<DesignNode, { type: "heading" }>;
 
@@ -1478,7 +1480,7 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
   }
   const fonts = designFontsHref(doc);
   return (
-    <div data-ks-page="" lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
+    <div data-ks-page="" id={doc.theme.contactButtons?.buttons.some((b) => b.kind === "top") ? "ks-top" : undefined} lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
       {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
       {!options.editing && dismissKeys(doc).length > 0 && (
@@ -1508,6 +1510,12 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
       {shared(doc, page.id, "top").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
       <RenderNode id={page.rootId} doc={doc} {...options} />
       {shared(doc, page.id, "bottom").map((id) => <SharedSection key={id} id={id} doc={doc} options={options} />)}
+      {hasContactButtons(doc) && (
+        <>
+          <style>{CONTACT_CSS}</style>
+          <ContactButtons doc={doc} editing={options.editing} linkTo={options.linkTo} />
+        </>
+      )}
       {!options.editing && run && hasLightbox(doc) && <script dangerouslySetInnerHTML={{ __html: LIGHTBOX_SCRIPT }} />}
       {!options.editing && hasSearch(doc) && (
         <>

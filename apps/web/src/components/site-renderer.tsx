@@ -191,8 +191,10 @@ export function SiteMenu({ design, menuId, base, extras, audio = false }: { desi
   const studio = parseDocument(design);
   const node = studio.success ? studio.data.nodes[menuId] : undefined;
   if (!studio.success || node?.type !== "menu") return null;
+  // Quick contact buttons come with the header only on KIKI's own pages (audio); design pages draw their own
   const header: DesignDocument = {
     ...studio.data,
+    theme: audio ? studio.data.theme : { ...studio.data.theme, contactButtons: undefined },
     pages: [{ id: "header", name: "Header", path: "/", rootId: menuId }],
     nodes: { [menuId]: { ...node, props: { ...node.props, placement: "top" } } },
   };
@@ -220,6 +222,7 @@ export function SiteFooter({ design, base, formEndpoint, consentKey }: { design:
   const rootId = "kiki-shared-footer";
   const doc: DesignDocument = {
     ...studio.data,
+    theme: { ...studio.data.theme, contactButtons: undefined }, // the header (or the design page) has them
     pages: [{ id: "footer", name: "Footer", path: "/", rootId }],
     nodes: { ...studio.data.nodes, [rootId]: { id: rootId, type: "container", props: { direction: "column", gap: 0 }, style: {}, children: ids } },
   };

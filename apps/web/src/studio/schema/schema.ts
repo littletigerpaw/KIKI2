@@ -27,6 +27,9 @@ const EdgeSchema = z.object({
 });
 export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
 export const SoundSchema = z.enum(SOUNDS);
+/** What a quick contact button does. */
+export const CONTACT_KINDS = ["call", "whatsapp", "text", "email", "link", "top"] as const;
+
 /** What goes between the words of Scrolling text. */
 export const TICKER_SEPARATORS = ["star", "dot", "diamond", "slash", "dash", "heart", "none"] as const;
 
@@ -520,6 +523,18 @@ export const DesignDocumentSchema = z.object({
         pages: z.union([z.literal("all"), z.array(z.string()).max(100)]),
       })
       .optional(),
+    // Quick contact: round buttons that stay in a bottom corner of every page (call, WhatsApp, text, email, a link
+    // such as booking, back to the top), on every screen or only phones, icon only or with words
+    contactButtons: z.object({
+      buttons: z.array(z.object({
+        kind: z.enum(CONTACT_KINDS),
+        value: z.string().max(500), // a phone number, an email address, or a link ("#/book", "https://…"); "top" needs none
+        label: z.string().max(40).optional(), // blank = the usual words ("Call us"…)
+      })).max(4),
+      side: z.enum(["right", "left"]),
+      show: z.enum(["all", "phones"]),
+      look: z.enum(["round", "words"]),
+    }).optional(),
     // Sound effects, made in the browser (no files): on clicks, on hovering buttons, when pop-ups open
     sounds: z
       .object({ click: SoundSchema.optional(), hover: SoundSchema.optional(), popup: SoundSchema.optional(), volume: z.number().min(0).max(100) })

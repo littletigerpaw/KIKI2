@@ -24,3 +24,4 @@ export * from "./findreplace";
 export * from "./edges";
 export * from "./multi";
 export * from "./stat";
+export * from "./contact";

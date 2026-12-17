@@ -16,6 +16,7 @@ import { GalleryFields } from "./GalleryFields";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
+import { ContactButtonsSection } from "./ContactButtonsSection";
 import { AnchorField, LinkField } from "./LinkField";
 import { EmbedFields } from "./EmbedFields";
 import { SearchPreview } from "./SearchPreview";
@@ -371,6 +372,7 @@ function PageInspector() {
         )}
       </Section>
 
+      <ContactButtonsSection />
       <MusicAndSounds />
       <RedirectsSection />
       <PrivacySection />

@@ -370,6 +370,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "contact-buttons", title: "Quick contact buttons (call, WhatsApp, book) in the corner",
+    words: ["call button", "click to call", "tap to call", "phone button", "whatsapp button", "whatsapp", "text button", "sms button", "email button", "floating button", "floating buttons", "sticky button", "button in the corner", "corner button", "back to top", "scroll to top", "book now button on every page", "contact button", "quick contact", "chat button", "message button", "add whatsapp button", "whatsapp us", "floating book", "floating book now", "stays in the corner", "every page button"],
+    steps: [
+      "Click an empty part of the canvas (or press Esc) to see **Project** on the right.",
+      "In **Quick contact buttons**, **Add a button**: Call, WhatsApp, Text message, Email, a page or website (like booking), or Back to top. Up to 4.",
+      "Type the phone number or email (WhatsApp needs the country code, like +1 555 123 4567), or pick the page it goes to.",
+      "Choose the corner, **Every screen** or **Phones only**, and whether the words show next to the icon.",
+    ],
+    tip: "They float in the corner of every page on your site and stay put while visitors scroll. A number too short to dial shows a warning right there and in the site check.",
+    next: ["buttons"],
+  },
+  {
     id: "gallery", title: "A photo gallery (grid or masonry, tap to enlarge)",
     words: ["gallery", "photo gallery", "image gallery", "picture gallery", "portfolio photos", "grid of photos", "photo grid", "image grid", "masonry", "lots of photos", "many photos", "several photos", "multiple photos", "upload many photos", "upload several photos", "photo wall", "our work photos", "lightbox", "enlarge photos", "swipe through photos", "gallery captions", "photos at once", "pictures at once", "grid of pictures", "pictures of our work", "masonry layout", "masonry grid"],
     blocks: ["gallery"],
