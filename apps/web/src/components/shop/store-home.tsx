@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import { EventCard } from "@/components/events/event-card";
 import { PostCard } from "@/components/posts/post-body";
@@ -9,15 +10,16 @@ import { ProductImage } from "@/components/shop/price";
 import { ProductGrid } from "@/components/shop/product-grid";
 import { ServiceList } from "@/components/shop/service-list";
 import { TourCard } from "@/components/tours/tour-card";
+import { PartnerCard } from "@/components/tours/partner-card";
 import { money } from "@/lib/money";
 import {
-  loadEvents, loadListings, loadMemberPlans, loadPacks, loadPosts, loadProducts, loadRentalItems, loadReviews, loadSchedule, loadServices, loadTours,
+  loadEvents, loadListings, loadMemberPlans, loadPacks, loadPartnerTours, loadPosts, loadProducts, loadRentalItems, loadReviews, loadSchedule, loadServices, loadTours,
 } from "@/lib/store";
-import type { PublicBusiness } from "@/lib/types";
+import type { PublicBusiness, PublicPartnerTour } from "@/lib/types";
 import { actions } from "@/lib/store-links";
 import { timeIn } from "@/lib/when";
 
-export type Section = "schedule" | "events" | "tours" | "services" | "rentals" | "products" | "listings" | "plans" | "reviews" | "news" | "gift";
+export type Section = "schedule" | "events" | "tours" | "partners" | "services" | "rentals" | "products" | "listings" | "plans" | "reviews" | "news" | "gift";
 
 // What each kind of business leads with; anything else it offers follows.
 const ORDER: Record<string, Section[]> = {
@@ -29,11 +31,11 @@ const ORDER: Record<string, Section[]> = {
   nightlife: ["events", "plans"],
   restaurant: ["events", "products"],
   stays: ["rentals"],
-  travel: ["tours", "rentals", "events"],
+  travel: ["tours", "partners", "rentals", "events"],
   real_estate: ["listings"],
   retail: ["products"],
 };
-const ALL: Section[] = ["schedule", "events", "services", "tours", "rentals", "products", "listings", "plans", "reviews", "news", "gift"];
+const ALL: Section[] = ["schedule", "events", "services", "tours", "partners", "rentals", "products", "listings", "plans", "reviews", "news", "gift"];
 
 export function ActionBar({ business, base }: { business: PublicBusiness; base: string }) {
   const list = actions(business, base);
@@ -66,18 +68,41 @@ function Block({ title, href, more = "See all", tint = false, children }: { titl
 const dayLabel = (iso: string, timeZone: string) => new Date(iso).toLocaleDateString("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" });
 
 /** What a KIKI Studio block can change about a section. */
-export interface SectionOptions { title?: string; count?: number; link?: boolean }
+export interface SectionOptions {
+  title?: string; count?: number; link?: boolean;
+  /** Partner tours: only those in this place ("Maui", "Big Island"…), matched in the tour's location, name or summary. */
+  area?: string;
+  /** Partner tours: load FareHarbor's booking window (off in the editor, where clicks select the block). */
+  overlay?: boolean;
+}
+
+/** "Oʻahu", "O'ahu" and "Oahu" all match. */
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[ʻ'’`]/g, "").toLowerCase();
+export const inArea = (t: PublicPartnerTour, area: string | undefined) =>
+  !area?.trim() || plain(`${t.location ?? ""} ${t.name} ${t.summary}`).includes(plain(area.trim()));
+
+/** Resold tours as cards with Book buttons (FareHarbor opens its booking window on the page), and its script. */
+function PartnerGrid({ list, host, overlay }: { list: PublicPartnerTour[]; host: string; overlay: boolean }) {
+  return (
+    <>
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{list.map((t) => <li key={t.id}><PartnerCard t={t} host={host} /></li>)}</ul>
+      {overlay && list.some((t) => t.lightframe_url) && <Script src="https://fareharbor.com/embeds/api/v1/?autolightframe=yes" strategy="lazyOnload" />}
+    </>
+  );
+}
 
 export type SectionData = Awaited<ReturnType<typeof loadSection>>;
 
 /** The live data one section needs (works on the server and in the browser). */
 export async function loadSection(section: Section, b: PublicBusiness, host: string) {
   const want = (s: Section, on: boolean | undefined) => section === s && !!on;
-  const [schedule, events, services, tours, rentals, products, listings, plans, packs, reviews, news] = await Promise.all([
+  const [schedule, events, services, tours, partners, rentals, products, listings, plans, packs, reviews, news] = await Promise.all([
     want("schedule", b.has_schedule) ? loadSchedule(host) : null,
     want("events", b.has_events) ? loadEvents(host) : null,
     want("services", b.takes_bookings) ? loadServices(host) : null,
     want("tours", b.has_tours) ? loadTours(host) : null,
+    // Partner tours: their own block, and the Tours block's stand-in when the business resells only
+    (section === "partners" || section === "tours") && b.has_tours ? loadPartnerTours(host) : null,
     want("rentals", b.has_rentals) ? loadRentalItems(host) : null,
     want("products", b.sells_online) ? loadProducts(host) : null,
     want("listings", b.has_listings) ? loadListings(host, "") : null,
@@ -86,7 +111,7 @@ export async function loadSection(section: Section, b: PublicBusiness, host: str
     want("reviews", b.has_reviews) ? loadReviews(host) : null,
     section === "news" ? loadPosts(host, 24) : null,
   ]);
-  return { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews, news };
+  return { schedule, events, services, tours, partners, rentals, products, listings, plans, packs, reviews, news };
 }
 
 /** One live section of the store: on the store home, and as a KIKI Studio block. */
@@ -103,7 +128,8 @@ export function SectionView({ section, data, business: b, host, base, options = 
   const n = (fallback: number) => Math.max(1, Math.min(Math.round(options.count ?? fallback), 24));
   const t = (fallback: string) => options.title?.trim() || fallback;
   const link = (href: string) => (options.link === false ? undefined : href);
-  const { schedule, events, services, tours, rentals, products, listings, plans, packs, reviews, news } = data;
+  const { schedule, events, services, tours, partners, rentals, products, listings, plans, packs, reviews, news } = data;
+  const resold = (partners ?? []).filter((t) => inArea(t, options.area));
   const tz = b.timezone;
   const upcoming = (schedule?.sessions ?? []).filter((s) => s.status !== "cancelled").slice(0, n(6));
 
@@ -142,9 +168,19 @@ export function SectionView({ section, data, business: b, host, base, options = 
         <ServiceList services={services.slice(0, n(4))} base={base} />
       </Block>
     ),
-    tours: () => tours && tours.length > 0 && (
+    tours: () => tours && tours.length > 0 ? (
       <Block title={t("Tours & trips")} href={link(`${base}/tours`)}>
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{tours.slice(0, n(6)).map((t) => <li key={t.id}><TourCard t={t} base={base} timeZone={tz} /></li>)}</ul>
+      </Block>
+    ) : resold.length > 0 && (
+      // A business that only resells other operators' tours: those, in the same place
+      <Block title={t("Tours & trips")} href={link(`${base}/tours`)}>
+        <PartnerGrid list={resold.slice(0, n(6))} host={host} overlay={options.overlay !== false} />
+      </Block>
+    ),
+    partners: () => resold.length > 0 && (
+      <Block title={t("Book a tour")} href={link(`${base}/tours`)} more="All tours">
+        <PartnerGrid list={resold.slice(0, n(6))} host={host} overlay={options.overlay !== false} />
       </Block>
     ),
     rentals: () => rentals && rentals.length > 0 && (

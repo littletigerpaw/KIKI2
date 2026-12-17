@@ -17,6 +17,12 @@ and panels as they appear on screen.
   **BLOCKS**: Section, Heading, Text, Button, Image, Gallery, Menu, Testimonial, Logo strip, List, Steps, Number, Scrolling text, Progress bar, Contact form, Slideshow, FAQ, Countdown,
   Video, Map, Embed, Table, Before / after, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
   ("Live from KIKI": products, booking, menu, reviews, opening hours and more, filled from the business's dashboard).
+- **Partner tours** (Live from KIKI, for agencies that resell tours): the tours added in Tours → Affiliate links
+  (FareHarbor, Viator or other operators), as cards with Book buttons credited to the agency (the FareHarbor affiliate
+  short name is in Tours → Agency profile); FareHarbor's booking window opens on the page. Settings: heading, how many,
+  and **Only tours in** an island or area ("Maui"; ʻokina and accents don't matter). The Tours block shows them too
+  when the business runs no tours of its own. ▦ Templates → Tours & travel starts with five **Hawaii tours** designs
+  (Island Hopper with a section per island, Sunset, Lava, Reef, Aloha Luxe) built for FareHarbor resellers.
 - **Opening hours** (Live from KIKI): the hours from the dashboard's **Hours & rules** tab, grouped by day, with an
   "Open now · until 5pm" / "Closed · opens 9am" badge in the business's time zone, today's row marked, separate hours
   (a kitchen, a pool) and closed days coming up (holidays). Change the hours in KIKI and the site follows; the

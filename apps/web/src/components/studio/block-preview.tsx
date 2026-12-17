@@ -46,10 +46,12 @@ export function BlockPreview({ node, host, interactive = false, base = "" }: { n
   const content = block.kind === "actions"
     ? <div className="pt-6"><ActionBar business={business} base={base} /></div>
     : block.kind === "hours" ? <HoursSection business={business} title={s.title || undefined} />
-    : <SectionView section={block.kind} data={data!} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link }} />;
+    : <SectionView section={block.kind} data={data!} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link, area: s.area || undefined, overlay: interactive }} />;
   return (
-    <div className="relative bg-white font-sans text-slate-900" style={{ "--store": business.primary_color } as CSSProperties}>
-      <Empty fallback={<Note>{block.icon} {block.label}: nothing to show yet. Add some in your dashboard and they&apos;ll appear here.</Note>}>{content}</Empty>
+    <div className="relative bg-white font-sans text-slate-900" style={{ "--store": `var(--ks-store, ${business.primary_color})` } as CSSProperties}>
+      <Empty fallback={<Note>{block.kind === "partners"
+        ? <>{block.icon} Partner tours{s.area ? ` in “${s.area}”` : ""}: none yet. Add the FareHarbor tours you sell in your dashboard (Tours → Affiliate links; your FareHarbor affiliate name goes in Tours → Agency profile){s.area ? ", with the place in their location" : ""}, and they&apos;ll appear here.</>
+        : <>{block.icon} {block.label}: nothing to show yet. Add some in your dashboard and they&apos;ll appear here.</>}</Note>}>{content}</Empty>
       {/* In the editor, clicks select the block instead of following its links. */}
       {!interactive && <div className="absolute inset-0" aria-hidden />}
     </div>

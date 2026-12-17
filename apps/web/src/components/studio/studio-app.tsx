@@ -35,7 +35,8 @@ function livePlugins(business: BusinessDetail, host: string | undefined): Plugin
     fields: b.kind === "actions" ? [] : [
       { key: "title", label: "Heading (blank = the usual one)", type: "text" as const },
       ...(b.count ? [{ key: "count", label: "How many to show", type: "number" as const, min: 1, max: 24 }] : []),
-      ...(b.kind !== "plans" && b.kind !== "gift" ? [{ key: "link", label: "Show the “See all” link", type: "toggle" as const }] : []),
+      ...(b.kind === "partners" ? [{ key: "area", label: "Only tours in (an island or area, e.g. Maui; blank = all)", type: "text" as const }] : []),
+      ...(b.kind !== "plans" && b.kind !== "gift" && b.kind !== "hours" ? [{ key: "link", label: "Show the “See all” link", type: "toggle" as const }] : []),
     ],
     render: (node) => <BlockPreview node={node} host={host} />,
   }));

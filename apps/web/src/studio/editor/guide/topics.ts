@@ -577,6 +577,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["table", "live-blocks"],
   },
   {
+    id: "partner-tours", title: "Sell tours from FareHarbor (and other operators)",
+    words: ["fareharbor", "fare harbor", "resell tours", "sell other tours", "partner tours", "affiliate tours", "affiliate links", "tour reseller", "travel agency tours", "viator", "book tours from operators", "commission tours", "tours by island", "hawaii tours"],
+    steps: [
+      "In your KIKI dashboard, open **Tours → Agency profile** and add your FareHarbor affiliate short name, then add each tour you sell with its FareHarbor booking link in **Tours → Affiliate links**.",
+      "In Studio, drag **Partner tours** (under Live from KIKI) onto the page, or start from a **Hawaii tours** design (▦ Templates → Tours & travel).",
+      "Click the block to set its heading, how many tours to show, and **Only tours in** an island or area (like Maui), so each island can have its own section.",
+      "On your site, **Book** opens FareHarbor's booking window right on your page, and the booking is credited to you.",
+    ],
+    tip: "The Tours block shows these too when you don't run tours of your own, so every Tours & travel design works for resellers.",
+    next: ["live-blocks"],
+  },
+  {
     id: "live-blocks", title: "Booking, products, menu and reviews from KIKI",
     words: ["booking", "book", "appointments", "products", "shop", "store", "sell", "menu items", "reviews", "events", "dashboard data", "prices from dashboard", "live from kiki", "hours from kiki", "live hours"],
     steps: [

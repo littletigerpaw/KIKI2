@@ -267,8 +267,8 @@ const STYLES: { id: keyof typeof LOOKS; name: string; description: string; accen
 const photo = (seed: string, w = 1200, h = 800) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
 
 /** A KIKI live block (Studio plugin node). On dark designs it sits in a rounded white card. */
-function live(kind: BlockKind, c: Palette, title = "", dark = false): Spec {
-  const block: Spec = { type: "plugin", props: { kind, settings: { title, link: true } }, style: dark ? { borderRadius: 16, maxWidth: 1200 } : {}, children: [] };
+function live(kind: BlockKind, c: Palette, title = "", dark = false, more: Record<string, string | number | boolean> = {}): Spec {
+  const block: Spec = { type: "plugin", props: { kind, settings: { title, link: true, ...more } }, style: dark ? { borderRadius: 16, maxWidth: 1200 } : {}, children: [] };
   return dark ? col([block], { backgroundColor: c.bg, paddingY: 24, paddingX: 24 }, { gap: 0 }) : block;
 }
 
@@ -495,6 +495,135 @@ function polish(doc: DesignDocument, look: string): DesignDocument {
 /** The gallery category for an industry ("Salons & beauty"), or null for "something else". */
 export const templateCategory = (industry: string) => I[industry]?.label ?? null;
 
+
+// ---------- Hawaii tour resellers (FareHarbor) ----------
+// Five designs for agencies whose whole business is reselling local operators' tours booked through FareHarbor:
+// every page is built around the live Partner tours block (Book opens FareHarbor's booking window on the page,
+// credited to the agency), often one block per island. Tours appear once the agency adds its FareHarbor links.
+
+const ISLANDS: [title: string, area: string][] = [["Oʻahu tours", "Oahu"], ["Maui tours", "Maui"], ["Big Island tours", "Big Island"], ["Kauaʻi tours", "Kauai"]];
+const HI_STEPS: [string, string][] = [
+  ["Pick your adventure", "Snorkeling, sunset sails, luaus, helicopter flights and more, from trusted local operators."],
+  ["Book in seconds", "Choose a date and pay securely through FareHarbor, right here on our site."],
+  ["Get ready for aloha", "Your confirmation comes straight from the tour operator, with everything you need to know."],
+];
+const HI_FAQ: [string, string][] = [
+  ["Who runs the tours?", "Each tour is run by a licensed local operator we know and trust. Their name is on every tour."],
+  ["How do I book and pay?", "Tap Book on any tour. You choose a date and pay securely through FareHarbor, the booking system Hawaii's tour operators use."],
+  ["Can I change or cancel?", "Each operator has its own cancellation policy, shown before you pay. Many allow free cancellation up to 24 hours before."],
+  ["Do I pay more booking here?", "No. You pay the tour operator's own price."],
+];
+const HI_REVIEWS: [string, string, string][] = [
+  ["Booked a sunrise snorkel in two minutes. Best morning of our trip!", "Kelsey M.", "Visiting from Seattle"],
+  ["They pointed us to the perfect helicopter tour. Unforgettable.", "Daniel R.", "Honeymoon on Kauaʻi"],
+  ["So easy to compare tours on every island in one place.", "The Nguyen family", "Island hopping"],
+];
+const HI_TICKER = ["Snorkel tours", "Sunset sails", "Helicopter flights", "Luau nights", "Volcano hikes", "Whale watching Dec–Apr"];
+
+function hawaii(name: string): Template[] {
+  const looks: { id: string; name: string; description: string; c: Palette; heading: string; menu: Parameters<typeof blocks.nav>[4]; motion: string;
+    pages: (c: Palette, x: { nav: (l?: Link[]) => Spec; footer: Spec; contact: Spec; dark: boolean; tours: (title: string, more?: Record<string, string | number>) => Spec; p: (n: number) => string }) => PageSpec[] }[] = [
+    {
+      id: "island-hopper", name: "Hawaii tours · Island Hopper", motion: "classic",
+      description: "For agencies reselling FareHarbor tours: every island has its own section of bookable tours, with How it works and questions answered.",
+      c: { bg: "#ffffff", surface: "#eef8fa", text: "#0b2a35", muted: "#4d6973", font: web("Nunito"), radius: 14, primary: "#0e7490", onPrimary: "#ffffff" }, heading: web("Montserrat"), menu: { variant: "classic", sticky: true },
+      pages: (c, x) => [
+        { name: "Home", path: "/", body: [x.nav([["All tours", "#/our-tours"], ["About", "#/about"], ["Contact", "#/contact"]]),
+          blocks.hero(c, { eyebrow: "Oʻahu · Maui · Big Island · Kauaʻi", title: "Every island. Every adventure. One easy booking.", text: "Hand-picked tours from trusted local operators, booked in seconds.", actions: [blocks.primaryBtn(c, "Find a tour", "#/our-tours")], image: x.p(1) }),
+          blocks.ticker(c, { items: HI_TICKER }),
+          ...ISLANDS.map(([title, area]) => x.tours(title, { area, count: 3 })),
+          blocks.steps(c, { title: "How booking works", items: HI_STEPS, bg: c.surface }),
+          blocks.reviewCards(c, { title: "Mahalo for the kind words", items: HI_REVIEWS }),
+          blocks.faqs(c, { items: HI_FAQ, bg: c.surface }), x.footer] },
+        { name: "All tours", path: "/our-tours", body: [x.nav([["All tours", "#/our-tours"], ["About", "#/about"], ["Contact", "#/contact"]]),
+          blocks.textBlock(c, { eyebrow: "Across the islands", title: "All tours", paragraphs: ["Every tour we offer, from trusted local operators. Tap Book to choose a date."] }),
+          ...ISLANDS.map(([title, area]) => x.tours(title, { area, count: 24 })), x.footer] },
+        { name: "About", path: "/about", body: [x.nav([["All tours", "#/our-tours"], ["About", "#/about"], ["Contact", "#/contact"]]),
+          blocks.split(c, { eyebrow: "Locally owned", title: `About ${name}`, text: "We live here, we've done these tours, and we only recommend operators we'd book for our own families.", image: x.p(2) }),
+          blocks.stats(c, { items: [["100+", "Tours across the islands"], ["4", "Islands"], ["4.9★", "Guest rating"]], bg: c.surface }), x.footer] },
+        { name: "Contact", path: "/contact", body: [x.nav([["All tours", "#/our-tours"], ["About", "#/about"], ["Contact", "#/contact"]]), x.contact, x.footer] },
+      ],
+    },
+    {
+      id: "sunset", name: "Hawaii tours · Sunset", motion: "warm",
+      description: "For agencies reselling FareHarbor tours: warm sunset colors, your most-loved tours up front, a photo wall and one big review.",
+      c: { bg: "#fff8f3", surface: "#fde9dc", text: "#3a1c10", muted: "#7a5546", font: web("DM Sans"), radius: 18, primary: "#c2410c", onPrimary: "#ffffff" }, heading: web("DM Serif Display"), menu: { variant: "centered" },
+      pages: (c, x) => [
+        { name: "Home", path: "/", body: [x.nav(),
+          blocks.hero(c, { layout: "split", eyebrow: "Tours across Hawaiʻi", title: "Make this trip the one you talk about for years", text: "Sunset sails, luaus and hidden waterfalls with local guides. Book in a minute.", actions: [blocks.primaryBtn(c, "See tours", "#/")], image: x.p(1) }),
+          x.tours("Our most-loved tours", { count: 9 }),
+          blocks.stats(c, { items: [["10,000+", "Happy travelers"], ["4", "Islands"], ["4.9★", "Average rating"]], bg: c.surface }),
+          blocks.photoWall(c, { title: "Moments from the islands", images: [3, 4, 5, 6, 7, 8].map(x.p) }),
+          blocks.bigQuote(c, { quote: HI_REVIEWS[0]![0], name: HI_REVIEWS[0]![1], role: HI_REVIEWS[0]![2], bg: c.surface }),
+          blocks.faqs(c, { items: HI_FAQ }), x.contact, x.footer] },
+      ],
+    },
+    {
+      id: "lava", name: "Hawaii tours · Lava", motion: "bold",
+      description: "For agencies reselling FareHarbor tours: dark and bold for adventure: helicopters, volcano hikes and night dives.",
+      c: { bg: "#0c0a09", surface: "#1c1917", text: "#fafaf9", muted: "#a8a29e", font: web("Outfit"), radius: 10, primary: "#ea580c", onPrimary: "#ffffff" }, heading: web("Bebas Neue"), menu: { variant: "bold" },
+      pages: (c, x) => [
+        { name: "Home", path: "/", body: [x.nav([["Tours", "#/"], ["Contact", "#/contact"]]),
+          blocks.hero(c, { eyebrow: "Adventure tours · Hawaiʻi", title: "FLY OVER VOLCANOES. SWIM WITH MANTAS.", text: "The islands' wildest adventures with expert local operators. Book in seconds.", actions: [blocks.primaryBtn(c, "Book an adventure", "#/")], image: x.p(1) }),
+          blocks.ticker(c, { items: ["Helicopter flights", "Volcano hikes", "Manta night dives", "Zipline courses", "ATV rides", "Shark cage tours"] }),
+          x.tours("Adventures", { count: 6 }),
+          blocks.checklist(c, { title: "Why book with us", items: ["Only licensed, insured operators", "Secure booking through FareHarbor", "The operator's own price", "Local advice before you go", "Instant confirmation", "Tours on every island"], bg: c.surface }),
+          blocks.steps(c, { title: "How booking works", items: HI_STEPS }),
+          blocks.reviewCards(c, { title: "From our travelers", items: HI_REVIEWS, bg: c.surface }), x.footer] },
+        { name: "Contact", path: "/contact", body: [x.nav([["Tours", "#/"], ["Contact", "#/contact"]]), x.contact, blocks.faqs(c, { items: HI_FAQ, bg: c.surface }), x.footer] },
+      ],
+    },
+    {
+      id: "reef", name: "Hawaii tours · Reef", motion: "fresh",
+      description: "For agencies reselling FareHarbor tours: bright turquoise for snorkel trips, boat tours and beach days, with office hours.",
+      c: { bg: "#f2fbfb", surface: "#dcf3f4", text: "#06303a", muted: "#45707a", font: web("Nunito"), radius: 22, primary: "#0e7490", onPrimary: "#ffffff" }, heading: web("Rubik"), menu: { variant: "pill" },
+      pages: (c, x) => [
+        { name: "Home", path: "/", body: [x.nav(),
+          blocks.hero(c, { eyebrow: "Snorkel · Sail · Explore", title: "Turtles, reefs and the bluest water you've ever seen", text: "The best ocean tours on every island, from operators we trust.", actions: [blocks.primaryBtn(c, "Find your tour", "#/")] }),
+          x.tours("Ocean adventures", { count: 6 }),
+          blocks.steps(c, { title: "How booking works", items: HI_STEPS, bg: c.surface }),
+          blocks.photoWall(c, { title: "Under the surface", images: [3, 4, 5, 6, 7, 8].map(x.p) }),
+          blocks.reviewCards(c, { title: "Happy snorkelers", items: HI_REVIEWS, bg: c.surface }),
+          blocks.faqs(c, { items: HI_FAQ }), live("hours", c, "Our office hours", x.dark), x.contact, x.footer] },
+      ],
+    },
+    {
+      id: "aloha-luxe", name: "Hawaii tours · Aloha Luxe", motion: "luxe",
+      description: "For agencies reselling FareHarbor tours: black and gold for private charters, luxury sails and VIP experiences.",
+      c: { bg: "#0f0d0b", surface: "#1b1815", text: "#f4ede4", muted: "#b8ab9a", font: FONTS.didot, radius: 2, primary: "#c9a45c", onPrimary: "#111111" }, heading: web("Cormorant Garamond"), menu: { variant: "centered" },
+      pages: (c, x) => [
+        { name: "Home", path: "/", body: [x.nav([["Experiences", "#/"], ["Contact", "#/contact"]]),
+          blocks.hero(c, { layout: "split", eyebrow: "Private & small-group experiences", title: "Hawaiʻi, beautifully arranged", text: "Private charters, sunset champagne sails and helicopter tours, chosen for discerning travelers.", actions: [blocks.primaryBtn(c, "View experiences", "#/")], image: x.p(1) }),
+          blocks.textBlock(c, { eyebrow: "Our promise", title: "Only the islands' finest", paragraphs: ["We personally vet every operator we recommend, so every moment of your trip feels effortless."], bg: c.surface }),
+          x.tours("Signature experiences", { count: 6 }),
+          blocks.bigQuote(c, { quote: "Every detail was perfect, from the private sail to the helicopter at sunset.", name: "Charlotte & James", role: "Anniversary trip, Maui" }),
+          blocks.steps(c, { title: "Effortless booking", items: HI_STEPS, bg: c.surface }), x.footer] },
+        { name: "Contact", path: "/contact", body: [x.nav([["Experiences", "#/"], ["Contact", "#/contact"]]), x.contact, x.footer] },
+      ],
+    },
+  ];
+  return looks.map((l) => ({
+    id: `kiki-travel-hawaii-${l.id}`,
+    name: l.name,
+    category: I.travel!.label,
+    description: l.description,
+    create: () => {
+      const c: Palette = { ...l.c, muted: readable(l.c.muted, [l.c.bg, l.c.surface]) };
+      const dark = lum(c.bg) < 0.4;
+      const p = (n: number) => photo(`kiki-hawaii-${l.id}-${n}`);
+      const nav = (links: Link[] = [["Home", "#/"]]) => blocks.nav(c, name, links, ["Book a tour", "#/tours"], l.menu);
+      const onePage = l.id === "sunset" || l.id === "reef";
+      const footer = blocks.footer(c, { text: `© ${new Date().getFullYear()} ${name}. Tours are run and booked by licensed local operators.`, links: onePage ? [["Book a tour", "#/tours"]] : [["Contact", "#/contact"]], bg: c.surface });
+      const contact = blocks.contact(c, { title: "Questions? We're happy to help", text: "Tell us your dates and what you love, and we'll suggest the perfect tour.", lines: ["Your phone number", "Your email address", "Your island office address"] });
+      const tours = (title: string, more: Record<string, string | number> = {}) => live("partners", c, title, dark, more);
+      const built = polish(buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages: l.pages(c, { nav, footer, contact, dark, tours, p }) }), l.motion);
+      return readableDoc({ ...built, theme: { ...built.theme, headingFont: l.heading }, pages: built.pages.map((pg) => ({ ...pg, seo: pg.path === "/"
+        ? { title: `${name} | Hawaii tours & activities`.slice(0, 60), description: "Book snorkel tours, sunset sails, luaus, helicopter flights and more across the Hawaiian islands, from trusted local operators.".slice(0, 160) }
+        : { title: `${pg.name} | ${name}`.slice(0, 60), description: `${pg.name}: Hawaii tours and activities from ${name}.`.slice(0, 160) } })) });
+    },
+  }));
+}
+
 /** Every industry offers at least this many designs. */
 export const DESIGNS_PER_INDUSTRY = 30;
 
@@ -515,7 +644,7 @@ export function industryTemplates(businessName: string): Template[] {
       const sid = left[k]!.shift();
       if (sid) { extra[k]!.styles.push(sid); need--; }
     }
-    return [...build(key, ind, niches, name), ...build(key, ind, extra, name, false)];
+    return [...(key === "travel" ? hawaii(name) : []), ...build(key, ind, niches, name), ...build(key, ind, extra, name, false)];
   });
 }
 

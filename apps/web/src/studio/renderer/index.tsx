@@ -1,6 +1,6 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
-import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { Compare, Countdown, Faq, Gallery, Logos, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
@@ -1470,6 +1470,18 @@ export function imageShares(doc: DesignDocument, rootIds: string[]): Map<string,
   return out;
 }
 
+/**
+ * The design's brand color for a host's own blocks inside the page (KIKI's live blocks put white words on it), as
+ * --ks-store: darkened just enough for white to read on it (4.5:1), so a pale gold becomes a deep antique gold.
+ */
+export function storeColor(doc: DesignDocument): CSSProperties {
+  let c = parseColor(resolveColor(doc, doc.theme.primaryColor))?.rgb;
+  if (!c) return {};
+  for (let i = 0; i < 30 && contrast(c, [255, 255, 255]) < 4.5; i++) c = c.map((v) => v * 0.92) as [number, number, number];
+  const hex = `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+  return { "--ks-store": hex } as CSSProperties;
+}
+
 /** Renders one page of a design document. */
 export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: DesignRendererProps) {
   const original = whole.components?.find((c) => c.id === pageId);
@@ -1489,7 +1501,8 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
   }
   const fonts = designFontsHref(doc);
   return (
-    <div data-ks-page="" id={doc.theme.contactButtons?.buttons.some((b) => b.kind === "top") ? "ks-top" : undefined} lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined} style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER }}>
+    <div data-ks-page="" id={doc.theme.contactButtons?.buttons.some((b) => b.kind === "top") ? "ks-top" : undefined} lang={lang} dir={lang && RTL_LANGUAGES.has(lang) ? "rtl" : undefined}
+      style={{ fontFamily: safeFont(doc.theme.fontFamily), minHeight: "100%", ...PAGE_CONTAINER, ...storeColor(doc) }}>
       {fonts && <link rel="stylesheet" href={fonts} precedence="ks-fonts" />}
       <style>{responsiveCss(doc)}</style>
       {!options.editing && dismissKeys(doc).length > 0 && (
