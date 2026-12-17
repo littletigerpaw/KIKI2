@@ -13,7 +13,7 @@ export interface Change { kind: ChangeKind; pageId?: string; nodeId?: string; te
 const LABEL: Partial<Record<DesignNode["type"], string>> = {
   container: "Section", heading: "Heading", text: "Text", button: "Button", image: "Photo", menu: "Menu", form: "Form", faq: "FAQ",
   slideshow: "Slideshow", countdown: "Countdown", video: "Video", map: "Map", social: "Social links", divider: "Divider", spacer: "Spacer",
-  progress: "Progress bar", stat: "Number", table: "Table", compare: "Before / after", plugin: "Live block", component: "Component copy",
+  progress: "Progress bar", stat: "Number", list: "List", table: "Table", compare: "Before / after", plugin: "Live block", component: "Component copy",
 };
 const label = (n: DesignNode) => LABEL[n.type] ?? "Block";
 const short = (s: string, n = 48) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);

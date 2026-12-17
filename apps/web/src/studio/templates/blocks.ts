@@ -283,7 +283,7 @@ export function pricing(
               h(tier.name, 3, { fontSize: 18, fontWeight: 700, color: fg }),
               h(tier.price, 2, { fontSize: 44, fontWeight: 800, color: fg }),
               tier.period && p(tier.period, { color: sub, fontSize: 14 }),
-              ...tier.features.map((f) => p(`✓  ${f}`, { color: fg })),
+              tier.features.length > 0 && { type: "list" as const, props: { items: tier.features, marker: "check" as const, accent: !tier.featured, columns: 1, spacing: "normal" as const }, style: { color: fg }, children: [] },
               tier.featured
                 ? btn(tier.cta ?? "Get started", "#/", {
                     backgroundColor: c.onPrimary,

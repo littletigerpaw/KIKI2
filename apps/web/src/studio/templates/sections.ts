@@ -151,6 +151,13 @@ export const sectionPresets: SectionPreset[] = [
       { icon: "♥", title: "Friendly team", text: "Introduce the people customers will meet." },
       { icon: "⏱", title: "Easy booking", text: "Book online in a minute, any time." },
     ] }) },
+  { id: "why-us", name: "Why choose us (checklist)", category: "Services",
+    build: (c) => col([col([
+      h("Why choose us", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p("Everything you'd expect, and a few things you wouldn't.", { color: c.muted, textAlign: "center" }),
+      { type: "list", props: { items: ["Free consultation", "Upfront, honest prices", "Same-week appointments", "Friendly, trained team", "Satisfaction guaranteed", "Easy online booking"],
+        marker: "check", circle: true, accent: true, columns: 2, spacing: "roomy" }, style: { color: c.text, fontSize: 18 }, children: [] },
+    ], { maxWidth: 760 }, { gap: 18 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
   { id: "cards", name: "Service cards", category: "Services",
     build: (c) => cards(c, { title: "What we offer", items: [
       { image: photo("kiki-s1"), title: "First service", text: "A short description.", meta: "From $40" },

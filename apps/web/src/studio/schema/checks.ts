@@ -112,6 +112,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!n.props.before.trim() || !n.props.after.trim()) at("warning", "A before-and-after block is missing a photo");
         if (!n.props.beforeAlt.trim() || !n.props.afterAlt.trim()) at("error", "A before-and-after photo has no description (alt text)");
       }
+      if (n.type === "list" && !n.props.items.some((i) => i.trim())) at("warning", "A list has nothing in it yet");
       if (n.type === "stat" && !n.props.label.trim()) at("warning", "A number has no words under it, so visitors won't know what it counts");
       if (n.type === "table" && n.props.rows.every((r) => r.every((c) => !c.trim()))) at("warning", "A table has no words in it yet");
       if (n.type === "countdown") {

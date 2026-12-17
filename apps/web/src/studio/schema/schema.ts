@@ -27,6 +27,9 @@ const EdgeSchema = z.object({
 });
 export const SOUNDS = ["pop", "tick", "click", "chime", "bubble", "whoosh", "success", "soft"] as const;
 export const SoundSchema = z.enum(SOUNDS);
+/** The marks a List block can put before each line. */
+export const LIST_MARKERS = ["check", "dot", "number", "arrow", "star", "heart", "cross", "custom"] as const;
+
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
 export const BUTTON_VARIANTS = ["solid", "outline", "soft", "ghost", "gradient", "link"] as const;
 
@@ -351,6 +354,20 @@ export const NodeSchema = z.discriminatedUnion("type", [
     ...base,
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
+  }),
+  // A list with a mark before each line (✓ what's included, 1 2 3 steps, an emoji…), in 1–3 columns
+  z.object({
+    ...base,
+    type: z.literal("list"),
+    props: z.object({
+      items: z.array(z.string().max(300)).max(40), // empty lines are skipped on the page
+      marker: z.enum(LIST_MARKERS),
+      custom: z.string().max(4).optional(), // the mark when marker is "custom" (an emoji or symbol)
+      circle: z.boolean().optional(), // the mark in a filled circle
+      accent: z.boolean(), // the mark in the site's main color
+      columns: z.number().int().min(1).max(3),
+      spacing: z.enum(["tight", "normal", "roomy"]),
+    }),
   }),
   // A number that counts up as it scrolls into view ("2,500+ happy clients", "4.9★ average rating"): what goes
   // before and after it, how many decimals, the words under it, and whether it counts (it never does for people

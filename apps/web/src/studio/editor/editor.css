@@ -812,3 +812,11 @@ textarea.bs-input { resize: vertical; }
 /* Numbers block */
 .bs-stat-input { font-weight: 700; font-size: 16px; }
 .bs-hint.bs-warn { color: #b45309; }
+
+/* List block */
+.bs-list-lines { font: inherit; line-height: 1.5; resize: vertical; }
+.bs-list-marks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.bs-list-marks button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border: 1px solid var(--bs-border); border-radius: 6px; background: var(--bs-panel-2); color: var(--bs-text); cursor: pointer; }
+.bs-list-marks button b { font-size: 16px; line-height: 1.2; }
+.bs-list-marks button small { font-size: 10px; opacity: .75; }
+.bs-list-marks button.is-on { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb inset; }

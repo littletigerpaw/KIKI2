@@ -109,6 +109,27 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
 
 export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
+type ListNode = Extract<DesignNode, { type: "list" }>;
+const MARKS: Record<string, string> = { check: "✓", dot: "•", arrow: "→", star: "★", heart: "♥", cross: "✕" };
+
+/** A list with a mark before each line: a real <ul> (or <ol> for numbers), so screen readers say "list, 4 items". */
+export function ListBlock({ node, doc, extra, style }: { node: ListNode; doc: DesignDocument; extra: Extra; style: CSSProperties }) {
+  const p = node.props;
+  const items = p.items.filter((i) => i.trim());
+  const Tag = p.marker === "number" ? "ol" : "ul";
+  const mark = (i: number) => (p.marker === "number" ? String(i + 1) : p.marker === "custom" ? p.custom || "•" : MARKS[p.marker] ?? "•");
+  const brand = doc.theme.primaryColor;
+  return (
+    <Tag {...(extra as HTMLAttributes<HTMLUListElement>)} data-ks={node.id} role="list"
+      className={cls(`ksli ksli-${p.spacing}${p.circle ? " ksli-circle" : ""}${p.accent ? " ksli-accent" : ""}`, extra)}
+      style={{ "--ks-brand": brand, "--ksli-on": onColor(brand), "--ksli-cols": Math.max(1, Math.min(3, p.columns)), ...style } as CSSProperties}>
+      {items.map((t, i) => (
+        <li key={i}><span className={p.marker === "custom" ? "ksli-m ksli-e" : "ksli-m"} aria-hidden>{mark(i)}</span><span className="ksli-t">{t}</span></li>
+      ))}
+    </Tag>
+  );
+}
+
 type StatNode = Extract<DesignNode, { type: "stat" }>;
 
 /**
@@ -242,7 +263,16 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksn{min-width:0}.ksn p{margin:0}
+export const WIDGET_CSS = `.ksli{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--ksli-cols,1),minmax(0,1fr));gap:10px 28px;width:100%}
+.ksli-tight{gap:4px 24px}.ksli-roomy{gap:18px 32px}
+.ksli li{display:flex;align-items:flex-start;gap:.65em;line-height:1.5;margin:0}
+.ksli-m{flex:none;min-width:1.1em;text-align:center;font-weight:700;line-height:1.5}
+.ksli-accent .ksli-m{color:var(--ks-brand)}
+.ksli-circle .ksli-m{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;min-width:0;border-radius:50%;font-size:.8em;line-height:1;margin-top:.12em;background:color-mix(in srgb,currentColor 12%,transparent)}
+.ksli-circle.ksli-accent .ksli-m{background:var(--ks-brand);color:var(--ksli-on,#fff)}.ksli-circle.ksli-accent .ksli-e{background:color-mix(in srgb,var(--ks-brand) 16%,transparent)}.ksli-circle .ksli-e{font-size:.85em}
+.ksli-t{min-width:0;overflow-wrap:anywhere}
+@container ks (max-width:640px){.ksli{grid-template-columns:1fr}}
+.ksn{min-width:0}.ksn p{margin:0}
 .ksn-n{font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
 .ksn-s .ksn-n{font-size:32px}.ksn-m .ksn-n{font-size:46px}.ksn-l .ksn-n{font-size:64px}
 .ksn-box{display:inline-grid}.ksn-box>*{grid-area:1/1}.ksn-g{visibility:hidden}

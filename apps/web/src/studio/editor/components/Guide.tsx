@@ -62,7 +62,7 @@ function inline(text: string): ReactNode[] {
 
 const BLOCK_NAMES: Record<string, string> = {
   container: "sections", heading: "headings", text: "text", button: "buttons", image: "photos", menu: "menus", form: "forms", collection: "collection lists",
-  social: "social links", search: "search boxes", progress: "progress bars", stat: "numbers", table: "tables", compare: "before / after blocks", plugin: "Live from KIKI blocks", faq: "FAQs", slideshow: "slideshows",
+  social: "social links", search: "search boxes", progress: "progress bars", stat: "numbers", list: "lists", table: "tables", compare: "before / after blocks", plugin: "Live from KIKI blocks", faq: "FAQs", slideshow: "slideshows",
 };
 
 function ControlCard({ c }: { c: GuideControl }) {

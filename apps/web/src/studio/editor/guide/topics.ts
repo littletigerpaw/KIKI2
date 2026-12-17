@@ -370,6 +370,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "bullet-lists", title: "Lists with ticks, numbers or emoji (bullet points)",
+    words: ["list in columns", "list in two columns", "list columns", "why choose us section", "list block", "bullet", "bullets", "bullet points", "bullet list", "bulleted list", "numbered list", "checklist", "check list", "tick list", "ticks", "checkmarks", "check marks", "what's included", "whats included", "why choose us", "list of features", "features list", "steps list", "points"],
+    blocks: ["list"],
+    steps: [
+      "Drag **List** from BLOCKS onto the page, or **＋ Add section** → Services → **Why choose us** for a ready-made one.",
+      "Click it; on the right, type **The list**, one line for each point. Paste a list from anywhere: its old bullets are left out.",
+      "Pick the **Mark before each line** (ticks, dots, numbers, arrows, stars, hearts, crosses or your own emoji), a circle behind it and its color.",
+      "Set 1–3 **Columns** and the space between lines. On phones it's always one column.",
+    ],
+    tip: "Numbers make a numbered list that screen readers announce as steps; every list is read as a real list.",
+    next: ["edit-text"],
+  },
+  {
     id: "numbers", title: "Numbers that count up (stats)",
     words: ["count up", "counting numbers", "counter", "counters", "animated number", "animated numbers", "number counter", "stats", "statistics", "stat", "numbers", "big numbers", "happy clients", "years in business", "how many customers", "rating number", "numbers section", "add stats", "stats to my page", "stats section", "statistics section", "words under the number", "number label"],
     blocks: ["stat"],
