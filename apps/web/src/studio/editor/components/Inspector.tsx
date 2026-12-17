@@ -6,6 +6,7 @@ import { PageTranslation } from "./Languages";
 import { TestSection } from "./ABTests";
 import { ScheduleSection } from "./Schedule";
 import { SectionLayerFields } from "./SectionLayers";
+import { MultiInspector, UngroupButton } from "./MultiSelect";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -28,7 +29,9 @@ import { CheckField, ColorField, NumberField, Section, SelectField, TextField } 
 export function Inspector() {
   const doc = useViewDoc(); // fields show the words in the language being edited
   const selectedId = useEditor((s) => s.selectedId);
+  const many = useEditor((s) => !!s.selectedId && s.multi.length > 1 && s.multi.includes(s.selectedId));
   const node = selectedId ? doc.nodes[selectedId] : undefined;
+  if (many) return <MultiInspector />;
   return node ? <NodeInspector node={node} /> : <ProjectInspector />;
 }
 
@@ -63,6 +66,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <button type="button" title="Move up" onClick={() => nudgeSelected(-1)}>↑</button>
             <button type="button" title="Move down" onClick={() => nudgeSelected(1)}>↓</button>
             <button type="button" title="Duplicate (⌘D)" onClick={duplicateSelected}>⧉</button>
+            <UngroupButton node={node} />
             <button type="button" title="Copy (⌘C), then paste anywhere, even on another page" onClick={copySelected}>⎘</button>
             {hasComments && <button type="button" title="Comment on this block (for your team)" onClick={() => commentOn({ pageId, nodeId: node.id })}>💬</button>}
             <button type="button" title="Copy style (⌥⌘C): its colors, font, spacing, corners and motion, to paste onto other blocks" onClick={copyStyle}>🖌</button>

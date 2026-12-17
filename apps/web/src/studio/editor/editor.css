@@ -789,3 +789,8 @@ textarea.bs-input { resize: vertical; }
 .bs-guide-bubble:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .bs-guide-bubble span { font-size: 16px; }
 @media (max-width: 900px) { .bs-guide-bubble { right: 10px; bottom: 10px; padding: 8px 12px; } }
+
+/* Several blocks selected */
+.bs-multi-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.bs-multi-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid var(--bs-border); border-radius: 99px; font-size: 12px; background: var(--bs-panel-2); }
+.bs-multi-chip.is-main { border-color: var(--bs-accent); }

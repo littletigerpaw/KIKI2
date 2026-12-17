@@ -63,8 +63,9 @@ export function Layers() {
 function LayerItem({ id, depth, top = "Page" }: { id: string; depth: number; top?: string }) {
   const node = useEditor((s) => s.doc.nodes[id]);
   const doc = useEditor((s) => s.doc);
-  const selected = useEditor((s) => s.selectedId === id);
+  const selected = useEditor((s) => s.selectedId === id || (!!s.selectedId && s.multi.length > 1 && s.multi.includes(s.selectedId) && s.multi.includes(id)));
   const select = useEditor((s) => s.select);
+  const toggleSelect = useEditor((s) => s.toggleSelect);
   const { plugins } = useHost();
   if (!node) return null;
 
@@ -74,7 +75,7 @@ function LayerItem({ id, depth, top = "Page" }: { id: string; depth: number; top
         type="button"
         className={`bs-layer${selected ? " is-selected" : ""}`}
         style={{ paddingLeft: 8 + depth * 14 }}
-        onClick={() => select(id)}
+        onClick={(e) => (e.shiftKey || e.metaKey || e.ctrlKey) && depth > 0 ? toggleSelect(id) : select(id)}
       >
         <span className="bs-layer-type">{depth === 0 ? top : nodeLabel(node, plugins, doc)}</span>
         <span className="bs-layer-desc">{describe(node)}</span>

@@ -22,3 +22,4 @@ export * from "./search";
 export * from "./forms";
 export * from "./findreplace";
 export * from "./edges";
+export * from "./multi";

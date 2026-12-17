@@ -52,7 +52,8 @@ import {
   languageName,
   applyMotion,
   type MotionLevel,
-  applyTextStyles, copyLook, pasteLook, similarBlocks, type LookCopy } from "@kiki-studio/schema";
+  applyTextStyles, copyLook, pasteLook, similarBlocks, type LookCopy,
+  canUngroup, copyFragments, duplicateNodes, groupNodes, groupProblem, removeNodes, topmost, ungroupNode } from "@kiki-studio/schema";
 
 const HISTORY_LIMIT = 100;
 
@@ -73,10 +74,26 @@ export type DragItem = { kind: "new"; type: NodeType; plugin?: PluginInit } | { 
 
 export type Device = "desktop" | "tablet" | "mobile";
 
+/** The selected blocks: several (shift-click), or the one selected, or none. */
+export function selectedIds(s: Pick<EditorState, "selectedId" | "multi" | "doc">): string[] {
+  if (s.selectedId && s.multi.length > 1 && s.multi.includes(s.selectedId)) return s.multi.filter((id) => s.doc.nodes[id]);
+  return s.selectedId && s.doc.nodes[s.selectedId] ? [s.selectedId] : [];
+}
+
 export interface EditorState {
   doc: DesignDocument;
   pageId: string;
   selectedId: string | null;
+  /** Several blocks selected (shift-click): all of them, the selected one included. Ignored once selectedId isn't in it. */
+  multi: string[];
+  /** Adds a block to the selection, or takes it out (shift-click or ⌘-click). */
+  toggleSelect: (id: string) => void;
+  /** Puts the selected blocks in a new section, side by side or one under another. Returns a reason it couldn't. */
+  groupSelected: (direction: "row" | "column") => string | null;
+  /** Takes the selected section apart (its blocks go where it was). */
+  ungroupSelected: () => void;
+  /** Changes the style of several blocks in one undo step. */
+  setStyleMany: (ids: string[], style: Partial<Style>) => void;
   past: DesignDocument[];
   future: DesignDocument[];
   drag: DragItem;
@@ -94,6 +111,8 @@ export interface EditorState {
   setSaved: (saved: { id: string; name: string; fragment: Fragment }[]) => void;
   /** A copied block (and what's inside it), ready to paste, on any page. */
   clipboard: Fragment | null;
+  /** More copied blocks (when several were copied), pasted after the first. */
+  clipboardMore: Fragment[];
   copySelected: () => void;
   /** A block's look, copied to paste onto other blocks (Copy style). */
   styleClip: LookCopy | null;
@@ -250,6 +269,31 @@ export function createEditorStore(initial: DesignDocument) {
     doc: initial,
     pageId: initial.pages[0]!.id,
     selectedId: null,
+    multi: [],
+    toggleSelect: (id) => {
+      const st = get();
+      if (!st.doc.nodes[id] || isRootNode(st.doc, id)) return;
+      const now = selectedIds(st);
+      const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+      set({ multi: next.length > 1 ? next : [], selectedId: next[next.length - 1] ?? null });
+    },
+    groupSelected: (direction) => {
+      const ids = selectedIds(get());
+      const problem = groupProblem(get().doc, ids);
+      if (problem) return problem;
+      let gid: string | null = null;
+      get().commit((d) => { const r = groupNodes(d, ids, direction); gid = r.groupId; return r.doc; });
+      set({ selectedId: gid, multi: [] });
+      return null;
+    },
+    ungroupSelected: () => {
+      const { selectedId, doc } = get();
+      if (!selectedId || !canUngroup(doc, selectedId)) return;
+      let ids: string[] = [];
+      get().commit((d) => { const r = ungroupNode(d, selectedId); ids = r.ids; return r.doc; });
+      set({ multi: ids.length > 1 ? ids : [], selectedId: ids[ids.length - 1] ?? null });
+    },
+    setStyleMany: (ids, style) => get().commit((d) => ids.reduce((acc, id) => updateStyle(acc, id, style), d), `style-many:${ids.join()}:${Object.keys(style).join()}`),
     past: [],
     future: [],
     drag: null,
@@ -401,6 +445,7 @@ export function createEditorStore(initial: DesignDocument) {
     editingId: null,
     setEditingId: (editingId) => set({ editingId }),
     clipboard: null,
+    clipboardMore: [],
     saved: [],
     setSaved: (saved) => set({ saved }),
     styleClip: null,
@@ -415,7 +460,8 @@ export function createEditorStore(initial: DesignDocument) {
       const { styleClip, selectedId, doc, pageId } = get();
       if (!styleClip) return 0;
       const ids = scope === "one"
-        ? (selectedId && doc.nodes[selectedId] && !isRootNode(doc, selectedId) ? [selectedId] : [])
+        ? topmost(doc, selectedIds(get())).length > 1 ? topmost(doc, selectedIds(get()))
+          : (selectedId && doc.nodes[selectedId] && !isRootNode(doc, selectedId) ? [selectedId] : [])
         : similarBlocks(doc, styleClip, scope === "site" ? "site" : { pageRootId: rootOf(doc, pageId) });
       if (!ids.length) return 0;
       get().commit((d) => pasteLook(d, ids, styleClip));
@@ -423,11 +469,19 @@ export function createEditorStore(initial: DesignDocument) {
     },
     copySelected: () => {
       const { selectedId, doc } = get();
+      const many = topmost(doc, selectedIds(get()));
+      if (many.length > 1) {
+        const [first, ...more] = copyFragments(doc, many);
+        set({ clipboard: first ?? null, clipboardMore: more });
+        return;
+      }
       if (!selectedId || isRootNode(doc, selectedId)) return;
-      set({ clipboard: copyFragment(doc, selectedId) });
+      set({ clipboard: copyFragment(doc, selectedId), clipboardMore: [] });
     },
     paste: () => {
-      const { clipboard, doc, selectedId, pageId } = get();
+      const { clipboard, clipboardMore, doc, pageId } = get();
+      const many = selectedIds(get());
+      const selectedId = many.length > 1 ? many[many.length - 1]! : get().selectedId;
       if (!clipboard) return;
       // Into the selected section, after the selected block, or at the end of the page
       const pageRoot = rootOf(doc, pageId);
@@ -440,14 +494,19 @@ export function createEditorStore(initial: DesignDocument) {
           index = doc.nodes[parentId]!.children.indexOf(selectedId) + 1;
         }
       }
-      let newId: string | null = null;
+      const pasted: string[] = [];
       get().commit((d) => {
-        const r = pasteFragment(d, clipboard, parentId, index);
-        if (anyCyclic(r.doc)) return d; // a component can't go inside itself
-        newId = r.newId;
-        return r.doc;
+        let at = index;
+        for (const f of [clipboard, ...clipboardMore]) {
+          const r = pasteFragment(d, f, parentId, at);
+          if (anyCyclic(r.doc) || !r.newId) continue; // a component can't go inside itself
+          d = r.doc;
+          pasted.push(r.newId);
+          if (at !== undefined) at++;
+        }
+        return d;
       });
-      if (newId) set({ selectedId: newId });
+      if (pasted.length) set({ selectedId: pasted[pasted.length - 1]!, multi: pasted.length > 1 ? pasted : [] });
     },
     dialog: null,
 
@@ -522,7 +581,7 @@ export function createEditorStore(initial: DesignDocument) {
       set({ selectedId: rootId, sectionsOpen: false });
     },
 
-    select: (id) => set({ selectedId: id }),
+    select: (id) => set({ selectedId: id, multi: [] }),
     setPage: (pageId) => set({ pageId, selectedId: null }),
     setDrag: (drag) => set({ drag }),
     setDevice: (device) => set({ device }),
@@ -553,6 +612,12 @@ export function createEditorStore(initial: DesignDocument) {
     }),
 
     deleteSelected: () => {
+      const many = selectedIds(get());
+      if (many.length > 1) {
+        get().commit((d) => removeNodes(d, many));
+        set({ selectedId: null, multi: [] });
+        return;
+      }
       const { selectedId, doc } = get();
       if (!selectedId || isRootNode(doc, selectedId)) return;
       get().commit((d) => removeNode(d, selectedId));
@@ -560,6 +625,13 @@ export function createEditorStore(initial: DesignDocument) {
     },
 
     duplicateSelected: () => {
+      const many = selectedIds(get());
+      if (many.length > 1) {
+        let copies: string[] = [];
+        get().commit((d) => { const r = duplicateNodes(d, many); copies = r.newIds; return r.doc; });
+        set({ multi: copies.length > 1 ? copies : [], selectedId: copies[copies.length - 1] ?? null });
+        return;
+      }
       const { selectedId, doc } = get();
       if (!selectedId || isRootNode(doc, selectedId)) return;
       let newId: string | null = null;

@@ -115,7 +115,20 @@ export const TOPICS: GuideTopic[] = [
       "**⧉** duplicates it, **⎘** copies it (paste with **⌘V**, even on another page), **✕** deletes it.",
       "Made a mistake? **⌘Z** undoes it.",
     ],
-    next: ["undo"],
+    next: ["multi-select", "undo"],
+  },
+  {
+    id: "multi-select", title: "Select several blocks at once (and group them)",
+    words: ["select several", "select multiple", "multiple blocks", "several blocks", "select all", "shift click", "group", "grouping", "ungroup", "group blocks", "put side by side", "side by side", "wrap in a section", "many blocks at once", "at the same time", "same color for all"],
+    steps: [
+      "Click the first block, then **shift-click** (or **⌘-click**) the others, on the page or in **Layers**. They're all outlined.",
+      "The settings on the right show **N blocks selected**: **⧉** duplicates them all, **⎘** copies them (paste with **⌘V**), **✕** deletes them.",
+      "**⬌ Group side by side** or **⬍ Group in a column** puts them in a new section (they have to be in the same section first).",
+      "**Style (all of them)** changes their text color, background, alignment, padding, corners or hiding on phones together, in one undo step.",
+      "To take a section apart again, select it and click **⇱** (Ungroup) at the top of its settings. Shift-click a selected block to take it out; **Esc** clears.",
+    ],
+    tip: "Copied a style with 🖌? With several blocks selected, Paste the copied style puts it on all of them.",
+    next: ["move-blocks", "copy-style"],
   },
   {
     id: "sections", title: "Add a ready-made section",

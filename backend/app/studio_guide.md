@@ -26,7 +26,7 @@ and panels as they appear on screen.
 ## Keyboard shortcuts
 
 ⌘K command bar · ⌘Z undo · ⇧⌘Z redo · ⌘C / ⌘V copy and paste a block (even onto another page) · ⌘D duplicate ·
-⌫ delete the selected block · Esc deselect · ⌥⌘C copy a block's style · ⌥⌘V paste the style · ⇧⌘F find and
+⌫ delete the selected block(s) · shift-click or ⌘-click to select several · Esc deselect · ⌥⌘C copy a block's style · ⌥⌘V paste the style · ⇧⌘F find and
 replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 
 ## Starting a site
@@ -46,6 +46,10 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
   page; click elsewhere (or press Esc) when done.
 - **Move** a block: drag it, or use ↑ ↓ in the Inspector's top bar. **Duplicate** ⧉, **copy** ⎘, **paste** 📋,
   **delete** ✕ are there too.
+- **Several blocks at once**: click one, then shift-click (or ⌘-click) others on the page or in Layers. The
+  settings show "N blocks selected": duplicate, copy, delete, "⬌ Group side by side" / "⬍ Group in a column" (blocks
+  in the same section go into a new section), and Style (all of them): text color, background, alignment, padding,
+  corners, hide on phones/computers. A selected section's ⇱ button ungroups it.
 - **Add a block**: drag it from BLOCKS onto the page (a blue line shows where it will land), or select a section
   and click the block.
 - **Photos**: select an image → Upload, or **🖼 Library** to reuse an earlier photo. Crop to a shape (square,

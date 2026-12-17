@@ -67,6 +67,8 @@ export function Canvas() {
   const setPreviewItem = useEditor((s) => s.setPreviewItem);
   const pageId = useEditor((s) => s.pageId);
   const selectedId = useEditor((s) => s.selectedId);
+  const multi = useEditor((s) => s.multi);
+  const toggleSelect = useEditor((s) => s.toggleSelect);
   const drag = useEditor((s) => s.drag);
   const device = useEditor((s) => s.device);
   const preview = useEditor((s) => s.preview);
@@ -170,7 +172,7 @@ export function Canvas() {
     const editing = node.id === editingId;
     const classes = ["bs-node"];
     if (editing) classes.push("is-editing");
-    if (node.id === selectedId) classes.push("is-selected");
+    if (node.id === selectedId || (selectedId && multi.length > 1 && multi.includes(selectedId) && multi.includes(node.id))) classes.push("is-selected");
     if (node.id === hoverId && !drag) classes.push("is-hover");
     if (dropTarget?.parentId === node.id) classes.push("is-drop-target");
     const talk = threads.get(node.id);
@@ -215,6 +217,8 @@ export function Canvas() {
       onClick: (e: MouseEvent) => {
         e.preventDefault(); // stop buttons/links from navigating while editing
         e.stopPropagation();
+        // Shift or ⌘/Ctrl: add it to the selection (or take it out)
+        if ((e.shiftKey || e.metaKey || e.ctrlKey) && !root) { toggleSelect(node.id); return; }
         select(node.id);
       },
       onMouseOver: (e: MouseEvent) => {
