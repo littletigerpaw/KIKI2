@@ -382,14 +382,14 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
         home([nav([["Home", "#/"], ["Contact", "#/contact"]]), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
           B.stats(c, { items: ind.stats, bg: c.surface }), main, menu, second, B.bigQuote(c, { quote: ind.quotes[0]!, name: "A happy customer", bg: c.surface }),
           B.cta(c, { title: ind.headline, button: ind.cta, bg: c.primary, color: c.onPrimary }), footer]),
-        { name: "Contact", path: "/contact", body: [nav([["Home", "#/"], ["Contact", "#/contact"]]), contact, B.hours(c, { bg: c.surface }), footer] },
+        { name: "Contact", path: "/contact", body: [nav([["Home", "#/"], ["Contact", "#/contact"]]), contact, live("hours", c, "Opening hours", dark), footer] },
       ];
       break;
     case "botanical":
       pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
         B.textBlock(c, { eyebrow: ind.aboutTitle, title: `Welcome to ${name}`, paragraphs: [ind.about], bg: c.surface }), main, menu,
         B.steps(c, { title: "Our story", timeline: true, items: storyOf(ind) }), B.photoWall(c, { title: "Take a look", images: [3, 4, 5, 6, 7, 8].map(tall) , bg: c.surface }),
-        B.hours(c, {}), contact, footer])];
+        live("hours", c, "Opening hours", dark), contact, footer])];
       break;
     case "blush":
       pages = [home([nav(), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
@@ -404,9 +404,9 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       break;
     case "coastal":
       pages = [home([nav(navLinks), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }), features, main, menu,
-        B.hours(c, { bg: c.surface }), B.faqs(c, { items: faqsOf(ind) }), contact, footer]),
+        live("hours", c, "Opening hours", dark), B.faqs(c, { items: faqsOf(ind) }), contact, footer]),
         { name: "About", path: "/about", body: [nav(navLinks), story(), B.stats(c, { items: ind.stats, bg: c.surface }), quotes, footer] },
-        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, B.hours(c, { bg: c.surface }), footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, live("hours", c, "Opening hours", dark), footer] },
       ];
       break;
     case "retro":
@@ -423,7 +423,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
           B.reviewCards(c, { title: "What clients say", items: reviewsOf(ind), bg: c.surface }), B.faqs(c, { items: faqsOf(ind) }),
           B.cta(c, { title: "Ready to get started?", text: ind.intro, button: ind.cta, bg: c.primary, color: c.onPrimary }), footer]),
         { name: "About", path: "/about", body: [nav(navLinks), story(), B.steps(c, { title: "Our story", timeline: true, items: storyOf(ind), bg: c.surface }), features, footer] },
-        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, B.hours(c, { bg: c.surface }), footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, live("hours", c, "Opening hours", dark), footer] },
       ];
       break;
     case "neon":

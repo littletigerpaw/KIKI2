@@ -485,7 +485,7 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "table", title: "Opening hours, price lists and other tables",
-    words: ["opening hours", "business hours", "hours", "open hours", "table", "price table", "price list table", "timetable", "schedule table", "class schedule", "comparison table", "compare plans", "rows and columns", "spreadsheet", "paste from excel", "google sheets"],
+    words: ["table", "price table", "price list table", "timetable", "schedule table", "class schedule", "comparison table", "compare plans", "rows and columns", "spreadsheet", "paste from excel", "google sheets"],
     blocks: ["table"],
     steps: [
       "Drag **Table** from BLOCKS onto the page, or **＋ Add section** → Contact → **Opening hours** (or Pricing → **Plans compared**).",
@@ -566,8 +566,19 @@ export const TOPICS: GuideTopic[] = [
     ],
   },
   {
+    id: "opening-hours", title: "Show your opening hours",
+    words: ["opening hours", "business hours", "hours", "open hours", "opening times", "when are you open", "open now", "are we open", "closed today", "closed on holidays", "closed days", "change my hours", "update hours"],
+    steps: [
+      "Type **hours** in 🔍 Find a block (left), and drag **Opening hours** (under Live from KIKI) onto the page.",
+      "It shows the hours from your KIKI dashboard, with **Open now** or **Closed · opens 9am**, today's row marked, and closed days coming up (like holidays).",
+      "To change the hours, change them in your KIKI dashboard (the **Hours & rules** tab, for example on Bookings): every page with this block follows by itself.",
+    ],
+    tip: "Want to type them yourself instead? Use the **Table** block: it starts as opening hours and marks today's row too.",
+    next: ["table", "live-blocks"],
+  },
+  {
     id: "live-blocks", title: "Booking, products, menu and reviews from KIKI",
-    words: ["booking", "book", "appointments", "products", "shop", "store", "sell", "menu items", "reviews", "events", "dashboard data", "prices from dashboard", "live from kiki"],
+    words: ["booking", "book", "appointments", "products", "shop", "store", "sell", "menu items", "reviews", "events", "dashboard data", "prices from dashboard", "live from kiki", "hours from kiki", "live hours"],
     steps: [
       "Find **Live from KIKI** in the BLOCKS list on the left.",
       "Drag the one you need (booking, products, menu, reviews…) onto the page.",

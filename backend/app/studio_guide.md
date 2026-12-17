@@ -16,7 +16,11 @@ and panels as they appear on screen.
 - **Left panel**: `＋ Add section` (ready-made sections), `🗂 Content (lists)`, `🖼 Media library`, then
   **BLOCKS**: Section, Heading, Text, Button, Image, Gallery, Menu, Testimonial, Logo strip, List, Steps, Number, Scrolling text, Progress bar, Contact form, Slideshow, FAQ, Countdown,
   Video, Map, Embed, Table, Before / after, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
-  ("Live from KIKI": products, booking, menu, reviews and more, filled from the business's dashboard).
+  ("Live from KIKI": products, booking, menu, reviews, opening hours and more, filled from the business's dashboard).
+- **Opening hours** (Live from KIKI): the hours from the dashboard's **Hours & rules** tab, grouped by day, with an
+  "Open now · until 5pm" / "Closed · opens 9am" badge in the business's time zone, today's row marked, separate hours
+  (a kitchen, a pool) and closed days coming up (holidays). Change the hours in KIKI and the site follows; the
+  Table block is the typed-in alternative. KIKI's industry designs use the live block.
   **Layers** below shows the page's blocks as a tree.
 - **Right panel (Inspector)**: the settings of the selected block. With nothing selected it shows the
   **Project** settings: This page, Redirects and Not found, Privacy, Loading screen, Theme, Publish to, and more.

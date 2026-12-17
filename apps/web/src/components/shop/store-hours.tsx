@@ -14,6 +14,23 @@ function clock(t: string) {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
 }
 
+/** Days with the same hours grouped, with the weekdays each group covers (0 = Monday). */
+export function groupDays(hours: Period[]): { days: string; text: string; from: number; to: number }[] {
+  const text = SHORT.map((_, d) => {
+    const day = hours.filter((h) => h.weekday === d).sort((a, b) => a.opens.localeCompare(b.opens));
+    return day.length ? day.map((h) => `${clock(h.opens)} – ${clock(h.closes)}`).join(", ") : "Closed";
+  });
+  const out: { days: string; text: string; from: number; to: number }[] = [];
+  let start = 0;
+  for (let d = 1; d <= 7; d++) {
+    if (d === 7 || text[d] !== text[start]) {
+      out.push({ days: d - 1 === start ? SHORT[start]! : `${SHORT[start]} – ${SHORT[d - 1]}`, text: text[start]!, from: start, to: d - 1 });
+      start = d;
+    }
+  }
+  return out;
+}
+
 /** Days with the same hours grouped: [["Mon – Fri", "9am – 5pm"], ["Sun", "Closed"]]. */
 export function groupHours(hours: Period[]): [string, string][] {
   const text = SHORT.map((_, d) => {
@@ -166,5 +183,60 @@ function HoursList({ hours }: { hours: Period[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * KIKI Studio's live Opening hours block: the business's hours from its dashboard (grouped, today's row marked in
+ * the business's time zone), an Open now badge, any separate hours (a kitchen, a pool) and closed days coming up.
+ * Change the hours in KIKI and every page that shows this block follows.
+ */
+export function HoursSection({ business, title, closures = true }: { business: PublicBusiness; title?: string; closures?: boolean }) {
+  const minute = useMinute();
+  if (business.hours.length === 0 && business.own_hours.length === 0) return null;
+  const today = minute === null ? null : localNow(business.timezone, new Date(minute * 60_000)).weekday;
+  const card = "rounded-2xl bg-white p-6 ring-1 ring-slate-200";
+  const list = (hours: Period[]) => (
+    <dl className="space-y-1">
+      {groupDays(hours).map((g) => {
+        const now = today !== null && today >= g.from && today <= g.to;
+        return (
+          <div key={g.days} className={`flex justify-between gap-4 rounded-lg px-3 py-2 ${now ? "bg-[color-mix(in_srgb,var(--store)_10%,white)] font-semibold text-slate-900" : "text-slate-600"}`}
+            aria-current={now ? "date" : undefined}>
+            <dt>{g.days}{now && <span className="sr-only"> (today)</span>}</dt>
+            <dd className={g.text === "Closed" && !now ? "text-slate-400" : ""}>{g.text}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+  return (
+    <section className="py-16">
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">{title || "Opening hours"}</h2>
+          {business.hours.length > 0 && <OpenBadge business={business} />}
+        </div>
+        <div className="grid gap-6 md:grid-cols-2">
+          {business.hours.length > 0 && <div className={card}>{list(business.hours)}</div>}
+          {business.own_hours.map((o) => (
+            <div key={o.label} className={card}>
+              <p className="mb-2 px-3 font-semibold text-slate-900">{o.label}</p>
+              {list(o.hours)}
+            </div>
+          ))}
+          {closures && business.closures.length > 0 && (
+            <div className={card}>
+              <p className="mb-2 px-3 font-semibold text-slate-900">Closed days coming up</p>
+              <ul className="space-y-1 px-3 text-slate-600">
+                {business.closures.map((c) => (
+                  <li key={c.day}>{fmtDay(c.day)}{c.reason ? <span className="text-slate-400"> · {c.reason}</span> : null}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

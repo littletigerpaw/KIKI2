@@ -1,4 +1,5 @@
 import { ActionBar, StoreSection } from "@/components/shop/store-home";
+import { HoursSection } from "@/components/shop/store-hours";
 import { blockFor, blockSettings } from "@/lib/kiki-blocks";
 import type { PublicBusiness } from "@/lib/types";
 
@@ -11,9 +12,10 @@ export function LiveBlock({ kind, settings, business, host, base }: {
   // Its own white background: live sections use dark text, so they stay readable on dark designs too.
   if (block.kind === "actions") return <div className="bg-white pt-6 text-slate-900"><ActionBar business={business} base={base} /></div>;
   const s = blockSettings(settings);
+  if (block.kind === "hours") return <div className="bg-white text-slate-900"><HoursSection business={business} title={s.title || undefined} /></div>;
   return (
     <div className="bg-white text-slate-900">
-      <StoreSection section={block.kind} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link }} />
+      <StoreSection section={block.kind as Exclude<typeof block.kind, "actions" | "hours">} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link }} />
     </div>
   );
 }

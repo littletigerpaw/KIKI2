@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { PluginNode } from "@kiki-studio/schema";
 import { ActionBar, SectionView, loadSection, type SectionData } from "@/components/shop/store-home";
 import { blockFor, blockSettings } from "@/lib/kiki-blocks";
+import { HoursSection } from "@/components/shop/store-hours";
 import { loadBusiness } from "@/lib/store";
 import type { PublicBusiness } from "@/lib/types";
 
@@ -26,8 +27,8 @@ export function BlockPreview({ node, host, interactive = false, base = "" }: { n
     once(`b:${host}`, () => loadBusiness(host)).then(async (b) => {
       if (!live) return;
       setBusiness(b);
-      if (b && block.kind !== "actions") {
-        const d = await once(`d:${host}:${block.kind}`, () => loadSection(block.kind as Exclude<typeof block.kind, "actions">, b, host));
+      if (b && block.kind !== "actions" && block.kind !== "hours") {
+        const d = await once(`d:${host}:${block.kind}`, () => loadSection(block.kind as Exclude<typeof block.kind, "actions" | "hours">, b, host));
         if (live) setData(d);
       }
     }, () => live && setBusiness(null));
@@ -38,12 +39,13 @@ export function BlockPreview({ node, host, interactive = false, base = "" }: { n
 
   if (!block) return <Note>This block isn&apos;t available.</Note>;
   if (!host) return <Note>Set up your store address first.</Note>;
-  if (business === undefined || (block.kind !== "actions" && business && data === undefined)) return <Note>{block.icon} Loading {block.label.toLowerCase()}…</Note>;
+  if (business === undefined || (block.kind !== "actions" && block.kind !== "hours" && business && data === undefined)) return <Note>{block.icon} Loading {block.label.toLowerCase()}…</Note>;
   if (!business) return <Note>Couldn&apos;t load your store. Is the KIKI API running?</Note>;
 
   const s = blockSettings(node.props.settings);
   const content = block.kind === "actions"
     ? <div className="pt-6"><ActionBar business={business} base={base} /></div>
+    : block.kind === "hours" ? <HoursSection business={business} title={s.title || undefined} />
     : <SectionView section={block.kind} data={data!} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link }} />;
   return (
     <div className="relative bg-white font-sans text-slate-900" style={{ "--store": business.primary_color } as CSSProperties}>
