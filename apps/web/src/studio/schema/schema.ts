@@ -361,6 +361,18 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
+  // A logo strip: partners, press, brands carried; grey until pointed at; in a row or scrolling slowly in a loop
+  z.object({
+    ...base,
+    type: z.literal("logos"),
+    props: z.object({
+      logos: z.array(z.object({ src: z.string().max(2000), alt: z.string().max(120), href: z.string().max(1000).optional() })).max(24),
+      look: z.enum(["row", "scroll"]),
+      height: z.number().min(20).max(120), // each logo's height (px); widths follow their shapes
+      gap: z.number().min(16).max(96),
+      grey: z.boolean(), // grey and a little faded until pointed at
+    }),
+  }),
   // A testimonial: what a customer said, their stars, name, what they are ("Bride, June 2026") and their photo
   z.object({
     ...base,

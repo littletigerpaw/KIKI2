@@ -25,6 +25,18 @@ export interface PluginInit {
 
 /** A new node of the given type with sensible defaults (`plugin` blocks also need their kind). */
 /** Ready-made tables to start from. */
+/** Stand-in logos for a new Logo strip (simple grey wordmarks, until the real ones are uploaded). */
+export const logoWordmark = (name: string, mark = "", color = "#374151") => {
+  const text = `${mark ? `${mark} ` : ""}${name}`.replace(/[<>&"]/g, "");
+  const fill = /^#[0-9a-f]{3,8}$/i.test(color) ? color : "#374151";
+  const width = 12 + text.length * 16;
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="40" viewBox="0 0 ${width} 40"><text x="0" y="29" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="700" fill="${fill}">${text}</text></svg>`)}`;
+};
+const wordmark = (name: string, mark: string) => logoWordmark(name, mark);
+export const PLACEHOLDER_LOGOS: { src: string; alt: string }[] = [
+  ["Northwind", "◆"], ["Lumen", "●"], ["Oakline", "▲"], ["Bramble", "✦"], ["Harbor", "■"],
+].map(([name, mark]) => ({ src: wordmark(name!, mark!), alt: `${name} (logo)` }));
+
 export const OPENING_HOURS = [["Monday", "Closed"], ["Tuesday", "9:00 – 18:00"], ["Wednesday", "9:00 – 18:00"], ["Thursday", "9:00 – 20:00"], ["Friday", "9:00 – 20:00"], ["Saturday", "10:00 – 16:00"], ["Sunday", "Closed"]];
 export const TABLE_STARTS: { id: string; label: string; caption: string; rows: string[][]; headerRow?: boolean; headerCol?: boolean; today?: boolean; alignLast?: boolean }[] = [
   { id: "hours", label: "Opening hours", caption: "Opening hours", rows: OPENING_HOURS, headerCol: true, today: true, alignLast: true },
@@ -72,6 +84,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "logos":
+      return { ...common, type, props: { logos: PLACEHOLDER_LOGOS.map((l) => ({ ...l })), look: "row", height: 40, gap: 48, grey: true }, style: { maxWidth: 1120 } };
     case "quote":
       return { ...common, type, props: { quote: "The best experience I've had in years. Friendly, on time, and the results speak for themselves.", name: "Jamie R.", role: "Customer since 2024", stars: 5, look: "card" },
         style: { maxWidth: 520 } };

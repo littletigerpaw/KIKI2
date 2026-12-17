@@ -109,6 +109,45 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
 
 export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
+type LogosNode = Extract<DesignNode, { type: "logos" }>;
+
+/**
+ * A logo strip: logos at one height, grey until pointed at. "Scroll" slides them in a loop like Scrolling text
+ * (two copies, the second hidden from screen readers; pauses on hover or focus; still for reduced motion and
+ * in the editor, where they wrap in a row instead).
+ */
+export function Logos({ node, extra, style, editing, linkTo }: { node: LogosNode; extra: Extra; style: CSSProperties; editing: boolean; linkTo?: (href: string) => string }) {
+  const p = node.props;
+  const logos = p.logos.filter((l) => l.src.trim());
+  const scroll = p.look === "scroll" && !editing && logos.length > 0;
+  // Scrolling: each copy repeats the logos until it's wider than a big screen, so the loop never shows a gap
+  const repeat = scroll ? Math.max(1, Math.ceil(1600 / Math.max(1, logos.length * (p.height * 3 + p.gap)))) : 1;
+  const one = (dup: boolean) => Array.from({ length: repeat }, (_, r) => logos.map((l, i) => [l, i, dup || r > 0] as const)).flat().map(([l, i, copy], k) => {
+    const img = <img src={l.src} alt={copy ? "" : l.alt} loading="lazy" draggable={false} />;
+    const href = !editing && l.href ? okHref(linkTo ? linkTo(l.href) : l.href) : undefined;
+    const away = href && /^https?:/i.test(href);
+    return (
+      <li key={k} className={copy && !dup ? "kslg-rep" : undefined} aria-hidden={copy && !dup ? true : undefined}>
+        {href ? <a href={href} tabIndex={copy ? -1 : undefined} {...(away ? { target: "_blank", rel: "noopener" } : {})}>{img}</a> : img}
+      </li>
+    );
+  });
+  const seconds = Math.max(12, logos.length * 4);
+  return (
+    <div {...extra} data-ks={node.id} className={cls(`kslg${scroll ? " kslg-run" : ""}${p.grey ? " kslg-grey" : ""}`, extra)}
+      style={{ "--kslg-h": `${Math.round(p.height)}px`, "--kslg-gap": `${Math.round(p.gap)}px`, "--kslg-dur": `${seconds}s`, width: "100%", ...style } as CSSProperties}>
+      {scroll ? (
+        <div className="kslg-track">
+          <ul className="kslg-set">{one(false)}</ul>
+          <ul className="kslg-set kslg-dup" aria-hidden>{one(true)}</ul>
+        </div>
+      ) : (
+        <ul className="kslg-set kslg-row">{one(false)}</ul>
+      )}
+    </div>
+  );
+}
+
 type QuoteNode = Extract<DesignNode, { type: "quote" }>;
 
 /**
@@ -361,7 +400,20 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksqt{margin:0;display:flex;flex-direction:column;gap:14px;min-width:0;quotes:auto}
+export const WIDGET_CSS = `.kslg{--kslg-h:40px;--kslg-gap:48px;min-width:0}
+.kslg-set{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--kslg-gap)}.kslg-set li{margin:0;flex:none}
+.kslg-row{flex-wrap:wrap;justify-content:center;row-gap:calc(var(--kslg-gap) / 2)}
+.kslg img{display:block;height:var(--kslg-h);width:auto;max-width:min(240px,40vw);object-fit:contain;margin:0}
+.kslg a{display:block;border-radius:6px}.kslg a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.kslg-grey img{filter:grayscale(1);opacity:.65;transition:filter .25s ease,opacity .25s ease}
+.kslg-grey li:hover img,.kslg-grey a:focus-visible img{filter:none;opacity:1}
+.kslg-run{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.kslg-track{display:flex;width:max-content;gap:var(--kslg-gap);animation:kslg var(--kslg-dur,30s) linear infinite}
+.kslg-run:hover .kslg-track,.kslg-run:focus-within .kslg-track{animation-play-state:paused}
+@keyframes kslg{to{transform:translateX(calc(-50% - var(--kslg-gap) / 2))}}
+@media (prefers-reduced-motion:reduce){.kslg-track{animation:none;width:auto;justify-content:center}.kslg-run{-webkit-mask-image:none;mask-image:none}.kslg-dup,.kslg-rep{display:none!important}.kslg-run .kslg-set{flex-wrap:wrap;justify-content:center}}
+@container ks (max-width:640px){.kslg{--kslg-gap:28px}.kslg img{height:calc(var(--kslg-h) * .8)}}
+.ksqt{margin:0;display:flex;flex-direction:column;gap:14px;min-width:0;quotes:auto}
 .ksqt-card{background:color-mix(in srgb,currentColor 5%,transparent);border-radius:16px;padding:28px}
 .ksqt-stars{color:#f5a623;font-size:18px;letter-spacing:2px;line-height:1}.ksqt-off{opacity:.25;color:currentColor}
 .ksqt blockquote{margin:0}.ksqt blockquote p{margin:0;font-size:18px;line-height:1.6;white-space:pre-line}

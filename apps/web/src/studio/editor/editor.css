@@ -852,3 +852,6 @@ textarea.bs-input { resize: vertical; }
 .bs-stars button:first-child { color: var(--bs-text); letter-spacing: 0; }
 .bs-stars button.is-on { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb inset; }
 .bs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Logo strip */
+.bs-gallery-list img.bs-logo-thumb { object-fit: contain; background: #fff; padding: 4px; }

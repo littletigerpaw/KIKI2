@@ -370,6 +370,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "logo-strip", title: "A strip of logos (partners, press, brands you carry)",
+    words: ["logo strip", "as seen in section", "row of logos", "other companies logos", "logo bar", "partner logos", "partners", "sponsors", "sponsor logos", "client logos", "brand logos", "brands we carry", "brands we use", "as seen in", "as featured in", "featured in", "press logos", "trusted by", "certifications", "awards logos", "scrolling logos", "logo carousel"],
+    blocks: ["logos"],
+    steps: [
+      "Drag **Logo strip** from BLOCKS onto the page, or **＋ Add section** → Social proof → **As seen in**.",
+      "Click it; on the right, **＋ Upload logos** (pick several at once). Then **Remove the examples** it started with.",
+      "Give each logo its name (who it is) and, if you like, a link to their website. Put them in order with ↑ ↓.",
+      "Show them **in a row** or **scrolling slowly in a loop**; set their height, the space between, and **Grey until pointed at**.",
+    ],
+    tip: "PNG logos with a see-through background look best. Only show logos you have permission to use.",
+    next: ["testimonials"],
+  },
+  {
     id: "testimonials", title: "Testimonials (what customers say, with stars)",
     words: ["testimonial", "testimonials", "customer quote", "customer quotes", "quote", "quotes", "add testimonial", "add a testimonial", "testimonial block", "what people say", "what customers say", "star rating", "stars", "5 stars", "five stars", "rating stars", "kind words", "client feedback", "feedback"],
     blocks: ["quote"],

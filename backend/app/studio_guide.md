@@ -14,7 +14,7 @@ and panels as they appear on screen.
   `🕘` History, `💬` Comments, `🧭 Guide` (this assistant), **Desktop / Tablet / Mobile** (see the page at that
   size), and **Preview** (try the page inside Studio: buttons, tabs, forms, pop-ups work).
 - **Left panel**: `＋ Add section` (ready-made sections), `🗂 Content (lists)`, `🖼 Media library`, then
-  **BLOCKS**: Section, Heading, Text, Button, Image, Gallery, Menu, Testimonial, List, Number, Scrolling text, Progress bar, Contact form, Slideshow, FAQ, Countdown,
+  **BLOCKS**: Section, Heading, Text, Button, Image, Gallery, Menu, Testimonial, Logo strip, List, Number, Scrolling text, Progress bar, Contact form, Slideshow, FAQ, Countdown,
   Video, Map, Embed, Table, Before / after, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
   ("Live from KIKI": products, booking, menu, reviews and more, filled from the business's dashboard).
   **Layers** below shows the page's blocks as a tree.
@@ -134,6 +134,12 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   Back to top (fades in once visitors scroll). Corner (bottom right/left), Every screen or Phones only, and "Show the
   words next to the icon". A number too short to dial or an incomplete email shows a warning there and in the site
   check. In the editor they sit in the canvas corner; on the site they stay put while visitors scroll.
+- **Logo strip** block: partners, press ("As seen in"), brands carried. **＋ Upload logos** takes several at once
+  (names are guessed from the file names); 🖼 Library adds one (with a strip selected, clicking a photo in the library
+  adds it too). Each logo: its name (read by screen readers and Google), an optional link, ↑ ↓, ✕. It starts with
+  example wordmarks: "Remove the examples". In a row (wrapping) or scrolling slowly in a loop (pauses when pointed
+  at, still for people who turn off motion); logo height, space between, grey until pointed at. PNGs with a
+  see-through background look best (SVG uploads aren't accepted). Only show logos you have permission to use.
 - **Testimonial** block: what a customer said (quote marks are added in the page's language), 0–5 stars (read out
   as "4 out of 5 stars"), their name, who they are, an optional round photo (ask them first), and a look: in a card,
   plain, or big and centered. Ready-made: Add section → Social proof → **Customer quotes** or **One big

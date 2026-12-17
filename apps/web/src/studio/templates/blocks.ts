@@ -2,7 +2,7 @@
  * Reusable page sections. Every block takes a Palette, so the same "pricing"
  * or "hero" block looks native in a dark agency site or a soft wedding page.
  */
-import { parseStat, type MenuVariant, type Style } from "@kiki-studio/schema";
+import { logoWordmark, parseStat, type MenuVariant, type Style } from "@kiki-studio/schema";
 import { btn, col, h, img, p, row, type Child, type Spec } from "./builder";
 
 export interface Palette {
@@ -380,11 +380,13 @@ export function logos(c: Palette, o: { label: string; names: string[]; bg?: stri
     c,
     [
       p(o.label, { color: c.muted, textAlign: "center", fontSize: 14 }),
-      row(
-        o.names.map((n) => h(n, 3, { color: c.muted, fontSize: 22, fontWeight: 800 })),
-        {},
-        { gap: 48, justify: "center", align: "center" },
-      ),
+      // Wordmarks in the template's muted color, until the business uploads the real logos
+      {
+        type: "logos",
+        props: { logos: o.names.map((n) => ({ src: logoWordmark(n, "", c.muted), alt: `${n} (logo)` })), look: "row", height: 32, gap: 48, grey: false },
+        style: {},
+        children: [],
+      },
     ],
     { bg: o.bg, py: 48, center: true, gap: 20 },
   );

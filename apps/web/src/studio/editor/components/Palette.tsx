@@ -11,6 +11,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "gallery", label: "Gallery", icon: "▦" },
   { type: "menu", label: "Menu", icon: "☰" },
   { type: "quote", label: "Testimonial", icon: "❝" },
+  { type: "logos", label: "Logo strip", icon: "◫" },
   { type: "list", label: "List", icon: "✓" },
   { type: "ticker", label: "Scrolling text", icon: "⇠" },
   { type: "stat", label: "Number", icon: "#" },

@@ -17,6 +17,8 @@ function describe(node: DesignNode): string {
       return String(node.props.settings.title ?? "");
     case "menu":
       return node.props.brand || `${node.props.items.length} links`;
+    case "logos":
+      return node.props.logos.map((l) => l.alt.replace(/ \(logo\)$/, "")).filter(Boolean).join(", ") || `${node.props.logos.length} logos`;
     case "quote":
       return `${node.props.name}: ${node.props.quote}`;
     case "gallery":

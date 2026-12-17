@@ -113,6 +113,12 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!n.props.before.trim() || !n.props.after.trim()) at("warning", "A before-and-after block is missing a photo");
         if (!n.props.beforeAlt.trim() || !n.props.afterAlt.trim()) at("error", "A before-and-after photo has no description (alt text)");
       }
+      if (n.type === "logos") {
+        if (!n.props.logos.length) at("warning", "A logo strip has no logos yet");
+        const unnamed = n.props.logos.filter((l) => !l.alt.trim()).length;
+        if (unnamed) at("error", `${unnamed} logo${unnamed === 1 ? " has" : "s have"} no name (screen readers and Google read it)`);
+        for (const l of n.props.logos) { const bad = l.href ? badLink(l.href) : null; if (bad) { at("error", `The ${l.alt || "logo"} logo's link ${bad}`); break; } }
+      }
       if (n.type === "quote" && !n.props.quote.trim()) at("warning", "A testimonial has no words in it yet");
       if (n.type === "gallery") {
         if (!n.props.photos.length) at("warning", "A gallery has no photos yet");

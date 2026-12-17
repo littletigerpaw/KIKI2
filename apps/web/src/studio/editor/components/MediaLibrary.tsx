@@ -57,6 +57,7 @@ export function MediaLibrary() {
     const s = store.getState();
     const sel = s.selectedId ? s.doc.nodes[s.selectedId] : undefined;
     if (sel?.type === "image") s.setProps(sel.id, { src: m.url });
+    else if (sel?.type === "logos") { if (sel.props.logos.length < 24) s.setProps(sel.id, { logos: [...sel.props.logos, { src: m.url, alt: "" }] }); }
     else if (sel?.type === "gallery") { if (sel.props.photos.length < 60) s.setProps(sel.id, { photos: [...sel.props.photos, { src: m.url, alt: "" }] }); }
     else {
       s.addNode("image");
