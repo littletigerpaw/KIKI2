@@ -107,7 +107,36 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
   );
 }
 
-export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || (n.type === "table" && !!n.props.today));
+export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || (n.type === "table" && !!n.props.today));
+
+type CompareNode = Extract<DesignNode, { type: "compare" }>;
+
+/**
+ * Before and after: the after photo, the before photo on top cut at the handle (--ksba), and an invisible slider
+ * over both (drag anywhere, or arrow keys), which the widgets script turns into the handle's position. Without
+ * JavaScript it stays where it starts.
+ */
+export function Compare({ node, extra, style, editing, srcSet, sizes }: { node: CompareNode; extra: Extra; style: CSSProperties; editing: boolean; srcSet?: (src: string) => string | undefined; sizes?: string }) {
+  const p = node.props;
+  const at = Math.max(0, Math.min(100, Math.round(p.start)));
+  const img = (src: string, alt: string, cls?: string) => (
+    <img className={cls} src={src} srcSet={srcSet?.(src)} sizes={srcSet?.(src) ? sizes : undefined} alt={alt} loading="lazy" draggable={false} />
+  );
+  return (
+    <div {...extra} data-ks={node.id} className={cls("ksba", extra)}
+      style={{ "--ksba": `${at}%`, aspectRatio: p.ratio.replace(":", " / "), ...style } as CSSProperties}>
+      {img(p.after, p.afterAlt)}
+      {img(p.before, p.beforeAlt, "ksba-b")}
+      {p.beforeLabel && <span className="ksba-t ksba-tb" aria-hidden>{p.beforeLabel}</span>}
+      {p.afterLabel && <span className="ksba-t ksba-ta" aria-hidden>{p.afterLabel}</span>}
+      {!editing && (
+        <input type="range" className="ksba-r" min={0} max={100} defaultValue={at}
+          aria-label={`${p.beforeLabel || "Before"} and ${p.afterLabel || "after"}: slide to compare`} />
+      )}
+      <span className="ksba-line" aria-hidden><i>‹ ›</i></span>
+    </div>
+  );
+}
 
 type TableNode = Extract<DesignNode, { type: "table" }>;
 
@@ -163,6 +192,7 @@ if(!(left>0)){var u=c.querySelector(".ksc-units");if(u){var p=document.createEle
 var v={d:Math.floor(left/86400),h:Math.floor(left%86400/3600),m:Math.floor(left%3600/60),s:left%60};
 c.querySelectorAll("[data-u]").forEach(function(b){b.textContent=pad(v[b.getAttribute("data-u")],b.getAttribute("data-u"))})})}
 tick();setInterval(tick,1000);
+document.addEventListener("input",function(e){var r=e.target;if(!r.classList||!r.classList.contains("ksba-r"))return;r.parentNode.style.setProperty("--ksba",r.value+"%")});
 function today(){var langs=[document.documentElement.lang||"en","en"],d=new Date(),wd=d.getDay(),names=[];
 langs.forEach(function(l){for(var i=0;i<7;i++){var t=new Date(2024,0,7+i);try{["long","short"].forEach(function(f){names.push([new Intl.DateTimeFormat(l,{weekday:f}).format(t).toLowerCase().replace(/\\.$/,""),i])})}catch(e){}}});
 names.sort(function(a,b){return b[0].length-a[0].length});
@@ -173,7 +203,16 @@ var ds=days(c.textContent||""),on=false;if(ds.length===1)on=ds[0]===wd;else if(d
 if(on){tr.classList.add("kstb-today");tr.setAttribute("aria-current","date")}else{tr.classList.remove("kstb-today");tr.removeAttribute("aria-current")}})}
 today();setInterval(today,600000)})();`;
 
-export const WIDGET_CSS = `.kstb{min-width:0}.kstb-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.kstb table{width:100%;border-collapse:collapse;font:inherit;color:inherit}
+export const WIDGET_CSS = `.ksba{position:relative;overflow:hidden;width:100%;-webkit-user-select:none;user-select:none}
+.ksba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;margin:0;max-width:none}
+.ksba .ksba-b{clip-path:inset(0 calc(100% - var(--ksba)) 0 0)}
+.ksba-line{position:absolute;top:0;bottom:0;left:var(--ksba);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 8px rgba(0,0,0,.35);pointer-events:none}
+.ksba-line i{position:absolute;top:50%;left:50%;display:flex;align-items:center;justify-content:center;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:#fff;color:#111;font-style:normal;font-size:20px;font-weight:700;letter-spacing:2px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.ksba-r{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none;touch-action:pan-y}
+.ksba-r:focus-visible~.ksba-line i{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px rgba(0,0,0,.45)}
+.ksba-t{position:absolute;top:12px;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600;line-height:1.3;pointer-events:none}
+.ksba-tb{left:12px}.ksba-ta{right:12px}
+.kstb{min-width:0}.kstb-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.kstb table{width:100%;border-collapse:collapse;font:inherit;color:inherit}
 .kstb caption{text-align:inherit;font-weight:600;padding:0 0 8px}.kstb-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .kstb th,.kstb td{padding:10px 12px;text-align:left;vertical-align:top}.kstb th{font-weight:600}.kstb .kstb-r{text-align:right;white-space:nowrap}
 .kstb thead th{border-bottom:2px solid color-mix(in srgb,currentColor 25%,transparent)}

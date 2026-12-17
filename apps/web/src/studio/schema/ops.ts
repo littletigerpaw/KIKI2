@@ -72,6 +72,12 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "compare":
+      return { ...common, type, props: {
+        before: "https://picsum.photos/seed/kiki-before/1200/900?grayscale", beforeAlt: "The room before",
+        after: "https://picsum.photos/seed/kiki-before/1200/900", afterAlt: "The room after",
+        beforeLabel: "Before", afterLabel: "After", start: 50, ratio: "4:3",
+      }, style: { borderRadius: 12, maxWidth: 720 } };
     case "table":
       return { ...common, type, props: { rows: OPENING_HOURS.map((r) => [...r]), headerCol: true, look: "lines", alignLast: true, today: true, caption: "Opening hours" }, style: { maxWidth: 520 } };
     case "search":

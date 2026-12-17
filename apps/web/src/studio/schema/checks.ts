@@ -108,6 +108,10 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         }
       }
       if (n.type === "faq" && n.props.items.some((i) => !i.q.trim() || !i.a.trim())) at("warning", "An FAQ question or answer is empty");
+      if (n.type === "compare") {
+        if (!n.props.before.trim() || !n.props.after.trim()) at("warning", "A before-and-after block is missing a photo");
+        if (!n.props.beforeAlt.trim() || !n.props.afterAlt.trim()) at("error", "A before-and-after photo has no description (alt text)");
+      }
       if (n.type === "table" && n.props.rows.every((r) => r.every((c) => !c.trim()))) at("warning", "A table has no words in it yet");
       if (n.type === "countdown") {
         const end = Date.parse(n.props.to);

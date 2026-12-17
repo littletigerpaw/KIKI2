@@ -186,6 +186,18 @@ export const sectionPresets: SectionPreset[] = [
     ], { maxWidth: 960 }, { gap: 18, align: "center" })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
 
   // Gallery
+  { id: "before-after", name: "Before and after", category: "Gallery",
+    build: (c) => {
+      const pair = (seed: string, what: string) => ({ type: "compare" as const, props: {
+        before: `https://picsum.photos/seed/${seed}/1200/900?grayscale`, beforeAlt: `${what} before`,
+        after: `https://picsum.photos/seed/${seed}/1200/900`, afterAlt: `${what} after`,
+        beforeLabel: "Before", afterLabel: "After", start: 50, ratio: "4:3" }, style: { flex: 1, minWidth: 280, borderRadius: c.radius * 1.5 }, children: [] });
+      return col([col([
+        h("Before and after", 2, { fontSize: 36, fontWeight: 800, color: c.text, textAlign: "center" }),
+        p("Drag the handle to see the difference.", { color: c.muted, textAlign: "center" }),
+        row([pair("kiki-ba1", "The first project"), pair("kiki-ba2", "The second project")], {}, { gap: 24, stackOnMobile: true }),
+      ], { maxWidth: 1120 }, { gap: 18 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 });
+    } },
   { id: "slideshow", name: "Photo slideshow", category: "Gallery",
     build: (c) => col([
       { type: "slideshow", props: { ratio: "16:9", autoplay: 5, arrows: true, dots: true,

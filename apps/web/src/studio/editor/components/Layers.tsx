@@ -19,6 +19,8 @@ function describe(node: DesignNode): string {
       return node.props.brand || `${node.props.items.length} links`;
     case "progress":
       return `${node.props.label} ${node.props.value}%`;
+    case "compare":
+      return [node.props.beforeLabel, node.props.afterLabel].filter(Boolean).join(" / ") || node.props.afterAlt;
     case "table":
       return node.props.caption || `${node.props.rows.length} rows`;
     case "search":

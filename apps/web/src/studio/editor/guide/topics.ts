@@ -370,6 +370,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "before-after", title: "Before and after photos (drag to compare)",
+    words: ["before and after", "before after", "before/after", "compare two photos", "comparison slider", "makeover", "transformation", "renovation photos", "results photos", "slide to compare", "compare pictures", "compare photos", "compare two pictures", "makeover photos", "makeover slider", "photo comparison"],
+    blocks: ["compare"],
+    steps: [
+      "Drag **Before / after** from BLOCKS onto the page, or **＋ Add section** → Gallery → **Before and after** for two side by side.",
+      "Click it; on the right, upload the **Before photo** and the **After photo** (or pick them from 🖼 Library). Take both from the same spot so they line up.",
+      "Say what each photo shows (✨ can write it), set the **labels** (or leave them blank), where the **handle starts** and the **shape**.",
+      "In Preview, drag the handle. Visitors can also tab to it and use the arrow keys.",
+    ],
+    tip: "⇄ Swap the photos if they're the wrong way round.",
+    next: ["photos", "widgets"],
+  },
+  {
     id: "table", title: "Opening hours, price lists and other tables",
     words: ["opening hours", "business hours", "hours", "open hours", "table", "price table", "price list table", "timetable", "schedule table", "class schedule", "comparison table", "compare plans", "rows and columns", "spreadsheet", "paste from excel", "google sheets"],
     blocks: ["table"],

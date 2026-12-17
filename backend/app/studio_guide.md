@@ -15,7 +15,7 @@ and panels as they appear on screen.
   size), and **Preview** (try the page inside Studio: buttons, tabs, forms, pop-ups work).
 - **Left panel**: `＋ Add section` (ready-made sections), `🗂 Content (lists)`, `🖼 Media library`, then
   **BLOCKS**: Section, Heading, Text, Button, Image, Menu, Progress bar, Contact form, Slideshow, FAQ, Countdown,
-  Video, Map, Embed, Table, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
+  Video, Map, Embed, Table, Before / after, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
   ("Live from KIKI": products, booking, menu, reviews and more, filled from the business's dashboard).
   **Layers** below shows the page's blocks as a tree.
 - **Right panel (Inspector)**: the settings of the selected block. With nothing selected it shows the
@@ -129,6 +129,9 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
 - **FAQ** (tap to open), **Slideshow** (swipe, arrows, autoplay), **Countdown**, **Progress bar**, **Video**
   (YouTube, Vimeo or a video file), **Map** (an address), **Embed** (booking calendars, forms, playlists: paste a
   link or embed code), **Social links**, **Search box** (visitors find pages and list items as they type).
+- **Before / after** block: two photos with a handle visitors drag (or arrow-key) to compare: makeovers, cleans,
+  renovations. Upload the Before and After photos (same spot), describe each, labels, where the handle starts, shape;
+  ⇄ Swap. Ready-made: Add section → Gallery → Before and after.
 - **Table** block: opening hours, price lists, plans compared, timetables. Type in the cell grid on the right (＋ Row,
   ＋ Column, ↑ ↓, ✕), or "📋 Paste from a spreadsheet" (copy cells in Excel/Sheets/Numbers), or start from Opening
   hours / Price list / Comparison / Class timetable. Headings in the first row and/or column, last column on the right

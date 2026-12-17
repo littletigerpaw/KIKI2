@@ -352,6 +352,21 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
+  // Before and after: two photos on top of each other with a handle visitors drag (or arrow-key) to compare
+  z.object({
+    ...base,
+    type: z.literal("compare"),
+    props: z.object({
+      before: z.string().max(1000),
+      beforeAlt: z.string().max(250),
+      after: z.string().max(1000),
+      afterAlt: z.string().max(250),
+      beforeLabel: z.string().max(40).optional(), // blank = no label
+      afterLabel: z.string().max(40).optional(),
+      start: z.number().min(0).max(100), // where the handle starts (% from the left)
+      ratio: z.enum(["1:1", "4:3", "3:2", "16:9", "3:4", "2:3"]),
+    }),
+  }),
   // A table (opening hours, a price list, a comparison): rows of cells, a header row and/or first column, a look,
   // the last column on the right (prices), and today's row highlighted (opening hours, in the visitor's language)
   z.object({
