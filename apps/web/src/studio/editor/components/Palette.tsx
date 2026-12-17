@@ -13,6 +13,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string }[] = [
   { type: "quote", label: "Testimonial", icon: "❝" },
   { type: "logos", label: "Logo strip", icon: "◫" },
   { type: "list", label: "List", icon: "✓" },
+  { type: "steps", label: "Steps", icon: "①" },
   { type: "ticker", label: "Scrolling text", icon: "⇠" },
   { type: "stat", label: "Number", icon: "#" },
   { type: "progress", label: "Progress bar", icon: "▬" },

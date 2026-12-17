@@ -113,6 +113,10 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!n.props.before.trim() || !n.props.after.trim()) at("warning", "A before-and-after block is missing a photo");
         if (!n.props.beforeAlt.trim() || !n.props.afterAlt.trim()) at("error", "A before-and-after photo has no description (alt text)");
       }
+      if (n.type === "steps") {
+        if (!n.props.items.length) at("warning", "A steps block has no steps yet");
+        else if (n.props.items.some((it) => !it.title.trim())) at("warning", "A step has no title");
+      }
       if (n.type === "logos") {
         if (!n.props.logos.length) at("warning", "A logo strip has no logos yet");
         const unnamed = n.props.logos.filter((l) => !l.alt.trim()).length;

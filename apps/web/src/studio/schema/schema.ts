@@ -361,6 +361,18 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("progress"),
     props: z.object({ label: z.string().max(120), value: z.number().min(0).max(100), showValue: z.boolean().optional() }),
   }),
+  // Steps ("How it works": 1 Book, 2 Visit, 3 Enjoy) side by side with a line between, or a timeline down the
+  // page with dates ("2015: our first shop"); each a title, a few words, and a label (a date, a time, "Step one")
+  z.object({
+    ...base,
+    type: z.literal("steps"),
+    props: z.object({
+      items: z.array(z.object({ title: z.string().max(120), text: z.string().max(600), label: z.string().max(40).optional() })).max(12),
+      look: z.enum(["row", "timeline"]),
+      marker: z.enum(["number", "dot"]),
+      accent: z.boolean(), // the marks and line in the site's main color
+    }),
+  }),
   // A logo strip: partners, press, brands carried; grey until pointed at; in a row or scrolling slowly in a loop
   z.object({
     ...base,

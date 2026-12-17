@@ -149,6 +149,16 @@ export const sectionPresets: SectionPreset[] = [
     build: (c) => split(c, { title: "What we stand for", text: "Write about your values, your craft or your community.", image: photo("kiki-values"), reverse: true, bg: c.surface }) },
   { id: "about-text", name: "Text only", category: "About",
     build: (c) => textBlock(c, { eyebrow: "About us", title: "A few words about us", paragraphs: ["Tell your story in a couple of short paragraphs.", "Keep it friendly and simple."] }) },
+  { id: "story-timeline", name: "Our story (timeline)", category: "About",
+    build: (c) => col([col([
+      h("Our story", 2, { fontSize: 34, fontWeight: 800, color: c.text }),
+      { type: "steps", props: { look: "timeline", marker: "dot", accent: true, items: [
+        { label: "2015", title: "Where it started", text: "One small room, one big idea, and a lot of coffee." },
+        { label: "2018", title: "Our first real home", text: "We moved into the space you know today and grew the team." },
+        { label: "2022", title: "Growing together", text: "Thousands of happy customers later, we added new services." },
+        { label: "Today", title: "Still just getting started", text: "Thank you for being part of the story." },
+      ] }, style: { color: c.text }, children: [] },
+    ], { maxWidth: 720 }, { gap: 28 })], { backgroundColor: c.surface, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
   { id: "stats", name: "Numbers", category: "About",
     build: (c) => stats(c, { items: [["10+", "Years in business"], ["2,000", "Happy customers"], ["4.9★", "Average rating"]], bg: c.surface }) },
 
@@ -159,6 +169,16 @@ export const sectionPresets: SectionPreset[] = [
       { icon: "♥", title: "Friendly team", text: "Introduce the people customers will meet." },
       { icon: "⏱", title: "Easy booking", text: "Book online in a minute, any time." },
     ] }) },
+  { id: "how-it-works", name: "How it works (3 steps)", category: "Services",
+    build: (c) => col([col([
+      h("How it works", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p("Getting started is easy.", { color: c.muted, textAlign: "center" }),
+      { type: "steps", props: { look: "row", marker: "number", accent: true, items: [
+        { title: "Book online", text: "Choose a time that suits you. It takes under a minute." },
+        { title: "Come see us", text: "We'll take care of everything from the moment you arrive." },
+        { title: "Enjoy the results", text: "Leave happy, and book your next visit whenever you like." },
+      ] }, style: { color: c.text }, children: [] },
+    ], { maxWidth: 1000 }, { gap: 28 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
   { id: "why-us", name: "Why choose us (checklist)", category: "Services",
     build: (c) => col([col([
       h("Why choose us", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),

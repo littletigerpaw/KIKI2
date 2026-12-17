@@ -84,6 +84,12 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
       };
     case "progress":
       return { ...common, type, props: { label: "Progress", value: 70, showValue: true } };
+    case "steps":
+      return { ...common, type, props: { look: "row", marker: "number", accent: true, items: [
+        { title: "Book online", text: "Pick a time that suits you in under a minute." },
+        { title: "Come in", text: "We'll take care of everything while you relax." },
+        { title: "Leave happy", text: "Walk out feeling great, and book your next visit." },
+      ] }, style: { maxWidth: 1000 } };
     case "logos":
       return { ...common, type, props: { logos: PLACEHOLDER_LOGOS.map((l) => ({ ...l })), look: "row", height: 40, gap: 48, grey: true }, style: { maxWidth: 1120 } };
     case "quote":

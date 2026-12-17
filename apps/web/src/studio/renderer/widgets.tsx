@@ -109,6 +109,36 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
 
 export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
+type StepsNode = Extract<DesignNode, { type: "steps" }>;
+
+/**
+ * Steps: a numbered list (<ol>, so screen readers say "list, 3 items") with a mark per step and a line joining
+ * them: side by side ("row", up to 4 across, then a new row) or down the page ("timeline", with each step's
+ * label, such as a date, above its title). Rows become a timeline on phones.
+ */
+export function Steps({ node, doc, extra, style }: { node: StepsNode; doc: DesignDocument; extra: Extra; style: CSSProperties }) {
+  const p = node.props;
+  const items = p.items.filter((it) => it.title.trim() || it.text.trim());
+  const across = Math.max(1, Math.min(4, items.length));
+  const brand = doc.theme.primaryColor;
+  return (
+    <ol {...(extra as HTMLAttributes<HTMLOListElement>)} data-ks={node.id}
+      className={cls(`ksst ksst-${p.look} ksst-${p.marker} ksst-c${across}${p.accent ? " ksst-accent" : ""}`, extra)}
+      style={{ "--ks-brand": brand, "--ksst-on": onColor(brand), ...style } as CSSProperties}>
+      {items.map((it, i) => (
+        <li key={i}>
+          <span className="ksst-m" aria-hidden>{p.marker === "number" ? i + 1 : ""}</span>
+          <div className="ksst-body">
+            {it.label && <small className="ksst-label">{it.label}</small>}
+            {it.title && <strong className="ksst-title">{it.title}</strong>}
+            {it.text && <p>{it.text}</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 type LogosNode = Extract<DesignNode, { type: "logos" }>;
 
 /**
@@ -400,7 +430,23 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.kslg{--kslg-h:40px;--kslg-gap:48px;min-width:0}
+export const WIDGET_CSS = `.ksst{list-style:none;margin:0;padding:0;width:100%;--ksst-line:color-mix(in srgb,currentColor 20%,transparent);--ksst-m:color-mix(in srgb,currentColor 12%,transparent)}
+.ksst-accent{--ksst-line:color-mix(in srgb,var(--ks-brand) 45%,transparent);--ksst-m:var(--ks-brand)}
+.ksst li{position:relative;margin:0}.ksst-m{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:50%;font-weight:700;font-size:17px;background:var(--ksst-m);position:relative;z-index:1}
+.ksst-accent.ksst-number .ksst-m{color:var(--ksst-on,#fff)}
+.ksst-dot .ksst-m{background:transparent}.ksst-dot .ksst-m::after{content:"";width:16px;height:16px;border-radius:50%;background:var(--ksst-m);box-shadow:0 0 0 5px color-mix(in srgb,var(--ksst-m) 20%,transparent)}
+.ksst-body{display:flex;flex-direction:column;gap:6px;min-width:0}.ksst-title{font-size:18px;line-height:1.35}.ksst-body p{margin:0;opacity:.8;line-height:1.6;white-space:pre-line}
+.ksst-label{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7}.ksst-accent .ksst-label{color:var(--ks-brand);opacity:1}
+.ksst-row{display:grid;gap:36px 28px}.ksst-row.ksst-c1{grid-template-columns:1fr}.ksst-row.ksst-c2{grid-template-columns:repeat(2,minmax(0,1fr))}.ksst-row.ksst-c3{grid-template-columns:repeat(3,minmax(0,1fr))}.ksst-row.ksst-c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ksst-row li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
+.ksst-row li::after{content:"";position:absolute;top:19px;inset-inline-start:calc(50% + 28px);width:calc(100% - 56px + 28px);height:2px;background:var(--ksst-line)}
+.ksst-row li:last-child::after,.ksst-c2 li:nth-child(2n)::after,.ksst-c3 li:nth-child(3n)::after,.ksst-c4 li:nth-child(4n)::after{display:none}
+.ksst-timeline{display:flex;flex-direction:column;gap:32px;max-width:720px}
+.ksst-timeline li{display:flex;gap:20px;align-items:flex-start}
+.ksst-timeline li::after{content:"";position:absolute;inset-inline-start:19px;top:48px;bottom:-24px;width:2px;background:var(--ksst-line)}.ksst-timeline li:last-child::after{display:none}
+.ksst-timeline .ksst-body{padding-top:8px}
+@container ks (max-width:640px){.ksst-row{display:flex;flex-direction:column;gap:28px}.ksst-row li{flex-direction:row;align-items:flex-start;text-align:left;gap:16px}.ksst-row li::after{display:block!important;inset-inline-start:19px;top:48px;bottom:-20px;width:2px;height:auto}.ksst-row li:last-child::after{display:none!important}.ksst-row .ksst-body{padding-top:8px}}
+.kslg{--kslg-h:40px;--kslg-gap:48px;min-width:0}
 .kslg-set{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:var(--kslg-gap)}.kslg-set li{margin:0;flex:none}
 .kslg-row{flex-wrap:wrap;justify-content:center;row-gap:calc(var(--kslg-gap) / 2)}
 .kslg img{display:block;height:var(--kslg-h);width:auto;max-width:min(240px,40vw);object-fit:contain;margin:0}

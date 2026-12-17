@@ -14,7 +14,7 @@ and panels as they appear on screen.
   `🕘` History, `💬` Comments, `🧭 Guide` (this assistant), **Desktop / Tablet / Mobile** (see the page at that
   size), and **Preview** (try the page inside Studio: buttons, tabs, forms, pop-ups work).
 - **Left panel**: `＋ Add section` (ready-made sections), `🗂 Content (lists)`, `🖼 Media library`, then
-  **BLOCKS**: Section, Heading, Text, Button, Image, Gallery, Menu, Testimonial, Logo strip, List, Number, Scrolling text, Progress bar, Contact form, Slideshow, FAQ, Countdown,
+  **BLOCKS**: Section, Heading, Text, Button, Image, Gallery, Menu, Testimonial, Logo strip, List, Steps, Number, Scrolling text, Progress bar, Contact form, Slideshow, FAQ, Countdown,
   Video, Map, Embed, Table, Before / after, Collection list, Social links, Divider, Spacer, Search box, and KIKI's live blocks
   ("Live from KIKI": products, booking, menu, reviews and more, filled from the business's dashboard).
   **Layers** below shows the page's blocks as a tree.
@@ -134,6 +134,10 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   Back to top (fades in once visitors scroll). Corner (bottom right/left), Every screen or Phones only, and "Show the
   words next to the icon". A number too short to dial or an incomplete email shows a warning there and in the site
   check. In the editor they sit in the canvas corner; on the site they stay put while visitors scroll.
+- **Steps** block: "How it works" steps side by side (up to 4 across, a line joining them; down the page on phones)
+  or a **timeline** down the page (our story, with a date label per step). Each step: title, a few words, optional
+  label; ＋ Add a step, ↑ ↓, ✕ (up to 12). Numbers or dots, in the site's color or not. Ready-made: Add section →
+  Services → **How it works (3 steps)**, About → **Our story (timeline)**.
 - **Logo strip** block: partners, press ("As seen in"), brands carried. **＋ Upload logos** takes several at once
   (names are guessed from the file names); 🖼 Library adds one (with a strip selected, clicking a photo in the library
   adds it too). Each logo: its name (read by screen readers and Google), an optional link, ↑ ↓, ✕. It starts with

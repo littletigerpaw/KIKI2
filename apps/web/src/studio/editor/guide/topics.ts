@@ -370,6 +370,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "steps", title: "Steps (how it works) and a timeline (our story)",
+    words: ["steps", "how it works", "how it works section", "step by step", "process", "our process", "three steps", "1 2 3", "timeline", "time line", "our story timeline", "history", "our history", "milestones", "journey", "roadmap", "what happens next", "what to expect", "add how it works", "how it works part", "what to expect section", "process section", "timeline section"],
+    blocks: ["steps"],
+    steps: [
+      "Drag **Steps** from BLOCKS onto the page, or **＋ Add section** → Services → **How it works**, or About → **Our story (timeline)**.",
+      "Click it; on the right, give each step a **title**, a few words, and if you like a **label** (a date for a timeline, like 2015). **＋ Add a step** for more; ↑ ↓ to reorder.",
+      "Show them **side by side** (up to 4 across) or as a **timeline** down the page, with **numbers** or **dots**, in the site's color or not.",
+    ],
+    tip: "On phones, side-by-side steps go down the page like a timeline so nothing gets squashed.",
+    next: ["bullet-lists"],
+  },
+  {
     id: "logo-strip", title: "A strip of logos (partners, press, brands you carry)",
     words: ["logo strip", "as seen in section", "row of logos", "other companies logos", "logo bar", "partner logos", "partners", "sponsors", "sponsor logos", "client logos", "brand logos", "brands we carry", "brands we use", "as seen in", "as featured in", "featured in", "press logos", "trusted by", "certifications", "awards logos", "scrolling logos", "logo carousel"],
     blocks: ["logos"],
