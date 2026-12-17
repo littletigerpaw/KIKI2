@@ -97,9 +97,9 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "add-block", title: "Add a block (text, button, photo, video…)",
-    words: ["add", "add block", "insert", "new block", "add text", "add button", "add something", "drag", "element", "widget", "add image", "add heading"],
+    words: ["add", "add block", "insert", "new block", "add text", "add button", "add something", "drag", "element", "widget", "add image", "add heading", "find a block", "search blocks", "where is the block", "list of blocks", "all blocks"],
     steps: [
-      "Find the block in **BLOCKS** on the left (Heading, Text, Button, Image, Video…).",
+      "Find the block in **BLOCKS** on the left, grouped into Basics, Photos and media, Lists and numbers, Social proof and Interactive. Or type in **🔍 Find a block** (try “stars”, “hours” or “logos”).",
       "**Drag** it onto the page: a blue line shows where it will go.",
       "Or click a section first, then click the block to add it there.",
     ],

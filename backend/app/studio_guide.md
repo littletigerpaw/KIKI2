@@ -50,6 +50,9 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
   settings show "N blocks selected": duplicate, copy, delete, "⬌ Group side by side" / "⬍ Group in a column" (blocks
   in the same section go into a new section), and Style (all of them): text color, background, alignment, padding,
   corners, hide on phones/computers. A selected section's ⇱ button ungroups it.
+- **Find a block**: BLOCKS is grouped (Basics, Photos and media, Lists and numbers, Social proof, Interactive) and
+  has a 🔍 Find a block box ("stars" finds Testimonial, "hours" finds Table, "booking" finds the live Services
+  block); when nothing matches, "🧭 Ask the Guide" asks the Guide.
 - **Add a block**: drag it from BLOCKS onto the page (a blue line shows where it will land), or select a section
   and click the block.
 - **Photos**: select an image → Upload, or **🖼 Library** to reuse an earlier photo. Crop to a shape (square,

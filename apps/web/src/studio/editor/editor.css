@@ -865,3 +865,11 @@ textarea.bs-input { resize: vertical; }
 .bs-steps-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--bs-accent); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .bs-steps-list .bs-input { padding: 4px 6px; font-size: 12px; }
 .bs-steps-list textarea.bs-input { resize: vertical; font: inherit; font-size: 12px; }
+
+/* BLOCKS: search and groups */
+.bs-palette-search { margin: 0 0 8px; }
+.bs-palette-search .bs-input { width: 100%; }
+.bs-palette-group + .bs-palette-group { margin-top: 10px; }
+.bs-palette-head { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--bs-muted); }
+.bs-palette-none { margin: 4px 0 8px; }
+.bs-palette-none .bs-link { margin-left: 0; cursor: pointer; }

@@ -146,6 +146,18 @@ export function GuidePanel() {
   const [aiBusy, setAiBusy] = useState(false);
   const list = useRef<HTMLDivElement>(null);
 
+  // A question handed over from elsewhere (BLOCKS search): answer it as the Guide opens
+  const handed = useEditor((s) => s.guideAsk);
+  useEffect(() => {
+    if (!open || !handed) return;
+    const s = store.getState();
+    const q = handed.trim().slice(0, 500);
+    s.askGuide(null);
+    if (!q) return;
+    const a = answerFor(q, s.selectedId ? s.doc.nodes[s.selectedId]?.type : undefined);
+    setTurns((t) => [...t, { role: "user", text: q }, { role: "bot", topic: a.sure?.id, control: a.control?.label, maybe: a.maybe.map((m) => m.id), question: q }]);
+    setView("chat");
+  }, [open, handed, store]);
   useEffect(() => {
     if (!open || !ai) return;
     ai.status().then((s) => setAiOn(s.available)).catch(() => setAiOn(false));

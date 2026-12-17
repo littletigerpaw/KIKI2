@@ -217,6 +217,9 @@ export interface EditorState {
   /** 🧭 The Studio Guide drawer. */
   guideOpen: boolean;
   setGuideOpen: (open: boolean) => void;
+  /** A question for the Guide to answer as it opens (e.g. a BLOCKS search that found nothing). */
+  guideAsk: string | null;
+  askGuide: (question: string | null) => void;
   /** 🔎 Find and replace across the site. */
   findOpen: boolean;
   setFindOpen: (open: boolean) => void;
@@ -309,6 +312,8 @@ export function createEditorStore(initial: DesignDocument) {
     historyOpen: false,
     guideOpen: false,
     setGuideOpen: (guideOpen) => set(guideOpen ? { guideOpen, commentsOpen: false } : { guideOpen }),
+    guideAsk: null,
+    askGuide: (q) => set(q ? { guideAsk: q, guideOpen: true, commentsOpen: false } : { guideAsk: null }),
     findOpen: false,
     setFindOpen: (findOpen) => set({ findOpen }),
     commentsOpen: false,
