@@ -53,6 +53,8 @@ export const StyleSchema = z.object({
     letterSpacing: z.number().min(-0.1).max(0.5).optional(), // in em (0.05 = a little wider)
     textStyle: z.enum(TEXT_STYLE_KEYS).optional(), // a site text style; the block's own size/weight/etc. go on top
     textAlign: z.enum(["left", "right", "center", "justify"]).optional(),
+    // Where the block sits across its section: at the start (left), the middle or the end (right); blank = the section decides
+    place: z.enum(["start", "center", "end"]).optional(),
     // Spacing
     padding: z.number().optional(),
     paddingX: z.number().optional(), // left + right (overrides padding)

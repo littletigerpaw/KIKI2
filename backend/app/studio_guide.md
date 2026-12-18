@@ -65,6 +65,14 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Find a block**: BLOCKS is grouped (Basics, Photos and media, Lists and numbers, Social proof, Interactive) and
   has a 🔍 Find a block box ("stars" finds Testimonial, "hours" finds Table, "booking" finds the live Services
   block); when nothing matches, "🧭 Ask the Guide" asks the Guide.
+- **Move a block left, center or right**: blocks sit in order down the page (dragging moves them up or down), so
+  to move one across, click it and use **Style → Position** (⇤ Left, ↔ Center, Right ⇥, or Auto = as its section
+  lines things up). This is how to center a button; a button's own text alignment doesn't move it. To put two blocks
+  next to each other, ⇧-click both → ⬌ Group side by side. Dragging a block sideways drops it back where it was, and
+  Studio says so with this tip.
+- **Contact details** (Live from KIKI): the address with Get directions, tap-to-call phone, email, social links and
+  (optional) opening hours with Open now, all from Store settings → Store profile; KIKI's designs use it on their
+  Contact pages and "Visit us" sections instead of typed placeholders.
 - **Add a block**: drag it from BLOCKS onto the page (a blue line shows where it will land), or select a section
   and click the block.
 - **Photos**: select an image → Upload, or **🖼 Library** to reuse an earlier photo. Crop to a shape (square,

@@ -150,7 +150,7 @@ export function Canvas() {
 
   // A block let go somewhere it can't go (off the page, over a panel) springs back: say why, briefly
   const dropped = useRef(false);
-  const [dropHint, setDropHint] = useState(false);
+  const [dropHint, setDropHint] = useState<false | "off" | "same">(false);
   useEffect(() => {
     if (!dropHint) return;
     const t = setTimeout(() => setDropHint(false), 6000);
@@ -159,6 +159,12 @@ export function Canvas() {
 
   const finishDrop = (target: DropTarget | null) => {
     if (target) dropped.current = true;
+    // Dropped where it already was (often a drag sideways): blocks go in order, so point to Position
+    if (target && drag?.kind === "move") {
+      const parentId = findParentId(doc, drag.id);
+      const at = parentId ? doc.nodes[parentId]!.children.indexOf(drag.id) : -1;
+      if (parentId === target.parentId && (target.index === at || target.index === at + 1)) setDropHint("same");
+    }
     if (target && drag?.kind === "new") addNode(drag.type, target.parentId, target.index, drag.plugin);
     if (target && drag?.kind === "move") moveNode(drag.id, target.parentId, target.index);
     setDrag(null);
@@ -253,7 +259,7 @@ export function Canvas() {
       },
       onDragEnd: (e: DragEvent) => {
         // Let go somewhere it can't go (Esc cancels on purpose: no hint then)
-        if (!dropped.current && e.dataTransfer?.dropEffect === "none" && (e.clientX !== 0 || e.clientY !== 0)) setDropHint(true);
+        if (!dropped.current && e.dataTransfer?.dropEffect === "none" && (e.clientX !== 0 || e.clientY !== 0)) setDropHint("off");
         setDrag(null);
         setDropTarget(null);
       },
@@ -333,10 +339,18 @@ export function Canvas() {
       </div>
       {dropHint && (
         <div className="bs-drop-hint" role="status" onClick={(e) => e.stopPropagation()}>
-          <span>
-            That spot isn't on the page, so the block went back. Let go where the <b>blue line</b> shows: between two
-            blocks or inside a section. Or select it and use <b>↑ ↓</b> at the top of its settings, or drag it in Layers.
-          </span>
+          {dropHint === "same" ? (
+            <span>
+              Blocks sit in order, so dragging sideways keeps it in the same place. To move it <b>left, center or
+              right</b>, use <b>Style → Position</b> on the right. To put it beside another block, ⇧-click both and choose
+              <b>⬌ Group side by side</b>.
+            </span>
+          ) : (
+            <span>
+              That spot isn't on the page, so the block went back. Let go where the <b>blue line</b> shows: between two
+              blocks or inside a section. Or select it and use <b>↑ ↓</b> at the top of its settings, or drag it in Layers.
+            </span>
+          )}
           <button type="button" aria-label="Close" onClick={() => setDropHint(false)}>✕</button>
         </div>
       )}

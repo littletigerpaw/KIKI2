@@ -32,7 +32,7 @@ import { FocusPicker, ImageFields, ImageUpload } from "./ImageFields";
 import { ANIMATIONS, HOVER_EFFECTS, TEXT_EFFECTS, FORM_FIELD_TYPES, SOCIAL_NETWORKS, SOUNDS, createId, type FormField, type FormNode, type Music, type Sound, type Sounds, type SocialNode, isRootNode, type Animation, type ButtonNode, type ContainerNode, type DesignNode, type MenuItem, type MenuNode, type MobileStyle, type PluginNode, type Popup, type Style } from "@kiki-studio/schema";
 import { useEditor, useHost, useViewDoc } from "../context";
 import { nodeLabel } from "./Palette";
-import { CheckField, ColorField, NumberField, Section, SelectField, TextField } from "./fields";
+import { CheckField, ColorField, Field, NumberField, Section, SelectField, TextField } from "./fields";
 
 
 /** Right panel: edits the selected block, or the page/project when nothing is selected. */
@@ -244,6 +244,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
       </Section>
 
       <Section title="Style">
+        {!root && <PositionField node={node} onChange={(place) => style({ place })} />}
         {hasText && (
           <>
             {(node.type === "heading" || node.type === "text") && <TextStyleField node={node} />}
@@ -265,7 +266,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
               />
             </div>
             <NumberField label="Line height" min={0.8} max={3} step={0.05} value={node.style.lineHeight} onChange={(lineHeight) => style({ lineHeight })} />
-            <SelectField
+            {node.type !== "button" && <SelectField
               label="Align"
               allowDefault
               value={node.style.textAlign}
@@ -276,7 +277,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
                 { value: "justify", label: "Justify" },
               ]}
               onChange={(textAlign) => style({ textAlign })}
-            />
+            />}
           </>
         )}
         <ColorField label="Background" value={node.style.backgroundColor} onChange={(backgroundColor) => style({ backgroundColor })} />
@@ -1221,4 +1222,24 @@ function SaveSection({ id }: { id: string }) {
       }
     } });
   return <button type="button" className="bs-btn bs-btn-small" onClick={save}>★ Save as a section to reuse</button>;
+}
+
+/** Where the block sits across its section: left, center or right (Auto: as the section lines things up). */
+function PositionField({ node, onChange }: { node: DesignNode; onChange: (place: Style["place"]) => void }) {
+  const doc = useEditor((s) => s.doc);
+  const parentId = findParentId(doc, node.id);
+  const parent = parentId ? doc.nodes[parentId] : undefined;
+  const row = parent?.type === "container" && parent.props.direction === "row";
+  const current = node.style.place;
+  const opts: [Style["place"], string, string][] = [[undefined, "Auto", "As its section lines things up"], ["start", "⇤ Left", "At the left"], ["center", "↔ Center", "In the middle"], ["end", "Right ⇥", "At the right"]];
+  return (
+    <Field label="Position">
+      <div className="bs-segmented bs-position" role="group" aria-label="Position">
+        {opts.map(([v, label, title]) => (
+          <button key={label} type="button" className={current === v ? "is-on" : undefined} aria-pressed={current === v} title={title} onClick={() => onChange(v)}>{label}</button>
+        ))}
+      </div>
+      {row && current && <span className="bs-hint" style={{ display: "block", marginTop: 4 }}>It's in a row of blocks side by side, so it moves to that end of the row.</span>}
+    </Field>
+  );
 }

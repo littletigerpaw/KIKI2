@@ -862,6 +862,19 @@ interface RenderNodeProps extends RenderOptions {
   doc: DesignDocument;
   /** The parent section's alignment, so buttons know whether to size to their text. */
   parentAlign?: string;
+  /** The parent section's direction ("row" = side by side), for where a block's own position puts it. */
+  parentDir?: string;
+}
+
+/**
+ * A block's own position across its section (Style → Position): auto margins push it to the start, middle or end,
+ * in a column or a row, left-to-right or right-to-left, and win over a max width's centering.
+ */
+export function placeCss(place: Style["place"], parentDir?: string): CSSProperties {
+  if (!place) return {};
+  const margins: CSSProperties = place === "start" ? { marginInlineStart: 0, marginInlineEnd: "auto" }
+    : place === "end" ? { marginInlineStart: "auto", marginInlineEnd: 0 } : { marginInlineStart: "auto", marginInlineEnd: "auto" };
+  return parentDir === "row" ? margins : { ...margins, alignSelf: place === "start" ? "flex-start" : place === "end" ? "flex-end" : "center" };
 }
 
 /**
@@ -925,12 +938,12 @@ function EdgeShape({ side, edge, color }: { side: "top" | "bottom"; edge: Edge; 
   );
 }
 
-function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare }: RenderNodeProps) {
+function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, parentDir, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
-  const style = toCss(resolveStyle(doc, node.style)); // site colors ("$brand") become their colors
+  const style = { ...toCss(resolveStyle(doc, node.style)), ...placeCss(node.style.place, parentDir) }; // site colors ("$brand") become their colors
   const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare };
   const ask = !editing && !!doc.theme.privacy?.askFirst; // outside content waits for the visitor's OK (not in the editor)
 
@@ -979,13 +992,13 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
               <div className="kst-panels">
                 {node.children.map((childId, i) => (
                   <div key={childId} className="kst-p" id={`kstp-${safeId(node.id)}-${i}`} role="region" aria-label={tabLabel(i)}>
-                    <RenderNode id={childId} doc={doc} parentAlign={node.props.align} {...options} />
+                    <RenderNode id={childId} doc={doc} parentAlign={node.props.align} parentDir={node.props.direction} {...options} />
                   </div>
                 ))}
               </div>
             </div>
           ) : node.children.map((childId) => (
-            <RenderNode key={childId} id={childId} doc={doc} parentAlign={node.props.align} {...options} />
+            <RenderNode key={childId} id={childId} doc={doc} parentAlign={node.props.align} parentDir={node.props.direction} {...options} />
           ))}
           {closable && (editing
             // In the editor (and its galleries, which are buttons themselves) just the look of it
@@ -1205,7 +1218,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       return <Menu node={node} doc={doc} extra={extra} extras={menuExtras} to={linkTo ?? ((h) => h)} />;
 
     case "component":
-      return <Copy node={node} doc={doc} options={options} extra={extra} parentAlign={parentAlign} />;
+      return <Copy node={node} doc={doc} options={options} extra={extra} parentAlign={parentAlign} parentDir={parentDir} />;
 
     case "plugin":
       return (
@@ -1220,14 +1233,14 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
  * A copy of a reusable component: the original drawn in its place, with this copy's words, links and photos.
  * In the editor the copy is picked as one block (the original is edited on its own).
  */
-function Copy({ node, doc, options, extra, parentAlign }: { node: ComponentNode; doc: DesignDocument; options: RenderOptions; extra: NodeAttributes; parentAlign?: string }) {
+function Copy({ node, doc, options, extra, parentAlign, parentDir }: { node: ComponentNode; doc: DesignDocument; options: RenderOptions; extra: NodeAttributes; parentAlign?: string; parentDir?: string }) {
   const view = viewOfCopy(doc, node);
   if (!view) {
     return options.editing ? <div {...extra} data-ks={node.id} className="ksx-missing">This component is missing or contains itself</div> : null;
   }
   const outer = options.getNodeProps;
   const pick = outer ? (n: DesignNode) => (n.id === node.id ? outer(node) : {}) : undefined;
-  return <RenderNode id={node.id} doc={view} {...options} getNodeProps={pick} renderEmpty={undefined} parentAlign={parentAlign} />;
+  return <RenderNode id={node.id} doc={view} {...options} getNodeProps={pick} renderEmpty={undefined} parentAlign={parentAlign} parentDir={parentDir} />;
 }
 
 /** A collection list: one card per item, all drawn from the list's card design with the item's fields filled in. */

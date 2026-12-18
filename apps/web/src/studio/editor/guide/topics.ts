@@ -107,6 +107,17 @@ export const TOPICS: GuideTopic[] = [
     next: ["sections", "move-blocks"],
   },
   {
+    id: "position", title: "Move a block left, center or right",
+    words: ["center the button", "center button", "move button right", "move it to the right", "move to the left", "center a block", "center an image", "align button", "button stuck on the left", "stuck on the left", "put the button in the middle", "position", "left center right", "move sideways", "can't move the button"],
+    steps: [
+      "Click the block (a button, a photo…).",
+      "On the right, under **Style**, choose **Position**: ⇤ Left, ↔ Center or Right ⇥. **Auto** lets its section decide.",
+      "Blocks sit in order down the page, so dragging moves a block up or down; Position moves it across.",
+    ],
+    tip: "To put two blocks next to each other, ⇧-click both and choose **⬌ Group side by side**. To line up everything in a section at once, click the section and set **Align items**.",
+    next: ["move-blocks", "multi-select"],
+  },
+  {
     id: "move-blocks", title: "Move, copy or delete a block",
     words: ["move", "reorder", "drag", "up", "down", "copy", "duplicate", "paste", "delete", "remove", "get rid of", "rearrange", "swap", "delete section", "remove section"],
     steps: [
