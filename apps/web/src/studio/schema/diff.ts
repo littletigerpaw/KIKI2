@@ -165,7 +165,7 @@ export function restorePage(current: DesignDocument, older: DesignDocument, page
   if (older.translations) {
     translations = { ...(current.translations ?? {}) };
     for (const [lang, t] of Object.entries(older.translations)) {
-      const mine = { nodes: { ...(translations[lang]?.nodes ?? {}) }, pages: { ...(translations[lang]?.pages ?? {}) } };
+      const mine = { ...translations[lang], nodes: { ...(translations[lang]?.nodes ?? {}) }, pages: { ...(translations[lang]?.pages ?? {}) } };
       for (const [oldId, words] of Object.entries(t.nodes ?? {})) { const nid = idMap.get(oldId); if (nid) mine.nodes[nid] = words; }
       if (t.pages?.[pageId]) mine.pages[pageId] = t.pages[pageId]!;
       translations[lang] = mine;

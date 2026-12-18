@@ -616,6 +616,8 @@ export const DesignDocumentSchema = z.object({
     pages: z.record(z.string(), z.object({ name: z.string().max(60), title: z.string().max(70), description: z.string().max(170) }).partial()),
     // Collection items' words, by "<collection id>/<item id>" and field
     items: z.record(z.string(), z.record(z.string().max(40), z.string().max(5000))).optional(),
+    // Site-wide words that aren't in a block, by key (the quick contact buttons' words: "contact.call"…)
+    site: z.record(z.string().max(60), z.string().max(200)).optional(),
   })).optional(),
   nodes: z.record(z.string(), NodeSchema), // every node, looked up by ID
 });

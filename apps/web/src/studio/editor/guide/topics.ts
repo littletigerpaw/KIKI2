@@ -415,7 +415,7 @@ export const TOPICS: GuideTopic[] = [
       "Type the phone number or email (WhatsApp needs the country code, like +1 555 123 4567), or pick the page it goes to.",
       "Choose the corner, **Every screen** or **Phones only**, and whether the words show next to the icon.",
     ],
-    tip: "They float in the corner of every page on your site and stay put while visitors scroll. A number too short to dial shows a warning right there and in the site check.",
+    tip: "They float in the corner of every page and stay put while visitors scroll. On a site in several languages, switch to a language (🌐) to type the buttons' words in it, or let ✨ Translate the rest do it.",
     next: ["buttons"],
   },
   {

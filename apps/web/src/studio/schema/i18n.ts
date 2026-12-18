@@ -3,6 +3,7 @@
  * translations replace only words, by block and field ("items.2.q"), so moving or restyling a block keeps
  * its translations. Anything not translated yet shows in the site's main language.
  */
+import { CONTACT_WORDS } from "./contact";
 import type { DesignDocument, DesignNode, Page } from "./schema";
 
 export interface Language { code: string; name: string; native: string }
@@ -159,11 +160,17 @@ export function translateDoc(doc: DesignDocument, lang: string | null | undefine
         return { ...it, values };
       }) }))
     : doc.collections;
-  return { ...doc, nodes, pages, collections };
+  // Site-wide words: the quick contact buttons
+  const site = t.site ?? {};
+  const cb = doc.theme.contactButtons;
+  const theme = cb && Object.keys(site).length
+    ? { ...doc.theme, contactButtons: { ...cb, buttons: cb.buttons.map((b) => (site[`contact.${b.kind}`]?.trim() ? { ...b, label: site[`contact.${b.kind}`]!.slice(0, 40) } : b)) } }
+    : doc.theme;
+  return { ...doc, theme, nodes, pages, collections };
 }
 
 /** Everything that can be translated: each block's words, and pages' names and search texts. */
-export interface Translatable { nodeId?: string; pageId?: string; itemRef?: string; key: string; value: string; label: string }
+export interface Translatable { nodeId?: string; pageId?: string; itemRef?: string; site?: true; key: string; value: string; label: string }
 export function translatable(doc: DesignDocument): Translatable[] {
   const out: Translatable[] = [];
   const seen = new Set<string>();
@@ -184,6 +191,10 @@ export function translatable(doc: DesignDocument): Translatable[] {
   for (const e of doc.experiments ?? []) walk(e.variantId); // B versions of A/B tests
   // Collection items: their text and long text fields (and the blocks of collection lists' card designs)
   for (const n of Object.values(doc.nodes)) if (n.type === "collection") walk(n.props.templateId);
+  // The quick contact buttons' words (their own, or the usual "Call us"…)
+  for (const b of doc.theme.contactButtons?.buttons ?? []) {
+    out.push({ site: true, key: `contact.${b.kind}`, value: b.label?.trim() || CONTACT_WORDS[b.kind], label: "Quick contact button" });
+  }
   for (const c of doc.collections ?? []) {
     const fields = c.fields.filter((f) => f.type === "text" || f.type === "longtext");
     for (const it of c.items) for (const f of fields) {
@@ -199,7 +210,7 @@ export function translationProgress(doc: DesignDocument, lang: string): { done: 
   const t = doc.translations?.[lang];
   const all = translatable(doc);
   const missing = all.filter((x) => {
-    const v = x.nodeId ? t?.nodes?.[x.nodeId]?.[x.key] : x.itemRef ? t?.items?.[x.itemRef]?.[x.key] : t?.pages?.[x.pageId!]?.[x.key as "name" | "title" | "description"];
+    const v = x.site ? t?.site?.[x.key] : x.nodeId ? t?.nodes?.[x.nodeId]?.[x.key] : x.itemRef ? t?.items?.[x.itemRef]?.[x.key] : t?.pages?.[x.pageId!]?.[x.key as "name" | "title" | "description"];
     return !v?.trim();
   });
   return { done: all.length - missing.length, total: all.length, missing };
@@ -210,13 +221,16 @@ type Translations = NonNullable<DesignDocument["translations"]>;
 /** Saves translated words (empty words remove the translation, so the main language shows again). */
 export function setTranslations(
   doc: DesignDocument, lang: string,
-  items: { nodeId?: string; pageId?: string; itemRef?: string; key: string; text: string }[],
+  items: { nodeId?: string; pageId?: string; itemRef?: string; site?: boolean; key: string; text: string }[],
 ): DesignDocument {
   const all: Translations = { ...(doc.translations ?? {}) };
-  const t = { nodes: { ...(all[lang]?.nodes ?? {}) }, pages: { ...(all[lang]?.pages ?? {}) }, items: { ...(all[lang]?.items ?? {}) } };
+  const t = { nodes: { ...(all[lang]?.nodes ?? {}) }, pages: { ...(all[lang]?.pages ?? {}) }, items: { ...(all[lang]?.items ?? {}) }, site: { ...(all[lang]?.site ?? {}) } };
   for (const it of items) {
     const text = it.text.slice(0, 5000);
-    if (it.itemRef) {
+    if (it.site) {
+      if (text.trim()) t.site[it.key.slice(0, 60)] = text.slice(0, 200);
+      else delete t.site[it.key];
+    } else if (it.itemRef) {
       const words = { ...(t.items[it.itemRef] ?? {}) };
       if (text.trim()) words[it.key] = text;
       else delete words[it.key];
@@ -236,7 +250,7 @@ export function setTranslations(
       else delete t.pages[it.pageId];
     }
   }
-  all[lang] = Object.keys(t.items).length ? t : { nodes: t.nodes, pages: t.pages };
+  all[lang] = { nodes: t.nodes, pages: t.pages, ...(Object.keys(t.items).length ? { items: t.items } : {}), ...(Object.keys(t.site).length ? { site: t.site } : {}) };
   return { ...doc, translations: all };
 }
 

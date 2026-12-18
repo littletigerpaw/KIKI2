@@ -3,7 +3,7 @@
  * email, a page or website such as booking, back to the top), which side, phones only or everywhere, icon only or
  * with words. Each button says right here if its number or address won't work.
  */
-import { CONTACT_KINDS, CONTACT_WORDS, contactProblem, type ContactButton, type DesignDocument } from "@kiki-studio/schema";
+import { CONTACT_KINDS, CONTACT_WORDS, contactProblem, languageName, setTranslations, type ContactButton, type DesignDocument } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 import { CheckField, Field, Section, SelectField } from "./fields";
 
@@ -33,6 +33,7 @@ function Pick({ label, value, options, onChange }: { label: string; value: strin
 export function ContactButtonsSection() {
   const doc = useEditor((s) => s.doc);
   const commit = useEditor((s) => s.commit);
+  const lang = useEditor((s) => s.lang);
   const c = doc.theme.contactButtons;
   const save = (next: Settings | undefined, key?: string) =>
     commit((d) => ({ ...d, theme: { ...d.theme, contactButtons: next && next.buttons.length ? next : undefined } }), key);
@@ -42,6 +43,22 @@ export function ContactButtonsSection() {
   const unused = CONTACT_KINDS.filter((k) => !settings.buttons.some((b) => b.kind === k));
   const pageLinks = doc.pages.filter((p) => !p.collection).map((p) => ({ value: `#${p.path}`, label: `📄 ${p.name}` }));
 
+  // In another language only the words change (they're that language's translations)
+  if (lang && c?.buttons.length) {
+    const site = doc.translations?.[lang]?.site ?? {};
+    return (
+      <Section title="Quick contact buttons">
+        <p className="bs-hint" style={{ marginTop: 0 }}>You're editing {languageName(lang)}: only the buttons' words change here. Switch to the main language (🌐) to add buttons or change numbers.</p>
+        {c.buttons.map((b) => (
+          <Field key={b.kind} label={`${KIND[b.kind].icon} ${KIND[b.kind].name}`}>
+            <input className="bs-input" value={site[`contact.${b.kind}`] ?? ""} placeholder={b.label?.trim() || CONTACT_WORDS[b.kind]} maxLength={40}
+              aria-label={`${KIND[b.kind].name} words in ${languageName(lang)}`}
+              onChange={(e) => commit((d) => setTranslations(d, lang, [{ site: true, key: `contact.${b.kind}`, text: e.target.value.slice(0, 40) }]), `contact:${lang}:${b.kind}`)} />
+          </Field>
+        ))}
+      </Section>
+    );
+  }
   return (
     <Section title="Quick contact buttons">
       <p className="bs-hint" style={{ marginTop: 0 }}>Round buttons that stay in a corner of every page, so visitors can call, message or book in one tap.</p>

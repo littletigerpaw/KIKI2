@@ -148,7 +148,8 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   every page: Call, WhatsApp (number with the country code), Text message, Email, a page or website (like booking),
   Back to top (fades in once visitors scroll). Corner (bottom right/left), Every screen or Phones only, and "Show the
   words next to the icon". A number too short to dial or an incomplete email shows a warning there and in the site
-  check. In the editor they sit in the canvas corner; on the site they stay put while visitors scroll.
+  check. In the editor they sit in the canvas corner; on the site they stay put while visitors scroll. In another
+  language (🌐), the panel edits just the buttons' words in that language (✨ Translate the rest includes them).
 - **Steps** block: "How it works" steps side by side (up to 4 across, a line joining them; down the page on phones)
   or a **timeline** down the page (our story, with a date label per step). Each step: title, a few words, optional
   label; ＋ Add a step, ↑ ↓, ✕ (up to 12). Numbers or dots, in the site's color or not. Ready-made: Add section →
