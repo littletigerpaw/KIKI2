@@ -149,4 +149,21 @@ modules that each business switches on.
      temporary, recorded access to only that business's Studio, save a draft, and the owner
      reviews and publishes. Charged through Stripe Billing (step 8).
 
+10. **KIKI Payments** (after Studio; added 2026-12-17 at the owner's request): KIKI's own payment
+    system for in-store (POS) and online purchases, built like KIKI Studio: as **its own project**
+    (its own folder and repository, developed and tested on its own), then integrated into KIKI the way
+    Studio is (synced in, behind a clear boundary), replacing the current payment setup step by step.
+    - **Until KIKI Payments is finished, nothing changes in today's payments**: Stripe Connect direct
+      charges, the Register / POS, deposits, gift cards, Payables and payouts all stay exactly as they are.
+    - Scope to plan: card-present payments in store (readers, Tap to Pay), online checkout, refunds,
+      disputes, payouts to businesses, fees, receipts, reporting, and the dashboard screens for all of it.
+    - Decide before building (these shape the whole project): which processor / acquiring bank KIKI
+      Payments runs on (owning payments still means partnering with one), whether KIKI becomes a payment
+      facilitator (PayFac: underwriting, KYC, risk and chargeback liability), PCI DSS scope (card data
+      tokenized by the processor so KIKI never stores card numbers), and money-transmission licensing for
+      holding or moving businesses' money.
+    - Integration: one payments interface inside KIKI, so modules (shop, bookings, tickets, Register,
+      invoices…) call KIKI Payments instead of Stripe directly; switch businesses over gradually with
+      Stripe kept as the fallback until KIKI Payments is proven.
+
 KIKI Coin is a separate project and is not part of this repository.
