@@ -312,7 +312,9 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
   const footerLinks: Link[] = style.id === "classic" || style.id === "modern" ? [["About", "#/about"], ["Contact", "#/contact"]]
     : style.id === "luxe" ? [["Contact", "#/contact"]] : [[ind.cta[0], ind.cta[1]]];
   const footer = B.footer(c, { text: `© ${new Date().getFullYear()} ${name}`, links: footerLinks, bg: c.surface });
-  const contact = B.contact(c, { title: "Visit us", text: "We'd love to see you.", lines: ["Your address here", "Your phone number", "Your opening hours"], button: ind.cta });
+  // The business's real address, phone, email and hours, from its KIKI profile
+  const contact = live("contact", c, "Visit us", dark, { hours: true });
+  const contactIntro = B.textBlock(c, { eyebrow: "Contact", title: `Get in touch with ${name}`, paragraphs: ["We'd love to hear from you. Here's where to find us and how to reach us."] });
   const story = (reverse = false, bg?: string) => B.split(c, { eyebrow: ind.aboutTitle, title: `About ${name}`, text: ind.about, image: p(2), reverse, bg });
   const nav = (links: Link[] = [["Home", "#/"]]) => B.nav(c, name, links, ind.cta, MENUS[style.id]);
   // Photos in different shapes, for masonry walls
@@ -326,7 +328,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
         home([nav(navLinks), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta, B.ghostBtn(c, "About us", "#/about")] }),
           main, menu, features, reviews, B.cta(c, { title: "Ready when you are", text: ind.intro, button: ind.cta, bg: c.primary, color: c.onPrimary }), contact, footer]),
         { name: "About", path: "/about", body: [nav(navLinks), B.textBlock(c, { eyebrow: ind.aboutTitle, title: `About ${name}`, paragraphs: [ind.about] }), B.stats(c, { items: ind.stats, bg: c.surface }), story(true), footer] },
-        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contactIntro, contact, footer] },
       ];
       break;
     case "bold":
@@ -346,7 +348,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
         home([nav([["Home", "#/"], ["Contact", "#/contact"]]), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
           B.logos(c, { label: "As featured in", names: ["Local News", "City Magazine", "Best of the Year"] }), story(true, c.surface), main, menu, quotes,
           B.cta(c, { title: "Reserve your visit", button: ind.cta, bg: c.surface }), footer]),
-        { name: "Contact", path: "/contact", body: [nav([["Home", "#/"], ["Contact", "#/contact"]]), contact, footer] },
+        { name: "Contact", path: "/contact", body: [nav([["Home", "#/"], ["Contact", "#/contact"]]), contactIntro, contact, footer] },
       ];
       break;
     case "fresh":
@@ -363,7 +365,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
         home([nav(navLinks), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }), live("actions", c, "", dark), main, menu,
           B.stats(c, { items: ind.stats, bg: c.surface }), second, reviews, footer]),
         { name: "About", path: "/about", body: [nav(navLinks), story(), features, quotes, footer] },
-        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contactIntro, contact, footer] },
       ];
       break;
     case "cozy":
@@ -382,14 +384,14 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
         home([nav([["Home", "#/"], ["Contact", "#/contact"]]), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
           B.stats(c, { items: ind.stats, bg: c.surface }), main, menu, second, B.bigQuote(c, { quote: ind.quotes[0]!, name: "A happy customer", bg: c.surface }),
           B.cta(c, { title: ind.headline, button: ind.cta, bg: c.primary, color: c.onPrimary }), footer]),
-        { name: "Contact", path: "/contact", body: [nav([["Home", "#/"], ["Contact", "#/contact"]]), contact, live("hours", c, "Opening hours", dark), footer] },
+        { name: "Contact", path: "/contact", body: [nav([["Home", "#/"], ["Contact", "#/contact"]]), contactIntro, contact, footer] },
       ];
       break;
     case "botanical":
       pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
         B.textBlock(c, { eyebrow: ind.aboutTitle, title: `Welcome to ${name}`, paragraphs: [ind.about], bg: c.surface }), main, menu,
         B.steps(c, { title: "Our story", timeline: true, items: storyOf(ind) }), B.photoWall(c, { title: "Take a look", images: [3, 4, 5, 6, 7, 8].map(tall) , bg: c.surface }),
-        live("hours", c, "Opening hours", dark), contact, footer])];
+        contact, footer])];
       break;
     case "blush":
       pages = [home([nav(), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
@@ -404,9 +406,9 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       break;
     case "coastal":
       pages = [home([nav(navLinks), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }), features, main, menu,
-        live("hours", c, "Opening hours", dark), B.faqs(c, { items: faqsOf(ind) }), contact, footer]),
+        B.faqs(c, { items: faqsOf(ind) }), contact, footer]),
         { name: "About", path: "/about", body: [nav(navLinks), story(), B.stats(c, { items: ind.stats, bg: c.surface }), quotes, footer] },
-        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, live("hours", c, "Opening hours", dark), footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contactIntro, contact, footer] },
       ];
       break;
     case "retro":
@@ -423,7 +425,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
           B.reviewCards(c, { title: "What clients say", items: reviewsOf(ind), bg: c.surface }), B.faqs(c, { items: faqsOf(ind) }),
           B.cta(c, { title: "Ready to get started?", text: ind.intro, button: ind.cta, bg: c.primary, color: c.onPrimary }), footer]),
         { name: "About", path: "/about", body: [nav(navLinks), story(), B.steps(c, { title: "Our story", timeline: true, items: storyOf(ind), bg: c.surface }), features, footer] },
-        { name: "Contact", path: "/contact", body: [nav(navLinks), contact, live("hours", c, "Opening hours", dark), footer] },
+        { name: "Contact", path: "/contact", body: [nav(navLinks), contactIntro, contact, footer] },
       ];
       break;
     case "neon":
@@ -522,7 +524,7 @@ const HI_TICKER = ["Snorkel tours", "Sunset sails", "Helicopter flights", "Luau 
 
 function hawaii(name: string): Template[] {
   const looks: { id: string; name: string; description: string; c: Palette; heading: string; menu: Parameters<typeof blocks.nav>[4]; motion: string;
-    pages: (c: Palette, x: { nav: (l?: Link[]) => Spec; footer: Spec; contact: Spec; dark: boolean; tours: (title: string, more?: Record<string, string | number>) => Spec; p: (n: number) => string }) => PageSpec[] }[] = [
+    pages: (c: Palette, x: { nav: (l?: Link[]) => Spec; footer: Spec; contact: Spec; contactIntro: Spec; dark: boolean; tours: (title: string, more?: Record<string, string | number>) => Spec; p: (n: number) => string }) => PageSpec[] }[] = [
     {
       id: "island-hopper", name: "Hawaii tours · Island Hopper", motion: "classic",
       description: "For agencies reselling FareHarbor tours: every island has its own section of bookable tours, with How it works and questions answered.",
@@ -541,7 +543,7 @@ function hawaii(name: string): Template[] {
         { name: "About", path: "/about", body: [x.nav([["All tours", "#/our-tours"], ["About", "#/about"], ["Contact", "#/contact"]]),
           blocks.split(c, { eyebrow: "Locally owned", title: `About ${name}`, text: "We live here, we've done these tours, and we only recommend operators we'd book for our own families.", image: x.p(2) }),
           blocks.stats(c, { items: [["100+", "Tours across the islands"], ["4", "Islands"], ["4.9★", "Guest rating"]], bg: c.surface }), x.footer] },
-        { name: "Contact", path: "/contact", body: [x.nav([["All tours", "#/our-tours"], ["About", "#/about"], ["Contact", "#/contact"]]), x.contact, x.footer] },
+        { name: "Contact", path: "/contact", body: [x.nav([["All tours", "#/our-tours"], ["About", "#/about"], ["Contact", "#/contact"]]), x.contactIntro, x.contact, x.footer] },
       ],
     },
     {
@@ -570,7 +572,7 @@ function hawaii(name: string): Template[] {
           blocks.checklist(c, { title: "Why book with us", items: ["Only licensed, insured operators", "Secure booking through FareHarbor", "The operator's own price", "Local advice before you go", "Instant confirmation", "Tours on every island"], bg: c.surface }),
           blocks.steps(c, { title: "How booking works", items: HI_STEPS }),
           blocks.reviewCards(c, { title: "From our travelers", items: HI_REVIEWS, bg: c.surface }), x.footer] },
-        { name: "Contact", path: "/contact", body: [x.nav([["Tours", "#/"], ["Contact", "#/contact"]]), x.contact, blocks.faqs(c, { items: HI_FAQ, bg: c.surface }), x.footer] },
+        { name: "Contact", path: "/contact", body: [x.nav([["Tours", "#/"], ["Contact", "#/contact"]]), x.contactIntro, x.contact, blocks.faqs(c, { items: HI_FAQ, bg: c.surface }), x.footer] },
       ],
     },
     {
@@ -584,7 +586,7 @@ function hawaii(name: string): Template[] {
           blocks.steps(c, { title: "How booking works", items: HI_STEPS, bg: c.surface }),
           blocks.photoWall(c, { title: "Under the surface", images: [3, 4, 5, 6, 7, 8].map(x.p) }),
           blocks.reviewCards(c, { title: "Happy snorkelers", items: HI_REVIEWS, bg: c.surface }),
-          blocks.faqs(c, { items: HI_FAQ }), live("hours", c, "Our office hours", x.dark), x.contact, x.footer] },
+          blocks.faqs(c, { items: HI_FAQ }), x.contact, x.footer] },
       ],
     },
     {
@@ -598,7 +600,7 @@ function hawaii(name: string): Template[] {
           x.tours("Signature experiences", { count: 6 }),
           blocks.bigQuote(c, { quote: "Every detail was perfect, from the private sail to the helicopter at sunset.", name: "Charlotte & James", role: "Anniversary trip, Maui" }),
           blocks.steps(c, { title: "Effortless booking", items: HI_STEPS, bg: c.surface }), x.footer] },
-        { name: "Contact", path: "/contact", body: [x.nav([["Experiences", "#/"], ["Contact", "#/contact"]]), x.contact, x.footer] },
+        { name: "Contact", path: "/contact", body: [x.nav([["Experiences", "#/"], ["Contact", "#/contact"]]), x.contactIntro, x.contact, x.footer] },
       ],
     },
   ];
@@ -614,9 +616,10 @@ function hawaii(name: string): Template[] {
       const nav = (links: Link[] = [["Home", "#/"]]) => blocks.nav(c, name, links, ["Book a tour", "#/tours"], l.menu);
       const onePage = l.id === "sunset" || l.id === "reef";
       const footer = blocks.footer(c, { text: `© ${new Date().getFullYear()} ${name}. Tours are run and booked by licensed local operators.`, links: onePage ? [["Book a tour", "#/tours"]] : [["Contact", "#/contact"]], bg: c.surface });
-      const contact = blocks.contact(c, { title: "Questions? We're happy to help", text: "Tell us your dates and what you love, and we'll suggest the perfect tour.", lines: ["Your phone number", "Your email address", "Your island office address"] });
+      const contact = live("contact", c, "Questions? We're happy to help", dark, { hours: true });
+      const contactIntro = blocks.textBlock(c, { eyebrow: "Contact", title: `Plan your Hawaii adventure with ${name}`, paragraphs: ["Tell us your dates and what you love, and we'll suggest the perfect tour."] });
       const tours = (title: string, more: Record<string, string | number> = {}) => live("partners", c, title, dark, more);
-      const built = polish(buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages: l.pages(c, { nav, footer, contact, dark, tours, p }) }), l.motion);
+      const built = polish(buildDocument({ name, primaryColor: c.primary, fontFamily: c.font, background: c.bg, textColor: c.text, pages: l.pages(c, { nav, footer, contact, contactIntro, dark, tours, p }) }), l.motion);
       return readableDoc({ ...built, theme: { ...built.theme, headingFont: l.heading }, pages: built.pages.map((pg) => ({ ...pg, seo: pg.path === "/"
         ? { title: `${name} | Hawaii tours & activities`.slice(0, 60), description: "Book snorkel tours, sunset sails, luaus, helicopter flights and more across the Hawaiian islands, from trusted local operators.".slice(0, 160) }
         : { title: `${pg.name} | ${name}`.slice(0, 60), description: `${pg.name}: Hawaii tours and activities from ${name}.`.slice(0, 160) } })) });

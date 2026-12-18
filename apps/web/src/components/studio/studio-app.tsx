@@ -31,12 +31,13 @@ function livePlugins(business: BusinessDetail, host: string | undefined): Plugin
     label: b.label,
     icon: b.icon,
     description: `${b.description} Always shows your latest; nothing to update by hand.`,
-    defaults: { title: b.title ?? "", ...(b.count ? { count: b.count } : {}), link: true },
+    defaults: { title: b.title ?? "", ...(b.count ? { count: b.count } : {}), link: true, ...(b.kind === "contact" ? { hours: true } : {}) },
     fields: b.kind === "actions" ? [] : [
       { key: "title", label: "Heading (blank = the usual one)", type: "text" as const },
       ...(b.count ? [{ key: "count", label: "How many to show", type: "number" as const, min: 1, max: 24 }] : []),
       ...(b.kind === "partners" ? [{ key: "area", label: "Only tours in (an island or area, e.g. Maui; blank = all)", type: "text" as const }] : []),
-      ...(b.kind !== "plans" && b.kind !== "gift" && b.kind !== "hours" ? [{ key: "link", label: "Show the “See all” link", type: "toggle" as const }] : []),
+      ...(b.kind === "contact" ? [{ key: "hours", label: "Show the opening hours too", type: "toggle" as const }] : []),
+      ...(b.kind !== "plans" && b.kind !== "gift" && b.kind !== "hours" && b.kind !== "contact" ? [{ key: "link", label: "Show the “See all” link", type: "toggle" as const }] : []),
     ],
     render: (node) => <BlockPreview node={node} host={host} />,
   }));

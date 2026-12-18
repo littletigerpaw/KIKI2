@@ -240,3 +240,61 @@ export function HoursSection({ business, title, closures = true }: { business: P
     </section>
   );
 }
+
+/**
+ * KIKI Studio's live Contact details block: the business's address (with directions), phone and email (tap to call or
+ * write), social links and, if it likes, its opening hours with Open now. All from the dashboard, so the site never
+ * shows an old number.
+ */
+export function ContactSection({ business, title, hours = true }: { business: PublicBusiness; title?: string; hours?: boolean }) {
+  const c = business.contact;
+  const a = c.address;
+  const socials = Object.entries(c.socials);
+  const showHours = hours && business.hours.length > 0;
+  if (!a && !c.phone && !c.email && socials.length === 0 && !showHours) return null;
+  const oneLine = a ? [a.line1, a.line2, a.city, [a.region, a.postal_code].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
+  const btn = "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold";
+  return (
+    <section className="py-16">
+      <div className="mx-auto max-w-6xl px-6">
+        <h2 className="mb-6 text-2xl font-bold tracking-tight text-slate-900">{title || "Visit us"}</h2>
+        <div className={`grid gap-6 ${showHours ? "md:grid-cols-2" : ""}`}>
+          <div className="space-y-5 rounded-2xl bg-white p-6 ring-1 ring-slate-200">
+            {a && (
+              <div>
+                <p className="text-sm font-semibold text-slate-500">Address</p>
+                <address className="mt-1 text-lg leading-snug text-slate-900 not-italic">
+                  {a.line1}{a.line2 ? `, ${a.line2}` : ""}<br />{a.city}{a.region ? `, ${a.region}` : ""} {a.postal_code}
+                </address>
+                <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${business.name}, ${oneLine}`)}`} target="_blank" rel="noopener"
+                  className="mt-2 inline-block text-sm font-semibold text-[var(--store)] hover:underline">Get directions ↗</a>
+              </div>
+            )}
+            {(c.phone || c.email) && (
+              <div className="flex flex-wrap gap-2">
+                {c.phone && <a href={`tel:${c.phone.replace(/[^0-9+]/g, "")}`} className={`${btn} bg-[var(--store)] text-white hover:opacity-90`}>📞 {c.phone}</a>}
+                {c.email && <a href={`mailto:${c.email}`} className={`${btn} bg-white text-slate-800 ring-1 ring-slate-300 hover:ring-slate-500`}>✉ {c.email}</a>}
+              </div>
+            )}
+            {socials.length > 0 && (
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {socials.map(([k, url]) => (
+                  <li key={k}><a href={url} target="_blank" rel="noreferrer me" className="font-semibold text-[var(--store)] hover:underline">{SOCIAL_NAMES[k] ?? k}</a></li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {showHours && (
+            <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-3">
+                <p className="font-semibold text-slate-900">Opening hours</p>
+                <OpenBadge business={business} />
+              </div>
+              <HoursList hours={business.hours} />
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

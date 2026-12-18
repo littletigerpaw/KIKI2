@@ -1,5 +1,5 @@
 import { ActionBar, StoreSection } from "@/components/shop/store-home";
-import { HoursSection } from "@/components/shop/store-hours";
+import { ContactSection, HoursSection } from "@/components/shop/store-hours";
 import { blockFor, blockSettings } from "@/lib/kiki-blocks";
 import type { CSSProperties } from "react";
 import type { PublicBusiness } from "@/lib/types";
@@ -15,10 +15,11 @@ export function LiveBlock({ kind, settings, business, host, base }: {
   // Its own white background: live sections use dark text, so they stay readable on dark designs too.
   if (block.kind === "actions") return <div className="bg-white pt-6 text-slate-900" style={color}><ActionBar business={business} base={base} /></div>;
   const s = blockSettings(settings);
+  if (block.kind === "contact") return <div className="bg-white text-slate-900" style={color}><ContactSection business={business} title={s.title || undefined} hours={s.hours} /></div>;
   if (block.kind === "hours") return <div className="bg-white text-slate-900" style={color}><HoursSection business={business} title={s.title || undefined} /></div>;
   return (
     <div className="bg-white text-slate-900" style={color}>
-      <StoreSection section={block.kind as Exclude<typeof block.kind, "actions" | "hours">} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link, area: s.area || undefined }} />
+      <StoreSection section={block.kind as Exclude<typeof block.kind, "actions" | "hours" | "contact">} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link, area: s.area || undefined }} />
     </div>
   );
 }
