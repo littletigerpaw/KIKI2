@@ -20,6 +20,7 @@ import { PlansFields } from "./PlansFields";
 import { IconFields } from "./IconFields";
 import { IconPicker } from "./IconPicker";
 import { SendToPage } from "./SendToPage";
+import { PatternPicker } from "./PatternPicker";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -803,7 +804,7 @@ function BackgroundFields({ node }: { node: DesignNode }) {
   const st = node.style;
   return (
     <>
-      <h4 className="bs-subhead">Background photo or gradient</h4>
+      <h4 className="bs-subhead">Background photo, gradient or pattern</h4>
       <ImageUpload src={st.backgroundImage ?? ""} onChange={(backgroundImage) => setStyle(node.id, { backgroundImage, overlay: st.overlay ?? 35 })} />
       <TextField label="Photo URL" value={st.backgroundImage ?? ""} onChange={(v) => setStyle(node.id, { backgroundImage: v || undefined })} />
       {safeUrl(st.backgroundImage) && (
@@ -823,6 +824,7 @@ function BackgroundFields({ node }: { node: DesignNode }) {
           <NumberField label="Angle (°)" min={0} max={360} step={15} value={st.gradient.angle} onChange={(angle) => setStyle(node.id, { gradient: { ...st.gradient!, angle: angle ?? 135 } })} />
         </>
       )}
+      <PatternPicker node={node} />
       {node.type === "container" && <SectionLayerFields node={node} />}
     </>
   );

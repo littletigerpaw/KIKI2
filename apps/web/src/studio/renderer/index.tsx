@@ -71,23 +71,44 @@ export function safeUrl(url: string | undefined): string | null {
 }
 const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|rgba?\([0-9.,\s%]+\))$/.test(c.trim());
 
+/** A background pattern as repeating CSS gradients in the text color (currentColor), each with its tile size. */
+export function patternLayers(p: NonNullable<Style["pattern"]>): [string, string, string, string][] {
+  const c = `color-mix(in srgb,currentColor ${{ light: 9, medium: 16, strong: 26 }[p.strength] ?? 9}%,transparent)`;
+  const k = { small: 0.7, medium: 1, large: 1.6 }[p.size ?? "medium"] ?? 1;
+  const t = (n: number) => `${Math.round(n * k)}px`;
+  switch (p.kind) {
+    case "dots": return [[`radial-gradient(${c} 1.3px,transparent 1.8px)`, `${t(18)} ${t(18)}`, "0 0", "repeat"]];
+    case "polka": return [[`radial-gradient(${c} 22%,transparent 24%)`, `${t(36)} ${t(36)}`, "0 0", "repeat"], [`radial-gradient(${c} 22%,transparent 24%)`, `${t(36)} ${t(36)}`, `${t(18)} ${t(18)}`, "repeat"]];
+    case "grid": return [[`linear-gradient(${c} 1px,transparent 1px)`, `${t(28)} ${t(28)}`, "0 0", "repeat"], [`linear-gradient(90deg,${c} 1px,transparent 1px)`, `${t(28)} ${t(28)}`, "0 0", "repeat"]];
+    case "lines": return [[`repeating-linear-gradient(0deg,${c} 0 1px,transparent 1px ${t(16)})`, "auto", "0 0", "repeat"]];
+    case "diagonal": return [[`repeating-linear-gradient(45deg,${c} 0 1px,transparent 1px ${t(12)})`, "auto", "0 0", "repeat"]];
+    case "checks": return [[`conic-gradient(${c} 25%,transparent 0 50%,${c} 0 75%,transparent 0)`, `${t(28)} ${t(28)}`, "0 0", "repeat"]];
+    default: return [];
+  }
+}
+
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
   const { padding, paddingX, paddingY, borderWidth, borderColor, shadow: _sw, opacity: _op, glass, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, show: _sh, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
-    backgroundImage, backgroundFocus, overlay, gradient, backgroundVideo: _bv, videoOnPhones: _vp, edges: _e, ...rest } = style;
+    backgroundImage, backgroundFocus, overlay, gradient, pattern, backgroundVideo: _bv, videoOnPhones: _vp, edges: _e, ...rest } = style;
   const css: CSSProperties = { ...rest };
   if (letterSpacing !== undefined) css.letterSpacing = `${letterSpacing}em`;
   // Photo (with its darkening overlay) and/or gradient backgrounds, layered over the background color
-  const layers: string[] = [];
+  // Each layer with its size and position (a pattern repeats on top; a photo covers; gradients fill)
+  const layers: [image: string, size: string, position: string, repeat: string][] = [];
+  const pat = pattern ? patternLayers(pattern) : [];
+  layers.push(...pat);
   const photo = safeUrl(backgroundImage);
-  if (photo && overlay) layers.push(`linear-gradient(rgba(0,0,0,${Math.min(90, overlay) / 100}),rgba(0,0,0,${Math.min(90, overlay) / 100}))`);
-  if (photo) layers.push(`url("${photo}")`);
-  if (gradient && safeColor(gradient.from) && safeColor(gradient.to)) layers.push(`linear-gradient(${Math.round(gradient.angle)}deg,${gradient.from},${gradient.to})`);
+  const focus = backgroundFocus ? `${backgroundFocus.x}% ${backgroundFocus.y}%` : "center";
+  if (photo && overlay) layers.push([`linear-gradient(rgba(0,0,0,${Math.min(90, overlay) / 100}),rgba(0,0,0,${Math.min(90, overlay) / 100}))`, "auto", "0 0", "repeat"]);
+  if (photo) layers.push([`url("${photo}")`, "cover", focus, "no-repeat"]);
+  if (gradient && safeColor(gradient.from) && safeColor(gradient.to)) layers.push([`linear-gradient(${Math.round(gradient.angle)}deg,${gradient.from},${gradient.to})`, "auto", "0 0", "repeat"]);
   if (layers.length) {
-    css.backgroundImage = layers.join(",");
-    if (photo) {
-      css.backgroundSize = "cover";
-      css.backgroundPosition = backgroundFocus ? `${backgroundFocus.x}% ${backgroundFocus.y}%` : "center";
+    css.backgroundImage = layers.map((l) => l[0]).join(",");
+    if (photo || pat.length) {
+      css.backgroundSize = layers.map((l) => l[1]).join(",");
+      css.backgroundPosition = layers.map((l) => l[2]).join(",");
+      css.backgroundRepeat = layers.map((l) => l[3]).join(",");
     }
   }
 

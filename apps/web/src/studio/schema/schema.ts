@@ -4,6 +4,8 @@ export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slid
 /** What a block does when the mouse is over it (computers only). "tilt" leans toward the pointer in 3D. */
 /** Photo filters (CSS filters, the file is never changed): black and white, sepia, warm, cool, vivid, soft, dramatic, faded. */
 export const IMAGE_FILTERS = ["bw", "sepia", "warm", "cool", "vivid", "soft", "dramatic", "fade"] as const;
+/** Background patterns, drawn in the block's text color (so they suit light and dark sections). */
+export const PATTERNS = ["dots", "polka", "grid", "lines", "diagonal", "checks"] as const;
 /** Drop shadows under a block (soft to large, or a glow in the site's color). */
 export const SHADOWS = ["soft", "medium", "large", "color"] as const;
 export const HOVER_EFFECTS = ["lift", "grow", "shadow", "glow", "tilt", "dim"] as const;
@@ -107,6 +109,8 @@ export const StyleSchema = z.object({
     backgroundFocus: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(), // the photo's point kept in view
     overlay: z.number().min(0).max(90).optional(), // % darkness over the photo
     gradient: z.object({ from: z.string(), to: z.string(), angle: z.number().min(0).max(360) }).optional(),
+    // A pattern over the background color, gradient or photo, in the text color, light to strong
+    pattern: z.object({ kind: z.enum(PATTERNS), strength: z.enum(["light", "medium", "strong"]), size: z.enum(["small", "medium", "large"]).optional() }).optional(),
     // A short silent video looping behind the content (MP4 or WebM file); the background photo shows while it loads,
     // for people who turn off motion, and on phones unless videoOnPhones
     backgroundVideo: z.string().max(1000).optional(),

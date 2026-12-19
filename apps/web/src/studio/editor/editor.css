@@ -920,3 +920,9 @@ textarea.bs-input { resize: vertical; }
 .bs-filters img, .bs-filter-blank { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 5px; }
 .bs-filter-blank { background: linear-gradient(135deg, #f59e0b, #ec4899 50%, #3b82f6); }
 .bs-filters small { font-size: 10.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-patterns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 6px; }
+.bs-patterns button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; border: 2px solid transparent; border-radius: 8px; background: var(--bs-panel-2); color: var(--bs-text); cursor: pointer; }
+.bs-patterns button.is-on { border-color: var(--bs-accent); }
+.bs-pattern-sw, .bs-pattern-none { display: flex; align-items: center; justify-content: center; width: 100%; height: 30px; border-radius: 5px; background-color: #fff; color: #334155; }
+.bs-pattern-none { font-size: 15px; opacity: .7; }
+.bs-patterns small { font-size: 10.5px; white-space: nowrap; }

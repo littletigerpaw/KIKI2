@@ -122,6 +122,10 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
   Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
 - **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Background patterns** (a section's Style → Background photo, gradient or pattern → Pattern): None, Dots, Polka
+  dots, Grid, Lines, Stripes, Checks; Strength light/medium/strong; Size small/medium/large. Drawn in the section's
+  text color (so it suits light and dark sections) over its color, gradient or photo. Text and heading blocks can
+  have one too.
 - **Photo filters** (a photo's or Gallery's settings → Filter): previews of the photo in each look; Original,
   Black & white, Sepia, Warm, Cool, Vivid, Soft, Dramatic, Faded (the file never changes). "Real colors when pointed
   at" fades the filter away on hover (computers). 🖌 Copy style carries the filter to other photos (All photos on

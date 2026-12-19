@@ -382,6 +382,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "patterns", title: "Background patterns (dots, grid, stripes)",
+    words: ["pattern", "patterns", "background pattern", "dots background", "polka dots", "polka dot", "grid background", "graph paper", "stripes", "striped", "lines background", "checkered", "checks", "texture", "textured background", "plain background", "boring section", "decorate section"],
+    blocks: ["container"],
+    steps: [
+      "Click the section, scroll its settings to **Style** → **Background photo, gradient or pattern**.",
+      "Under **Pattern**, click one: **Dots**, Polka dots, Grid, Lines, Stripes or Checks. **None** takes it off.",
+      "Choose its **Strength** (light, medium, strong) and **Size**. It's drawn in the section's text color, over its background color, gradient or photo.",
+    ],
+    tip: "Light patterns look best: they add interest without getting in the way of the words.",
+    next: ["section-style"],
+  },
+  {
     id: "photo-filters", title: "Photo filters (black and white, warm, vivid…)",
     words: ["filter", "filters", "photo filter", "image filter", "black and white", "black & white", "b&w", "grayscale", "greyscale", "sepia", "vintage", "warm photo", "make photos match", "vivid", "faded photo", "color on hover", "colour on hover", "photo effect", "instagram filter"],
     blocks: ["image", "gallery"],
