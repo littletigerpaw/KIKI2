@@ -18,6 +18,7 @@ import { LogosFields } from "./LogosFields";
 import { StepsFields } from "./StepsFields";
 import { PlansFields } from "./PlansFields";
 import { TocFields } from "./TocFields";
+import { ShareFields } from "./ShareFields";
 import { IconFields } from "./IconFields";
 import { IconPicker } from "./IconPicker";
 import { SendToPage } from "./SendToPage";
@@ -173,6 +174,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "steps" && <StepsFields node={node} />}
         {node.type === "plans" && <PlansFields node={node} />}
         {node.type === "toc" && <TocFields node={node} />}
+        {node.type === "share" && <ShareFields node={node} />}
         {node.type === "icon" && <IconFields node={node} />}
         {node.type === "progress" && (
           <>

@@ -35,6 +35,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string; group: Group
   { type: "quote", label: "Testimonial", icon: "❝", group: "Social proof", words: "review quote stars rating customer feedback" },
   { type: "logos", label: "Logo strip", icon: "◫", group: "Social proof", words: "logos partners sponsors press as seen in brands" },
   { type: "social", label: "Social links", icon: "@", group: "Social proof", words: "instagram facebook tiktok whatsapp youtube icons" },
+  { type: "share", label: "Share buttons", icon: "⇪", group: "Social proof", words: "share this page share buttons whatsapp facebook copy link send to a friend" },
   { type: "form", label: "Contact form", icon: "✉", group: "Interactive", words: "form contact enquiry sign up questions email" },
   { type: "faq", label: "FAQ", icon: "?", group: "Interactive", words: "questions answers accordion" },
   { type: "countdown", label: "Countdown", icon: "⏱", group: "Interactive", words: "timer launch countdown date" },

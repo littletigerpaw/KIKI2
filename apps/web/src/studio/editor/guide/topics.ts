@@ -382,6 +382,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "share-buttons", title: "Share buttons (share this page)",
+    words: ["share", "share buttons", "share this page", "share on facebook", "share on whatsapp", "share link", "copy link", "send to a friend", "tell a friend", "share event", "sharing buttons", "share icons"],
+    blocks: ["share"],
+    steps: [
+      "Drag **Share buttons** onto the page (near an event, a news post or an offer works well).",
+      "On the right, tick the **Ways to share**: the phone's Share menu, WhatsApp, Facebook, X, LinkedIn, Pinterest, Email or Copy the link.",
+      "Pick **Colors** (each network's own, the site's color, or outlined) and **Shape** (round icons or with names).",
+    ],
+    tip: "These share THIS page. To link to your own Instagram or Facebook profile instead, use **Social links**.",
+    next: ["widgets"],
+  },
+  {
     id: "contents", title: "“On this page” contents (jump links)",
     words: ["table of contents", "contents", "on this page", "jump links", "jump to section", "links to sections", "skip to part", "long page", "page index", "outline", "toc", "anchor links list", "quick links"],
     blocks: ["toc"],

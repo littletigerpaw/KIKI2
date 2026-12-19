@@ -121,7 +121,7 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
   );
 }
 
-export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => (n.type === "container" && !!n.props.slider) || (n.type === "video" && !!n.props.autoplay) || n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
+export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "share" || (n.type === "container" && !!n.props.slider) || (n.type === "video" && !!n.props.autoplay) || n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
 type StepsNode = Extract<DesignNode, { type: "steps" }>;
 
@@ -150,6 +150,38 @@ export function Steps({ node, doc, extra, style }: { node: StepsNode; doc: Desig
         </li>
       ))}
     </ol>
+  );
+}
+
+type ShareNode = Extract<DesignNode, { type: "share" }>;
+const SHARE: Record<string, [label: string, short: string, color: string]> = {
+  native: ["Share…", "⇪", "#475569"], whatsapp: ["WhatsApp", "WA", "#25D366"], facebook: ["Facebook", "f", "#1877F2"], x: ["X", "X", "#111111"],
+  linkedin: ["LinkedIn", "in", "#0A66C2"], pinterest: ["Pinterest", "P", "#E60023"], email: ["Email", "✉", "#475569"], copy: ["Copy link", "🔗", "#475569"],
+};
+
+/**
+ * Share this page: each button is a plain link to the network's own share page (or email, or copying the link, or
+ * the phone's Share menu). The page's address is only known on the visitor's device, so the widgets script fills it
+ * in and shows the buttons; without scripts (and before) they stay hidden. In the editor they show, inert.
+ */
+export function Share({ node, doc, extra, style, editing }: { node: ShareNode; doc: DesignDocument; extra: Extra; style: CSSProperties; editing: boolean }) {
+  const p = node.props;
+  return (
+    <div {...extra} data-ks={node.id} role="group" aria-label={p.label.trim() || "Share this page"} className={cls(`kssh${editing ? " kssh-on" : ""}`, extra)}
+      style={{ "--ks-brand": doc.theme.primaryColor, ...style } as CSSProperties}>
+      {p.label.trim() && <span className="kssh-label">{p.label}</span>}
+      {p.targets.map((t) => {
+        const [label, short, brand] = SHARE[t] ?? ["Share", "↗", doc.theme.primaryColor];
+        const color = p.look === "brand" ? brand : doc.theme.primaryColor;
+        const css: CSSProperties = p.look === "outline" ? { color, boxShadow: `inset 0 0 0 2px ${color}`, background: "transparent" } : { color: "#ffffff", background: color };
+        const inner = <>{(p.shape === "circle" || short !== label) && <span aria-hidden>{short}</span>}{p.shape === "pill" && <span className="kssh-name">{label}</span>}</>;
+        const common = { "data-share": t, title: label, "aria-label": p.shape === "pill" ? undefined : label, className: `kssh-b kssh-${p.shape}`, style: css };
+        return t === "copy" || t === "native"
+          ? <button key={t} type="button" {...common} hidden={t === "native" && !editing ? true : undefined}>{inner}</button>
+          : <a key={t} {...common} target={t === "email" ? undefined : "_blank"} rel="noopener noreferrer">{inner}</a>;
+      })}
+      <span className="kssh-done" role="status" aria-live="polite" />
+    </div>
   );
 }
 
@@ -542,7 +574,15 @@ function vSet(v,play){var b=v.parentNode.querySelector("[data-ksv-toggle]");if(p
 if(b){b.textContent=play?"❚❚":"▶";b.setAttribute("aria-label",play?"Pause the video":"Play the video")}}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-ksv-toggle]");if(!b)return;var v=b.parentNode.querySelector("video");if(v)vSet(v,v.paused)});
 function vStill(){if(still)document.querySelectorAll("video[data-ksv-auto]").forEach(function(v){if(!v.__ksStill){v.__ksStill=1;vSet(v,false)}})}
-function slAll(){vStill();document.querySelectorAll(".kssl-wrap").forEach(slEdge)}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",slAll);else slAll();window.addEventListener("resize",slAll);
+function shareInit(){document.querySelectorAll(".kssh:not([data-ks-ready])").forEach(function(g){g.setAttribute("data-ks-ready","1");var u=encodeURIComponent(location.href.split("#")[0]),t=encodeURIComponent(document.title||"");
+var links={whatsapp:"https://wa.me/?text="+t+"%20"+u,facebook:"https://www.facebook.com/sharer/sharer.php?u="+u,x:"https://twitter.com/intent/tweet?url="+u+"&text="+t,
+linkedin:"https://www.linkedin.com/sharing/share-offsite/?url="+u,pinterest:"https://pinterest.com/pin/create/button/?url="+u+"&description="+t,email:"mailto:?subject="+t+"&body="+u};
+g.querySelectorAll("a[data-share]").forEach(function(a){var k=a.getAttribute("data-share");if(links[k])a.href=links[k]});
+var n=g.querySelector('[data-share="native"]');if(n&&navigator.share)n.hidden=false;g.classList.add("kssh-on")})}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button[data-share]");if(!b||!b.closest(".kssh[data-ks-ready]"))return;var g=b.closest(".kssh"),st=g.querySelector(".kssh-done"),url=location.href.split("#")[0];
+if(b.getAttribute("data-share")==="native"){navigator.share({title:document.title,url:url}).catch(function(){})}
+else{(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){st.textContent="Link copied"},function(){st.textContent=url});setTimeout(function(){st.textContent=""},3000)}});
+function slAll(){vStill();shareInit();document.querySelectorAll(".kssl-wrap").forEach(slEdge)}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",slAll);else slAll();window.addEventListener("resize",slAll);
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".kss-prev,.kss-next,.kss-dots button");if(!b)return;
 var box=b.closest(".kss");if(b.classList.contains("kss-prev"))go(box,-1);else if(b.classList.contains("kss-next"))go(box,1);
 else go(box,0,[].indexOf.call(b.parentNode.children,b))});
@@ -579,7 +619,11 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.kstoc{width:100%}.kstoc-title{margin:0 0 10px;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+export const WIDGET_CSS = `.kssh{display:none;flex-wrap:wrap;align-items:center;gap:10px}.kssh-on{display:flex}.kssh-label{font-weight:700;margin-inline-end:4px}
+.kssh-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;border:0;border-radius:999px;font-weight:700;font-size:14px;line-height:1;font-family:inherit;text-decoration:none;cursor:pointer;transition:transform .15s,filter .15s}
+.kssh-circle{width:44px;font-size:15px}.kssh-pill{padding:0 16px}.kssh-b:hover{transform:translateY(-1px);filter:brightness(1.08)}.kssh-b:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.kssh-b[hidden]{display:none}.kssh-done{font-size:13px;font-weight:600;opacity:.8}
+.kstoc{width:100%}.kstoc-title{margin:0 0 10px;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
 .kstoc ul,.kstoc ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;counter-reset:kstoc}.kstoc li{margin:0}
 .kstoc a{color:inherit;text-decoration:none;display:inline-block;padding:3px 0;border-bottom:1px solid transparent}.kstoc a[href]:hover{color:var(--ks-brand);border-bottom-color:currentColor}
 .kstoc a:focus-visible{outline:2px solid var(--ks-brand);outline-offset:2px;border-radius:3px}.kstoc-sub{padding-inline-start:18px;font-size:.94em;opacity:.85}

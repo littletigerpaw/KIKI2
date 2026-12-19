@@ -90,6 +90,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
         { title: "Come in", text: "We'll take care of everything while you relax." },
         { title: "Leave happy", text: "Walk out feeling great, and book your next visit." },
       ] }, style: { maxWidth: 1000 } };
+    case "share":
+      return { ...common, type, props: { label: "Share", targets: ["native", "whatsapp", "facebook", "x", "email", "copy"], look: "brand", shape: "circle" }, style: {} };
     case "toc":
       return { ...common, type, props: { title: "On this page", depth: "h2", numbered: false, look: "box" }, style: { maxWidth: 720 } };
     case "icon":

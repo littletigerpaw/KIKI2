@@ -42,6 +42,8 @@ export const TICKER_SEPARATORS = ["star", "dot", "diamond", "slash", "dash", "he
 /** The marks a List block can put before each line. */
 export const LIST_MARKERS = ["check", "dot", "number", "arrow", "star", "heart", "cross", "icon", "custom"] as const;
 
+/** Where a page can be shared: the phone's own Share menu, networks' share pages, email, and copying the link. */
+export const SHARE_TARGETS = ["native", "whatsapp", "facebook", "x", "linkedin", "pinterest", "email", "copy"] as const;
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
 export const BUTTON_VARIANTS = ["solid", "outline", "soft", "ghost", "gradient", "link"] as const;
 
@@ -328,6 +330,19 @@ export const NodeSchema = z.discriminatedUnion("type", [
     type: z.literal("social"),
     props: z.object({
       links: z.array(z.object({ network: z.enum(SOCIAL_NETWORKS), url: z.string().max(500) })).max(12),
+      look: z.enum(["brand", "mono", "outline"]),
+      shape: z.enum(["circle", "pill"]),
+    }),
+  }),
+  // Share this page: buttons that open each network's own share page with this page's address (plain links, no
+  // outside scripts), email it, copy the link, or the phone's Share menu; the address is filled in on the visitor's
+  // device, so the buttons show once the page's script runs
+  z.object({
+    ...base,
+    type: z.literal("share"),
+    props: z.object({
+      label: z.string().max(40), // words before the buttons ("Share"); blank = none
+      targets: z.array(z.enum(SHARE_TARGETS)).min(1).max(8),
       look: z.enum(["brand", "mono", "outline"]),
       shape: z.enum(["circle", "pill"]),
     }),

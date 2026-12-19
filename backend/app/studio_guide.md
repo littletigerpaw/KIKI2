@@ -122,6 +122,11 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
   Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
 - **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Share buttons** (BLOCKS → Social proof → ⇪ Share buttons): share THIS page via the phone's Share menu (only where
+  the device has one), WhatsApp, Facebook, X, LinkedIn, Pinterest, Email or Copy the link ("Link copied"). Plain links
+  to each network's own share page (no outside scripts, no tracking); the page's address is filled in on the
+  visitor's device, so the buttons appear once the page has loaded. Colors: each network's own / the site's color /
+  outlined; Shape: round icons or with names. For links to the business's own profiles, use Social links.
 - **Contents** block (BLOCKS → Lists and numbers → ☰ Contents): "On this page" links to the page's headings that jump
   down to each part; it finds them itself and updates when they change. Lists: section headings (Heading 2), or also
   sub-headings (Heading 3). Look: in a box, plain list, or side by side (buttons); Numbered. Its settings show what it
