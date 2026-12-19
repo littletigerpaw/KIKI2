@@ -482,6 +482,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["photos"],
   },
   {
+    id: "map-locations", title: "A map with several locations",
+    words: ["several locations", "multiple locations", "two locations", "more than one location", "branches", "our locations", "other shop", "second shop", "two shops", "locations map", "store locator", "find a location", "directions", "get directions"],
+    blocks: ["map"],
+    steps: [
+      "Drag **Map** onto the page (or use the one you have) and click it.",
+      "Tick **Several locations**, then give each a **name** (like Downtown) and its **address**. **＋ Add a location** for more (up to 12); ↑ ↓ to reorder.",
+      "Visitors see the list beside the map; picking one shows it on the map, and each has a **Directions** link. On phones the list sits above the map.",
+    ],
+    tip: "If you ask visitors before loading outside content (privacy), each map asks the first time.",
+    next: ["widgets"],
+  },
+  {
     id: "borders-text-shadow", title: "Dashed or one-sided borders, and text shadows",
     words: ["border", "borders", "dashed border", "dotted border", "double border", "border style", "line under", "underline heading", "line below", "stripe on the side", "left border", "bottom border", "border on one side", "text shadow", "shadow on text", "text hard to read on photo", "words hard to read", "readable on image", "glow text"],
     steps: [

@@ -54,7 +54,7 @@ function describe(node: DesignNode): string {
     case "video":
       return node.props.title;
     case "map":
-      return node.props.address;
+      return (node.props.places?.length ?? 0) >= 2 ? node.props.places!.map((pl) => pl.name || pl.address).filter(Boolean).join(" · ") : node.props.address;
     case "social":
       return node.props.links.map((l) => l.network).join(", ");
     case "form":

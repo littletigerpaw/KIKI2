@@ -185,7 +185,10 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       if (n.type === "form" && !n.props.fields.some((f) => f.type === "email")) at("error", "This form has no email question, so you can't reply");
       if (n.type === "form") for (const f of n.props.fields) if ((f.type === "choice" || f.type === "multi") && (f.options ?? []).length < 2) { at("warning", `The form question "${f.label.slice(0, 40)}" needs at least 2 choices`); break; }
       if (n.type === "video" && !n.props.url.trim()) at("warning", "This video has no link");
-      if (n.type === "map" && !n.props.address.trim()) at("warning", "This map has no address");
+      if (n.type === "map" && (n.props.places?.length ?? 0) >= 2) {
+        const missing = n.props.places!.filter((pl) => !pl.address.trim()).length;
+        if (missing) at("warning", `${missing} location${missing === 1 ? " on a map has" : "s on a map have"} no address`);
+      } else if (n.type === "map" && !n.props.address.trim()) at("warning", "This map has no address");
       if (n.type === "collection") {
         const col = doc.collections?.find((c) => c.id === n.props.collectionId);
         if (!col) at("warning", "This collection list doesn't show a collection yet: choose one in its settings");
@@ -245,7 +248,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
     if (left) issues.push({ severity: "tip", pageId: doc.pages[0]!.id, message: `${languageName(lang)}: ${left} thing${left === 1 ? "" : "s"} not translated yet, so ${left === 1 ? "it shows" : "they show"} in your main language (🌐 → Translate the rest)` });
   }
   // Outside content loading without asking (cookies from YouTube, Google Maps…)
-  const outside = Object.values(doc.nodes).filter((n) => (n.type === "video" && /youtu|vimeo/.test(n.props.url)) || (n.type === "map" && n.props.address.trim()) || (n.type === "embed" && n.props.code.trim()));
+  const outside = Object.values(doc.nodes).filter((n) => (n.type === "video" && /youtu|vimeo/.test(n.props.url)) || (n.type === "map" && (n.props.address.trim() || n.props.places?.some((pl) => pl.address.trim()))) || (n.type === "embed" && n.props.code.trim()));
   if (outside.length && !doc.theme.privacy?.askFirst)
     issues.push({ severity: "tip", pageId: doc.pages[0]!.id, message: `${outside.length} video, map or embed block${outside.length === 1 ? " loads" : "s load"} content from other companies that can set cookies. If you have visitors in Europe, the UK or California, turn on Project → Privacy → Ask visitors first` });
   for (const b of doc.theme.contactButtons?.buttons ?? []) {

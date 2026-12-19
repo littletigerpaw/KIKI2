@@ -726,6 +726,14 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .ksf-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ksf-next{padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}
 .ksf-back{padding:12px 18px;border:1px solid rgba(127,127,127,.4);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:48px}
+.ksmp{display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:16px;align-items:stretch}.ksmp.ksmp{height:auto!important}.ksmp-r{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.ksmp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:var(--ksmp-h);overflow:auto}
+.ksmp-item{margin:0;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 15%,transparent);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.ksmp-place{display:flex;flex-direction:column;gap:2px;cursor:pointer}.ksmp-place span{opacity:.75;font-size:.92em}
+.ksmp-dir{font-size:13px;font-weight:700;color:var(--ks-brand);text-decoration:none;align-self:flex-start}.ksmp-dir[href]:hover{text-decoration:underline}
+.ksmp-maps{position:relative;min-height:var(--ksmp-h);border-radius:inherit;overflow:hidden}.ksmp-m{display:none;position:absolute;inset:0}
+@container ks (max-width:640px){.ksmp{grid-template-columns:1fr}.ksmp-list{max-height:none}.ksmp-maps{min-height:min(var(--ksmp-h),320px)}}
+${Array.from({ length: 12 }, (_, i) => `.ksmp-r:nth-of-type(${i + 1}):checked~.ksmp-maps>.ksmp-m:nth-child(${i + 1}){display:block}.ksmp-r:nth-of-type(${i + 1}):checked~.ksmp-list>.ksmp-item:nth-child(${i + 1}){border-color:var(--ks-brand);box-shadow:inset 0 0 0 1px var(--ks-brand)}.ksmp-r:nth-of-type(${i + 1}):focus-visible~.ksmp-list>.ksmp-item:nth-child(${i + 1}){outline:2px solid var(--ks-brand);outline-offset:2px}`).join("")}
 .kshv-2{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s ease;pointer-events:none}
 @media (hover:hover){.kshv:hover .kshv-2,.kshv:focus-visible .kshv-2{opacity:1}}
 .ksrm-t{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}.ksrm-x{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--ksrm-n);line-clamp:var(--ksrm-n);overflow:hidden}
@@ -1180,18 +1188,48 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
     case "embed":
       return <Embed node={node} extra={extra} style={style} editing={editing} ask={ask} />;
 
-    case "map":
+    case "map": {
+      const places = (node.props.places ?? []).filter((pl) => pl.address.trim());
+      const mapUrl = (address: string) => `https://maps.google.com/maps?q=${encodeURIComponent(address)}&z=${Math.round(node.props.zoom)}&output=embed`;
+      if ((node.props.places?.length ?? 0) >= 2) {
+        // Several locations: one radio per place (no script: CSS shows the checked one's map; arrow keys move between them)
+        const nm = `ksmp-${safeId(node.id)}`;
+        return (
+          <div {...extra} data-ks={node.id} className={[extra.className, "ksmp"].filter(Boolean).join(" ")} style={{ width: "100%", ...style, height: undefined, "--ksmp-h": `${node.style.height ?? 380}px`, "--ks-brand": doc.theme.primaryColor } as CSSProperties}>
+            {places.map((pl, i) => <input key={i} type="radio" className="ksmp-r" name={nm} id={`${nm}-${i}`} defaultChecked={i === 0} aria-label={pl.name || pl.address} />)}
+            <ul className="ksmp-list" role="list">
+              {places.map((pl, i) => (
+                <li key={i} className="ksmp-item">
+                  <label htmlFor={`${nm}-${i}`} className="ksmp-place">{pl.name && <strong>{pl.name}</strong>}<span>{pl.address}</span></label>
+                  <a className="ksmp-dir" href={editing ? undefined : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pl.address)}`} target="_blank" rel="noopener">Directions ↗</a>
+                </li>
+              ))}
+            </ul>
+            <div className="ksmp-maps">
+              {places.map((pl, i) => (
+                <div key={i} className="ksmp-m">
+                  <Gated ask={ask} provider="Google Maps" icon="🗺">
+                    <iframe title={`Map: ${pl.name || pl.address}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" {...frameSrc(ask, mapUrl(pl.address))}
+                      style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
+                  </Gated>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
       return (
         <div {...extra} data-ks={node.id} style={{ width: "100%", overflow: "hidden", height: node.style.height ?? 360, ...style }}>
           {node.props.address.trim() ? (
             <Gated ask={ask} provider="Google Maps" icon="🗺">
               <iframe title={`Map: ${node.props.address}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade"
-                {...frameSrc(ask, `https://maps.google.com/maps?q=${encodeURIComponent(node.props.address)}&z=${Math.round(node.props.zoom)}&output=embed`)}
+                {...frameSrc(ask, mapUrl(node.props.address))}
                 style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
             </Gated>
           ) : null}
         </div>
       );
+    }
 
     case "social":
       return <Social node={node} doc={doc} extra={extra} style={style} />;
@@ -1570,7 +1608,7 @@ export const searchIndexJson = (doc: DesignDocument, linkTo?: (href: string) => 
 export function hasGated(doc: DesignDocument): boolean {
   if (!doc.theme.privacy?.askFirst) return false;
   return Object.values(withCopies(doc).nodes).some((n) =>
-    (n.type === "video" && videoEmbed(n.props.url)?.kind === "embed") || (n.type === "map" && !!n.props.address.trim()) || (n.type === "embed" && planEmbed(n.props.code).kind !== "none"));
+    (n.type === "video" && videoEmbed(n.props.url)?.kind === "embed") || (n.type === "map" && (!!n.props.address.trim() || !!n.props.places?.some((pl) => pl.address.trim()))) || (n.type === "embed" && planEmbed(n.props.code).kind !== "none"));
 }
 
 function Embed({ node, extra, style, editing, ask }: { node: Extract<DesignNode, { type: "embed" }>; extra: NodeAttributes; style: CSSProperties; editing?: boolean; ask: boolean }) {

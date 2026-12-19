@@ -19,6 +19,7 @@ import { StepsFields } from "./StepsFields";
 import { PlansFields } from "./PlansFields";
 import { TocFields } from "./TocFields";
 import { ShareFields } from "./ShareFields";
+import { MapFields } from "./MapFields";
 import { IconFields } from "./IconFields";
 import { IconPicker } from "./IconPicker";
 import { SendToPage } from "./SendToPage";
@@ -210,12 +211,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
           </>
         )}
         {node.type === "video" && <VideoFields node={node} />}
-        {node.type === "map" && (
-          <>
-            <TextField label="Address" value={node.props.address} onChange={(address) => props({ address })} />
-            <NumberField label="Zoom (3 = far, 20 = close)" min={3} max={20} value={node.props.zoom} onChange={(zoom) => props({ zoom: zoom ?? 15 })} />
-          </>
-        )}
+        {node.type === "map" && <MapFields node={node} />}
         {node.type === "social" && <SocialFields node={node} />}
         {node.type === "faq" && <FaqFields node={node} />}
         {node.type === "slideshow" && <SlideshowFields node={node} />}

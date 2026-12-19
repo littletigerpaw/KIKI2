@@ -326,7 +326,12 @@ export const NodeSchema = z.discriminatedUnion("type", [
       height: z.number().min(80).max(3000),
     }),
   }),
-  z.object({ ...base, type: z.literal("map"), props: z.object({ address: z.string().max(300), zoom: z.number().min(3).max(20) }) }),
+  z.object({ ...base, type: z.literal("map"), props: z.object({
+    address: z.string().max(300),
+    zoom: z.number().min(3).max(20),
+    // Several locations: a list beside the map (each with Directions); picking one shows it on the map. Used when 2+
+    places: z.array(z.object({ name: z.string().max(80), address: z.string().max(300) })).max(12).optional(),
+  }) }),
   // Links to social profiles
   z.object({
     ...base,

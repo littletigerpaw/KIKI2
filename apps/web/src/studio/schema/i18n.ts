@@ -80,6 +80,7 @@ export function textFields(n: DesignNode): TextField[] {
     case "progress": add("label", n.props.label, "Progress label"); break;
     case "steps": n.props.items.forEach((it, i) => { add(`items.${i}.label`, it.label, "Step label"); add(`items.${i}.title`, it.title, "Step title"); add(`items.${i}.text`, it.text, "Step words"); }); break;
     case "share": add("label", n.props.label, "Share words"); break;
+    case "map": n.props.places?.forEach((pl, i) => add(`places.${i}.name`, pl.name, "Location name")); break;
     case "toc": add("title", n.props.title, "Contents title"); break;
     case "icon": add("label", n.props.label, "Icon meaning"); break;
     case "plans":

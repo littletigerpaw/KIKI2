@@ -198,7 +198,8 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   an email. A hidden trap stops spam bots.
 - **FAQ** (tap to open), **Slideshow** (swipe, arrows, autoplay), **Countdown**, **Progress bar**, **Video**
   (YouTube, Vimeo or an uploaded MP4/WebM; Shape wide/classic/square/portrait/tall 9:16; Start at m:ss; Play by
-  itself = silent loop with a pause button, still for reduced motion; uploads can have a Cover picture), **Map** (an address), **Embed** (booking calendars, forms, playlists: paste a
+  itself = silent loop with a pause button, still for reduced motion; uploads can have a Cover picture), **Map** (an address, or tick Several locations: up to 12, each a name and address, listed beside the map with
+  Directions links; picking one shows it; on phones the list is above the map), **Embed** (booking calendars, forms, playlists: paste a
   link or embed code), **Social links**, **Search box** (visitors find pages and list items as they type).
 - **Quick contact buttons** (Project, with nothing selected): up to 4 round buttons floating in a bottom corner of
   every page: Call, WhatsApp (number with the country code), Text message, Email, a page or website (like booking),
