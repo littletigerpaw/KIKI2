@@ -64,6 +64,9 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
   page; click elsewhere (or press Esc) when done.
 - **Move** a block: drag it, or use ↑ ↓ in the Inspector's top bar. **Duplicate** ⧉, **copy** ⎘, **paste** 📋,
   **delete** ✕ are there too.
+- **Copy or move to another page**: select the block or section → **📄** in the Inspector's top bar → **Copy** or
+  **Move** next to the page. It lands at the end of that page, above its footer (a move keeps its A/B test,
+  schedule and comments); "Go to <page>" opens that page with it selected. ⌘Z undoes it.
 - **Several blocks at once**: click one, then shift-click (or ⌘-click) others on the page or in Layers. The
   settings show "N blocks selected": duplicate, copy, delete, "⬌ Group side by side" / "⬍ Group in a column" (blocks
   in the same section go into a new section), and Style (all of them): text color, background, alignment, padding,

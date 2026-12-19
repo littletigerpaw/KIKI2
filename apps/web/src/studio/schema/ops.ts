@@ -410,3 +410,46 @@ export function cloneFragment(fragment: Fragment): Fragment {
   };
   return { rootId: copy(fragment.rootId), nodes };
 }
+
+/** Where a block sent to a page goes: at the end, but above the page's footer (a last section with no heading, form or live block, and little text) and above sections shown at the bottom of every page. */
+export function landingIndex(doc: DesignDocument, rootId: string): number {
+  const kids = doc.nodes[rootId]?.children ?? [];
+  const has = (id: string, test: (n: DesignNode) => boolean): boolean => {
+    const n = doc.nodes[id];
+    return !!n && (test(n) || n.children.some((c) => has(c, test)));
+  };
+  const words = (id: string): number => {
+    const n = doc.nodes[id];
+    if (!n) return 0;
+    const own = n.type === "text" || n.type === "heading" ? n.props.text.length : 0;
+    return own + n.children.reduce((s, c) => s + words(c), 0);
+  };
+  let i = kids.length;
+  while (i > 0) {
+    const n = doc.nodes[kids[i - 1]!];
+    if (n?.type === "container" && n.props.everyPage === "bottom") { i--; continue; }
+    break;
+  }
+  const last = kids[i - 1] && doc.nodes[kids[i - 1]!];
+  const footerish = !!last && last.type === "container" && i >= 2 && !has(last.id, (n) => n.type === "heading" || n.type === "form" || n.type === "plugin" || n.type === "collection") && words(last.id) < 400;
+  return footerish ? i - 1 : i;
+}
+
+/**
+ * Copies or moves a block (and everything inside it) to another page, above that page's footer. A copy gets fresh
+ * IDs; a move keeps them, so its A/B test, schedule and comments stay with it. Page tops can't be sent.
+ */
+export function sendToPage(doc: DesignDocument, id: string, pageId: string, mode: "copy" | "move"): { doc: DesignDocument; newId: string | null } {
+  const page = doc.pages.find((p) => p.id === pageId);
+  if (!page || !doc.nodes[id] || isRootNode(doc, id) || isDescendant(doc, id, page.rootId)) return { doc, newId: null };
+  if (mode === "copy") {
+    const fragment = copyFragment(doc, id);
+    return fragment ? pasteFragment(doc, fragment, page.rootId, landingIndex(doc, page.rootId)) : { doc, newId: null };
+  }
+  const from = findParentId(doc, id);
+  if (!from) return { doc, newId: null };
+  if (isDescendant(doc, page.rootId, id)) return { doc, newId: null }; // already on that page
+  const lifted = withChildren(doc, from, (c) => c.filter((x) => x !== id));
+  const at = landingIndex(lifted, page.rootId);
+  return { doc: withChildren(lifted, page.rootId, (c) => { c.splice(at, 0, id); return c; }), newId: id };
+}

@@ -119,11 +119,12 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "move-blocks", title: "Move, copy or delete a block",
-    words: ["move", "reorder", "drag", "up", "down", "copy", "duplicate", "paste", "delete", "remove", "get rid of", "rearrange", "swap", "delete section", "remove section"],
+    words: ["move", "reorder", "drag", "up", "down", "copy", "duplicate", "paste", "delete", "remove", "get rid of", "rearrange", "swap", "delete section", "remove section", "another page", "other page", "copy to another page", "move to another page", "section to another page", "same section on another page", "use this on another page"],
     steps: [
       "Click the block.",
       "Drag it to a new spot, or use **↑ ↓** at the top of the settings on the right.",
       "**⧉** duplicates it, **⎘** copies it (paste with **⌘V**, even on another page), **✕** deletes it.",
+      "To put it on **another page**: click **📄**, then **Copy** or **Move** next to that page. It lands at the end of that page, above the footer; **Go to** opens it there.",
       "Made a mistake? **⌘Z** undoes it.",
     ],
     next: ["multi-select", "undo"],

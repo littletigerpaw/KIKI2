@@ -19,6 +19,7 @@ import { StepsFields } from "./StepsFields";
 import { PlansFields } from "./PlansFields";
 import { IconFields } from "./IconFields";
 import { IconPicker } from "./IconPicker";
+import { SendToPage } from "./SendToPage";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -81,6 +82,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <button type="button" title="Duplicate (⌘D)" onClick={duplicateSelected}>⧉</button>
             <UngroupButton node={node} />
             <button type="button" title="Copy (⌘C), then paste anywhere, even on another page" onClick={copySelected}>⎘</button>
+            {!pageOrComponent(doc, pageId)?.component && <SendToPage nodeId={node.id} />}
             {hasComments && <button type="button" title="Comment on this block (for your team)" onClick={() => commentOn({ pageId, nodeId: node.id })}>💬</button>}
             <button type="button" title="Copy style (⌥⌘C): its colors, font, spacing, corners and motion, to paste onto other blocks" onClick={copyStyle}>🖌</button>
             {hasClipboard && <button type="button" title="Paste (⌘V) after this" onClick={paste}>📋</button>}
