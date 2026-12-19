@@ -46,6 +46,8 @@ export const CONTROLS: GuideControl[] = [{"label":"↔ Slider: swipe sideways th
   {"label":"Before label","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["compare"]},
   {"label":"Between the words","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["ticker"]},
   {"label":"Border color","kind":"setting","area":"the settings on the right (select a block first)","section":"Style","blocks":[]},
+  {"label":"Border line","kind":"setting","area":"the settings on the right (select a block first)","section":"Style","blocks":[]},
+  {"label":"Border on","kind":"setting","area":"the settings on the right (select a block first)","section":"Style","blocks":[]},
   {"label":"Border width","kind":"setting","area":"the settings on the right (select a block first)","section":"Style","blocks":[]},
   {"label":"Bring back this whole version","kind":"button","area":"🕘 History (toolbar)","section":"","blocks":[]},
   {"label":"Button text","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["menu","form"]},

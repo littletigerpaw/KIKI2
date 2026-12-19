@@ -150,6 +150,10 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
   Black & white, Sepia, Warm, Cool, Vivid, Soft, Dramatic, Faded (the file never changes). "Real colors when pointed
   at" fades the filter away on hover (computers). 🖌 Copy style carries the filter to other photos (All photos on
   this page / the whole site), so a set of photos can match.
+- **Borders and text shadows** (Style): with a Border width set, Border line (solid, dashed, dotted, double; double
+  needs width 3+) and Border on (all sides, bottom only = a line under, top, left only = a stripe, right, top and
+  bottom, left and right). Text shadow (headings, text, buttons, sections = all words inside): Soft (readable over
+  photos), Strong (busy photos), Glow.
 - **Shadow / Opacity / Frosted glass** (Style, any block but the page): Shadow None, Soft, Medium, Large (floating)
   or Glow in the site's color (hover effects still work on top); Opacity (%) 10–100 (100 = solid; the check warns
   when words drop below 60%); Frosted glass (boxes and sections): the background turns half see-through and blurs

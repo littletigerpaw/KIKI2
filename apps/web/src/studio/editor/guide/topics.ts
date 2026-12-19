@@ -482,6 +482,17 @@ export const TOPICS: GuideTopic[] = [
     next: ["photos"],
   },
   {
+    id: "borders-text-shadow", title: "Dashed or one-sided borders, and text shadows",
+    words: ["border", "borders", "dashed border", "dotted border", "double border", "border style", "line under", "underline heading", "line below", "stripe on the side", "left border", "bottom border", "border on one side", "text shadow", "shadow on text", "text hard to read on photo", "words hard to read", "readable on image", "glow text"],
+    steps: [
+      "Click the block and scroll its settings to **Style**.",
+      "Set a **Border width** (1 or more): then choose its **color**, its **line** (solid, dashed, dotted, double) and where it goes (**Border on**: all sides, a line under it, a stripe down the left…).",
+      "For words over a photo, set **Text shadow** to **Soft** (or **Strong** for busy photos). On a section, it applies to all the words inside.",
+    ],
+    tip: "A darker photo (Darken the photo, in the section's background) plus a soft text shadow makes words easiest to read.",
+    next: ["shadows"],
+  },
+  {
     id: "shadows", title: "Shadows, see-through and frosted glass",
     words: ["shadow", "shadows", "drop shadow", "box shadow", "card shadow", "floating", "make it pop", "stand out", "opacity", "transparent", "see through", "see-through", "faded", "fade it", "frosted", "frosted glass", "glass", "glassmorphism", "blur behind"],
     steps: [

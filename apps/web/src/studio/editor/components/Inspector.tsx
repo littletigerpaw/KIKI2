@@ -320,7 +320,22 @@ function NodeInspector({ node }: { node: DesignNode }) {
           <NumberField label="Border width" min={0} value={node.style.borderWidth} onChange={(borderWidth) => style({ borderWidth })} />
         </div>
         {!!node.style.borderWidth && (
-          <ColorField label="Border color" value={node.style.borderColor} onChange={(borderColor) => style({ borderColor })} />
+          <>
+            <ColorField label="Border color" value={node.style.borderColor} onChange={(borderColor) => style({ borderColor })} />
+            <div className="bs-row">
+              <SelectField label="Border line" value={node.style.borderStyle ?? "solid"} onChange={(v) => style({ borderStyle: v === "solid" ? undefined : v })}
+                options={[{ value: "solid", label: "Solid" }, { value: "dashed", label: "Dashed" }, { value: "dotted", label: "Dotted" }, { value: "double", label: "Double" }]} />
+              <SelectField label="Border on" value={node.style.borderSides ?? "all"} onChange={(v) => style({ borderSides: v === "all" ? undefined : v })}
+                options={[{ value: "all", label: "All sides" }, { value: "bottom", label: "Bottom only (a line under)" }, { value: "top", label: "Top only" },
+                  { value: "left", label: "Left only (a stripe)" }, { value: "right", label: "Right only" }, { value: "topbottom", label: "Top and bottom" }, { value: "leftright", label: "Left and right" }]} />
+            </div>
+            {node.style.borderStyle === "double" && (node.style.borderWidth ?? 0) < 3 && <p className="bs-hint" style={{ marginTop: 0 }}>A double line needs a border width of 3 or more to show both lines.</p>}
+          </>
+        )}
+        {(node.type === "heading" || node.type === "text" || node.type === "button" || node.type === "container") && (
+          <SelectField label={node.type === "container" ? "Text shadow (for all the words inside)" : "Text shadow"} value={node.style.textShadow ?? "none"}
+            onChange={(v) => style({ textShadow: v === "none" ? undefined : v })}
+            options={[{ value: "none", label: "None" }, { value: "soft", label: "Soft (readable over photos)" }, { value: "strong", label: "Strong (busy photos)" }, { value: "glow", label: "Glow" }]} />
         )}
         {!root && (
           <>

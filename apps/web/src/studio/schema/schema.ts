@@ -71,6 +71,9 @@ export const StyleSchema = z.object({
     borderRadius: z.number().optional(),
     borderWidth: z.number().optional(),
     borderColor: z.string().optional(),
+    borderStyle: z.enum(["solid", "dashed", "dotted", "double"]).optional(),
+    borderSides: z.enum(["all", "top", "bottom", "left", "right", "topbottom", "leftright"]).optional(), // blank = all
+    textShadow: z.enum(["soft", "strong", "glow"]).optional(), // behind the words (readable over photos)
     shadow: z.enum(SHADOWS).optional(), // a drop shadow under it
     opacity: z.number().min(10).max(100).optional(), // % (100 = solid)
     glass: z.boolean().optional(), // frosted glass: its background half see-through, blurring what's behind it

@@ -91,7 +91,7 @@ export function patternLayers(p: NonNullable<Style["pattern"]>): [string, string
 
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, shadow: _sw, opacity: _op, glass, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, show: _sh, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
+  const { padding, paddingX, paddingY, borderWidth, borderColor, borderStyle, borderSides, textShadow, shadow: _sw, opacity: _op, glass, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, show: _sh, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
     backgroundImage, backgroundFocus, overlay, gradient, pattern, backgroundVideo: _bv, videoOnPhones: _vp, edges: _e, ...rest } = style;
   const css: CSSProperties = { ...rest };
   if (letterSpacing !== undefined) css.letterSpacing = `${letterSpacing}em`;
@@ -119,7 +119,15 @@ export function toCss(style: Style): CSSProperties {
   } else if (padding !== undefined) {
     css.padding = padding;
   }
-  if (borderWidth) css.border = `${borderWidth}px solid ${borderColor ?? "#e5e7eb"}`;
+  if (borderWidth) {
+    // All sides, or only some (a line under a heading, a stripe down the side of a quote)
+    const line = `${borderWidth}px ${borderStyle ?? "solid"} ${borderColor ?? "#e5e7eb"}`;
+    const sides = { all: ["", ], top: ["Top"], bottom: ["Bottom"], left: ["Left"], right: ["Right"], topbottom: ["Top", "Bottom"], leftright: ["Left", "Right"] }[borderSides ?? "all"] ?? [""];
+    if (sides[0] === "") css.border = line;
+    else for (const s of sides) (css as Record<string, string>)[`border${s}`] = line;
+  }
+  // Words readable over photos: a soft shadow, a strong one, or a glow in the text's own color
+  if (textShadow) css.textShadow = { soft: "0 1px 3px rgba(0,0,0,.35)", strong: "0 2px 6px rgba(0,0,0,.6),0 1px 2px rgba(0,0,0,.5)", glow: "0 0 18px color-mix(in srgb,currentColor 55%,transparent)" }[textShadow];
   // Frosted glass: the background color half see-through, with what's behind it blurred
   if (glass) {
     const bg = typeof rest.backgroundColor === "string" && rest.backgroundColor ? rest.backgroundColor : "#ffffff";
