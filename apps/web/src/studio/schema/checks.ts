@@ -118,6 +118,9 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!n.props.items.length) at("warning", "A steps block has no steps yet");
         else if (n.props.items.some((it) => !it.title.trim())) at("warning", "A step has no title");
       }
+      if ((n.type === "button" || (n.type === "list" && n.props.marker === "icon")) && n.props.lineIcon !== undefined && !iconByName(n.props.lineIcon))
+        at("warning", n.type === "button" ? "A button's icon is missing: choose another" : "A list's icon is missing: choose another");
+      if (n.type === "list" && n.props.marker === "icon" && n.props.lineIcon === undefined) at("warning", "A list is set to show an icon but none is chosen");
       if (n.type === "icon") {
         if (!iconByName(n.props.name)) at("warning", "An icon block's icon is missing: choose one");
         const bad = n.props.href ? badLink(n.props.href) : null;

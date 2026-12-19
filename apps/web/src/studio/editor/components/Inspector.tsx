@@ -18,6 +18,7 @@ import { LogosFields } from "./LogosFields";
 import { StepsFields } from "./StepsFields";
 import { PlansFields } from "./PlansFields";
 import { IconFields } from "./IconFields";
+import { IconPicker } from "./IconPicker";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -619,6 +620,9 @@ function ButtonLook({ node }: { node: ButtonNode }) {
   const setStyle = useEditor((s) => s.setStyle);
   const p = node.props;
   const props = (patch: Partial<ButtonNode["props"]>) => setProps(node.id, patch);
+  // Its icon: none, a built-in line icon, or an emoji/symbol (typed or picked)
+  const [emoji, setEmoji] = useState(false);
+  const iconMode = p.lineIcon !== undefined ? "line" : p.icon || emoji ? "emoji" : "none";
   const popups = Object.values(doc.nodes).filter((n): n is ContainerNode => n.type === "container" && !!n.props.popup);
   const pickLook = (variant: string) => {
     if (variant === "original") return props({ variant: undefined });
@@ -648,11 +652,28 @@ function ButtonLook({ node }: { node: ButtonNode }) {
       <SelectField label="When hovered" value={p.hover ?? "none"}
         options={[{ value: "none", label: "No effect" }, { value: "lift", label: "Lift" }, { value: "grow", label: "Grow" }, { value: "glow", label: "Glow" }, { value: "shine", label: "Shine" }]}
         onChange={(hover) => props({ hover: hover === "none" ? undefined : hover })} />
-      <TextField label="Icon (optional)" value={p.icon ?? ""} onChange={(icon) => props({ icon: icon.slice(0, 4) || undefined })} />
-      <div className="bs-chips">
-        {ICONS.map((i) => <button key={i} type="button" className="bs-chip" onClick={() => props({ icon: i })}>{i}</button>)}
+      <div className="bs-field">
+        <span className="bs-field-label">Icon (optional)</span>
+        <div className="bs-segmented" role="radiogroup" aria-label="Button icon">
+          {([["none", "None"], ["line", "Line icon"], ["emoji", "Emoji or symbol"]] as const).map(([m, label]) => (
+            <button key={m} type="button" role="radio" aria-checked={iconMode === m} className={iconMode === m ? "is-active" : undefined}
+              onClick={() => {
+                setEmoji(m === "emoji");
+                props(m === "none" ? { icon: undefined, lineIcon: undefined } : m === "line" ? { icon: undefined, lineIcon: p.lineIcon ?? "arrow-right" } : { lineIcon: undefined });
+              }}>{label}</button>
+          ))}
+        </div>
       </div>
-      {p.icon && <CheckField label="Icon after the text" checked={!!p.iconAfter} onChange={(iconAfter) => props({ iconAfter: iconAfter || undefined })} />}
+      {iconMode === "line" && <IconPicker value={p.lineIcon} onChange={(lineIcon) => props({ lineIcon, icon: undefined })} />}
+      {iconMode === "emoji" && (
+        <>
+          <TextField label="Emoji or symbol" value={p.icon ?? ""} onChange={(icon) => props({ icon: icon.slice(0, 4) || undefined })} />
+          <div className="bs-chips">
+            {ICONS.map((i) => <button key={i} type="button" className="bs-chip" onClick={() => props({ icon: i })}>{i}</button>)}
+          </div>
+        </>
+      )}
+      {(p.icon || p.lineIcon) && <CheckField label="Icon after the text" checked={!!p.iconAfter} onChange={(iconAfter) => props({ iconAfter: iconAfter || undefined })} />}
       <CheckField label="Full width" checked={!!p.fullWidth} onChange={(fullWidth) => props({ fullWidth: fullWidth || undefined })} />
       <SoundPicker label="Sound when clicked" value={p.sound ?? ""} allowNone
         defaultLabel={doc.theme.sounds?.click ? `The site's (${doc.theme.sounds.click})` : "The site's (none set)"}

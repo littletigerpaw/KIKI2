@@ -1,7 +1,7 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
-import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
-import { Compare, Countdown, Faq, Gallery, Icon, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
+import { RTL_LANGUAGES, iconByName, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { Compare, Countdown, Faq, Gallery, Icon, IconSvg, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { IconSvg, WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
 export { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
@@ -212,11 +212,13 @@ function Button({ node, doc, extra, style, parentAlign, href }: { node: ButtonNo
       : { backgroundColor: brand, color: "#ffffff" }),
     ...style,
   };
+  // A built-in line icon (crisp, in the button's text color) or an emoji/symbol
+  const mark = p.lineIcon && iconByName(p.lineIcon) ? <IconSvg name={p.lineIcon} size="1.15em" /> : p.icon ? <span aria-hidden>{p.icon}</span> : null;
   const inner = (
     <>
-      {p.icon && !p.iconAfter && <span aria-hidden>{p.icon}</span>}
+      {mark && !p.iconAfter && mark}
       {p.label}
-      {p.icon && p.iconAfter && <span aria-hidden>{p.icon}</span>}
+      {mark && p.iconAfter && mark}
     </>
   );
   const common = { ...extra, "data-ks": node.id, "data-sound": p.sound, "data-hover": p.hover && p.hover !== "none" ? p.hover : undefined, className: ["ksb", extra.className].filter(Boolean).join(" "), style: css };

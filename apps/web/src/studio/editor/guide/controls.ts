@@ -90,6 +90,7 @@ export const CONTROLS: GuideControl[] = [{"label":"↶ Undo","kind":"button","ar
   {"label":"Duplicate it","kind":"command","area":"the ⌘K command bar (type it and press Enter)","section":"","blocks":[]},
   {"label":"Duplicate them all (⌘D)","kind":"button","area":"the settings on the right with several blocks selected (shift-click them)","section":"","blocks":[]},
   {"label":"Each item gets its own page, and cards get a Read more link","kind":"button","area":"🗂 Content (lists), on the left","section":"","blocks":[]},
+  {"label":"Emoji or symbol","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["button"]},
   {"label":"Enlarge when tapped (swipe through them)","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["gallery"]},
   {"label":"Fade out when scrolling past","kind":"setting","area":"the settings on the right (select a block first)","section":"Motion","blocks":[]},
   {"label":"Field name","kind":"setting","area":"🗂 Content (lists), on the left","section":"","blocks":[]},

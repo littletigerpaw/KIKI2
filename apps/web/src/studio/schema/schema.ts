@@ -34,7 +34,7 @@ export const CONTACT_KINDS = ["call", "whatsapp", "text", "email", "link", "top"
 export const TICKER_SEPARATORS = ["star", "dot", "diamond", "slash", "dash", "heart", "none"] as const;
 
 /** The marks a List block can put before each line. */
-export const LIST_MARKERS = ["check", "dot", "number", "arrow", "star", "heart", "cross", "custom"] as const;
+export const LIST_MARKERS = ["check", "dot", "number", "arrow", "star", "heart", "cross", "icon", "custom"] as const;
 
 export const SOCIAL_NETWORKS = ["instagram", "facebook", "tiktok", "x", "youtube", "linkedin", "whatsapp", "pinterest", "email", "phone", "website"] as const;
 export const BUTTON_VARIANTS = ["solid", "outline", "soft", "ghost", "gradient", "link"] as const;
@@ -216,6 +216,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
       shape: z.enum(["rounded", "pill", "square"]).optional(),
       size: z.enum(["small", "medium", "large"]).optional(),
       icon: z.string().max(4).optional(), // an emoji or symbol, e.g. "→"
+      lineIcon: z.string().max(40).optional(), // or one of the built-in line icons (icons.ts), shown instead of `icon`
       iconAfter: z.boolean().optional(),
       hover: z.enum(["none", "lift", "grow", "glow", "shine"]).optional(),
       fullWidth: z.boolean().optional(),
@@ -474,6 +475,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
       items: z.array(z.string().max(300)).max(40), // empty lines are skipped on the page
       marker: z.enum(LIST_MARKERS),
       custom: z.string().max(4).optional(), // the mark when marker is "custom" (an emoji or symbol)
+      lineIcon: z.string().max(40).optional(), // the mark when marker is "icon" (a built-in line icon)
       circle: z.boolean().optional(), // the mark in a filled circle
       accent: z.boolean(), // the mark in the site's main color
       columns: z.number().int().min(1).max(3),

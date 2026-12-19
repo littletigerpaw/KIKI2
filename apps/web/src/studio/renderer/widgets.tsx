@@ -143,7 +143,7 @@ type IconNode = Extract<DesignNode, { type: "icon" }>;
 const STROKE = { thin: 1.5, regular: 2, bold: 2.5 } as const;
 
 /** A built-in line icon as inline SVG (no requests, crisp at any size), in currentColor. */
-export function IconSvg({ name, size, weight = "regular" }: { name: string; size: number; weight?: keyof typeof STROKE }) {
+export function IconSvg({ name, size, weight = "regular" }: { name: string; size: number | string; weight?: keyof typeof STROKE }) {
   const icon = iconByName(name);
   if (!icon) return null;
   return (
@@ -388,7 +388,7 @@ export function ListBlock({ node, doc, extra, style }: { node: ListNode; doc: De
       className={cls(`ksli ksli-${p.spacing}${p.circle ? " ksli-circle" : ""}${p.accent ? " ksli-accent" : ""}`, extra)}
       style={{ "--ks-brand": brand, "--ksli-on": onColor(brand), "--ksli-cols": Math.max(1, Math.min(3, p.columns)), ...style } as CSSProperties}>
       {items.map((t, i) => (
-        <li key={i}><span className={p.marker === "custom" ? "ksli-m ksli-e" : "ksli-m"} aria-hidden>{mark(i)}</span><span className="ksli-t">{t}</span></li>
+        <li key={i}><span className={p.marker === "custom" ? "ksli-m ksli-e" : p.marker === "icon" ? "ksli-m ksli-i" : "ksli-m"} aria-hidden>{p.marker === "icon" && p.lineIcon ? <IconSvg name={p.lineIcon} size="1.05em" /> : mark(i)}</span><span className="ksli-t">{t}</span></li>
       ))}
     </Tag>
   );
@@ -622,7 +622,7 @@ a.kspl-btn[href]:hover{filter:brightness(1.08);transform:translateY(-1px)}a.kspl
 .ksli-accent .ksli-m{color:var(--ks-brand)}
 .ksli-circle .ksli-m{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;min-width:0;border-radius:50%;font-size:.8em;line-height:1;margin-top:.12em;background:color-mix(in srgb,currentColor 12%,transparent)}
 .ksli-circle.ksli-accent .ksli-m{background:var(--ks-brand);color:var(--ksli-on,#fff)}.ksli-circle.ksli-accent .ksli-e{background:color-mix(in srgb,var(--ks-brand) 16%,transparent)}.ksli-circle .ksli-e{font-size:.85em}
-.ksli-t{min-width:0;overflow-wrap:anywhere}
+.ksli-t{min-width:0;overflow-wrap:anywhere}.ksli-i{display:inline-flex;align-items:center;justify-content:center;height:1.5em}.ksli-circle .ksli-i{height:1.6em}.ksli-circle .ksli-i svg{width:.95em;height:.95em}
 @container ks (max-width:640px){.ksli{grid-template-columns:1fr}}
 .ksn{min-width:0}.ksn p{margin:0}
 .ksn-n{font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}

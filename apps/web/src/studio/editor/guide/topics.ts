@@ -382,13 +382,14 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "icons", title: "Icons",
-    words: ["icon", "icons", "symbol", "symbols", "pictogram", "line icons", "icon library", "phone icon", "change the emoji", "replace emoji", "nicer icons", "feature icons", "icon color", "icon size", "icon in a circle"],
+    words: ["icon", "icons", "symbol", "symbols", "pictogram", "line icons", "icon library", "phone icon", "change the emoji", "replace emoji", "nicer icons", "feature icons", "icon color", "icon size", "icon in a circle", "button icon", "icon on a button", "icon on my button", "arrow on button", "icon bullets", "list icons", "icons in a list", "bullet icon"],
     blocks: ["icon"],
     steps: [
       "Drag **Icon** from BLOCKS onto the page (in **Basics**), next to the words it goes with.",
       "On the right, type what you need in **Find an icon** (phone, cake, leaf, delivery…) or pick a group, and click one.",
       "Set its **Size**, **Lines** (thin, regular, bold) and **Background** (soft circle, rounded square, or none).",
       "Its **color** is the text color in **Style** below (blank = the site's main color). Tick **Links somewhere** to make it a link.",
+      "On a **button**: select it, and under **Icon (optional)** choose **Line icon**, then pick one (tick **Icon after the text** for an arrow at the end). In a **List**: choose **An icon** as the mark before each line, then pick it.",
     ],
     tip: "Fill in **What it means** only when the icon says something the words around it don't (a lone phone icon that calls you: \"Call us\"). Otherwise leave it blank so screen readers skip it.",
     next: ["position"],

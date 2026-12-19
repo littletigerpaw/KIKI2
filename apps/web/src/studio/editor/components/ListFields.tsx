@@ -2,7 +2,9 @@
  * The List block's settings: the lines (one per line in a box, so typing, pasting and reordering are just text),
  * the mark before each line, a circle behind it, its color, columns and spacing.
  */
-import { LIST_MARKERS, type DesignNode } from "@kiki-studio/schema";
+import { LIST_MARKERS, iconLabel, type DesignNode } from "@kiki-studio/schema";
+import { IconSvg } from "@kiki-studio/renderer";
+import { IconPicker } from "./IconPicker";
 import { useEditor } from "../context";
 import { CheckField, Field, SelectField, TextField } from "./fields";
 
@@ -11,7 +13,7 @@ type Marker = (typeof LIST_MARKERS)[number];
 
 const MARKER_LOOK: Record<Marker, [mark: string, name: string]> = {
   check: ["✓", "Ticks"], dot: ["•", "Dots"], number: ["1", "Numbers"], arrow: ["→", "Arrows"],
-  star: ["★", "Stars"], heart: ["♥", "Hearts"], cross: ["✕", "Crosses"], custom: ["☺", "Your own"],
+  star: ["★", "Stars"], heart: ["♥", "Hearts"], cross: ["✕", "Crosses"], icon: ["◇", "An icon"], custom: ["☺", "Your own"],
 };
 
 /** Pasted lists keep their words, not their old bullets ("- ", "• ", "1. ", "☐ "). */
@@ -42,12 +44,18 @@ export function ListFields({ node }: { node: ListNode }) {
         <div className="bs-list-marks" role="group" aria-label="Mark before each line">
           {LIST_MARKERS.map((m) => (
             <button key={m} type="button" className={p.marker === m ? "is-on" : undefined} aria-pressed={p.marker === m} title={MARKER_LOOK[m][1]}
-              onClick={() => set({ marker: m })}>
-              <b aria-hidden>{m === "custom" && p.custom ? p.custom : MARKER_LOOK[m][0]}</b><small>{MARKER_LOOK[m][1]}</small>
+              onClick={() => set(m === "icon" && !p.lineIcon ? { marker: m, lineIcon: "circle-check" } : { marker: m })}>
+              <b aria-hidden>{m === "custom" && p.custom ? p.custom : m === "icon" && p.lineIcon ? <IconSvg name={p.lineIcon} size={16} /> : MARKER_LOOK[m][0]}</b><small>{MARKER_LOOK[m][1]}</small>
             </button>
           ))}
         </div>
       </Field>
+      {p.marker === "icon" && (
+        <div className="bs-field">
+          <span className="bs-field-label">The icon: {p.lineIcon ? iconLabel(p.lineIcon) : "choose one"}</span>
+          <IconPicker value={p.lineIcon} onChange={(lineIcon) => set({ lineIcon })} />
+        </div>
+      )}
       {p.marker === "custom" && (
         <TextField label="Your mark (an emoji or symbol)" value={p.custom ?? ""} onChange={(v) => set({ custom: [...v.trim()].slice(0, 2).join("").slice(0, 4) || undefined })} />
       )}

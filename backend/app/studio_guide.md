@@ -169,6 +169,10 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   blank when the words beside it already say it; fill it in for a lone icon (and always for a linked one, which the
   check requires). **Links somewhere** makes it a link (a page, web address, tel: or mailto:). KIKI's and Studio's
   feature cards ("Why people choose…") now use these icons instead of emoji.
+  The same icons work on **buttons** (button settings → Icon (optional): None / **Line icon** / Emoji or symbol;
+  "Icon after the text" puts it at the end, like an arrow) and as a **List**'s mark (Mark before each line → **An
+  icon**, then pick it; works with "In a circle" and the site's color). Arrows and buttons group: arrow, play,
+  download, external link, calendar plus…
 - **Price plans** block: up to 4 price cards side by side (one under another on phones). Each plan: name, price
   exactly as typed ("$49", "Free", "From £20"), how often ("/month"), a line about it, what's included (one per
   line, shown with ✓), and a button with where it goes (a page or a web address; blank words = no button); ← →, ✕,
