@@ -382,6 +382,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "shadows", title: "Shadows, see-through and frosted glass",
+    words: ["shadow", "shadows", "drop shadow", "box shadow", "card shadow", "floating", "make it pop", "stand out", "opacity", "transparent", "see through", "see-through", "faded", "fade it", "frosted", "frosted glass", "glass", "glassmorphism", "blur behind"],
+    steps: [
+      "Click the block (a card, photo, button or section) and scroll the settings on the right to **Style**.",
+      "**Shadow**: Soft, Medium, Large (floating) or a **Glow in the site's color**. Hover effects (like Lift) still work on top.",
+      "**Opacity (%)**: 100 is solid; lower lets what's behind show through.",
+      "For a section or box over a photo, tick **Frosted glass**: its background turns half see-through and blurs the photo behind it. Its background color sets the tint.",
+    ],
+    tip: "Keep words fully solid: faded text is hard to read (the ✓ Check flags it).",
+    next: ["section-style"],
+  },
+  {
     id: "icons", title: "Icons",
     words: ["icon", "icons", "symbol", "symbols", "pictogram", "line icons", "icon library", "phone icon", "change the emoji", "replace emoji", "nicer icons", "feature icons", "icon color", "icon size", "icon in a circle", "button icon", "icon on a button", "icon on my button", "arrow on button", "icon bullets", "list icons", "icons in a list", "bullet icon"],
     blocks: ["icon"],

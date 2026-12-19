@@ -73,7 +73,7 @@ const safeColor = (c: string | undefined) => !!c && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z
 
 /** Converts a design Style into real CSS. */
 export function toCss(style: Style): CSSProperties {
-  const { padding, paddingX, paddingY, borderWidth, borderColor, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, show: _sh, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
+  const { padding, paddingX, paddingY, borderWidth, borderColor, shadow: _sw, opacity: _op, glass, maxWidth, minWidth, flex, mobile: _m, hideOnMobile: _hm, hideOnDesktop: _hd, show: _sh, animate: _a, hover: _ho, scroll: _sc, textStyle: _ts, letterSpacing,
     backgroundImage, backgroundFocus, overlay, gradient, backgroundVideo: _bv, videoOnPhones: _vp, edges: _e, ...rest } = style;
   const css: CSSProperties = { ...rest };
   if (letterSpacing !== undefined) css.letterSpacing = `${letterSpacing}em`;
@@ -97,6 +97,13 @@ export function toCss(style: Style): CSSProperties {
     css.padding = padding;
   }
   if (borderWidth) css.border = `${borderWidth}px solid ${borderColor ?? "#e5e7eb"}`;
+  // Frosted glass: the background color half see-through, with what's behind it blurred
+  if (glass) {
+    const bg = typeof rest.backgroundColor === "string" && rest.backgroundColor ? rest.backgroundColor : "#ffffff";
+    css.backgroundColor = `color-mix(in srgb, ${bg} 55%, transparent)`;
+    css.backdropFilter = "blur(14px) saturate(1.4)";
+    css.WebkitBackdropFilter = "blur(14px) saturate(1.4)";
+  }
   if (maxWidth !== undefined) {
     css.maxWidth = maxWidth;
     css.width = "100%";
@@ -708,6 +715,14 @@ function isStaggeredChild(doc: DesignDocument, id: string): boolean {
   return Object.values(doc.nodes).some((n) => n.type === "container" && !!n.style.animate?.stagger && n.children.includes(id));
 }
 
+/** Drop shadows (in the style sheet, not inline, so hover effects can still change them). */
+const SHADOW_CSS: Record<string, (brand: string) => string> = {
+  soft: () => "0 1px 3px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.06)",
+  medium: () => "0 8px 20px -6px rgba(0,0,0,.16),0 2px 6px -2px rgba(0,0,0,.08)",
+  large: () => "0 24px 48px -14px rgba(0,0,0,.28),0 8px 16px -8px rgba(0,0,0,.12)",
+  color: (b) => `0 16px 40px -10px color-mix(in srgb,${b} 55%,transparent)`,
+};
+
 const HOVER_CSS: Record<string, (brand: string) => string> = {
   lift: () => "transform:translateY(-6px);box-shadow:0 18px 40px rgba(0,0,0,.16)",
   grow: () => "transform:scale(1.03)",
@@ -726,6 +741,9 @@ function effectsCss(doc: DesignDocument): string {
   for (const n of Object.values(doc.nodes)) for (const c of n.children) parentOf.set(c, n);
   for (const node of Object.values(doc.nodes)) {
     const sel = `[data-ks="${safeId(node.id)}"]`;
+    const sh = node.style.shadow && SHADOW_CSS[node.style.shadow];
+    const op = node.style.opacity;
+    if (sh || (op !== undefined && op < 100)) always.push(`${sel}{${sh ? `box-shadow:${sh(brand)};` : ""}${op !== undefined && op < 100 ? `opacity:${Math.max(10, Math.round(op)) / 100}` : ""}}`);
     const h = node.style.hover;
     if (h && HOVER_CSS[h]) {
       hover.push(h === "tilt"

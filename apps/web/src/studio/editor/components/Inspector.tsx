@@ -301,6 +301,21 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {!!node.style.borderWidth && (
           <ColorField label="Border color" value={node.style.borderColor} onChange={(borderColor) => style({ borderColor })} />
         )}
+        {!root && (
+          <>
+            <div className="bs-row">
+              <SelectField label="Shadow" value={node.style.shadow ?? "none"}
+                options={[{ value: "none", label: "None" }, { value: "soft", label: "Soft" }, { value: "medium", label: "Medium" }, { value: "large", label: "Large (floating)" }, { value: "color", label: "Glow in the site's color" }]}
+                onChange={(shadow) => style({ shadow: shadow === "none" ? undefined : shadow })} />
+              <NumberField label="Opacity (%)" min={10} max={100} step={5} value={node.style.opacity ?? 100}
+                onChange={(v) => style({ opacity: v === undefined || v >= 100 ? undefined : Math.max(10, Math.min(100, v)) })} />
+            </div>
+            {node.type === "container" && (
+              <CheckField label="Frosted glass (see-through, blurs what's behind it)" checked={!!node.style.glass} onChange={(glass) => style({ glass: glass || undefined })} />
+            )}
+            {node.style.glass && <p className="bs-hint" style={{ marginTop: 0 }}>Looks best over a photo or a colorful background. Its background color sets the glass tint.</p>}
+          </>
+        )}
       </Section>
 
       {!root && <AnimationSection node={node} />}

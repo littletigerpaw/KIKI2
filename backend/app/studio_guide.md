@@ -122,6 +122,10 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
   Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
 - **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Shadow / Opacity / Frosted glass** (Style, any block but the page): Shadow None, Soft, Medium, Large (floating)
+  or Glow in the site's color (hover effects still work on top); Opacity (%) 10–100 (100 = solid; the check warns
+  when words drop below 60%); Frosted glass (boxes and sections): the background turns half see-through and blurs
+  what's behind it, tinted by its background color, best over photos.
 - **Copy style**: select a block → 🖌 (⌥⌘C) → select another → Paste here (⌥⌘V), or "All N buttons on this
   page / on the site".
 

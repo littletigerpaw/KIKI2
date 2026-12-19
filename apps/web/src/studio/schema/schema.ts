@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom", "blur"] as const;
 /** What a block does when the mouse is over it (computers only). "tilt" leans toward the pointer in 3D. */
+/** Drop shadows under a block (soft to large, or a glow in the site's color). */
+export const SHADOWS = ["soft", "medium", "large", "color"] as const;
 export const HOVER_EFFECTS = ["lift", "grow", "shadow", "glow", "tilt", "dim"] as const;
 /** What a block does while the page scrolls: its background photo moves slower (parallax), or it stays on screen. */
 export const SCROLL_EFFECTS = ["parallax", "sticky"] as const;
@@ -63,6 +65,9 @@ export const StyleSchema = z.object({
     borderRadius: z.number().optional(),
     borderWidth: z.number().optional(),
     borderColor: z.string().optional(),
+    shadow: z.enum(SHADOWS).optional(), // a drop shadow under it
+    opacity: z.number().min(10).max(100).optional(), // % (100 = solid)
+    glass: z.boolean().optional(), // frosted glass: its background half see-through, blurring what's behind it
     // Size
     maxWidth: z.number().optional(), // also centers the block
     minWidth: z.number().optional(),
