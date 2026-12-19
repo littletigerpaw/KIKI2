@@ -122,6 +122,10 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
   Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
 - **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Photo filters** (a photo's or Gallery's settings → Filter): previews of the photo in each look; Original,
+  Black & white, Sepia, Warm, Cool, Vivid, Soft, Dramatic, Faded (the file never changes). "Real colors when pointed
+  at" fades the filter away on hover (computers). 🖌 Copy style carries the filter to other photos (All photos on
+  this page / the whole site), so a set of photos can match.
 - **Shadow / Opacity / Frosted glass** (Style, any block but the page): Shadow None, Soft, Medium, Large (floating)
   or Glow in the site's color (hover effects still work on top); Opacity (%) 10–100 (100 = solid; the check warns
   when words drop below 60%); Frosted glass (boxes and sections): the background turns half see-through and blurs

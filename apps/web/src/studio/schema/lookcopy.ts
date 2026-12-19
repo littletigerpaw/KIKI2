@@ -20,8 +20,9 @@ const isPlace = (k: string) => (PLACE_KEYS as readonly string[]).includes(k);
 
 /** The look settings each kind of block has in its props (only pasted onto the same kind). */
 const LOOK_PROPS: Partial<Record<NodeType, string[]>> = {
-  button: ["variant", "shape", "size", "icon", "iconAfter", "hover"],
-  image: ["ratio", "fit", "zoom"],
+  button: ["variant", "shape", "size", "icon", "lineIcon", "iconAfter", "hover"],
+  image: ["ratio", "fit", "zoom", "filter", "colorOnHover"],
+  gallery: ["layout", "columns", "ratio", "gap", "radius", "captions", "filter", "colorOnHover"],
   heading: ["effect"],
   divider: ["thickness", "lineStyle", "color", "width"],
   menu: ["variant"],

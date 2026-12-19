@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const ANIMATIONS = ["fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom", "blur"] as const;
 /** What a block does when the mouse is over it (computers only). "tilt" leans toward the pointer in 3D. */
+/** Photo filters (CSS filters, the file is never changed): black and white, sepia, warm, cool, vivid, soft, dramatic, faded. */
+export const IMAGE_FILTERS = ["bw", "sepia", "warm", "cool", "vivid", "soft", "dramatic", "fade"] as const;
 /** Drop shadows under a block (soft to large, or a glow in the site's color). */
 export const SHADOWS = ["soft", "medium", "large", "color"] as const;
 export const HOVER_EFFECTS = ["lift", "grow", "shadow", "glow", "tilt", "dim"] as const;
@@ -244,6 +246,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
       fit: z.enum(["cover", "contain"]).optional(), // "contain" shows the whole photo inside the shape
       // Tapping opens the whole photo full screen, with the section's other enlargeable photos to swipe through
       lightbox: z.boolean().optional(),
+      filter: z.enum(IMAGE_FILTERS).optional(), // a look over the photo
+      colorOnHover: z.boolean().optional(), // the filter fades away when pointed at (e.g. black and white → color)
     }),
   }),
   // The site's menu: drop-downs, a hamburger on phones, across the top or down the side, in 5 styles.
@@ -457,6 +461,8 @@ export const NodeSchema = z.discriminatedUnion("type", [
       radius: z.number().min(0).max(40),
       lightbox: z.boolean(),
       captions: z.enum(["none", "below", "hover"]),
+      filter: z.enum(IMAGE_FILTERS).optional(), // one look over every photo
+      colorOnHover: z.boolean().optional(),
     }),
   }),
   // Scrolling text: words that glide across in a loop ("Free delivery ✦ New arrivals ✦ Book online"), pausing on

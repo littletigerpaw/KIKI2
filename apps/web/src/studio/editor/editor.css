@@ -914,3 +914,9 @@ textarea.bs-input { resize: vertical; }
 .bs-sendto-done { margin: 0 0 10px; line-height: 1.4; }
 .bs-actions .bs-sendto-pop button { width: auto; height: auto; min-width: 0; min-height: 0; }
 .bs-actions .bs-sendto-pop .bs-row { flex-wrap: wrap; }
+.bs-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.bs-filters button { display: flex; flex-direction: column; gap: 3px; padding: 3px; border: 2px solid transparent; border-radius: 8px; background: var(--bs-panel-2); color: var(--bs-text); cursor: pointer; }
+.bs-filters button.is-on { border-color: var(--bs-accent); }
+.bs-filters img, .bs-filter-blank { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 5px; }
+.bs-filter-blank { background: linear-gradient(135deg, #f59e0b, #ec4899 50%, #3b82f6); }
+.bs-filters small { font-size: 10.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

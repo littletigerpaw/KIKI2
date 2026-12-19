@@ -382,6 +382,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "photo-filters", title: "Photo filters (black and white, warm, vivid…)",
+    words: ["filter", "filters", "photo filter", "image filter", "black and white", "black & white", "b&w", "grayscale", "greyscale", "sepia", "vintage", "warm photo", "make photos match", "vivid", "faded photo", "color on hover", "colour on hover", "photo effect", "instagram filter"],
+    blocks: ["image", "gallery"],
+    steps: [
+      "Click a photo (or a Gallery) and find **Filter** in its settings on the right: small previews show your photo in each look.",
+      "Click one: **Black & white**, Sepia, Warm, Cool, Vivid, Soft, Dramatic or Faded. **Original** takes it off. The photo file itself never changes.",
+      "Tick **Real colors when pointed at** for the popular effect where black and white turns to color when someone points at it (on computers).",
+    ],
+    tip: "Using the same filter on every photo makes photos from different places look like one set: set it on one, then 🖌 Copy style → **All photos on this page** (or the whole site).",
+    next: ["photos"],
+  },
+  {
     id: "shadows", title: "Shadows, see-through and frosted glass",
     words: ["shadow", "shadows", "drop shadow", "box shadow", "card shadow", "floating", "make it pop", "stand out", "opacity", "transparent", "see through", "see-through", "faded", "fade it", "frosted", "frosted glass", "glass", "glassmorphism", "blur behind"],
     steps: [

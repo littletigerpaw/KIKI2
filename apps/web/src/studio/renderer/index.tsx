@@ -1,9 +1,9 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
 import { RTL_LANGUAGES, iconByName, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
-import { Compare, Countdown, Faq, Gallery, Icon, IconSvg, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
+import { FILTER_CSS, filterClass, Compare, Countdown, Faq, Gallery, Icon, IconSvg, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
-export { IconSvg, WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
+export { FILTER_VALUES, IconSvg, WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
 export { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
 import { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
 import type { Animation, ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
@@ -171,6 +171,7 @@ export function responsiveCss(doc: DesignDocument): string {
     styled.join(""),
     animationCss(doc),
     effectsCss(doc),
+    Object.values(doc.nodes).some((n) => (n.type === "image" || n.type === "gallery") && n.props.filter) ? FILTER_CSS : "",
     abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
     Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon") ? WIDGET_CSS : "",
@@ -1200,6 +1201,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       const fit = p.fit ?? (sized ? "cover" : undefined);
       const zoom = p.zoom && p.zoom > 100 ? p.zoom / 100 : 0;
       const shape: CSSProperties = { aspectRatio: ratio, borderRadius: circle ? "50%" : undefined };
+      const fx = filterClass(p.filter, p.colorOnHover);
       const alt = p.decorative ? "" : p.alt;
       // Smaller copies where the host has them; `sizes` from how wide the photo shows (phones: full width)
       const srcSet = !editing && imageSrcSet ? imageSrcSet(p.src) : undefined;
@@ -1213,7 +1215,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       if (zoom) {
         // Zoomed in: the photo is scaled inside a frame that hides the edges, keeping the focus point in view
         return (
-          <div {...extra} {...big} data-ks={node.id} style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
+          <div {...extra} {...big} data-ks={node.id} className={[extra.className, fx].filter(Boolean).join(" ") || undefined} style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
             <img src={p.src} srcSet={srcSet} sizes={sizes} alt={alt} loading="lazy" draggable={false}
               style={{ display: "block", width: "100%", height: sized ? "100%" : "auto", objectFit: fit ?? "cover", objectPosition: pos, transform: `scale(${zoom})`, transformOrigin: pos ?? "center" }} />
           </div>
@@ -1222,6 +1224,7 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       return (
         <img
           {...extra} {...big} data-ks={node.id}
+          className={[extra.className, fx].filter(Boolean).join(" ") || undefined}
           src={p.src}
           srcSet={srcSet}
           sizes={sizes}

@@ -2,6 +2,20 @@ import type { CSSProperties, HTMLAttributes } from "react";
 import { canCount, formatStatNumber, iconByName, mainLanguage, type CountdownNode, type DesignDocument, type DesignNode, type FaqNode, type SlideshowNode } from "@kiki-studio/schema";
 
 type Extra = HTMLAttributes<HTMLElement>;
+
+/** A photo filter's class ("ksfx ksfx-bw", plus "ksfx-live" when it fades away on hover), or "". */
+export const filterClass = (filter: string | undefined, colorOnHover?: boolean) =>
+  filter ? `ksfx ksfx-${filter.replace(/[^a-z]/g, "")}${colorOnHover ? " ksfx-live" : ""}` : "";
+
+/** Each photo filter's CSS filter (the file is untouched). */
+export const FILTER_VALUES: Record<string, string> = {
+  bw: "grayscale(1)", sepia: "sepia(.65) contrast(1.05)", warm: "sepia(.28) saturate(1.3) hue-rotate(-8deg)", cool: "saturate(1.1) hue-rotate(14deg) brightness(1.03)",
+  vivid: "saturate(1.5) contrast(1.08)", soft: "brightness(1.08) contrast(.9) saturate(.85)", dramatic: "contrast(1.35) brightness(.88) saturate(1.1)", fade: "contrast(.82) brightness(1.1) saturate(.65)",
+};
+
+/** Photo filters as classes; "live" ones fade back to the real colors when pointed at. */
+export const FILTER_CSS = Object.entries(FILTER_VALUES).map(([k, v]) => `.ksfx-${k}{filter:${v}}`).join("")
+  + ".ksfx-live{transition:filter .45s ease}@media (hover:hover){.ksfx-live:hover,.ksfx-live:focus-visible{filter:none}}";
 const cls = (base: string, extra: Extra) => [base, extra.className].filter(Boolean).join(" ");
 const okHref = (href: string | undefined) => (href && /^(https?:|mailto:|tel:|#|\/)/i.test(href.trim()) ? href.trim() : undefined);
 
@@ -329,7 +343,7 @@ export function Gallery({ node, extra, style, editing, srcSet, share = 1 }: { no
           : {};
         return (
           <figure key={i} className="ksgl-i">
-            <img src={ph.src} srcSet={set} sizes={set ? sizes : undefined} alt={ph.alt} loading="lazy" draggable={false} {...big} />
+            <img src={ph.src} srcSet={set} sizes={set ? sizes : undefined} alt={ph.alt} loading="lazy" draggable={false} className={filterClass(p.filter, p.colorOnHover) || undefined} {...big} />
             {p.captions !== "none" && ph.caption && <figcaption>{ph.caption}</figcaption>}
           </figure>
         );

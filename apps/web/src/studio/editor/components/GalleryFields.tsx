@@ -6,6 +6,7 @@
 import { useState } from "react";
 import type { DesignNode } from "@kiki-studio/schema";
 import { useEditor, useEditorStore, useHost } from "../context";
+import { FilterPicker } from "./FilterPicker";
 import { CheckField, NumberField, SelectField } from "./fields";
 
 type GalleryNode = Extract<DesignNode, { type: "gallery" }>;
@@ -127,6 +128,7 @@ export function GalleryFields({ node }: { node: GalleryNode }) {
       <SelectField label="Captions" value={p.captions} onChange={(captions) => set({ captions })}
         options={[{ value: "none", label: "Don't show" }, { value: "below", label: "Under each photo" }, { value: "hover", label: "On the photo, when pointed at" }]} />
       <CheckField label="Enlarge when tapped (swipe through them)" checked={p.lightbox} onChange={(lightbox) => set({ lightbox })} />
+      <FilterPicker src={p.photos[0]?.src ?? ""} filter={p.filter} colorOnHover={p.colorOnHover} onChange={(patch) => set(patch)} />
       <p className="bs-hint">On phones it shows 2 columns.</p>
     </>
   );

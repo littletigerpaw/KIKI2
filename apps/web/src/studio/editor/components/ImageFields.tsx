@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { altFromFileName, looksLikeFileName, type ImageNode, type ImageRatio } from "@kiki-studio/schema";
 import { useEditor, useHost } from "../context";
+import { FilterPicker } from "./FilterPicker";
 import { CheckField, Field, SelectField, TextField } from "./fields";
 
 /** Pick a photo from the computer; the host app stores it (only shown when the host can upload). */
@@ -65,6 +66,7 @@ export function ImageFields({ node }: { node: ImageNode }) {
         }} />
       <TextField label="Image URL" value={p.src} onChange={(src) => props({ src })} />
       {p.src && <CropTool node={node} />}
+      {p.src && <FilterPicker src={p.src} filter={p.filter} colorOnHover={p.colorOnHover} onChange={(patch) => props(patch)} />}
       <AltText node={node} />
     </>
   );
