@@ -5,7 +5,7 @@
 import type { DesignNode } from "@kiki-studio/schema";
 import { useEditor } from "../context";
 import { LinkField } from "./LinkField";
-import { Field, SelectField } from "./fields";
+import { CheckField, Field, SelectField } from "./fields";
 
 type PlansNode = Extract<DesignNode, { type: "plans" }>;
 type Plan = PlansNode["props"]["plans"][number];
@@ -27,6 +27,8 @@ export function PlansFields({ node }: { node: PlansNode }) {
   // Picking one out puts the others back to normal (one stands out best)
   const pick = (i: number) => setPlans(p.plans.map((pl, j) => ({ ...pl, featured: j === i && !pl.featured ? true : undefined })));
   const picked = p.plans.some((pl) => pl.featured);
+  const bill = p.billing;
+  const setBill = (patch: Partial<NonNullable<PlansNode["props"]["billing"]>>) => bill && set({ billing: { ...bill, ...patch } });
   return (
     <>
       <ol className="bs-plans-list">
@@ -45,6 +47,14 @@ export function PlansFields({ node }: { node: PlansNode }) {
               <input className="bs-input" value={pl.period ?? ""} placeholder="How often (/month)" aria-label={`Plan ${i + 1}: how often`}
                 onChange={(e) => change(i, { period: e.target.value.slice(0, 40) || undefined })} />
             </div>
+            {bill && (
+              <div className="bs-row">
+                <input className="bs-input" value={pl.yearly?.price ?? ""} placeholder="Yearly price ($490)" aria-label={`Plan ${i + 1}: yearly price`}
+                  onChange={(e) => change(i, { yearly: e.target.value ? { price: e.target.value.slice(0, 30), period: pl.yearly?.period ?? "/year" } : undefined })} />
+                <input className="bs-input" value={pl.yearly?.period ?? ""} placeholder="How often (/year)" aria-label={`Plan ${i + 1}: how often, yearly`} disabled={!pl.yearly}
+                  onChange={(e) => pl.yearly && change(i, { yearly: { ...pl.yearly, period: e.target.value.slice(0, 40) || undefined } })} />
+              </div>
+            )}
             <input className="bs-input" value={pl.blurb ?? ""} placeholder="A line about it (optional)" aria-label={`Plan ${i + 1}: a line about it`}
               onChange={(e) => change(i, { blurb: e.target.value.slice(0, 300) || undefined })} />
             <Field label="What's included (one per line)">
@@ -73,6 +83,22 @@ export function PlansFields({ node }: { node: PlansNode }) {
         <SelectField label="Look" value={p.look} onChange={(look) => set({ look })}
           options={[{ value: "cards", label: "Cards (picked one filled)" }, { value: "outline", label: "Outlined" }]} />
       </div>
+      <CheckField label="Monthly / Yearly switch above the plans" checked={!!bill}
+        onChange={(on) => set({ billing: on ? { month: "Monthly", year: "Yearly", save: "Save 20%", start: "month" } : undefined })} />
+      {bill && (
+        <>
+          <div className="bs-row">
+            <Field label="Switch: first side"><input className="bs-input" value={bill.month} maxLength={30} onChange={(e) => setBill({ month: e.target.value.slice(0, 30) })} /></Field>
+            <Field label="Switch: second side"><input className="bs-input" value={bill.year} maxLength={30} onChange={(e) => setBill({ year: e.target.value.slice(0, 30) })} /></Field>
+          </div>
+          <div className="bs-row">
+            <Field label="Note by the second side"><input className="bs-input" value={bill.save ?? ""} placeholder="Save 20%" maxLength={40} onChange={(e) => setBill({ save: e.target.value.slice(0, 40) || undefined })} /></Field>
+            <SelectField label="Shows first" value={bill.start} onChange={(start) => setBill({ start })}
+              options={[{ value: "month", label: bill.month || "First side" }, { value: "year", label: bill.year || "Second side" }]} />
+          </div>
+          <p className="bs-hint">Type each plan's yearly price in its box above. Visitors flip the switch to see the other prices (try it in Preview). While editing, the page shows the side chosen in Shows first.</p>
+        </>
+      )}
       {!picked && p.plans.length > 1 && <p className="bs-hint">Tip: pick one plan out. It helps visitors choose.</p>}
       <p className="bs-hint">Up to 4 side by side; on phones they go one under another. Prices show exactly as you type them.</p>
     </>

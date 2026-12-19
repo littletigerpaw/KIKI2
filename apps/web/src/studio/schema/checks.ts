@@ -128,6 +128,8 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
           else if (bad) at("error", `The ${name} plan's button link ${bad}`);
           else if (pl.button?.label.trim() && !pl.button.href.trim()) at("warning", `The ${name} plan's button doesn't go anywhere yet`);
         }
+        if (n.props.billing && !n.props.plans.some((pl) => pl.yearly?.price.trim())) at("warning", "The price plans' Monthly / Yearly switch is on, but no plan has a yearly price yet, so it's hidden");
+        else if (n.props.billing) { const no = n.props.plans.filter((pl) => pl.name.trim() && !pl.yearly?.price.trim()); if (no.length) at("tip", `${no.map((pl) => pl.name.trim()).join(", ")} ${no.length === 1 ? "has" : "have"} no yearly price, so ${no.length === 1 ? "it shows" : "they show"} the same price both ways`); }
         if (n.props.plans.filter((pl) => pl.featured).length > 1) at("tip", "More than one plan is picked out: picking one helps visitors choose");
       }
       if (n.type === "logos") {

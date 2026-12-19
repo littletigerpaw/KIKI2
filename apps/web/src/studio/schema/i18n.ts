@@ -85,7 +85,9 @@ export function textFields(n: DesignNode): TextField[] {
         add(`plans.${i}.name`, pl.name, "Plan name"); add(`plans.${i}.price`, pl.price, "Plan price"); add(`plans.${i}.period`, pl.period, "Plan: how often");
         add(`plans.${i}.blurb`, pl.blurb, "Plan words"); pl.features.forEach((f, j) => add(`plans.${i}.features.${j}`, f, "Plan: included"));
         if (pl.button) add(`plans.${i}.button.label`, pl.button.label, "Plan button");
+        if (pl.yearly) { add(`plans.${i}.yearly.price`, pl.yearly.price, "Plan yearly price"); add(`plans.${i}.yearly.period`, pl.yearly.period, "Plan: how often (yearly)"); }
       });
+      if (n.props.billing) { add("billing.month", n.props.billing.month, "Plans switch: monthly"); add("billing.year", n.props.billing.year, "Plans switch: yearly"); add("billing.save", n.props.billing.save, "Plans switch: saving"); }
       break;
     case "logos": n.props.logos.forEach((l, i) => add(`logos.${i}.alt`, l.alt, "Logo name")); break;
     case "quote": add("quote", n.props.quote, "Testimonial"); add("name", n.props.name, "Testimonial name"); add("role", n.props.role, "Testimonial: who they are"); break;

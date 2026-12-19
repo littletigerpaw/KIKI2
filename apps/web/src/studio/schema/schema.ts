@@ -389,7 +389,11 @@ export const NodeSchema = z.discriminatedUnion("type", [
         features: z.array(z.string().max(160)).max(20),
         button: z.object({ label: z.string().max(60), href: z.string().max(1000) }).optional(),
         featured: z.boolean().optional(),
+        yearly: z.object({ price: z.string().max(30), period: z.string().max(40).optional() }).optional(), // its price when paying yearly
       })).max(4),
+      // A Monthly / Yearly switch above the plans (shown when on and a plan has a yearly price); visitors flip it to
+      // see the other prices. "save" is a note by the yearly side ("Save 20%"); "start" is the side shown first.
+      billing: z.object({ month: z.string().max(30), year: z.string().max(30), save: z.string().max(40).optional(), start: z.enum(["month", "year"]) }).optional(),
       badge: z.string().max(30), // the picked-out plan's badge ("Most popular"); blank = no badge
       look: z.enum(["cards", "outline"]), // filled cards, or outlined
     }),

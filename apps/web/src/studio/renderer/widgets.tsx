@@ -150,19 +150,27 @@ export function Plans({ node, doc, extra, style, editing, linkTo }: { node: Plan
   const p = node.props;
   const plans = p.plans.filter((pl) => pl.name.trim() || pl.price.trim());
   const brand = doc.theme.primaryColor;
-  return (
-    <ul {...(extra as HTMLAttributes<HTMLUListElement>)} data-ks={node.id} role="list"
-      className={cls(`kspl kspl-${p.look} kspl-c${Math.max(1, Math.min(4, plans.length))}${p.badge.trim() && plans.some((pl) => pl.featured) ? " kspl-badged" : ""}`, extra)}
-      style={{ "--ks-brand": brand, "--kspl-on": onColor(brand), ...style } as CSSProperties}>
+  // The Monthly / Yearly switch: two radio buttons, and CSS (:has) shows the prices for the one that's on, so it
+  // works with no JavaScript (exported sites too); the hidden side is display:none, so screen readers skip it
+  const bill = p.billing && plans.some((pl) => pl.yearly?.price.trim()) ? p.billing : undefined;
+  const price = (amount: string, period: string | undefined, side?: "m" | "y") => (
+    <p className={`kspl-price${side ? ` kspl-${side}` : ""}`}><span className="kspl-amount">{amount}</span>{period && <span className="kspl-period"> {period}</span>}</p>
+  );
+  const vars = { "--ks-brand": brand, "--kspl-on": onColor(brand) } as CSSProperties;
+  const list = (
+    <ul {...(bill ? {} : (extra as HTMLAttributes<HTMLUListElement>))} data-ks={bill ? undefined : node.id} role="list"
+      className={cls(`kspl kspl-${p.look} kspl-c${Math.max(1, Math.min(4, plans.length))}${p.badge.trim() && plans.some((pl) => pl.featured) ? " kspl-badged" : ""}`, bill ? {} : extra)}
+      style={bill ? undefined : { ...vars, ...style }}>
       {plans.map((pl, i) => {
         const href = !editing && pl.button?.href ? okHref(linkTo ? linkTo(pl.button.href) : pl.button.href) : undefined;
         const away = href && /^https?:/i.test(href);
         const features = pl.features.filter((f) => f.trim());
+        const year = pl.yearly?.price.trim() ? pl.yearly : undefined;
         return (
           <li key={i} className={pl.featured ? "kspl-pick" : undefined}>
             {pl.featured && p.badge.trim() && <span className="kspl-badge">{p.badge}</span>}
             <strong className="kspl-name">{pl.name}</strong>
-            <p className="kspl-price"><span className="kspl-amount">{pl.price}</span>{pl.period && <span className="kspl-period"> {pl.period}</span>}</p>
+            {bill ? <>{price(pl.price, pl.period, "m")}{price(year?.price ?? pl.price, year ? year.period : pl.period, "y")}</> : price(pl.price, pl.period)}
             {pl.blurb && <p className="kspl-blurb">{pl.blurb}</p>}
             {features.length > 0 && (
               <ul className="kspl-features" role="list">
@@ -177,6 +185,17 @@ export function Plans({ node, doc, extra, style, editing, linkTo }: { node: Plan
         );
       })}
     </ul>
+  );
+  if (!bill) return list;
+  const name = `kspl-${node.id}`;
+  return (
+    <div {...extra} data-ks={node.id} className={cls("kspl-wrap", extra)} style={{ ...vars, ...style }}>
+      <fieldset className="kspl-toggle" role="radiogroup" aria-label={`${bill.month} or ${bill.year}`}>
+        <label><input type="radio" name={name} className="kspl-t-m" defaultChecked={bill.start !== "year"} /><span>{bill.month}</span></label>
+        <label><input type="radio" name={name} className="kspl-t-y" defaultChecked={bill.start === "year"} /><span>{bill.year}{bill.save?.trim() && <small className="kspl-save">{bill.save}</small>}</span></label>
+      </fieldset>
+      {list}
+    </div>
   );
 }
 
@@ -485,6 +504,13 @@ export const WIDGET_CSS = `.kspl{list-style:none;margin:0;padding:0;width:100%;d
 .kspl-btn{margin-top:auto;display:block;text-align:center;padding:13px 20px;border-radius:12px;font-weight:700;text-decoration:none;color:var(--ks-brand);border:2px solid var(--ks-brand);transition:filter .15s,transform .15s}
 .kspl-pick .kspl-btn{background:var(--ks-brand);color:var(--kspl-on,#fff)}.kspl-cards .kspl-pick .kspl-btn{background:var(--kspl-on,#fff);color:var(--ks-brand);border-color:var(--kspl-on,#fff)}
 a.kspl-btn[href]:hover{filter:brightness(1.08);transform:translateY(-1px)}a.kspl-btn:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.kspl-wrap{display:flex;flex-direction:column;align-items:center;gap:28px;width:100%}
+.kspl-toggle{display:inline-flex;gap:4px;margin:0;padding:4px;border:0;border-radius:999px;background:color-mix(in srgb,currentColor 8%,transparent);min-inline-size:0}
+.kspl-toggle label{position:relative;cursor:pointer}.kspl-toggle input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.kspl-toggle span{display:inline-flex;align-items:center;gap:8px;padding:9px 20px;border-radius:999px;font-weight:600;font-size:15px;transition:background .15s,color .15s}
+.kspl-toggle input:checked+span{background:var(--ks-brand);color:var(--kspl-on,#fff)}.kspl-toggle input:focus-visible+span{outline:3px solid var(--ks-brand);outline-offset:2px}
+.kspl-save{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,var(--ks-brand) 16%,transparent);color:inherit;letter-spacing:.02em}.kspl-toggle input:checked+span .kspl-save{background:color-mix(in srgb,var(--kspl-on,#fff) 22%,transparent)}
+.kspl-wrap .kspl-y{display:none}.kspl-wrap:has(.kspl-t-y:checked) .kspl-y{display:flex}.kspl-wrap:has(.kspl-t-y:checked) .kspl-m{display:none}
 @container ks (max-width:900px){.kspl-c4{grid-template-columns:repeat(2,minmax(0,1fr))}.kspl-c3{gap:16px}.kspl-c3>li{padding:28px 20px}.kspl-c3 .kspl-amount{font-size:36px}}
 @container ks (max-width:680px){.kspl{grid-template-columns:minmax(0,440px)!important;justify-content:center;gap:28px}}
 .ksst{list-style:none;margin:0;padding:0;width:100%;--ksst-line:color-mix(in srgb,currentColor 20%,transparent);--ksst-m:color-mix(in srgb,currentColor 12%,transparent)}

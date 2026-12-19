@@ -278,8 +278,9 @@ export function pricing(
   o: {
     title: string;
     subtitle?: string;
-    tiers: { name: string; price: string; period?: string; features: string[]; featured?: boolean; cta?: string }[];
+    tiers: { name: string; price: string; period?: string; features: string[]; featured?: boolean; cta?: string; yearly?: string }[];
     bg?: string;
+    yearly?: { save?: string; start?: "month" | "year" }; // a Monthly / Yearly switch (tiers give their yearly prices)
   },
 ): Spec {
   return section(
@@ -298,7 +299,9 @@ export function pricing(
             features: tier.features.slice(0, 20),
             button: { label: tier.cta ?? (tier.featured ? "Get started" : "Choose plan"), href: "#/" },
             ...(tier.featured ? { featured: true } : {}),
+            ...(o.yearly && tier.yearly ? { yearly: { price: tier.yearly, period: "/year" } } : {}),
           })),
+          ...(o.yearly ? { billing: { month: "Monthly", year: "Yearly", ...(o.yearly.save ? { save: o.yearly.save } : {}), start: o.yearly.start ?? "month" } } : {}),
         },
         style: { maxWidth: 1080, color: c.text },
         children: [],

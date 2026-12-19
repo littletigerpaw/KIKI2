@@ -286,6 +286,12 @@ export const sectionPresets: SectionPreset[] = [
       { name: "Popular", price: "$59", period: "/month", features: ["Everything in Basic", "More things", "Priority booking"], featured: true, cta: "Choose Popular" },
       { name: "Premium", price: "$99", period: "/month", features: ["Everything in Popular", "The best extras"], cta: "Choose Premium" },
     ] }) },
+  { id: "pricing-yearly", name: "Price plans (monthly / yearly switch)", category: "Pricing",
+    build: (c) => pricing(c, { title: "Plans for every budget", subtitle: "Pay monthly, or yearly and get two months free.", yearly: { save: "2 months free" }, tiers: [
+      { name: "Starter", price: "$19", yearly: "$190", period: "/month", features: ["The essentials", "Email support"], cta: "Choose Starter" },
+      { name: "Plus", price: "$39", yearly: "$390", period: "/month", features: ["Everything in Starter", "Priority booking", "Members' discounts"], featured: true, cta: "Choose Plus" },
+      { name: "Pro", price: "$79", yearly: "$790", period: "/month", features: ["Everything in Plus", "Unlimited visits", "A personal contact"], cta: "Choose Pro" },
+    ] }) },
 
   // Contact
   { id: "cta", name: "Call to action", category: "Contact",

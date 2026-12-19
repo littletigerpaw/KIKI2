@@ -169,6 +169,11 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   or your own words; blank = no badge). Look: Cards (picked one filled) or Outlined. Ready-made: Add section →
   Pricing → **Price plans**; KIKI's designs with pricing use it. The check flags a plan with no name or price, and a
   button with no link or a link to a missing page. For a long price list, a Table suits better.
+  **Monthly / Yearly switch** (tick it at the bottom of the plans' settings): each plan gets a yearly price box
+  (like $490 /year); visitors flip the switch above the plans to see those prices. The two sides' words, a note by
+  the second side ("Save 20%", "2 months free") and which side shows first can be changed. It works with no
+  JavaScript, in Preview and on the site. A plan without a yearly price shows its normal price both ways. Ready-made:
+  Pricing → **Price plans (monthly / yearly switch)**.
 - **Logo strip** block: partners, press ("As seen in"), brands carried. **＋ Upload logos** takes several at once
   (names are guessed from the file names); 🖼 Library adds one (with a strip selected, clicking a photo in the library
   adds it too). Each logo: its name (read by screen readers and Google), an optional link, ↑ ↓, ✕. It starts with

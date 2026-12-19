@@ -382,13 +382,14 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "price-plans", title: "Price plans (pricing cards)",
-    words: ["price plans", "pricing", "pricing table", "pricing cards", "pricing section", "pricing plans", "plans", "packages", "membership plans", "memberships", "tiers", "subscription plans", "most popular", "add pricing", "show my prices", "monthly plans", "basic plus premium", "highlight a plan", "recommended plan"],
+    words: ["price plans", "pricing", "pricing table", "pricing cards", "pricing section", "pricing plans", "plans", "packages", "membership plans", "memberships", "tiers", "subscription plans", "most popular", "add pricing", "show my prices", "monthly plans", "basic plus premium", "highlight a plan", "recommended plan", "monthly yearly", "monthly or yearly", "yearly prices", "annual pricing", "annual plans", "billing toggle", "pricing toggle", "price switch", "save 20 percent", "yearly discount"],
     blocks: ["plans"],
     steps: [
       "Drag **Price plans** from BLOCKS onto the page, or **＋ Add section** → Pricing → **Price plans**.",
       "Click it; on the right, type each plan's **name**, **price** and **how often** (like /month), a line about it, and **what's included**, one per line. **＋ Add a plan** for up to 4; ← → to reorder.",
       "Give each plan's **button** its words and choose where it **goes** (a page like Book or Contact, or a web address).",
       "Tick **Pick this one out** on the plan to recommend: it's shown in the site's color with the badge (**Most popular**, or your own words). Choose **Cards** or **Outlined**.",
+      "For yearly prices, tick **Monthly / Yearly switch above the plans** at the bottom, then type each plan's **yearly price** (like $490 /year). Rename the two sides, add a note (**Save 20%**) and choose which **shows first**. Or **＋ Add section** → Pricing → **Price plans (monthly / yearly switch)**.",
     ],
     tip: "Prices show exactly as you type them, so \"From $20\", \"Free\" and \"£15\" all work. For a long price list, use a Table instead.",
     next: ["table"],
