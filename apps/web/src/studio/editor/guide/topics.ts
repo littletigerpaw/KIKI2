@@ -383,7 +383,7 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "hover-photo", title: "A second photo when someone points at a photo",
-    words: ["hover image", "image on hover", "photo on hover", "swap image", "change photo on hover", "second photo", "another photo when hovering", "rollover image", "image rollover", "show back of product", "hover swap", "before and after hover"],
+    words: ["hover image", "image on hover", "photo on hover", "change photo on hover", "second photo", "another photo when hovering", "rollover image", "image rollover", "show back of product", "hover swap", "before and after hover"],
     blocks: ["image"],
     steps: [
       "Click the photo.",
