@@ -716,6 +716,10 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .ksf-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ksf-next{padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}
 .ksf-back{padding:12px 18px;border:1px solid rgba(127,127,127,.4);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:48px}
+.ksrm-t{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}.ksrm-x{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--ksrm-n);line-clamp:var(--ksrm-n);overflow:hidden}
+.ksrm-t:checked~.ksrm-x{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}
+.ksrm-b{display:inline-block;margin-top:8px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;color:inherit}.ksrm-b:hover{opacity:.8}
+.ksrm-less,.ksrm-t:checked~.ksrm-b .ksrm-more{display:none}.ksrm-t:checked~.ksrm-b .ksrm-less{display:inline}.ksrm-t:focus-visible~.ksrm-b{outline:2px solid currentColor;outline-offset:3px;border-radius:2px}
 .ksf-check{display:flex;gap:10px;align-items:center;font-size:15px}.ksf-check input{width:20px;height:20px}
 .ksf-group{border:0;padding:0;margin:0;min-inline-size:0}.ksf-group legend{padding:0;margin-bottom:8px;font-weight:600;font-size:14px}.ksf-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 16px}
 .ksf-stars{position:relative;display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}.ksf-stars input{position:absolute;left:0;top:0;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
@@ -1269,12 +1273,26 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       );
     }
 
-    case "text":
+    case "text": {
+      const more = node.props.more;
+      // Folded long text (on the site and in Preview; the editor shows it all so it can be edited): a hidden tick box
+      // opens it, so it needs no script, and screen readers read all of it anyway
+      if (more && !editing) {
+        const tid = `ksrm-${safeId(node.id)}`;
+        return (
+          <div {...extra} data-ks={node.id} className={[extra.className, "ksrm"].filter(Boolean).join(" ")} style={{ lineHeight: 1.6, ...style }}>
+            <input type="checkbox" id={tid} className="ksrm-t" />
+            <p className="ksrm-x" style={{ margin: 0, "--ksrm-n": Math.max(1, Math.min(20, more.lines)) } as CSSProperties}>{node.props.text}</p>
+            <label htmlFor={tid} className="ksrm-b"><span className="ksrm-more">{more.label || "Read more"}</span><span className="ksrm-less">{more.less || "Show less"}</span></label>
+          </div>
+        );
+      }
       return (
         <p {...extra} data-ks={node.id} style={{ margin: 0, lineHeight: 1.6, ...style }}>
           {node.props.text}
         </p>
       );
+    }
 
     case "button":
       return <Button node={node} doc={doc} extra={extra} style={style} parentAlign={parentAlign} href={linkTo ? linkTo(node.props.href) : node.props.href} />;

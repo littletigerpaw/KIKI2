@@ -382,6 +382,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "read-more", title: "Fold long text with “Read more”",
+    words: ["read more", "show more", "see more", "show less", "expand text", "collapse text", "fold text", "hide long text", "text too long", "long paragraph", "shorten text", "truncate", "more button text", "expandable text"],
+    blocks: ["text"],
+    steps: [
+      "Click the long text block.",
+      "On the right, tick **Fold long text: show the first lines with “Read more”**.",
+      "Choose how many **Lines shown**, and the **Open words** (Read more) and **Close words** (Show less) if you like.",
+      "The editor shows all of it so you can keep editing; open **Preview** to see it folded.",
+    ],
+    tip: "Screen readers and Google still read every word, so folding is safe for search and accessibility.",
+    next: ["edit-text"],
+  },
+  {
     id: "video-options", title: "Videos: upload, play by itself, shape and start time",
     words: ["video", "add a video", "upload video", "my own video", "autoplay", "auto play", "play automatically", "plays by itself", "loop video", "muted video", "silent video", "video thumbnail", "video cover", "cover image video", "start time", "start at", "vertical video", "tall video", "reel", "tiktok video", "square video"],
     blocks: ["video"],

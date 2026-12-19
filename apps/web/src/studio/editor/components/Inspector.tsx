@@ -127,6 +127,26 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <AiText node={node} />
           </>
         )}
+        {node.type === "text" && (() => {
+          const more = node.props.more;
+          const long = node.props.text.length > 280;
+          return (
+            <>
+              <CheckField label="Fold long text: show the first lines with “Read more”" checked={!!more}
+                onChange={(on) => props({ more: on ? { lines: 4, label: "Read more", less: "Show less" } : undefined })} />
+              {more ? (
+                <>
+                  <div className="bs-row">
+                    <NumberField label="Lines shown" min={1} max={20} value={more.lines} onChange={(v) => props({ more: { ...more, lines: Math.max(1, Math.min(20, v ?? 4)) } })} />
+                    <TextField label="Open words" value={more.label} onChange={(label) => props({ more: { ...more, label: label.slice(0, 30) } })} />
+                    <TextField label="Close words" value={more.less} onChange={(less) => props({ more: { ...more, less: less.slice(0, 30) } })} />
+                  </div>
+                  <p className="bs-hint" style={{ marginTop: 0 }}>The page here shows all of it so you can edit; it folds in Preview and on your site. Screen readers always read all of it.</p>
+                </>
+              ) : long ? <p className="bs-hint" style={{ marginTop: 0 }}>Long text? Folding it keeps the page short, especially on phones.</p> : null}
+            </>
+          );
+        })()}
         {node.type === "button" && (
           <>
             <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />

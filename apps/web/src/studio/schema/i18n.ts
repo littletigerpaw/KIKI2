@@ -60,7 +60,7 @@ export function textFields(n: DesignNode): TextField[] {
   const add = (key: string, value: string | undefined, label: string) => { if (value && value.trim()) f.push({ key, value, label }); };
   switch (n.type) {
     case "heading": add("text", n.props.text, "Heading"); break;
-    case "text": add("text", n.props.text, "Text"); break;
+    case "text": add("text", n.props.text, "Text"); if (n.props.more) { add("more.label", n.props.more.label, "Read more words"); add("more.less", n.props.more.less, "Show less words"); } break;
     case "button": add("label", n.props.label, "Button"); break;
     case "image": if (!n.props.decorative) add("alt", n.props.alt, "Photo description"); break;
     case "menu":

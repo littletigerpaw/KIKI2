@@ -122,6 +122,9 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
   Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
 - **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Read more** (a Text block's settings → Fold long text): only the first N lines show (Lines shown 1–20) with
+  "Read more" / "Show less" (words can be changed and translated). Folds in Preview and on the site (no script
+  needed); the editor shows all of it for editing. Screen readers and Google read all of it.
 - **Slider of cards** (a section's settings → ↔ Slider): the blocks inside (cards, testimonials, team, services)
   in one row that swipes sideways; How many show at once (1–4); Arrow buttons. On phones about one shows, the next
   peeking in. Works without JavaScript (swipe/scroll); the arrows need it. In the editor, scroll sideways inside it

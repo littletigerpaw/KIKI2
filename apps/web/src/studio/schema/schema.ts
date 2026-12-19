@@ -218,7 +218,11 @@ export const NodeSchema = z.discriminatedUnion("type", [
   z.object({
     ...base,
     type: z.literal("text"),
-    props: z.object({ text: z.string() }),
+    props: z.object({
+      text: z.string(),
+      // Long text folded: only the first lines show, with Read more (and Show less) to open and close the rest
+      more: z.object({ lines: z.number().int().min(1).max(20), label: z.string().max(30), less: z.string().max(30) }).optional(),
+    }),
   }),
   z.object({
     ...base,
