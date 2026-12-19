@@ -375,6 +375,25 @@ export const NodeSchema = z.discriminatedUnion("type", [
       accent: z.boolean(), // the marks and line in the site's main color
     }),
   }),
+  // Price plans: up to 4 cards side by side, each a name, a price and how often ("/month"), a line about it, what's
+  // included (✓ each), and a button; one can be picked out ("Most popular") in the site's color
+  z.object({
+    ...base,
+    type: z.literal("plans"),
+    props: z.object({
+      plans: z.array(z.object({
+        name: z.string().max(60),
+        price: z.string().max(30), // as typed: "$49", "Free", "From £20"
+        period: z.string().max(40).optional(), // "/month", "per visit"
+        blurb: z.string().max(300).optional(),
+        features: z.array(z.string().max(160)).max(20),
+        button: z.object({ label: z.string().max(60), href: z.string().max(1000) }).optional(),
+        featured: z.boolean().optional(),
+      })).max(4),
+      badge: z.string().max(30), // the picked-out plan's badge ("Most popular"); blank = no badge
+      look: z.enum(["cards", "outline"]), // filled cards, or outlined
+    }),
+  }),
   // A logo strip: partners, press, brands carried; grey until pointed at; in a row or scrolling slowly in a loop
   z.object({
     ...base,
@@ -635,6 +654,7 @@ export type PluginNode = Extract<DesignNode, { type: "plugin" }>;
 export type MenuNode = Extract<DesignNode, { type: "menu" }>;
 export type ImageNode = Extract<DesignNode, { type: "image" }>;
 export type FaqNode = Extract<DesignNode, { type: "faq" }>;
+export type PlansNode = Extract<DesignNode, { type: "plans" }>;
 export type SlideshowNode = Extract<DesignNode, { type: "slideshow" }>;
 export type CountdownNode = Extract<DesignNode, { type: "countdown" }>;
 export type MenuItem = z.infer<typeof MenuItemSchema>;

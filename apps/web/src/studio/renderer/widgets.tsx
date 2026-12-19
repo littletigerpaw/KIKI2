@@ -139,6 +139,47 @@ export function Steps({ node, doc, extra, style }: { node: StepsNode; doc: Desig
   );
 }
 
+type PlansNode = Extract<DesignNode, { type: "plans" }>;
+
+/**
+ * Price plans: a list of cards (<ul>, so screen readers say "list, 3 items"), each with its name, price and how
+ * often, a line about it, what's included (✓) and a button. The picked-out plan is in the site's color (filled, or
+ * outlined) with its badge; the others line up beside it. Up to 4 across; one under another on phones.
+ */
+export function Plans({ node, doc, extra, style, editing, linkTo }: { node: PlansNode; doc: DesignDocument; extra: Extra; style: CSSProperties; editing: boolean; linkTo?: (href: string) => string }) {
+  const p = node.props;
+  const plans = p.plans.filter((pl) => pl.name.trim() || pl.price.trim());
+  const brand = doc.theme.primaryColor;
+  return (
+    <ul {...(extra as HTMLAttributes<HTMLUListElement>)} data-ks={node.id} role="list"
+      className={cls(`kspl kspl-${p.look} kspl-c${Math.max(1, Math.min(4, plans.length))}${p.badge.trim() && plans.some((pl) => pl.featured) ? " kspl-badged" : ""}`, extra)}
+      style={{ "--ks-brand": brand, "--kspl-on": onColor(brand), ...style } as CSSProperties}>
+      {plans.map((pl, i) => {
+        const href = !editing && pl.button?.href ? okHref(linkTo ? linkTo(pl.button.href) : pl.button.href) : undefined;
+        const away = href && /^https?:/i.test(href);
+        const features = pl.features.filter((f) => f.trim());
+        return (
+          <li key={i} className={pl.featured ? "kspl-pick" : undefined}>
+            {pl.featured && p.badge.trim() && <span className="kspl-badge">{p.badge}</span>}
+            <strong className="kspl-name">{pl.name}</strong>
+            <p className="kspl-price"><span className="kspl-amount">{pl.price}</span>{pl.period && <span className="kspl-period"> {pl.period}</span>}</p>
+            {pl.blurb && <p className="kspl-blurb">{pl.blurb}</p>}
+            {features.length > 0 && (
+              <ul className="kspl-features" role="list">
+                {features.map((f, j) => <li key={j}><span aria-hidden>✓</span>{f}</li>)}
+              </ul>
+            )}
+            {pl.button?.label.trim() && (
+              <a className="kspl-btn" href={href} {...(away ? { target: "_blank", rel: "noopener" } : {})}
+                aria-label={pl.name.trim() && !pl.button.label.includes(pl.name) ? `${pl.button.label}: ${pl.name}` : undefined}>{pl.button.label}</a>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 type LogosNode = Extract<DesignNode, { type: "logos" }>;
 
 /**
@@ -430,7 +471,23 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksst{list-style:none;margin:0;padding:0;width:100%;--ksst-line:color-mix(in srgb,currentColor 20%,transparent);--ksst-m:color-mix(in srgb,currentColor 12%,transparent)}
+export const WIDGET_CSS = `.kspl{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:24px;align-items:stretch}
+.kspl-c1{grid-template-columns:minmax(0,420px);justify-content:center}.kspl-c2{grid-template-columns:repeat(2,minmax(0,1fr))}.kspl-c3{grid-template-columns:repeat(3,minmax(0,1fr))}.kspl-c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kspl>li{position:relative;display:flex;flex-direction:column;gap:12px;margin:0;padding:32px 28px;border-radius:18px;background:color-mix(in srgb,currentColor 5%,transparent);border:1px solid color-mix(in srgb,currentColor 12%,transparent);min-width:0}
+.kspl-badged{padding-top:14px}.kspl-outline>li{background:transparent}
+.kspl-cards>li.kspl-pick{background:var(--ks-brand);color:var(--kspl-on,#fff);border-color:transparent;box-shadow:0 18px 40px -18px color-mix(in srgb,var(--ks-brand) 70%,transparent)}
+.kspl-outline>li.kspl-pick{border:2px solid var(--ks-brand)}
+.kspl-badge{position:absolute;top:0;left:50%;transform:translate(-50%,-50%);white-space:nowrap;padding:5px 14px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--ks-brand);color:var(--kspl-on,#fff)}
+.kspl-cards .kspl-pick .kspl-badge{background:var(--kspl-on,#fff);color:var(--ks-brand)}
+.kspl-name{font-size:18px;line-height:1.3}.kspl-price{margin:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}.kspl-amount{font-size:44px;font-weight:800;line-height:1.1;letter-spacing:-.02em}.kspl-period{opacity:.7;font-size:15px}
+.kspl-blurb{margin:0;opacity:.8;line-height:1.55;white-space:pre-line}
+.kspl-features{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-direction:column;gap:9px}.kspl-features li{display:flex;gap:.6em;align-items:flex-start;line-height:1.45;margin:0;overflow-wrap:anywhere}.kspl-features span{flex:none;font-weight:700;color:var(--ks-brand)}.kspl-cards .kspl-pick .kspl-features span{color:inherit}
+.kspl-btn{margin-top:auto;display:block;text-align:center;padding:13px 20px;border-radius:12px;font-weight:700;text-decoration:none;color:var(--ks-brand);border:2px solid var(--ks-brand);transition:filter .15s,transform .15s}
+.kspl-pick .kspl-btn{background:var(--ks-brand);color:var(--kspl-on,#fff)}.kspl-cards .kspl-pick .kspl-btn{background:var(--kspl-on,#fff);color:var(--ks-brand);border-color:var(--kspl-on,#fff)}
+a.kspl-btn[href]:hover{filter:brightness(1.08);transform:translateY(-1px)}a.kspl-btn:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+@container ks (max-width:900px){.kspl-c4{grid-template-columns:repeat(2,minmax(0,1fr))}.kspl-c3{gap:16px}.kspl-c3>li{padding:28px 20px}.kspl-c3 .kspl-amount{font-size:36px}}
+@container ks (max-width:680px){.kspl{grid-template-columns:minmax(0,440px)!important;justify-content:center;gap:28px}}
+.ksst{list-style:none;margin:0;padding:0;width:100%;--ksst-line:color-mix(in srgb,currentColor 20%,transparent);--ksst-m:color-mix(in srgb,currentColor 12%,transparent)}
 .ksst-accent{--ksst-line:color-mix(in srgb,var(--ks-brand) 45%,transparent);--ksst-m:var(--ks-brand)}
 .ksst li{position:relative;margin:0}.ksst-m{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:50%;font-weight:700;font-size:17px;background:var(--ksst-m);position:relative;z-index:1}
 .ksst-accent.ksst-number .ksst-m{color:var(--ksst-on,#fff)}

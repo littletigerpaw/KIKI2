@@ -286,40 +286,23 @@ export function pricing(
     c,
     [
       ...titles(c, o.title, o.subtitle),
-      row(
-        o.tiers.map((tier) => {
-          const fg = tier.featured ? c.onPrimary : c.text;
-          const sub = tier.featured ? c.onPrimary : c.muted;
-          return col(
-            [
-              h(tier.name, 3, { fontSize: 18, fontWeight: 700, color: fg }),
-              h(tier.price, 2, { fontSize: 44, fontWeight: 800, color: fg }),
-              tier.period && p(tier.period, { color: sub, fontSize: 14 }),
-              tier.features.length > 0 && { type: "list" as const, props: { items: tier.features, marker: "check" as const, accent: !tier.featured, columns: 1, spacing: "normal" as const }, style: { color: fg }, children: [] },
-              tier.featured
-                ? btn(tier.cta ?? "Get started", "#/", {
-                    backgroundColor: c.onPrimary,
-                    color: c.primary,
-                    paddingY: 14,
-                    paddingX: 24,
-                    borderRadius: c.radius,
-                    fontWeight: 700,
-                  })
-                : ghostBtn(c, tier.cta ?? "Choose plan"),
-            ],
-            {
-              flex: 1,
-              minWidth: 250,
-              padding: 32,
-              borderRadius: c.radius * 1.5,
-              backgroundColor: tier.featured ? c.primary : c.surface,
-            },
-            { gap: 12, align: "stretch" },
-          );
-        }),
-        {},
-        { gap: 24 },
-      ),
+      {
+        type: "plans",
+        props: {
+          badge: "Most popular",
+          look: "cards",
+          plans: o.tiers.slice(0, 4).map((tier) => ({
+            name: tier.name,
+            price: tier.price,
+            ...(tier.period ? { period: tier.period } : {}),
+            features: tier.features.slice(0, 20),
+            button: { label: tier.cta ?? (tier.featured ? "Get started" : "Choose plan"), href: "#/" },
+            ...(tier.featured ? { featured: true } : {}),
+          })),
+        },
+        style: { maxWidth: 1080, color: c.text },
+        children: [],
+      },
     ],
     { bg: o.bg },
   );

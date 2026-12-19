@@ -42,6 +42,8 @@ function linkFields(n: DesignNode): { key: string; value: string; label: string 
       break;
     case "slideshow": n.props.slides.forEach((sl, i) => add(`slides.${i}.href`, sl.href, "Slide link")); break;
     case "social": n.props.links.forEach((l, i) => add(`links.${i}.url`, l.url, "Social link")); break;
+    case "plans": n.props.plans.forEach((pl, i) => add(`plans.${i}.button.href`, pl.button?.href, "Plan button link")); break;
+    case "logos": n.props.logos.forEach((l, i) => add(`logos.${i}.href`, l.href, "Logo link")); break;
     case "component": for (const [id, o] of Object.entries(n.props.overrides ?? {})) add(`overrides.${id}.href`, o.href, "Copy's own link"); break;
     default: break;
   }

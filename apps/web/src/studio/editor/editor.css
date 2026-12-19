@@ -891,3 +891,10 @@ textarea.bs-input { resize: vertical; }
 .bs-position { width: 100%; }
 .bs-position button { flex: 1; padding: 6px 4px; font-size: 12px; color: var(--bs-text); cursor: pointer; }
 .bs-position button.is-on { background: #2563eb; color: #fff; }
+.bs-plans-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.bs-plans-list > li { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--bs-border); border-radius: 8px; background: var(--bs-panel-2); }
+.bs-plans-list .bs-input { padding: 4px 6px; font-size: 12px; }
+.bs-plans-list textarea.bs-input { resize: vertical; font: inherit; font-size: 12px; }
+.bs-plans-list .bs-row { gap: 4px; }
+.bs-plans-list .bs-field { margin-bottom: 0; }
+.bs-plans-list .bs-check { margin: 2px 0 0; font-size: 12px; }

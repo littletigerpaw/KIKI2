@@ -162,6 +162,13 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   or a **timeline** down the page (our story, with a date label per step). Each step: title, a few words, optional
   label; ＋ Add a step, ↑ ↓, ✕ (up to 12). Numbers or dots, in the site's color or not. Ready-made: Add section →
   Services → **How it works (3 steps)**, About → **Our story (timeline)**.
+- **Price plans** block: up to 4 price cards side by side (one under another on phones). Each plan: name, price
+  exactly as typed ("$49", "Free", "From £20"), how often ("/month"), a line about it, what's included (one per
+  line, shown with ✓), and a button with where it goes (a page or a web address; blank words = no button); ← →, ✕,
+  ＋ Add a plan. Tick **Pick this one out** on one plan: it's shown in the site's color with a badge ("Most popular",
+  or your own words; blank = no badge). Look: Cards (picked one filled) or Outlined. Ready-made: Add section →
+  Pricing → **Price plans**; KIKI's designs with pricing use it. The check flags a plan with no name or price, and a
+  button with no link or a link to a missing page. For a long price list, a Table suits better.
 - **Logo strip** block: partners, press ("As seen in"), brands carried. **＋ Upload logos** takes several at once
   (names are guessed from the file names); 🖼 Library adds one (with a strip selected, clicking a photo in the library
   adds it too). Each logo: its name (read by screen readers and Google), an optional link, ↑ ↓, ✕. It starts with

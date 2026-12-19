@@ -79,6 +79,14 @@ export function textFields(n: DesignNode): TextField[] {
     case "container": n.props.tabs?.labels.forEach((l, i) => add(`tabs.labels.${i}`, l, "Tab name")); break;
     case "progress": add("label", n.props.label, "Progress label"); break;
     case "steps": n.props.items.forEach((it, i) => { add(`items.${i}.label`, it.label, "Step label"); add(`items.${i}.title`, it.title, "Step title"); add(`items.${i}.text`, it.text, "Step words"); }); break;
+    case "plans":
+      add("badge", n.props.badge, "Plan badge");
+      n.props.plans.forEach((pl, i) => {
+        add(`plans.${i}.name`, pl.name, "Plan name"); add(`plans.${i}.price`, pl.price, "Plan price"); add(`plans.${i}.period`, pl.period, "Plan: how often");
+        add(`plans.${i}.blurb`, pl.blurb, "Plan words"); pl.features.forEach((f, j) => add(`plans.${i}.features.${j}`, f, "Plan: included"));
+        if (pl.button) add(`plans.${i}.button.label`, pl.button.label, "Plan button");
+      });
+      break;
     case "logos": n.props.logos.forEach((l, i) => add(`logos.${i}.alt`, l.alt, "Logo name")); break;
     case "quote": add("quote", n.props.quote, "Testimonial"); add("name", n.props.name, "Testimonial name"); add("role", n.props.role, "Testimonial: who they are"); break;
     case "gallery": n.props.photos.forEach((ph, i) => { add(`photos.${i}.alt`, ph.alt, "Gallery photo description"); add(`photos.${i}.caption`, ph.caption, "Gallery caption"); }); break;

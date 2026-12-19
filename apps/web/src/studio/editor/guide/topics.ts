@@ -143,7 +143,7 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "sections", title: "Add a ready-made section",
-    words: ["section", "sections", "add section", "ready made", "prebuilt", "block of content", "testimonials", "pricing table", "about section", "gallery section", "team section", "hero", "banner"],
+    words: ["section", "sections", "add section", "ready made", "prebuilt", "block of content", "testimonials", "about section", "gallery section", "team section", "hero", "banner"],
     steps: [
       "Click **＋ Add section** (top left).",
       "Pick a category: Header, Intro, About, Services, Gallery, Social proof, Pricing, Contact, Footer…",
@@ -379,6 +379,19 @@ export const TOPICS: GuideTopic[] = [
       "Click it to fill it in on the right.",
     ],
     next: ["add-block"],
+  },
+  {
+    id: "price-plans", title: "Price plans (pricing cards)",
+    words: ["price plans", "pricing", "pricing table", "pricing cards", "pricing section", "pricing plans", "plans", "packages", "membership plans", "memberships", "tiers", "subscription plans", "most popular", "add pricing", "show my prices", "monthly plans", "basic plus premium", "highlight a plan", "recommended plan"],
+    blocks: ["plans"],
+    steps: [
+      "Drag **Price plans** from BLOCKS onto the page, or **＋ Add section** → Pricing → **Price plans**.",
+      "Click it; on the right, type each plan's **name**, **price** and **how often** (like /month), a line about it, and **what's included**, one per line. **＋ Add a plan** for up to 4; ← → to reorder.",
+      "Give each plan's **button** its words and choose where it **goes** (a page like Book or Contact, or a web address).",
+      "Tick **Pick this one out** on the plan to recommend: it's shown in the site's color with the badge (**Most popular**, or your own words). Choose **Cards** or **Outlined**.",
+    ],
+    tip: "Prices show exactly as you type them, so \"From $20\", \"Free\" and \"£15\" all work. For a long price list, use a Table instead.",
+    next: ["table"],
   },
   {
     id: "steps", title: "Steps (how it works) and a timeline (our story)",

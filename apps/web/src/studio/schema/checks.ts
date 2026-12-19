@@ -117,6 +117,19 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         if (!n.props.items.length) at("warning", "A steps block has no steps yet");
         else if (n.props.items.some((it) => !it.title.trim())) at("warning", "A step has no title");
       }
+      if (n.type === "plans") {
+        if (!n.props.plans.length) at("warning", "A price plans block has no plans yet");
+        // One problem per plan at most, so a block of empty plans doesn't fill the list
+        for (const pl of n.props.plans) {
+          const name = pl.name.trim();
+          const bad = pl.button?.label.trim() && pl.button.href.trim() ? badLink(pl.button.href) : null;
+          if (!name) at("warning", "A price plan has no name");
+          else if (!pl.price.trim()) at("warning", `The ${name} plan has no price`);
+          else if (bad) at("error", `The ${name} plan's button link ${bad}`);
+          else if (pl.button?.label.trim() && !pl.button.href.trim()) at("warning", `The ${name} plan's button doesn't go anywhere yet`);
+        }
+        if (n.props.plans.filter((pl) => pl.featured).length > 1) at("tip", "More than one plan is picked out: picking one helps visitors choose");
+      }
       if (n.type === "logos") {
         if (!n.props.logos.length) at("warning", "A logo strip has no logos yet");
         const unnamed = n.props.logos.filter((l) => !l.alt.trim()).length;

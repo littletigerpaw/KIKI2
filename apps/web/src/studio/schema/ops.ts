@@ -90,6 +90,12 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
         { title: "Come in", text: "We'll take care of everything while you relax." },
         { title: "Leave happy", text: "Walk out feeling great, and book your next visit." },
       ] }, style: { maxWidth: 1000 } };
+    case "plans":
+      return { ...common, type, props: { badge: "Most popular", look: "cards", plans: [
+        { name: "Basic", price: "$29", period: "/month", blurb: "Everything you need to get started.", features: ["One visit a month", "Online booking", "Email support"], button: { label: "Choose Basic", href: "" } },
+        { name: "Plus", price: "$59", period: "/month", blurb: "Our most loved plan.", features: ["Two visits a month", "Priority booking", "10% off products", "Phone support"], button: { label: "Choose Plus", href: "" }, featured: true },
+        { name: "Premium", price: "$99", period: "/month", blurb: "For the full experience.", features: ["Unlimited visits", "Priority booking", "20% off products", "A free gift every month"], button: { label: "Choose Premium", href: "" } },
+      ] }, style: { maxWidth: 1080 } };
     case "logos":
       return { ...common, type, props: { logos: PLACEHOLDER_LOGOS.map((l) => ({ ...l })), look: "row", height: 40, gap: 48, grey: true }, style: { maxWidth: 1120 } };
     case "quote":
