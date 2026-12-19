@@ -314,6 +314,8 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
   const footer = B.footer(c, { text: `© ${new Date().getFullYear()} ${name}`, links: footerLinks, bg: c.surface });
   // The business's real address, phone, email and hours, from its KIKI profile
   const contact = live("contact", c, "Visit us", dark, { hours: true });
+  // A Join our list form; sign-ups land on the business's newsletter list
+  const news = live("newsletter", c, "", dark, { text: "", button: "Sign up", askName: false });
   const contactIntro = B.textBlock(c, { eyebrow: "Contact", title: `Get in touch with ${name}`, paragraphs: ["We'd love to hear from you. Here's where to find us and how to reach us."] });
   const story = (reverse = false, bg?: string) => B.split(c, { eyebrow: ind.aboutTitle, title: `About ${name}`, text: ind.about, image: p(2), reverse, bg });
   const nav = (links: Link[] = [["Home", "#/"]]) => B.nav(c, name, links, ind.cta, MENUS[style.id]);
@@ -353,7 +355,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       break;
     case "fresh":
       pages = [home([nav(), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta, B.ghostBtn(c, "Learn more", "#/")], image: p(1) }),
-        features, main, menu, second, B.cta(c, { title: "Come say hello", text: ind.intro, button: ind.cta, bg: c.primary, color: c.onPrimary }), contact, footer])];
+        features, main, menu, second, B.cta(c, { title: "Come say hello", text: ind.intro, button: ind.cta, bg: c.primary, color: c.onPrimary }), contact, news, footer])];
       break;
     case "vibrant":
       pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [B.primaryBtn(c, ind.cta[0], ind.cta[1], { backgroundColor: c.onPrimary, color: c.primary })], bg: c.primary, titleColor: c.onPrimary, textColor: c.onPrimary }),
@@ -397,12 +399,12 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       pages = [home([nav(), B.hero(c, { layout: "split", eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }),
         B.photoWall(c, { title: "Take a look", images: [3, 4, 5, 6, 7, 8].map(tall), bg: c.surface }), main, menu,
         B.checklist(c, { title: `Why ${name}`, items: whyUs(ind) }), B.reviewCards(c, { title: "Kind words", items: reviewsOf(ind), bg: c.surface }),
-        B.cta(c, { title: "We'd love to see you", button: ind.cta, bg: c.primary, color: c.onPrimary }), footer])];
+        B.cta(c, { title: "We'd love to see you", button: ind.cta, bg: c.primary, color: c.onPrimary }), news, footer])];
       break;
     case "gallery":
       pages = [home([nav(), B.hero(c, { title: ind.headline, text: ind.intro, actions: [B.linkBtn(c, `${ind.cta[0]} →`, ind.cta[1], { color: c.primary, fontWeight: 700 })] }),
         B.photoWall(c, { images: [1, 3, 4, 5, 6, 7, 8, 9, 10].map(tall) }), main, menu, story(false, c.surface),
-        B.logos(c, { label: "As featured in", names: ["Local News", "City Magazine", "Best of the Year"] }), footer])];
+        B.logos(c, { label: "As featured in", names: ["Local News", "City Magazine", "Best of the Year"] }), news, footer])];
       break;
     case "coastal":
       pages = [home([nav(navLinks), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [cta], image: p(1) }), features, main, menu,
@@ -415,7 +417,7 @@ function design(key: string, ind: Industry, style: (typeof STYLES)[number], name
       pages = [home([nav(), B.hero(c, { eyebrow: ind.eyebrow, title: ind.headline, text: ind.intro, actions: [B.primaryBtn(c, ind.cta[0], ind.cta[1], { backgroundColor: c.onPrimary, color: c.primary })], bg: c.primary, titleColor: c.onPrimary, textColor: c.onPrimary }),
         B.ticker(c, { items: [ind.eyebrow, ...ind.highlights.map(([, title]) => title)], bg: c.text, color: c.bg }),
         B.cards(c, { title: `Why ${name}`, items: ind.highlights.map(([, title, text], i) => ({ image: p(10 + i), title, text })) }), main, menu,
-        B.stats(c, { items: ind.stats, bg: c.surface }), B.reviewCards(c, { title: "What people say", items: reviewsOf(ind) }), footer])];
+        B.stats(c, { items: ind.stats, bg: c.surface }), B.reviewCards(c, { title: "What people say", items: reviewsOf(ind) }), news, footer])];
       break;
     case "pro":
       pages = [

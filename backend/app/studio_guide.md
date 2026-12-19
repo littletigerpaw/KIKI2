@@ -23,6 +23,12 @@ and panels as they appear on screen.
   and **Only tours in** an island or area ("Maui"; ʻokina and accents don't matter). The Tours block shows them too
   when the business runs no tours of its own. ▦ Templates → Tours & travel starts with five **Hawaii tours** designs
   (Island Hopper with a section per island, Sunset, Lava, Reef, Aloha Luxe) built for FareHarbor resellers.
+- **Newsletter sign-up** (Live from KIKI → ✉️): a "Get news and offers" form (heading, a line, email box, button;
+  optionally a name box). Settings: heading, the line under it, button words, Ask for their name too. Sign-ups join
+  the business's list in the dashboard's **Marketing → Newsletters** (shown as "sign-up form on your site"), get a
+  welcome email with an unsubscribe link, and receive the newsletters sent from there. In the editor the form is a
+  preview (it doesn't sign anyone up). Several KIKI designs (Fresh, Blush, Gallery, Retro looks) include it. For an
+  email pop-up, put it inside a pop-up section.
 - **Opening hours** (Live from KIKI): the hours from the dashboard's **Hours & rules** tab, grouped by day, with an
   "Open now · until 5pm" / "Closed · opens 9am" badge in the business's time zone, today's row marked, separate hours
   (a kitchen, a pool) and closed days coming up (holidays). Change the hours in KIKI and the site follows; the

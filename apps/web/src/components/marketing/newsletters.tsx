@@ -70,7 +70,7 @@ export function Newsletters({ businessId }: { businessId: string }) {
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer font-medium text-slate-700">Newest subscribers</summary>
           <ul className="mt-2 space-y-1 text-slate-600">
-            {data.recent.map((s) => <li key={s.email}>{s.name ? `${s.name} · ` : ""}{s.email} <span className="text-xs text-slate-400">· {day(s.created_at)} · {s.source === "account" ? "signed up with an account" : "store footer"}</span></li>)}
+            {data.recent.map((s) => <li key={s.email}>{s.name ? `${s.name} · ` : ""}{s.email} <span className="text-xs text-slate-400">· {day(s.created_at)} · {s.source === "account" ? "signed up with an account" : s.source === "site" ? "sign-up form on your site" : "store footer"}</span></li>)}
           </ul>
         </details>
       )}

@@ -5,6 +5,7 @@ import type { PluginNode } from "@kiki-studio/schema";
 import { ActionBar, SectionView, loadSection, type SectionData } from "@/components/shop/store-home";
 import { blockFor, blockSettings } from "@/lib/kiki-blocks";
 import { ContactSection, HoursSection } from "@/components/shop/store-hours";
+import { NewsletterSection } from "@/components/shop/news-signup";
 import { loadBusiness } from "@/lib/store";
 import type { PublicBusiness } from "@/lib/types";
 
@@ -28,7 +29,7 @@ export function BlockPreview({ node, host, interactive = false, base = "" }: { n
       if (!live) return;
       setBusiness(b);
       if (b && block.kind !== "actions" && block.kind !== "hours" && block.kind !== "contact") {
-        const d = await once(`d:${host}:${block.kind}`, () => loadSection(block.kind as Exclude<typeof block.kind, "actions" | "hours" | "contact">, b, host));
+        const d = await once(`d:${host}:${block.kind}`, () => loadSection(block.kind as Exclude<typeof block.kind, "actions" | "hours" | "contact" | "newsletter">, b, host));
         if (live) setData(d);
       }
     }, () => live && setBusiness(null));
@@ -39,13 +40,14 @@ export function BlockPreview({ node, host, interactive = false, base = "" }: { n
 
   if (!block) return <Note>This block isn&apos;t available.</Note>;
   if (!host) return <Note>Set up your store address first.</Note>;
-  if (business === undefined || (block.kind !== "actions" && block.kind !== "hours" && block.kind !== "contact" && business && data === undefined)) return <Note>{block.icon} Loading {block.label.toLowerCase()}…</Note>;
+  if (business === undefined || (block.kind !== "actions" && block.kind !== "hours" && block.kind !== "contact" && block.kind !== "newsletter" && business && data === undefined)) return <Note>{block.icon} Loading {block.label.toLowerCase()}…</Note>;
   if (!business) return <Note>Couldn&apos;t load your store. Is the KIKI API running?</Note>;
 
   const s = blockSettings(node.props.settings);
   const content = block.kind === "actions"
     ? <div className="pt-6"><ActionBar business={business} base={base} /></div>
     : block.kind === "hours" ? <HoursSection business={business} title={s.title || undefined} />
+    : block.kind === "newsletter" ? <NewsletterSection host={host} storeName={business.name} title={s.title || undefined} text={s.text || undefined} button={s.button || undefined} askName={s.askName} preview />
     : block.kind === "contact" ? <ContactSection business={business} title={s.title || undefined} hours={s.hours} />
     : <SectionView section={block.kind} data={data!} business={business} host={host} base={base} options={{ title: s.title || undefined, count: s.count, link: s.link, area: s.area || undefined, overlay: interactive }} />;
   return (

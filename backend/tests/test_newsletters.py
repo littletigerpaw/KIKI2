@@ -27,6 +27,7 @@ def test_newsletters(client: TestClient) -> None:
     assert client.get(f"{url}/newsletters", headers=STAFF).status_code == 403
     o = client.get(f"{url}/newsletters", headers=OWNER).json()
     assert o["subscribers"] == 2 and {s["email"] for s in o["recent"]} == {"kim@mail.com", "mia@mail.com"}
+    assert {s["email"]: s["source"] for s in o["recent"]} == {"kim@mail.com": "footer", "mia@mail.com": "account"}
 
     # Write, test, send.
     body = {"subject": "Winter sale", "body": "30% off everything this weekend.\n\nSee https://luna.example/sale", "button_label": "Shop the sale", "button_path": "/products"}
@@ -64,3 +65,9 @@ def test_newsletters(client: TestClient) -> None:
     assert [e["to"][0] for e in read_outbox() if e["kind"] == "newsletter"] == ["mia@mail.com"]
     nobody = client.post(f"{url}/newsletters", json={**body, "tag": "Nope"}, headers=OWNER).json()
     assert client.post(f"{url}/newsletters/{nobody['id']}/send", headers=OWNER).status_code == 409
+
+    # A sign-up block on the Studio site says where they came from; other sources can't be made up.
+    assert client.post("/shop/newsletter", params=HOST, json={"email": "ana@mail.com", "source": "site"}).status_code == 202
+    assert client.post("/shop/newsletter", params=HOST, json={"email": "bo@mail.com", "source": "account"}).status_code == 422
+    sources = {s["email"]: s["source"] for s in client.get(f"{url}/newsletters", headers=OWNER).json()["recent"]}
+    assert sources["ana@mail.com"] == "site" and "bo@mail.com" not in sources

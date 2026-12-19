@@ -548,7 +548,7 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "popups", title: "Pop-ups",
-    words: ["popup", "pop up", "pop-up", "modal", "lightbox popup", "newsletter popup", "exit intent", "offer popup"],
+    words: ["popup", "pop up", "pop-up", "modal", "lightbox popup", "newsletter popup", "email popup", "exit intent", "offer popup"],
     steps: [
       "Click **＋ Add section** → **Pop-ups** and pick one.",
       "Click it to choose when it opens: from a button, after some seconds, or when visitors are about to leave.",
@@ -636,6 +636,17 @@ export const TOPICS: GuideTopic[] = [
       "It fills itself from your dashboard, so it's always up to date.",
     ],
     tip: "Or add a **Button** that goes to your booking page.",
+  },
+  {
+    id: "newsletter-signup", title: "A newsletter sign-up (join our list)",
+    words: ["newsletter", "newsletter signup", "newsletter sign up", "mailing list", "email list", "email signup", "email sign up", "join our list", "subscribe", "subscribers", "collect emails", "get emails", "capture emails", "sign up form for emails"],
+    steps: [
+      "In BLOCKS on the left, find **Live from KIKI** → **✉️ Newsletter sign-up** and drag it onto the page (near the bottom works well).",
+      "Click it; on the right, change the **heading**, **the line under it** and the **button words**, and tick **Ask for their name too** if you like.",
+      "People who sign up land on your list in the KIKI dashboard: **Marketing → Newsletters**, marked \"sign-up form on your site\". They get a welcome email with an unsubscribe link, and you send them newsletters from there.",
+    ],
+    tip: "For a pop-up that asks for emails, make a pop-up section (see Pop-ups) and put the Newsletter sign-up block inside it.",
+    next: ["popups"],
   },
   {
     id: "languages", title: "Translate the site",

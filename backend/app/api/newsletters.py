@@ -1,11 +1,12 @@
-"""Email newsletters. People only get them if they signed up (the store's footer form, or a tick box
+"""Email newsletters. People only get them if they signed up (the store's footer form, a sign-up block on the
+Studio site, or a tick box
 when making an account); every one has an unsubscribe link. The team writes a newsletter, sends
 itself a test, then sends it to everyone subscribed or to one customer tag (VIP...)."""
 
 import secrets
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -44,13 +45,15 @@ def subscribe(session: Session, business: Business, email: str, name: str | None
 class SignupIn(BaseModel):
     email: EmailStr
     name: str | None = Field(default=None, max_length=120)
+    # Which form: the store footer, or a sign-up block on the business's KIKI Studio site
+    source: Literal["footer", "site"] = "footer"
 
 
 @router.post("/shop/newsletter", status_code=status.HTTP_202_ACCEPTED)
 def sign_up(data: SignupIn, session: SessionDep, host: HostQuery, background: BackgroundTasks) -> dict:
     """The store's "Get our news" form. Same answer whether or not they were already on the list."""
     business, _ = business_for_host(session, host)
-    subscribe(session, business, str(data.email), data.name, "footer", background)
+    subscribe(session, business, str(data.email), data.name, data.source, background)
     return {"ok": True}
 
 

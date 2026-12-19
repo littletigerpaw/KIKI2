@@ -1,7 +1,7 @@
 // KIKI's live blocks for KIKI Studio: each one is a live section of the store (see components/shop/store-home).
 // Studio stores them as plugin nodes { kind, settings: { title, count, link } }.
 
-export type BlockKind = "actions" | "hours" | "contact" | "partners" | "schedule" | "services" | "events" | "tours" | "rentals" | "products" | "listings" | "plans" | "reviews" | "news" | "gift";
+export type BlockKind = "actions" | "hours" | "contact" | "newsletter" | "partners" | "schedule" | "services" | "events" | "tours" | "rentals" | "products" | "listings" | "plans" | "reviews" | "news" | "gift";
 
 export interface KikiBlock {
   kind: BlockKind;
@@ -28,6 +28,7 @@ export const KIKI_BLOCKS: KikiBlock[] = [
   { kind: "partners", label: "Partner tours", icon: "🌴", description: "Tours you resell from FareHarbor and other operators, with Book buttons credited to you: FareHarbor's booking window opens right on your page. Show them all, or only one island or area.", title: "Book a tour", count: 6, modules: ["tours"] },
   { kind: "contact", label: "Contact details", icon: "📍", description: "Your address with directions, phone and email (tap to call or write), social links and opening hours, all from your KIKI profile.", title: "Visit us", modules: [] },
   { kind: "hours", label: "Opening hours", icon: "🕒", description: "Your opening hours from KIKI, with Open now and closed days coming up. Change them in your dashboard and your site follows.", title: "Opening hours", modules: [] },
+  { kind: "newsletter", label: "Newsletter sign-up", icon: "✉️", description: "A Join our list form: visitors leave their email (and name if you like) and land on your subscriber list in Marketing → Newsletters, with a welcome email and an unsubscribe link.", title: "Get news and offers", modules: [] },
   { kind: "gift", label: "Gift cards", icon: "🎁", description: "A banner for buying gift cards.", modules: ["gift_cards"] },
 ];
 
@@ -42,5 +43,9 @@ export function blockSettings(settings: Record<string, string | number | boolean
     link: settings.link !== false,
     area: typeof settings.area === "string" ? settings.area.slice(0, 60) : "", // partner tours: only this island or area
     hours: settings.hours !== false, // contact details: show the opening hours too
+    // newsletter sign-up: the line under the heading, the button's words, and asking for a name too
+    text: typeof settings.text === "string" ? settings.text.slice(0, 300) : "",
+    button: typeof settings.button === "string" ? settings.button.slice(0, 40) : "",
+    askName: settings.askName === true,
   };
 }

@@ -419,7 +419,7 @@ class EmailSubscriber(Base):
     email: Mapped[str] = mapped_column(String(320), primary_key=True)  # lowercase
     name: Mapped[str | None] = mapped_column(String(120))
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="subscribed")  # subscribed | unsubscribed
-    source: Mapped[str] = mapped_column(String(12), nullable=False)  # footer | account
+    source: Mapped[str] = mapped_column(String(12), nullable=False)  # footer | site | account
     token: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)  # for the unsubscribe link
     created_at: Mapped[datetime] = _created()
     unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
