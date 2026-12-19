@@ -382,6 +382,18 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "hover-photo", title: "A second photo when someone points at a photo",
+    words: ["hover image", "image on hover", "photo on hover", "swap image", "change photo on hover", "second photo", "another photo when hovering", "rollover image", "image rollover", "show back of product", "hover swap", "before and after hover"],
+    blocks: ["image"],
+    steps: [
+      "Click the photo.",
+      "On the right, open **Second photo when pointed at** and upload (or pick from your library) the second photo.",
+      "Open **Preview** and point at the photo: the second one fades in. It uses the same shape and crop.",
+    ],
+    tip: "Great for products (front and back, or being worn) and food (the plate, then a close-up). On phones the first photo shows, so put the most important one first. For a slider people drag, use Before / after.",
+    next: ["photo-filters"],
+  },
+  {
     id: "read-more", title: "Fold long text with “Read more”",
     words: ["read more", "show more", "see more", "show less", "expand text", "collapse text", "fold text", "hide long text", "text too long", "long paragraph", "shorten text", "truncate", "more button text", "expandable text"],
     blocks: ["text"],

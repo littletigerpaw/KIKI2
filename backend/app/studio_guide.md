@@ -133,6 +133,9 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
   dots, Grid, Lines, Stripes, Checks; Strength light/medium/strong; Size small/medium/large. Drawn in the section's
   text color (so it suits light and dark sections) over its color, gradient or photo. Text and heading blocks can
   have one too.
+- **Second photo on hover** (a photo's settings → Second photo when pointed at): upload or pick a second photo; it
+  fades in when a visitor points at the photo (computers; phones show the first), same shape and crop. Shows in
+  Preview and on the site, not while editing.
 - **Photo filters** (a photo's or Gallery's settings → Filter): previews of the photo in each look; Original,
   Black & white, Sepia, Warm, Cool, Vivid, Soft, Dramatic, Faded (the file never changes). "Real colors when pointed
   at" fades the filter away on hover (computers). 🖌 Copy style carries the filter to other photos (All photos on

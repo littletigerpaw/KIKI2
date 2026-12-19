@@ -259,6 +259,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
       lightbox: z.boolean().optional(),
       filter: z.enum(IMAGE_FILTERS).optional(), // a look over the photo
       colorOnHover: z.boolean().optional(), // the filter fades away when pointed at (e.g. black and white → color)
+      hoverSrc: z.string().max(1000).optional(), // a second photo that fades in when pointed at (computers)
     }),
   }),
   // The site's menu: drop-downs, a hamburger on phones, across the top or down the side, in 5 styles.

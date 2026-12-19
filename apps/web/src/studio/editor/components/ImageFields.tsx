@@ -67,6 +67,14 @@ export function ImageFields({ node }: { node: ImageNode }) {
       <TextField label="Image URL" value={p.src} onChange={(src) => props({ src })} />
       {p.src && <CropTool node={node} />}
       {p.src && <FilterPicker src={p.src} filter={p.filter} colorOnHover={p.colorOnHover} onChange={(patch) => props(patch)} />}
+      {p.src && (
+        <details className="bs-more" open={!!p.hoverSrc}>
+          <summary>Second photo when pointed at{p.hoverSrc ? " ✓" : ""}</summary>
+          <ImageUpload src={p.hoverSrc ?? ""} onChange={(hoverSrc) => props({ hoverSrc: hoverSrc || undefined })} />
+          {p.hoverSrc && <button type="button" className="bs-btn" onClick={() => props({ hoverSrc: undefined })}>Remove the second photo</button>}
+          <p className="bs-hint">It fades in when someone points at the photo (on computers), like a product being worn or a dish up close. It uses the same shape and crop. Shows in Preview and on your site.</p>
+        </details>
+      )}
       <AltText node={node} />
     </>
   );

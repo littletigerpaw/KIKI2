@@ -716,6 +716,8 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .ksf-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ksf-next{padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}
 .ksf-back{padding:12px 18px;border:1px solid rgba(127,127,127,.4);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:48px}
+.kshv-2{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s ease;pointer-events:none}
+@media (hover:hover){.kshv:hover .kshv-2,.kshv:focus-visible .kshv-2{opacity:1}}
 .ksrm-t{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}.ksrm-x{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--ksrm-n);line-clamp:var(--ksrm-n);overflow:hidden}
 .ksrm-t:checked~.ksrm-x{display:block;-webkit-line-clamp:unset;line-clamp:none;overflow:visible}
 .ksrm-b{display:inline-block;margin-top:8px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;color:inherit}.ksrm-b:hover{opacity:.8}
@@ -1317,12 +1319,16 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       const big = p.lightbox && !editing
         ? { "data-ks-zoom": p.src, "data-ks-caption": alt, role: "button", tabIndex: 0, "aria-label": `Enlarge photo${alt ? `: ${alt}` : ""}`, "aria-haspopup": "dialog" as const }
         : {};
-      if (zoom) {
+      // A second photo that fades in when pointed at (on the site; the editor shows the first)
+      const second = !editing && p.hoverSrc && safeUrl(p.hoverSrc) ? p.hoverSrc : undefined;
+      if (zoom || second) {
         // Zoomed in: the photo is scaled inside a frame that hides the edges, keeping the focus point in view
         return (
-          <div {...extra} {...big} data-ks={node.id} className={[extra.className, fx].filter(Boolean).join(" ") || undefined} style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
+          <div {...extra} {...big} data-ks={node.id} className={[extra.className, fx, second ? "kshv" : ""].filter(Boolean).join(" ") || undefined}
+            style={{ overflow: "hidden", maxWidth: "100%", display: "block", ...(second ? { position: "relative" as const } : {}), ...(sized ? { width: "100%" } : {}), ...shape, ...style, ...(circle ? { borderRadius: "50%" } : {}) }}>
             <img src={p.src} srcSet={srcSet} sizes={sizes} alt={alt} loading="lazy" draggable={false}
-              style={{ display: "block", width: "100%", height: sized ? "100%" : "auto", objectFit: fit ?? "cover", objectPosition: pos, transform: `scale(${zoom})`, transformOrigin: pos ?? "center" }} />
+              style={{ display: "block", width: "100%", height: sized ? "100%" : "auto", objectFit: fit ?? "cover", objectPosition: pos, ...(zoom ? { transform: `scale(${zoom})`, transformOrigin: pos ?? "center" } : {}) }} />
+            {second && <img className="kshv-2" src={second} srcSet={!editing && imageSrcSet ? imageSrcSet(second) : undefined} sizes={sizes} alt="" aria-hidden loading="lazy" draggable={false} style={{ objectPosition: pos }} />}
           </div>
         );
       }
