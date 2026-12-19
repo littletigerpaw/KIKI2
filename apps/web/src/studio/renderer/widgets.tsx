@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes } from "react";
-import { canCount, formatStatNumber, iconByName, mainLanguage, type CountdownNode, type DesignDocument, type DesignNode, type FaqNode, type SlideshowNode } from "@kiki-studio/schema";
+import { canCount, formatStatNumber, iconByName, mainLanguage, type ContentsItem, type CountdownNode, type DesignDocument, type DesignNode, type FaqNode, type SlideshowNode } from "@kiki-studio/schema";
 
 type Extra = HTMLAttributes<HTMLElement>;
 
@@ -150,6 +150,33 @@ export function Steps({ node, doc, extra, style }: { node: StepsNode; doc: Desig
         </li>
       ))}
     </ol>
+  );
+}
+
+type TocNode = Extract<DesignNode, { type: "toc" }>;
+
+/**
+ * "On this page": links to the page's headings (a <nav> named by its title, so screen readers list it as a landmark),
+ * numbered or not, sub-headings indented; a plain list, in a box, or side by side. Links don't move in the editor.
+ */
+export function Contents({ node, doc, extra, style, editing, items }: { node: TocNode; doc: DesignDocument; extra: Extra; style: CSSProperties; editing: boolean; items: ContentsItem[] }) {
+  const p = node.props;
+  const title = p.title.trim();
+  const Tag = p.numbered ? "ol" : "ul";
+  return (
+    <nav {...extra} data-ks={node.id} aria-label={title || "On this page"} className={cls(`kstoc kstoc-${p.look}${p.numbered ? " kstoc-num" : ""}`, extra)}
+      style={{ "--ks-brand": doc.theme.primaryColor, ...style } as CSSProperties}>
+      {title && <p className="kstoc-title">{title}</p>}
+      {items.length ? (
+        <Tag role="list">
+          {items.map((it) => (
+            <li key={it.id} className={it.level === 3 ? "kstoc-sub" : undefined}>
+              <a href={editing ? undefined : `#${it.anchor}`}>{it.text}</a>
+            </li>
+          ))}
+        </Tag>
+      ) : editing ? <p className="kstoc-empty">The page's headings (Heading 2) will be listed here.</p> : null}
+    </nav>
   );
 }
 
@@ -552,7 +579,16 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksv-toggle{position:absolute;right:10px;bottom:10px;z-index:2;width:38px;height:38px;border-radius:999px;border:0;cursor:pointer;background:rgba(0,0,0,.55);color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:-1px}
+export const WIDGET_CSS = `.kstoc{width:100%}.kstoc-title{margin:0 0 10px;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.kstoc ul,.kstoc ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;counter-reset:kstoc}.kstoc li{margin:0}
+.kstoc a{color:inherit;text-decoration:none;display:inline-block;padding:3px 0;border-bottom:1px solid transparent}.kstoc a[href]:hover{color:var(--ks-brand);border-bottom-color:currentColor}
+.kstoc a:focus-visible{outline:2px solid var(--ks-brand);outline-offset:2px;border-radius:3px}.kstoc-sub{padding-inline-start:18px;font-size:.94em;opacity:.85}
+.kstoc-num li:not(.kstoc-sub){counter-increment:kstoc}.kstoc-num li:not(.kstoc-sub)::before{content:counter(kstoc) ".";font-weight:700;color:var(--ks-brand);margin-inline-end:8px;font-variant-numeric:tabular-nums}
+.kstoc-box{padding:20px 24px;border-radius:14px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);background:color-mix(in srgb,currentColor 4%,transparent)}
+.kstoc-row ul,.kstoc-row ol{flex-direction:row;flex-wrap:wrap;gap:8px}.kstoc-row .kstoc-sub{display:none}
+.kstoc-row a{padding:8px 16px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 20%,transparent)}.kstoc-row a[href]:hover{border-color:var(--ks-brand)}
+.kstoc-empty{margin:0;opacity:.6;font-size:14px}
+.ksv-toggle{position:absolute;right:10px;bottom:10px;z-index:2;width:38px;height:38px;border-radius:999px;border:0;cursor:pointer;background:rgba(0,0,0,.55);color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:-1px}
 .ksv-toggle:hover,.ksv-toggle:focus-visible{background:rgba(0,0,0,.8)}.ksv-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .kssl{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:thin;align-items:stretch}
 .kssl>[data-ks]{box-sizing:border-box;flex:0 0 calc((100% - (var(--kssl-n) - 1) * var(--kssl-gap)) / var(--kssl-n))!important;min-width:0!important;max-width:none!important;scroll-snap-align:start}

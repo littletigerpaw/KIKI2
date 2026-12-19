@@ -382,6 +382,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "contents", title: "“On this page” contents (jump links)",
+    words: ["table of contents", "contents", "on this page", "jump links", "jump to section", "links to sections", "skip to part", "long page", "page index", "outline", "toc", "anchor links list", "quick links"],
+    blocks: ["toc"],
+    steps: [
+      "Drag **Contents** (in BLOCKS → Lists and numbers) near the top of a long page.",
+      "It lists the page's **section headings** (Heading 2) by itself, as links that jump down to each one; choose **Section headings and sub-headings** to include Heading 3s too.",
+      "Pick its **Look** (in a box, a plain list, or side by side like buttons) and whether it's **Numbered**.",
+      "Change or add headings and it updates; the list in its settings shows what it links to right now.",
+    ],
+    tip: "Great for services, policies, FAQs and menus. To link to a whole section from a button or the menu instead, give the section an anchor name.",
+    next: ["edit-text"],
+  },
+  {
     id: "hover-photo", title: "A second photo when someone points at a photo",
     words: ["hover image", "image on hover", "photo on hover", "change photo on hover", "second photo", "another photo when hovering", "rollover image", "image rollover", "show back of product", "hover swap", "before and after hover"],
     blocks: ["image"],

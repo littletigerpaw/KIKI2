@@ -25,6 +25,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string; group: Group
   { type: "map", label: "Map", icon: "⌖", group: "Photos and media", words: "google maps address location directions" },
   { type: "embed", label: "Embed", icon: "</>", group: "Photos and media", words: "iframe code calendly spotify widget html" },
   { type: "list", label: "List", icon: "✓", group: "Lists and numbers", words: "bullets bullet points checklist ticks included" },
+  { type: "toc", label: "Contents", icon: "☰", group: "Lists and numbers", words: "table of contents on this page jump links index outline sections menu headings" },
   { type: "plans", label: "Price plans", icon: "💲", group: "Lists and numbers", words: "pricing prices plans packages memberships tiers subscription cost rates" },
   { type: "steps", label: "Steps", icon: "①", group: "Lists and numbers", words: "how it works process timeline history story" },
   { type: "table", label: "Table", icon: "▤", group: "Lists and numbers", words: "opening hours price list timetable spreadsheet" },

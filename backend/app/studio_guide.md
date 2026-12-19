@@ -122,6 +122,11 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
   Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
 - **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Contents** block (BLOCKS → Lists and numbers → ☰ Contents): "On this page" links to the page's headings that jump
+  down to each part; it finds them itself and updates when they change. Lists: section headings (Heading 2), or also
+  sub-headings (Heading 3). Look: in a box, plain list, or side by side (buttons); Numbered. Its settings show what it
+  lists now; the check warns when the page has no Heading 2. Ready-made: Add section → About → Policies, or + Page →
+  Policies (returns, cancellations, payments, privacy; prompts to fill in, not legal wording).
 - **Read more** (a Text block's settings → Fold long text): only the first N lines show (Lines shown 1–20) with
   "Read more" / "Show less" (words can be changed and translated). Folds in Preview and on the site (no script
   needed); the editor shows all of it for editing. Screen readers and Google read all of it.

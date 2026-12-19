@@ -419,6 +419,17 @@ export const NodeSchema = z.discriminatedUnion("type", [
       href: z.string().max(1000).optional(),
     }),
   }),
+  // "On this page": links to the page's headings (level 2, and 3 if asked), which it finds and keeps up to date
+  z.object({
+    ...base,
+    type: z.literal("toc"),
+    props: z.object({
+      title: z.string().max(80), // blank = no title
+      depth: z.enum(["h2", "h2h3"]),
+      numbered: z.boolean(),
+      look: z.enum(["list", "box", "row"]), // a plain list, in a box, or side by side (like tabs)
+    }),
+  }),
   // Price plans: up to 4 cards side by side, each a name, a price and how often ("/month"), a line about it, what's
   // included (✓ each), and a button; one can be picked out ("Most popular") in the site's color
   z.object({

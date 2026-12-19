@@ -6,6 +6,7 @@ import type { DesignDocument, DesignNode } from "./schema";
 import { languageName, translationProgress } from "./i18n";
 import { planEmbed } from "./embeds";
 import { iconByName } from "./icons";
+import { pageHeadings } from "./contents";
 import { sectionAnchors } from "./sitemap";
 import { matchItemPage } from "./collections";
 import { resolveColor } from "./swatches";
@@ -123,6 +124,8 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       if (n.type === "list" && n.props.marker === "icon" && n.props.lineIcon === undefined) at("warning", "A list is set to show an icon but none is chosen");
       if (n.style.opacity !== undefined && n.style.opacity < 60 && (n.type === "text" || n.type === "heading" || n.type === "button"))
         at("warning", `This ${n.type === "button" ? "button" : "text"} is ${100 - Math.round(n.style.opacity)}% see-through, which makes it hard to read: raise its Opacity`);
+      if (n.type === "toc" && !pageHeadings(doc, page.rootId, n.props.depth === "h2h3").length)
+        at("warning", "The Contents block has nothing to list: give this page some headings (Heading 2, the size of section titles)");
       if (n.type === "icon") {
         if (!iconByName(n.props.name)) at("warning", "An icon block's icon is missing: choose one");
         const bad = n.props.href ? badLink(n.props.href) : null;

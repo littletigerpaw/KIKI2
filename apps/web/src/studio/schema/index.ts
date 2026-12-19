@@ -1,5 +1,6 @@
 export * from "./schema";
 export * from "./icons";
+export * from "./contents";
 export * from "./sample";
 export * from "./ops";
 export * from "./fonts";

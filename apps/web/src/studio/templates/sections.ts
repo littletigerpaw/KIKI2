@@ -353,6 +353,18 @@ export const sectionPresets: SectionPreset[] = [
       { type: "table", props: { rows: [["", "Basic", "Plus", "Pro"], ["Price a month", "$29", "$59", "$99"], ["Visits a month", "4", "8", "Unlimited"], ["Guest passes", "—", "1", "4"], ["Personal coaching", "—", "—", "✓"]], headerRow: true, headerCol: true, look: "striped", caption: "Plans compared" },
         style: { color: c.text }, children: [] },
     ], { maxWidth: 860 }, { gap: 24 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+  { id: "policies", name: "Policies (returns, cancellations, privacy)", category: "About",
+    build: (c) => {
+      const part = (title: string, text: string): Spec[] => [h(title, 2, { fontSize: 26, fontWeight: 700, color: c.text, paddingY: 8 }), p(text, { color: c.muted, fontSize: 17 })];
+      return col([col([
+        { type: "toc", props: { title: "On this page", depth: "h2", numbered: true, look: "box" }, style: { color: c.text }, children: [] },
+        ...part("Returns and refunds", "Write your returns policy here: how long people have to return something, what condition it must be in, and how and when refunds are paid."),
+        ...part("Cancellations and changes", "Explain how to cancel or change a booking or order, how much notice you need, and whether any fee applies."),
+        ...part("Payments", "Say which payment methods you take, when payment is due, and whether you ask for a deposit."),
+        ...part("Privacy", "Describe what details you collect (like names, emails and phone numbers), why you need them, and how people can ask you to delete them."),
+        ...part("Questions", "Tell people how to reach you about any of these policies: your email, phone number or the contact form."),
+      ], { maxWidth: 760 }, { gap: 14, align: "stretch" })], { backgroundColor: c.bg, paddingY: 72, paddingX: 24 }, { gap: 0 });
+    } },
   { id: "faq", name: "Questions & answers", category: "Contact",
     build: (c) => col([
       h("Questions? We've got answers", 2, { fontSize: 32, fontWeight: 800, color: c.text, textAlign: "center" }),

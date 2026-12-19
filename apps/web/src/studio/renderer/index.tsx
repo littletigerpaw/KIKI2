@@ -1,7 +1,7 @@
 import { Fragment, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
-import { RTL_LANGUAGES, iconByName, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
-import { FILTER_CSS, filterClass, Compare, Countdown, Faq, Gallery, Icon, IconSvg, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
+import { RTL_LANGUAGES, iconByName, pageHeadings, type ContentsItem, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
+import { FILTER_CSS, filterClass, Compare, Contents, Countdown, Faq, Gallery, Icon, IconSvg, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
 export { FILTER_VALUES, IconSvg, WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
 export { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
@@ -46,6 +46,8 @@ export interface RenderOptions {
   imageSrcSet?: (src: string) => string | undefined;
   /** How wide each photo shows, as a share of the screen (filled in by DesignRenderer from the layout). */
   imageShare?: Map<string, number>;
+  /** The page's headings for its Contents block, with their anchors (filled in by DesignRenderer when it has one). */
+  contents?: { items: ContentsItem[]; ids: Map<string, string> };
   /** Where the visitor's cookie choice is kept (localStorage key; "granted" loads outside content). Default "ks-consent". */
   consentKey?: string;
 }
@@ -198,7 +200,7 @@ export function responsiveCss(doc: DesignDocument): string {
     Object.values(doc.nodes).some((n) => (n.type === "image" || n.type === "gallery") && n.props.filter) ? FILTER_CSS : "",
     abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
-    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon" || (n.type === "container" && !!n.props.slider) || (n.type === "video" && !!n.props.autoplay)) ? WIDGET_CSS : "",
+    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon" || (n.type === "container" && !!n.props.slider) || (n.type === "video" && !!n.props.autoplay) || n.type === "toc") ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
@@ -1031,13 +1033,13 @@ function EdgeShape({ side, edge, color }: { side: "top" | "bottom"; edge: Edge; 
   );
 }
 
-function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, parentDir, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare }: RenderNodeProps) {
+function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, parentAlign, parentDir, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare, contents }: RenderNodeProps) {
   const node = doc.nodes[id];
   if (!node) return null;
 
   const extra = getNodeProps?.(node) ?? {};
   const style = { ...toCss(resolveStyle(doc, node.style)), ...placeCss(node.style.place, parentDir) }; // site colors ("$brand") become their colors
-  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare };
+  const options = { getNodeProps, renderEmpty, renderPlugin, menuExtras, linkTo, editing, formEndpoint, abView, abEndpoint, consentKey, scripts, imageSrcSet, imageShare, contents };
   const ask = !editing && !!doc.theme.privacy?.askFirst; // outside content waits for the visitor's OK (not in the editor)
 
   switch (node.type) {
@@ -1189,6 +1191,9 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
     case "steps":
       return <Steps node={node} doc={doc} extra={extra} style={style} />;
 
+    case "toc":
+      return <Contents node={node} doc={doc} extra={extra} style={style} editing={!!editing} items={contents?.items ?? []} />;
+
     case "icon":
       return <Icon node={node} doc={doc} extra={extra} style={style} editing={!!editing} linkTo={linkTo} />;
 
@@ -1258,16 +1263,17 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
     case "heading": {
       const Tag = `h${node.props.level}` as "h1" | "h2" | "h3";
       const fx = node.props.effect;
+      const hid = contents?.ids.get(node.id); // an address the page's Contents block links to
       if (!fx) {
         return (
-          <Tag {...extra} data-ks={node.id} style={{ margin: 0, ...style }}>
+          <Tag {...extra} id={hid} data-ks={node.id} style={{ margin: 0, ...style }}>
             {node.props.text}
           </Tag>
         );
       }
       const split = !editing && (fx === "typing" || fx === "words");
       return (
-        <Tag {...extra} data-ks={node.id} aria-label={split ? node.props.text : undefined}
+        <Tag {...extra} id={hid} data-ks={node.id} aria-label={split ? node.props.text : undefined}
           className={[`ksh ksh-${fx}`, extra.className].filter(Boolean).join(" ")}
           style={{ margin: 0, "--ks-brand": doc.theme.primaryColor, ...style } as CSSProperties}>
           <HeadingText text={node.props.text} effect={fx} editing={editing} />
@@ -1649,6 +1655,14 @@ export function DesignRenderer({ doc: whole, pageId, lang, item, ...options }: D
   }
   if (!page) return null;
   const run = options.scripts !== false; // the page's own script tags (see RenderOptions.scripts)
+  // A Contents block on the page: its headings get anchors to jump to
+  if (!options.contents) {
+    const toc = (() => { const find = (id: string): DesignNode | undefined => { const n = doc.nodes[id]; if (!n) return; if (n.type === "toc") return n; for (const c of n.children) { const f = find(c); if (f) return f; } }; return find(page.rootId); })();
+    if (toc && toc.type === "toc") {
+      const items = pageHeadings(doc, page.rootId, toc.props.depth === "h2h3");
+      options = { ...options, contents: { items, ids: new Map(items.map((i) => [i.id, i.anchor])) } };
+    }
+  }
   if (options.imageSrcSet && !options.imageShare) {
     options = { ...options, imageShare: imageShares(doc, [page.rootId, ...shared(doc, page.id, "top"), ...shared(doc, page.id, "bottom")]) };
   }

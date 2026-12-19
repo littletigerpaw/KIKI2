@@ -34,6 +34,8 @@ export const pagePresets: PagePreset[] = [
     intro: "Answers to the questions we hear most.", sections: ["faq", "contact-form"] },
   { id: "reviews", name: "Reviews", path: "/reviews", icon: "★", description: "Customer quotes, numbers and where you've been featured.",
     intro: "Don't just take our word for it.", sections: ["testimonials", "stats", "logos", "cta"] },
+  { id: "policies", name: "Policies", path: "/policies", icon: "§", description: "Returns, cancellations, payments and privacy, with “On this page” links.",
+    intro: "The small print, in plain words.", sections: ["policies", "contact-form"] },
   { id: "coming-soon", name: "Coming soon", path: "/coming-soon", icon: "⏱", description: "A countdown, a sign-up form and social links.",
     sections: ["countdown", "contact-form", "social"] },
 ];
