@@ -5,6 +5,7 @@
 import type { DesignDocument, DesignNode } from "./schema";
 import { languageName, translationProgress } from "./i18n";
 import { planEmbed } from "./embeds";
+import { iconByName } from "./icons";
 import { sectionAnchors } from "./sitemap";
 import { matchItemPage } from "./collections";
 import { resolveColor } from "./swatches";
@@ -116,6 +117,12 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
       if (n.type === "steps") {
         if (!n.props.items.length) at("warning", "A steps block has no steps yet");
         else if (n.props.items.some((it) => !it.title.trim())) at("warning", "A step has no title");
+      }
+      if (n.type === "icon") {
+        if (!iconByName(n.props.name)) at("warning", "An icon block's icon is missing: choose one");
+        const bad = n.props.href ? badLink(n.props.href) : null;
+        if (bad) at("error", `An icon's link ${bad}`);
+        else if (n.props.href && !n.props.label?.trim()) at("error", "A linked icon needs words for screen readers (what it does)");
       }
       if (n.type === "plans") {
         if (!n.props.plans.length) at("warning", "A price plans block has no plans yet");

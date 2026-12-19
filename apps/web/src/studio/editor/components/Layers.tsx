@@ -19,6 +19,8 @@ function describe(node: DesignNode): string {
       return node.props.brand || `${node.props.items.length} links`;
     case "steps":
       return node.props.items.map((it) => it.title).filter(Boolean).join(" → ");
+    case "icon":
+      return node.props.label || node.props.name;
     case "plans":
       return node.props.plans.map((pl) => [pl.name, pl.price].filter(Boolean).join(" ")).filter(Boolean).join(" · ");
     case "logos":

@@ -90,6 +90,8 @@ export function createNode(type: NodeType, plugin?: PluginInit): DesignNode {
         { title: "Come in", text: "We'll take care of everything while you relax." },
         { title: "Leave happy", text: "Walk out feeling great, and book your next visit." },
       ] }, style: { maxWidth: 1000 } };
+    case "icon":
+      return { ...common, type, props: { name: "star", size: 40, shape: "circle", weight: "regular" }, style: {} };
     case "plans":
       return { ...common, type, props: { badge: "Most popular", look: "cards", plans: [
         { name: "Basic", price: "$29", period: "/month", blurb: "Everything you need to get started.", features: ["One visit a month", "Online booking", "Email support"], button: { label: "Choose Basic", href: "" } },

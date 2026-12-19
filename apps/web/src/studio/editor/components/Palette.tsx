@@ -15,6 +15,7 @@ export const BLOCKS: { type: NodeType; label: string; icon: string; group: Group
   { type: "button", label: "Button", icon: "⏵", group: "Basics", words: "link call to action cta book" },
   { type: "image", label: "Image", icon: "▨", group: "Basics", words: "photo picture logo" },
   { type: "menu", label: "Menu", icon: "☰", group: "Basics", words: "navigation nav header links" },
+  { type: "icon", label: "Icon", icon: "☆", group: "Basics", words: "icons symbol pictogram glyph line icon phone star heart" },
   { type: "divider", label: "Divider", icon: "—", group: "Basics", words: "line separator rule" },
   { type: "spacer", label: "Spacer", icon: "↕", group: "Basics", words: "space gap empty" },
   { type: "gallery", label: "Gallery", icon: "▦", group: "Photos and media", words: "photos pictures grid masonry lightbox portfolio" },

@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes } from "react";
-import { canCount, formatStatNumber, mainLanguage, type CountdownNode, type DesignDocument, type DesignNode, type FaqNode, type SlideshowNode } from "@kiki-studio/schema";
+import { canCount, formatStatNumber, iconByName, mainLanguage, type CountdownNode, type DesignDocument, type DesignNode, type FaqNode, type SlideshowNode } from "@kiki-studio/schema";
 
 type Extra = HTMLAttributes<HTMLElement>;
 const cls = (base: string, extra: Extra) => [base, extra.className].filter(Boolean).join(" ");
@@ -137,6 +137,43 @@ export function Steps({ node, doc, extra, style }: { node: StepsNode; doc: Desig
       ))}
     </ol>
   );
+}
+
+type IconNode = Extract<DesignNode, { type: "icon" }>;
+const STROKE = { thin: 1.5, regular: 2, bold: 2.5 } as const;
+
+/** A built-in line icon as inline SVG (no requests, crisp at any size), in currentColor. */
+export function IconSvg({ name, size, weight = "regular" }: { name: string; size: number; weight?: keyof typeof STROKE }) {
+  const icon = iconByName(name);
+  if (!icon) return null;
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={STROKE[weight]} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false">
+      {icon.shapes.map(([Tag, attrs], i) => <Tag key={i} {...attrs} />)}
+    </svg>
+  );
+}
+
+/**
+ * The Icon block: the icon in the block's text color (or the site's main color), plain or on a soft circle or rounded
+ * square. With words it's an image screen readers announce ("Free delivery"); without, it's decoration they skip.
+ * A link makes it a link named by those words.
+ */
+export function Icon({ node, doc, extra, style, editing, linkTo }: { node: IconNode; doc: DesignDocument; extra: Extra; style: CSSProperties; editing: boolean; linkTo?: (href: string) => string }) {
+  const p = node.props;
+  const label = p.label?.trim();
+  const href = !editing && p.href ? okHref(linkTo ? linkTo(p.href) : p.href) : undefined;
+  const away = href && /^https?:/i.test(href);
+  const size = Math.round(p.size);
+  const box = p.shape === "none" ? size : Math.round(size * 1.9);
+  const body = <IconSvg name={p.name} size={size} weight={p.weight} />;
+  const props = {
+    ...extra, "data-ks": node.id,
+    className: cls(`ksic ksic-${p.shape}`, extra),
+    style: { "--ks-brand": doc.theme.primaryColor, width: box, height: box, ...style } as CSSProperties,
+  };
+  if (href) return <a {...(props as HTMLAttributes<HTMLAnchorElement>)} href={href} aria-label={label || undefined} {...(away ? { target: "_blank", rel: "noopener" } : {})}>{body}</a>;
+  return <span {...props} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>{body}</span>;
 }
 
 type PlansNode = Extract<DesignNode, { type: "plans" }>;
@@ -490,7 +527,10 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.kspl{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:24px;align-items:stretch}
+export const WIDGET_CSS = `.ksic{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ks-brand);text-decoration:none;max-width:100%}
+.ksic svg{display:block}.ksic-circle,.ksic-square{background:color-mix(in srgb,currentColor 13%,transparent)}.ksic-circle{border-radius:50%}.ksic-square{border-radius:22%}
+a.ksic{transition:transform .15s}a.ksic:hover{transform:translateY(-2px)}a.ksic:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.kspl{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:24px;align-items:stretch}
 .kspl-c1{grid-template-columns:minmax(0,420px);justify-content:center}.kspl-c2{grid-template-columns:repeat(2,minmax(0,1fr))}.kspl-c3{grid-template-columns:repeat(3,minmax(0,1fr))}.kspl-c4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .kspl>li{position:relative;display:flex;flex-direction:column;gap:12px;margin:0;padding:32px 28px;border-radius:18px;background:color-mix(in srgb,currentColor 5%,transparent);border:1px solid color-mix(in srgb,currentColor 12%,transparent);min-width:0}
 .kspl-badged{padding-top:14px}.kspl-outline>li{background:transparent}

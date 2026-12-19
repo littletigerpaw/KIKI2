@@ -1,9 +1,9 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
 import { RTL_LANGUAGES, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
-import { Compare, Countdown, Faq, Gallery, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
+import { Compare, Countdown, Faq, Gallery, Icon, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
 
-export { WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
+export { IconSvg, WIDGETS_SCRIPT, hasWidgets, timeLeft } from "./widgets";
 export { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
 import { CONTACT_CSS, ContactButtons, hasContactButtons } from "./contact";
 import type { Animation, ButtonNode, DesignDocument, DesignNode, FormNode, MenuNode, PluginNode, SocialNetwork, SocialNode, Style } from "@kiki-studio/schema";
@@ -166,7 +166,7 @@ export function responsiveCss(doc: DesignDocument): string {
     effectsCss(doc),
     abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
-    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans") ? WIDGET_CSS : "",
+    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon") ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
@@ -1074,6 +1074,9 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
 
     case "steps":
       return <Steps node={node} doc={doc} extra={extra} style={style} />;
+
+    case "icon":
+      return <Icon node={node} doc={doc} extra={extra} style={style} editing={!!editing} linkTo={linkTo} />;
 
     case "plans":
       return <Plans node={node} doc={doc} extra={extra} style={style} editing={!!editing} linkTo={linkTo} />;

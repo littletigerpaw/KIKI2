@@ -375,6 +375,20 @@ export const NodeSchema = z.discriminatedUnion("type", [
       accent: z.boolean(), // the marks and line in the site's main color
     }),
   }),
+  // An icon from the built-in line icons (icons.ts), in the block's text color (blank = the site's main color), plain
+  // or on a soft circle or rounded square; with words for screen readers (blank = just decoration) and an optional link
+  z.object({
+    ...base,
+    type: z.literal("icon"),
+    props: z.object({
+      name: z.string().max(40),
+      size: z.number().min(12).max(160), // px
+      shape: z.enum(["none", "circle", "square"]),
+      weight: z.enum(["thin", "regular", "bold"]),
+      label: z.string().max(120).optional(),
+      href: z.string().max(1000).optional(),
+    }),
+  }),
   // Price plans: up to 4 cards side by side, each a name, a price and how often ("/month"), a line about it, what's
   // included (✓ each), and a button; one can be picked out ("Most popular") in the site's color
   z.object({

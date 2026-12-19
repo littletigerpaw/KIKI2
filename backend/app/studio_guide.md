@@ -162,6 +162,13 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
   or a **timeline** down the page (our story, with a date label per step). Each step: title, a few words, optional
   label; ＋ Add a step, ↑ ↓, ✕ (up to 12). Numbers or dots, in the site's color or not. Ready-made: Add section →
   Services → **How it works (3 steps)**, About → **Our story (timeline)**.
+- **Icon** block (BLOCKS → Basics): 163 clean line icons (phone, calendar, map pin, star, leaf, scissors, cake, dumbbell,
+  truck…) from the free Lucide set. On the right: **Find an icon** (search by name or meaning) or browse a group,
+  click one; Size (px), Lines (thin, regular, bold), Background (soft circle, soft rounded square, none). Its color
+  is the text color in Style (blank = the site's main color). **What it means** is for screen readers: leave it
+  blank when the words beside it already say it; fill it in for a lone icon (and always for a linked one, which the
+  check requires). **Links somewhere** makes it a link (a page, web address, tel: or mailto:). KIKI's and Studio's
+  feature cards ("Why people choose…") now use these icons instead of emoji.
 - **Price plans** block: up to 4 price cards side by side (one under another on phones). Each plan: name, price
   exactly as typed ("$49", "Free", "From £20"), how often ("/month"), a line about it, what's included (one per
   line, shown with ✓), and a button with where it goes (a page or a web address; blank words = no button); ← →, ✕,

@@ -371,7 +371,7 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "widgets", title: "FAQ, slideshow, countdown, social links, search box",
-    words: ["faq", "questions and answers", "slideshow", "carousel", "slider", "countdown", "timer", "social", "instagram", "facebook", "tiktok", "social links", "social icons", "search box", "search bar", "progress bar"],
+    words: ["faq", "questions and answers", "slideshow", "carousel", "slider", "countdown", "timer", "social", "instagram", "facebook", "tiktok", "social links", "social icons", "instagram icons", "instagram icon", "facebook icon", "facebook icons", "social media icons", "search box", "search bar", "progress bar"],
     blocks: ["faq", "slideshow", "countdown", "social", "search", "progress"],
     steps: [
       "Find it in **BLOCKS** on the left: **FAQ**, **Slideshow**, **Countdown**, **Social links**, **Search box**, **Progress bar**.",
@@ -379,6 +379,19 @@ export const TOPICS: GuideTopic[] = [
       "Click it to fill it in on the right.",
     ],
     next: ["add-block"],
+  },
+  {
+    id: "icons", title: "Icons",
+    words: ["icon", "icons", "symbol", "symbols", "pictogram", "line icons", "icon library", "phone icon", "change the emoji", "replace emoji", "nicer icons", "feature icons", "icon color", "icon size", "icon in a circle"],
+    blocks: ["icon"],
+    steps: [
+      "Drag **Icon** from BLOCKS onto the page (in **Basics**), next to the words it goes with.",
+      "On the right, type what you need in **Find an icon** (phone, cake, leaf, delivery…) or pick a group, and click one.",
+      "Set its **Size**, **Lines** (thin, regular, bold) and **Background** (soft circle, rounded square, or none).",
+      "Its **color** is the text color in **Style** below (blank = the site's main color). Tick **Links somewhere** to make it a link.",
+    ],
+    tip: "Fill in **What it means** only when the icon says something the words around it don't (a lone phone icon that calls you: \"Call us\"). Otherwise leave it blank so screen readers skip it.",
+    next: ["position"],
   },
   {
     id: "price-plans", title: "Price plans (pricing cards)",

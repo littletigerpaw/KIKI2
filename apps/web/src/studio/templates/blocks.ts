@@ -157,6 +157,15 @@ export function hero(
   );
 }
 
+/** Emoji and symbols the designs use, and the line icon that replaces each (others stay as typed). */
+export const EMOJI_ICONS: Record<string, string> = {
+  "✦": "sparkles", "✨": "sparkles", "⚡": "zap", "★": "star", "⭐": "star", "⏱": "timer", "🛡️": "shield-check", "🛡": "shield-check", "🛠️": "wrench", "🔧": "wrench",
+  "🚚": "truck", "🚀": "rocket", "🔥": "flame", "🔔": "bell", "🔒": "lock", "📈": "trending-up", "↗": "trending-up", "💧": "droplet", "👯": "users", "👥": "users",
+  "👋": "hand-heart", "🏘️": "house", "🏠": "house", "🌱": "sprout", "🌿": "leaf", "🌍": "globe", "＄": "banknote", "$": "banknote", "✉": "mail", "✉️": "mail", "📞": "phone",
+  "♥": "heart", "❤️": "heart", "☼": "sun", "☀️": "sun", "↩️": "undo-2", "?": "circle-question-mark", "📅": "calendar", "📍": "map-pin", "🎁": "gift", "✓": "circle-check", "✔": "circle-check",
+  "☀": "sun", "⇄": "arrow-left-right", "◐": "contrast", "◎": "target", "⌂": "house", "✎": "pencil", "✈": "plane", "✈️": "plane", "✂": "scissors", "♨": "flame", "🍷": "wine", "🍸": "wine", "🛍": "shopping-bag", "🛍️": "shopping-bag", "♫": "eighth-note", "☾": "moon", "✿": "flower", "♡": "heart", "🐾": "paw-print", "🎈": "party-popper", "🧭": "compass", "🏆": "trophy", "💎": "gem", "☕": "coffee", "🍰": "cake-slice", "✂️": "scissors", "📷": "camera", "🎵": "eighth-note", "💳": "credit-card", "🕒": "clock", "⏰": "clock",
+};
+
 export function features(
   c: Palette,
   o: { title: string; subtitle?: string; items: { icon?: string; title: string; text: string }[]; bg?: string; cardBg?: string },
@@ -169,7 +178,9 @@ export function features(
         o.items.map((item) =>
           col(
             [
-              item.icon && p(item.icon, { fontSize: 32 }),
+              item.icon && (EMOJI_ICONS[item.icon]
+                ? ({ type: "icon", props: { name: EMOJI_ICONS[item.icon]!, size: 26, shape: "circle", weight: "regular" }, style: {}, children: [] } as Spec)
+                : p(item.icon, { fontSize: 32 })),
               h(item.title, 3, { fontSize: 20, fontWeight: 700, color: c.text }),
               p(item.text, { color: c.muted }),
             ],

@@ -66,6 +66,7 @@ export function rewriteLinks(doc: DesignDocument, moved: Map<string, string>): D
       if (JSON.stringify(items) !== JSON.stringify(n.props.items) || JSON.stringify(cta) !== JSON.stringify(n.props.cta)) next = { ...n, props: { ...n.props, items, cta } };
     }
     if (n.type === "slideshow" && n.props.slides.some((s) => fix(s.href) !== s.href)) next = { ...n, props: { ...n.props, slides: n.props.slides.map((s) => ({ ...s, href: fix(s.href) })) } };
+    if (n.type === "icon" && fix(n.props.href) !== n.props.href) next = { ...n, props: { ...n.props, href: fix(n.props.href) } };
     if (n.type === "plans" && n.props.plans.some((pl) => pl.button && fix(pl.button.href) !== pl.button.href))
       next = { ...n, props: { ...n.props, plans: n.props.plans.map((pl) => (pl.button ? { ...pl, button: { ...pl.button, href: fix(pl.button.href)! } } : pl)) } };
     if (n.type === "logos" && n.props.logos.some((l) => fix(l.href) !== l.href)) next = { ...n, props: { ...n.props, logos: n.props.logos.map((l) => ({ ...l, href: fix(l.href) })) } };
@@ -159,6 +160,7 @@ export function linkedPaths(doc: DesignDocument): Set<string> {
     if (n.type === "button") add(n.props.href);
     if (n.type === "menu") { n.props.items.forEach((i) => { add(i.href); i.children?.forEach((c) => add(c.href)); }); add(n.props.cta?.href); }
     if (n.type === "slideshow") n.props.slides.forEach((s) => add(s.href));
+    if (n.type === "icon") add(n.props.href);
     if (n.type === "plans") n.props.plans.forEach((pl) => add(pl.button?.href));
     if (n.type === "logos") n.props.logos.forEach((l) => add(l.href));
     if (n.type === "component") Object.values(n.props.overrides ?? {}).forEach((o) => add(o.href));

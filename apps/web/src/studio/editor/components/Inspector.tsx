@@ -17,6 +17,7 @@ import { QuoteFields } from "./QuoteFields";
 import { LogosFields } from "./LogosFields";
 import { StepsFields } from "./StepsFields";
 import { PlansFields } from "./PlansFields";
+import { IconFields } from "./IconFields";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
 import { PrivacySection, RedirectsSection } from "./Redirects";
@@ -145,6 +146,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
         {node.type === "logos" && <LogosFields node={node} />}
         {node.type === "steps" && <StepsFields node={node} />}
         {node.type === "plans" && <PlansFields node={node} />}
+        {node.type === "icon" && <IconFields node={node} />}
         {node.type === "progress" && (
           <>
             <TextField label="Label" value={node.props.label} onChange={(label) => props({ label })} />
