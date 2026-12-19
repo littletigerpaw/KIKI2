@@ -382,6 +382,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "card-slider", title: "A slider of cards (swipe sideways)",
+    words: ["slider", "card slider", "carousel", "card carousel", "swipe", "swipe sideways", "scroll sideways", "horizontal scroll", "reviews slider", "reviews carousel", "review carousel", "testimonial slider", "testimonials carousel", "slide cards", "too many cards", "cards in a row slide"],
+    blocks: ["container"],
+    steps: [
+      "Put the cards (or any blocks) side by side in one section, then click that section.",
+      "Tick **↔ Slider** in its settings (under the section's name, anchor and tabs options).",
+      "Choose **How many show at once** (1 to 4) and whether it has **Arrow buttons**. Visitors swipe or use the arrows; on phones about one shows at a time, with the next peeking in.",
+      "Ready-made: **＋ Add section** → Social proof → **Reviews slider (swipe)**.",
+    ],
+    tip: "In the editor, scroll sideways inside the slider to reach the cards that are off to the side. For photos only, the Slideshow block suits better.",
+    next: ["widgets"],
+  },
+  {
     id: "patterns", title: "Background patterns (dots, grid, stripes)",
     words: ["pattern", "patterns", "background pattern", "dots background", "polka dots", "polka dot", "grid background", "graph paper", "stripes", "striped", "lines background", "checkered", "checks", "texture", "textured background", "plain background", "boring section", "decorate section"],
     blocks: ["container"],

@@ -186,6 +186,9 @@ export const NodeSchema = z.discriminatedUnion("type", [
       everyPage: z.enum(["top", "bottom"]).optional(),
       // The section's name for links ("prices" → a button can go to #/#prices and the page scrolls there)
       anchor: z.string().max(40).regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
+      // A slider: the blocks inside (cards) in one row that swipes sideways, so many at a time show (fewer on
+      // phones), with arrow buttons; works without JavaScript (swipe or scroll), the arrows need it
+      slider: z.object({ perView: z.number().int().min(1).max(4), arrows: z.boolean() }).optional(),
       // Tabs: each block inside is one tab (labels in order); visitors see one at a time
       tabs: z.object({ labels: z.array(z.string().max(40)).max(12), look: z.enum(["underline", "pills"]).optional() }).optional(),
       // Visitors can close it (✕); it stays closed on their device until its words change (an announcement bar)

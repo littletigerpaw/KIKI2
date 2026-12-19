@@ -121,7 +121,7 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
   );
 }
 
-export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
+export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => (n.type === "container" && !!n.props.slider) || n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
 type StepsNode = Extract<DesignNode, { type: "steps" }>;
 
@@ -505,6 +505,13 @@ function step(t){var s=t.querySelector(".kss-slide");return s?s.getBoundingClien
 function go(box,dir,to){var t=box.querySelector(".kss-track");if(!t)return;var w=step(t),max=t.scrollWidth-t.clientWidth-2;
 var x=to!=null?to*w:t.scrollLeft+dir*w;if(dir>0&&t.scrollLeft>=max)x=0;else if(dir<0&&t.scrollLeft<=2)x=t.scrollWidth;
 t.scrollTo({left:x,behavior:still?"auto":"smooth"});box.__ksLast=Date.now()}
+function slEdge(w){var t=w.querySelector(".kssl");if(!t)return;var p=w.querySelector(".kssl-prev"),n=w.querySelector(".kssl-next"),max=t.scrollWidth-t.clientWidth-2;
+if(p)p.disabled=t.scrollLeft<=2;if(n)n.disabled=t.scrollLeft>=max}
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-kssl]");if(!a)return;var w=a.closest(".kssl-wrap"),t=w&&w.querySelector(".kssl");if(!t)return;
+var c=t.querySelector(":scope>[data-ks]"),gap=parseFloat(getComputedStyle(t).columnGap)||0,by=c?c.getBoundingClientRect().width+gap:t.clientWidth;
+t.scrollBy({left:+a.getAttribute("data-kssl")*by,behavior:still?"auto":"smooth"})});
+document.addEventListener("scroll",function(e){var t=e.target;if(t.classList&&t.classList.contains("kssl")&&t.parentNode.classList.contains("kssl-wrap"))slEdge(t.parentNode)},true);
+function slAll(){document.querySelectorAll(".kssl-wrap").forEach(slEdge)}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",slAll);else slAll();window.addEventListener("resize",slAll);
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".kss-prev,.kss-next,.kss-dots button");if(!b)return;
 var box=b.closest(".kss");if(b.classList.contains("kss-prev"))go(box,-1);else if(b.classList.contains("kss-next"))go(box,1);
 else go(box,0,[].indexOf.call(b.parentNode.children,b))});
@@ -513,7 +520,7 @@ var box=t.parentNode,i=Math.round(t.scrollLeft/step(t)),d=box.querySelectorAll("
 d.forEach(function(x,j){if(j===i)x.setAttribute("aria-current","true");else x.removeAttribute("aria-current")})},true);
 ["pointerdown","focusin","mouseenter"].forEach(function(n){document.addEventListener(n,function(e){var b=e.target.closest&&e.target.closest(".kss");if(b)b.__ksHold=Date.now()},true)});
 function pad(n,u){return u==="d"?String(n):String(n).padStart(2,"0")}
-function tick(){var now=Date.now();
+function tick(){var now=Date.now();slAll();
 if(!still)document.querySelectorAll(".kss[data-auto]").forEach(function(box){var every=+box.getAttribute("data-auto")*1000;
 if(!every||box.matches(":hover")||(box.__ksHold&&now-box.__ksHold<8000))return;if(!box.__ksLast)box.__ksLast=now;if(now-box.__ksLast>=every)go(box,1)});
 document.querySelectorAll(".ksc[data-to]").forEach(function(c){var end=Date.parse(c.getAttribute("data-to")),left=Math.floor((end-now)/1000);
@@ -541,7 +548,14 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.ksic{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ks-brand);text-decoration:none;max-width:100%}
+export const WIDGET_CSS = `.kssl{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:thin;align-items:stretch}
+.kssl>[data-ks]{box-sizing:border-box;flex:0 0 calc((100% - (var(--kssl-n) - 1) * var(--kssl-gap)) / var(--kssl-n))!important;min-width:0!important;max-width:none!important;scroll-snap-align:start}
+.kssl:focus-visible{outline:3px solid var(--ks-store,currentColor);outline-offset:4px}
+.kssl-go{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:44px;height:44px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;
+font:600 28px/1 system-ui,sans-serif;padding-bottom:4px;background:rgba(255,255,255,.95);color:#111;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:opacity .2s}
+.kssl-prev{left:-6px}.kssl-next{right:-6px}.kssl-go:disabled{opacity:0;pointer-events:none}.kssl-go:focus-visible{outline:3px solid #111;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.kssl{scroll-behavior:auto}}@container ks (max-width:640px){.kssl-go{display:none}}
+.ksic{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ks-brand);text-decoration:none;max-width:100%}
 .ksic svg{display:block}.ksic-circle,.ksic-square{background:color-mix(in srgb,currentColor 13%,transparent)}.ksic-circle{border-radius:50%}.ksic-square{border-radius:22%}
 a.ksic{transition:transform .15s}a.ksic:hover{transform:translateY(-2px)}a.ksic:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .kspl{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:24px;align-items:stretch}

@@ -2,7 +2,8 @@
    run `node scripts/scan-guide.mjs` after adding or renaming controls. */
 export interface GuideControl { label: string; kind: "setting" | "button" | "command"; area: string; section: string; blocks: string[] }
 
-export const CONTROLS: GuideControl[] = [{"label":"↶ Undo","kind":"button","area":"🎨 Style (toolbar)","section":"","blocks":[]},
+export const CONTROLS: GuideControl[] = [{"label":"↔ Slider: swipe sideways through the blocks inside (cards)","kind":"setting","area":"the settings on the right (select a block first)","section":"","blocks":[]},
+  {"label":"↶ Undo","kind":"button","area":"🎨 Style (toolbar)","section":"","blocks":[]},
   {"label":"＋ Add redirect","kind":"button","area":"the Project settings on the right (nothing selected)","section":"Redirects and Not found","blocks":[]},
   {"label":"＋ Save a version","kind":"button","area":"🕘 History (toolbar)","section":"","blocks":[]},
   {"label":"⌥⌘V","kind":"button","area":"the copied-style bar (after 🖌 Copy style)","section":"","blocks":[]},
@@ -32,6 +33,7 @@ export const CONTROLS: GuideControl[] = [{"label":"↶ Undo","kind":"button","ar
   {"label":"ALL CAPITALS","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["ticker"]},
   {"label":"Angle (°)","kind":"setting","area":"the settings on the right (select a block first)","section":"Style","blocks":[]},
   {"label":"Answer","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["form","faq"]},
+  {"label":"Arrow buttons","kind":"setting","area":"the settings on the right (select a block first)","section":"","blocks":[]},
   {"label":"Arrows","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["slideshow"]},
   {"label":"As it comes into view","kind":"setting","area":"the settings on the right (select a block first)","section":"Motion","blocks":[]},
   {"label":"Ask the Studio Guide (step-by-step help and the manual)","kind":"command","area":"the ⌘K command bar (type it and press Enter)","section":"","blocks":[]},
@@ -131,6 +133,7 @@ export const CONTROLS: GuideControl[] = [{"label":"↶ Undo","kind":"button","ar
   {"label":"Highlight today's row (opening hours, timetables)","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["table"]},
   {"label":"Hint in the box","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["search"]},
   {"label":"History: compare and bring back versions","kind":"command","area":"the ⌘K command bar (type it and press Enter)","section":"","blocks":[]},
+  {"label":"How many show at once","kind":"setting","area":"the settings on the right (select a block first)","section":"","blocks":[]},
   {"label":"Icon (optional)","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["button"]},
   {"label":"Icon after the text","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["button"]},
   {"label":"Image URL","kind":"setting","area":"the settings on the right (select a block first)","section":"Content","blocks":["image","slideshow"]},

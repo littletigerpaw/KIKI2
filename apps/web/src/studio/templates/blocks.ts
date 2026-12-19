@@ -596,13 +596,14 @@ export function photoWall(c: Palette, o: { title?: string; subtitle?: string; im
 }
 
 /** Testimonial cards with stars in a row (the same as testimonials, with each person's role). */
-export function reviewCards(c: Palette, o: { title: string; items: [quote: string, name: string, role?: string][]; bg?: string }): Spec {
+export function reviewCards(c: Palette, o: { title: string; items: [quote: string, name: string, role?: string][]; bg?: string; slider?: number }): Spec {
   return section(
     c,
     [
       ...titles(c, o.title),
       row(o.items.map(([quote, name, role]): Spec => ({ type: "quote", props: { quote, name, ...(role ? { role } : {}), stars: 5, look: "card" },
-        style: { flex: 1, minWidth: 260, padding: 28, borderRadius: c.radius, backgroundColor: c.surface === (o.bg ?? c.bg) ? c.bg : c.surface, color: c.text }, children: [] })), {}, { gap: 24 }),
+        style: { flex: 1, minWidth: 260, padding: 28, borderRadius: c.radius, backgroundColor: c.surface === (o.bg ?? c.bg) ? c.bg : c.surface, color: c.text }, children: [] })),
+        o.slider ? { paddingY: 6 } : {}, { gap: 24, ...(o.slider ? { slider: { perView: o.slider, arrows: true } } : {}) }),
     ],
     { bg: o.bg },
   );

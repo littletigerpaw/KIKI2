@@ -122,6 +122,10 @@ replace. (On Windows use Ctrl instead of ⌘ and Alt instead of ⌥.)
 - **Text styles**: Display, Heading 1–3, Body, Small, Label with sizes for phones; type scales (Compact,
   Balanced, Dramatic, Editorial); ✨ Tidy up typography gives every heading and text the right style.
 - **Motion**: Still, Subtle, Smooth, Lively, Playful (per block: Motion section, with hover effects).
+- **Slider of cards** (a section's settings → ↔ Slider): the blocks inside (cards, testimonials, team, services)
+  in one row that swipes sideways; How many show at once (1–4); Arrow buttons. On phones about one shows, the next
+  peeking in. Works without JavaScript (swipe/scroll); the arrows need it. In the editor, scroll sideways inside it
+  to edit the cards off to the side. Ready-made: Add section → Social proof → Reviews slider (swipe).
 - **Background patterns** (a section's Style → Background photo, gradient or pattern → Pattern): None, Dots, Polka
   dots, Grid, Lines, Stripes, Checks; Strength light/medium/strong; Size small/medium/large. Drawn in the section's
   text color (so it suits light and dark sections) over its color, gradient or photo. Text and heading blocks can

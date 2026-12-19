@@ -176,7 +176,10 @@ export function responsiveCss(doc: DesignDocument): string {
     if (node.type === "collection" && node.props.columns > 1) phone.push(`${sel}{grid-template-columns:minmax(0,1fr)!important}`);
     if (node.type === "container") {
       if (px(m.gap)) rules.push(`gap:${px(m.gap)}`);
-      if (node.props.direction === "row" && node.props.stackOnMobile) {
+      if (node.props.slider && node.children.length > 1 && !node.props.tabs) {
+        // Sliders don't stack on phones: they show about one card, with the next peeking in
+        phone.push(`${sel}{--kssl-n:${node.props.slider.perView > 1 ? 1.15 : 1}!important}`);
+      } else if (node.props.direction === "row" && node.props.stackOnMobile) {
         rules.push("flex-direction:column;align-items:stretch");
         phone.push(`${sel}>*{flex:0 0 auto!important;min-width:0!important;max-width:100%!important}`);
       }
@@ -195,7 +198,7 @@ export function responsiveCss(doc: DesignDocument): string {
     Object.values(doc.nodes).some((n) => (n.type === "image" || n.type === "gallery") && n.props.filter) ? FILTER_CSS : "",
     abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
-    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon") ? WIDGET_CSS : "",
+    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon" || (n.type === "container" && !!n.props.slider)) ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
@@ -1034,12 +1037,14 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       const popup = node.props.popup;
       const closable = !!node.props.dismiss && !popup;
       const tabs = node.children.length > 1 ? node.props.tabs : undefined;
+      const slider = !tabs && !popup && node.children.length > 1 ? node.props.slider : undefined;
       const tabLabel = (i: number) => tabs?.labels[i]?.trim() || `Tab ${i + 1}`;
       const layers = sectionLayers(doc, node.id);
       const box = (
         <div
           id={!node.props.popup && node.props.anchor ? node.props.anchor : undefined}
           {...extra} data-ks={node.id} data-ks-dismiss={closable ? dismissKey(doc, node.id) : undefined}
+          {...(slider ? { className: [extra.className, "kssl"].filter(Boolean).join(" "), role: "region", "aria-label": node.props.anchor ? undefined : "Slider", tabIndex: editing ? undefined : 0 } : {})}
           style={{
             ...((closable || layers) && node.style.scroll !== "sticky" ? { position: "relative" as const } : {}),
             ...(layers ? { isolation: "isolate" as const } : {}),
@@ -1049,8 +1054,9 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
             alignItems: node.props.align ? ALIGN[node.props.align] : undefined,
             justifyContent: node.props.justify ? JUSTIFY[node.props.justify] : undefined,
             flexWrap: node.props.wrap ? "wrap" : undefined,
+            ...(slider ? { "--kssl-n": Math.max(1, Math.min(4, slider.perView)), "--kssl-gap": `${node.props.gap}px`, flexDirection: "row" as const } : {}),
             ...style,
-          }}
+          } as CSSProperties}
         >
           {layers}
           {node.children.length === 0 && renderEmpty?.(node)}
@@ -1088,6 +1094,16 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
             : <button type="button" className="ksd-close" data-ks-close="" aria-label="Close">✕</button>)}
         </div>
       );
+      // A slider's arrows sit outside the part that scrolls (the widgets script moves it a card at a time)
+      if (slider && slider.arrows && !editing) {
+        return (
+          <div className="kssl-wrap" style={{ width: "100%", position: "relative" }}>
+            {box}
+            <button type="button" className="kssl-go kssl-prev" data-kssl="-1" aria-label="Previous" disabled>‹</button>
+            <button type="button" className="kssl-go kssl-next" data-kssl="1" aria-label="Next">›</button>
+          </div>
+        );
+      }
       if (!popup || editing) return box;
       // A real pop-up: the browser's own popover (opens from buttons, closes with ✕, a tap outside or Esc)
       return (

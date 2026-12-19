@@ -4,7 +4,7 @@
  */
 import { OPENING_HOURS, contrast, resolveColor, type DesignDocument } from "@kiki-studio/schema";
 import {
-  contact, cta, features, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
+  contact, cta, features, reviewCards, footer, gallery, ghostBtn, hero, list, logos, nav, pricing, primaryBtn, split, stats, testimonials, textBlock, cards,
   type Palette,
 } from "./blocks";
 import { btn, col, h, p, row, type Spec } from "./builder";
@@ -271,6 +271,15 @@ export const sectionPresets: SectionPreset[] = [
       { quote: "Friendly, professional and easy to book.", name: "A regular" },
       { quote: "I recommend them to everyone I know.", name: "A loyal fan" },
     ], bg: c.surface }) },
+  { id: "reviews-slider", name: "Reviews slider (swipe)", category: "Social proof",
+    build: (c) => reviewCards(c, { title: "Loved by our customers", slider: 3, bg: c.surface, items: [
+      ["The best experience I've had in years. Friendly, on time, and the results speak for themselves.", "Jamie R.", "Customer since 2024"],
+      ["Easy to book, lovely people, and they remembered exactly what I liked.", "Priya S.", "Regular"],
+      ["I recommend them to everyone. Worth every penny.", "Marcus L.", "First visit"],
+      ["Spotless, welcoming and genuinely caring. Five stars isn't enough.", "Elena V.", "Customer since 2023"],
+      ["They went above and beyond for us. We'll be back for sure.", "Tom & Ana", "Happy couple"],
+      ["Great value and even better service. My new favorite place.", "Chris D.", "Local"],
+    ] }) },
   { id: "big-quote", name: "One big testimonial", category: "Social proof",
     build: (c) => col([
       { type: "quote", props: { quote: "They took the time to understand exactly what I wanted, and the result was better than I imagined. I tell everyone about them.", name: "Alex Morgan", role: "Customer since 2023", stars: 5, look: "big" },

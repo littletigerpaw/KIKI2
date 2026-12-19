@@ -166,6 +166,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
             onChange={(dismiss) => props({ dismiss: dismiss || undefined })} />
         )}
         {node.type === "container" && !root && !node.props.popup && <TabsFields node={node} />}
+        {node.type === "container" && !root && !node.props.popup && !node.props.tabs && <SliderFields node={node} />}
         {node.type === "container" && !root && <SectionLightbox node={node} />}
         {node.type === "container" && !root && <SaveSection id={node.id} />}
         {!root && node.type !== "component" && !(node.type === "container" && node.props.popup) && <MakeComponent />}
@@ -1069,6 +1070,33 @@ function FormFields({ node }: { node: FormNode }) {
   );
 }
 
+
+/** A slider: the cards inside in one row that swipes sideways, a few at a time, with arrows. */
+function SliderFields({ node }: { node: ContainerNode }) {
+  const setProps = useEditor((s) => s.setProps);
+  const sl = node.props.slider;
+  if (node.children.length < 2 && !sl) return null;
+  return (
+    <>
+      <CheckField label="↔ Slider: swipe sideways through the blocks inside (cards)" checked={!!sl}
+        onChange={(on) => setProps(node.id, { slider: on ? { perView: Math.min(3, Math.max(1, node.children.length - 1)), arrows: true } : undefined })} />
+      {sl && (
+        <>
+          <div className="bs-row">
+            <SelectField label="How many show at once" value={sl.perView} onChange={(perView) => setProps(node.id, { slider: { ...sl, perView } })}
+              options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} />
+            <CheckField label="Arrow buttons" checked={sl.arrows} onChange={(arrows) => setProps(node.id, { slider: { ...sl, arrows } })} />
+          </div>
+          <p className="bs-hint" style={{ marginTop: 0 }}>
+            {node.children.length <= sl.perView
+              ? `Add more blocks inside: with ${node.children.length}, they all fit, so there's nothing to slide.`
+              : "Visitors swipe (or use the arrows) to see the rest; on phones about one shows at a time. Scroll sideways here to edit the others."}
+          </p>
+        </>
+      )}
+    </>
+  );
+}
 
 /** Tabs: each block inside the section is one tab, with its name; visitors see one at a time. */
 function TabsFields({ node }: { node: ContainerNode }) {
