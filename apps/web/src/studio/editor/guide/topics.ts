@@ -325,11 +325,11 @@ export const TOPICS: GuideTopic[] = [
   },
   {
     id: "forms", title: "Add a contact form",
-    words: ["form", "contact form", "contact", "enquiry", "inquiry", "booking request", "quote form", "sign up form", "get messages", "questions form", "send me a message", "message me", "messages from customers"],
+    words: ["form", "contact form", "contact", "enquiry", "inquiry", "booking request", "quote form", "sign up form", "get messages", "questions form", "send me a message", "message me", "messages from customers", "feedback form", "survey", "rating question", "star rating", "rating form", "form rating", "stars in form", "how many guests", "number question", "pick several", "multiple choice", "checkboxes", "time question", "question types"],
     blocks: ["form"],
     steps: [
       "Drag **Contact form** from BLOCKS onto the page (or **＋ Add section** → Contact).",
-      "Click it to edit the questions: name, email, phone, message, dropdowns, tick boxes, dates.",
+      "Click it to edit the questions. Each has a **Kind**: name, email, phone, message, short answer, **Choose one** (a dropdown), **Pick several** (tick boxes), a yes/no tick box, **Number** (how many guests), date, **Time**, or a **Star rating** (1–5).",
       "Set the button words and the thank-you message.",
       "Messages arrive in your dashboard inbox, and you get an email.",
     ],

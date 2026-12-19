@@ -1003,7 +1003,8 @@ function PageMusic({ pageId }: { pageId: string }) {
 
 
 const FIELD_LABELS: Record<string, string> = {
-  name: "Name", email: "Email", phone: "Phone", message: "Message (long)", text: "Short answer", choice: "Choose one (dropdown)", checkbox: "Tick box", date: "Date",
+  name: "Name", email: "Email", phone: "Phone", message: "Message (long)", text: "Short answer", choice: "Choose one (dropdown)", multi: "Pick several (tick boxes)",
+  checkbox: "Tick box (yes/no)", number: "Number", date: "Date", time: "Time", rating: "Star rating (1–5)",
   step: "— Next step starts here —",
 };
 
@@ -1042,10 +1043,11 @@ function FormFields({ node }: { node: FormNode }) {
           </div>
           {f.type !== "step" && <div className="bs-row">
             <SelectField label="Kind" value={f.type} options={FORM_FIELD_TYPES.map((t) => ({ value: t, label: FIELD_LABELS[t] ?? t }))}
-              onChange={(type) => edit(i, { type, ...(type === "choice" && !f.options?.length ? { options: ["Option 1", "Option 2"] } : {}) })} />
+              onChange={(type) => edit(i, { type, ...((type === "choice" || type === "multi") && !f.options?.length ? { options: ["Option 1", "Option 2"] } : {}) })} />
             <CheckField label="Required" checked={!!f.required} onChange={(required) => edit(i, { required })} />
           </div>}
-          {f.type === "choice" && (
+          {f.type === "multi" && f.required && <p className="bs-hint" style={{ margin: 0 }}>Required: they must tick at least one.</p>}
+          {(f.type === "choice" || f.type === "multi") && (
             <TextField label="Choices (one per line)" multiline value={(f.options ?? []).join("\n")}
               onChange={(v) => edit(i, { options: v.split("\n").map((o) => o.trim()).filter(Boolean).slice(0, 20) })} />
           )}

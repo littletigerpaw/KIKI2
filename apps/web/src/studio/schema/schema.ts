@@ -22,7 +22,7 @@ const TextStyleSchema = z.object({
 /** The whole site's motion, chosen in Site style. */
 export const MOTION_LEVELS = ["none", "subtle", "smooth", "lively", "playful"] as const;
 // "step" isn't a question: it starts the next step of the form (its label is the step's title)
-export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "checkbox", "date", "step"] as const;
+export const FORM_FIELD_TYPES = ["name", "email", "phone", "message", "text", "choice", "multi", "checkbox", "number", "date", "time", "rating", "step"] as const;
 /** Shaped section edges: the section's top or bottom drawn as a wave, curve, slant… in the next section's color. */
 export const EDGE_SHAPES = ["wave", "waves", "curve", "arch", "slant", "triangle", "zigzag", "drips"] as const;
 const EdgeSchema = z.object({
@@ -327,7 +327,7 @@ export const NodeSchema = z.discriminatedUnion("type", [
         label: z.string().max(80),
         type: z.enum(FORM_FIELD_TYPES),
         required: z.boolean().optional(),
-        options: z.array(z.string().max(80)).max(20).optional(), // for "choice"
+        options: z.array(z.string().max(80)).max(20).optional(), // for "choice" and "multi" (pick several)
         // Asked only when another question (by id) has this answer (a choice, or "Yes" for a tick box)
         showIf: z.object({ field: z.string().max(40), equals: z.string().max(80) }).optional(),
       })).min(1).max(25),

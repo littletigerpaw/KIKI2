@@ -309,6 +309,18 @@ export const sectionPresets: SectionPreset[] = [
       ], button: "Send message", success: "Thanks! We got your message and will get back to you soon." },
         style: { flex: 1.2, minWidth: 300, backgroundColor: c.surface, padding: 28, borderRadius: c.radius * 1.5 }, children: [] },
     ], { maxWidth: 1120 }, { gap: 48, align: "start", stackOnMobile: true })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
+  { id: "feedback-form", name: "Feedback form (stars)", category: "Contact",
+    build: (c) => col([col([
+      h("How did we do?", 2, { fontSize: 34, fontWeight: 800, color: c.text, textAlign: "center" }),
+      p("Tell us about your visit. It takes a minute, and we read every one.", { color: c.muted, fontSize: 18, textAlign: "center" }),
+      { type: "form", props: { title: "Feedback", fields: [
+        { id: "stars", label: "Your rating", type: "rating", required: true },
+        { id: "liked", label: "What did you enjoy?", type: "multi", options: ["The service", "The quality", "The price", "The place", "The people"] },
+        { id: "message", label: "Anything we could do better?", type: "message" },
+        { id: "name", label: "Your name (optional)", type: "name" }, { id: "email", label: "Email, if you'd like a reply", type: "email" },
+      ], button: "Send feedback", success: "Thank you! Your feedback helps us get better." },
+        style: { backgroundColor: c.surface, padding: 28, borderRadius: c.radius * 1.5 }, children: [] },
+    ], { maxWidth: 640 }, { gap: 16 })], { backgroundColor: c.bg, paddingY: 80, paddingX: 24 }, { gap: 0 }) },
   { id: "map", name: "Map with directions", category: "Contact",
     build: (c) => col([row([
       col([

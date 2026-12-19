@@ -180,6 +180,7 @@ export function checkDocument(doc: DesignDocument, options: { knownPaths?: strin
         }
       }
       if (n.type === "form" && !n.props.fields.some((f) => f.type === "email")) at("error", "This form has no email question, so you can't reply");
+      if (n.type === "form") for (const f of n.props.fields) if ((f.type === "choice" || f.type === "multi") && (f.options ?? []).length < 2) { at("warning", `The form question "${f.label.slice(0, 40)}" needs at least 2 choices`); break; }
       if (n.type === "video" && !n.props.url.trim()) at("warning", "This video has no link");
       if (n.type === "map" && !n.props.address.trim()) at("warning", "This map has no address");
       if (n.type === "collection") {

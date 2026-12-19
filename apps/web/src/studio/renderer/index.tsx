@@ -1,4 +1,4 @@
-import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
+import { Fragment, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { edgeColor, edgePaths, type Edge } from "@kiki-studio/schema";
 import { RTL_LANGUAGES, iconByName, resolveColor, resolveStyle, designFontsHref, embedDocument, fillCard, findCollection, itemSlugs, itemValues, listItems, planEmbed, runningExperiments, safeFont, scheduledNodes, searchIndex, formSteps, dismissKey, contrast, parseColor, textStyleCss, textStyles, viewOfCopy, type ComponentNode } from "@kiki-studio/schema";
 import { FILTER_CSS, filterClass, Compare, Countdown, Faq, Gallery, Icon, IconSvg, Logos, Plans, Quote, Steps, ListBlock, Ticker, Slideshow, Stat, Table, WIDGET_CSS, WIDGETS_SCRIPT, hasWidgets } from "./widgets";
@@ -274,6 +274,33 @@ function Form({ node, doc, extra, style, editing, endpoint }: { node: FormNode; 
     if (f.type === "checkbox") {
       return <label key={f.id} className="ksf-check" {...cond}><input id={id} type="checkbox" name={name(f)} required={f.required} value="Yes" /> {f.label}{req}</label>;
     }
+    // Pick several: tick boxes sent together as one answer ("Haircut, Color"); "required" means at least one
+    if (f.type === "multi") {
+      return (
+        <fieldset key={f.id} id={id} className="ksf-field ksf-group" data-required={f.required ? "1" : undefined} {...cond}>
+          <legend>{f.label}{req}</legend>
+          <div className="ksf-opts">
+            {(f.options ?? []).map((o) => <label key={o} className="ksf-check"><input type="checkbox" name={`m:${f.label}`} value={o} /> {o}</label>)}
+          </div>
+        </fieldset>
+      );
+    }
+    // A star rating, 1 to 5: radio buttons (keyboard and screen readers work), drawn as stars
+    if (f.type === "rating") {
+      return (
+        <fieldset key={f.id} id={id} className="ksf-field ksf-group" {...cond}>
+          <legend>{f.label}{req}</legend>
+          <div className="ksf-stars">
+            {[5, 4, 3, 2, 1].map((n) => (
+              <Fragment key={n}>
+                <input type="radio" id={`${id}-${n}`} name={name(f)} value={`${n} of 5 stars`} required={f.required} />
+                <label htmlFor={`${id}-${n}`} title={`${n} star${n === 1 ? "" : "s"}`}><span aria-hidden>★</span><span className="ksf-sr">{n} star{n === 1 ? "" : "s"}</span></label>
+              </Fragment>
+            ))}
+          </div>
+        </fieldset>
+      );
+    }
     return (
       <label key={f.id} className="ksf-field" htmlFor={id} {...cond}>
         <span>{f.label}{req}</span>
@@ -286,7 +313,8 @@ function Form({ node, doc, extra, style, editing, endpoint }: { node: FormNode; 
           </select>
         ) : (
           <input id={id} name={name(f)} required={f.required} maxLength={f.type === "phone" ? 40 : 300}
-            type={f.type === "email" ? "email" : f.type === "phone" ? "tel" : f.type === "date" ? "date" : "text"}
+            {...(f.type === "number" ? { inputMode: "decimal" as const, step: "any" } : {})}
+            type={f.type === "email" ? "email" : f.type === "phone" ? "tel" : f.type === "date" ? "date" : f.type === "time" ? "time" : f.type === "number" ? "number" : "text"}
             autoComplete={f.type === "name" ? "name" : f.type === "email" ? "email" : f.type === "phone" ? "tel" : "off"} />
         )}
       </label>
@@ -323,13 +351,17 @@ function Form({ node, doc, extra, style, editing, endpoint }: { node: FormNode; 
 /** Sends contact forms to the host's inbox and shows the thank-you message in place. */
 export const FORM_SCRIPT = `(function(){if(window.__ksForms)return;window.__ksForms=1;
 function asked(f){f.querySelectorAll("[data-show-if]").forEach(function(q){var src=document.getElementById(q.getAttribute("data-show-if")),want=q.getAttribute("data-equals");
-var srcShown=src&&!src.disabled;var v=src?(src.type==="checkbox"?(src.checked?"Yes":""):src.value):"";var on=!src||(srcShown&&v===want);
+var srcShown=src&&!src.disabled;var multi=src&&src.tagName==="FIELDSET";var v=multi?"":src?(src.type==="checkbox"?(src.checked?"Yes":""):src.value):"";
+var hit=multi?Array.prototype.some.call(src.querySelectorAll("input:checked"),function(x){return x.value===want}):v===want;var on=!src||(srcShown&&!src.hidden&&hit);
 q.hidden=!on;q.querySelectorAll("input,select,textarea").forEach(function(el){el.disabled=!on})})}
 function settle(f){for(var i=0;i<4;i++)asked(f)}
 function step(f,n){var all=f.querySelectorAll(".ksf-step");if(!all.length)return;f.setAttribute("data-at",n);all.forEach(function(s,i){s.hidden=i!==n});
 var first=all[n]&&all[n].querySelector("input:not([type=hidden]):not(:disabled),select:not(:disabled),textarea:not(:disabled)");if(first&&f.getAttribute("data-moved"))first.focus()}
+function okGroups(s){var bad=null;s.querySelectorAll(".ksf-group[data-required]").forEach(function(g){var e=g.querySelector(".ksf-group-error");if(e)e.remove();
+if(bad||g.hidden||g.disabled)return;var boxes=g.querySelectorAll("input:not(:disabled)");if(!boxes.length||g.querySelector("input:checked"))return;bad=g;
+var m=document.createElement("p");m.className="ksf-group-error";m.setAttribute("role","alert");m.textContent="Please pick at least one.";g.appendChild(m);boxes[0].focus()});return!bad}
 function okStep(f){var at=+(f.getAttribute("data-at")||0),s=f.querySelectorAll(".ksf-step")[at];if(!s)return true;
-var els=s.querySelectorAll("input,select,textarea");for(var i=0;i<els.length;i++){var el=els[i];if(el.disabled||el.name==="website")continue;if(!el.checkValidity()){el.reportValidity();return false}}return true}
+var els=s.querySelectorAll("input,select,textarea");for(var i=0;i<els.length;i++){var el=els[i];if(el.disabled||el.name==="website")continue;if(!el.checkValidity()){el.reportValidity();return false}}return okGroups(s)}
 function init(){document.querySelectorAll("form.ksf").forEach(function(f){if(f.getAttribute("data-ksf"))return;f.setAttribute("data-ksf","1");settle(f);if(f.classList.contains("ksf-steps"))step(f,0)})}
 document.addEventListener("change",function(e){var f=e.target.closest&&e.target.closest("form.ksf");if(f)settle(f)});
 document.addEventListener("input",function(e){var f=e.target.closest&&e.target.closest("form.ksf");if(f)settle(f)});
@@ -340,10 +372,13 @@ document.addEventListener("submit",function(e){var f=e.target;
 if(!f||!f.classList||!f.classList.contains("ksf"))return;e.preventDefault();var st=f.querySelector(".ksf-status"),btn=f.querySelector(".ksf-send");
 var url=f.getAttribute("data-endpoint");if(!url){st.textContent="This form isn't connected yet.";return}
 var body={name:"",email:"",phone:null,message:"",fields:[],form:f.getAttribute("data-form")||"",page:location.pathname,website:""};
-if(f.classList.contains("ksf-steps")&&!okStep(f)){e.preventDefault();return}
-Array.prototype.forEach.call(f.elements,function(el){if(!el.name||el.disabled)return;var v=el.type==="checkbox"?(el.checked?"Yes":"No"):String(el.value||"").trim();
+if(f.classList.contains("ksf-steps")&&!okStep(f)){e.preventDefault();return}if(!okGroups(f))return;var picks={};
+Array.prototype.forEach.call(f.elements,function(el){if(!el.name||el.disabled)return;if(el.type==="radio"&&!el.checked)return;
+if(el.name.indexOf("m:")===0){var k=el.name.slice(2);if(!(k in picks)){picks[k]=[k,[]];body.fields.push(picks[k])}if(el.checked)picks[k][1].push(el.value);return}
+var v=el.type==="checkbox"?(el.checked?"Yes":"No"):String(el.value||"").trim();
 if(el.name==="website")body.website=v;else if(el.name==="name"||el.name==="email"||el.name==="message")body[el.name]=v;else if(el.name==="phone")body.phone=v||null;
 else if(el.name.indexOf("f:")===0)body.fields.push([el.name.slice(2),v])});
+body.fields=body.fields.map(function(r){return Array.isArray(r[1])?[r[0],r[1].join(", ")]:r}).filter(function(r){return r[1]!==""});
 btn.disabled=true;st.textContent="Sending…";
 fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})})
 .then(function(r){if(r.ok){f.innerHTML='<p class="ksf-done" role="status"></p>';f.querySelector(".ksf-done").textContent=f.getAttribute("data-success")||"Thanks!"}
@@ -654,7 +689,7 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 @keyframes ks-slide-left{from{opacity:0;transform:translateX(48px)}}@keyframes ks-slide-right{from{opacity:0;transform:translateX(-48px)}}
 @keyframes ks-zoom{from{opacity:0;transform:scale(.88)}}@keyframes ks-blur{from{opacity:0;filter:blur(12px)}}@keyframes ks-out{to{opacity:0}}
 .ksf-field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
-.ksf input:not([type=checkbox]),.ksf textarea,.ksf select{width:100%;font:inherit;font-weight:400;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:rgba(255,255,255,.95);color:#111;min-height:46px}
+.ksf input:not([type=checkbox]):not([type=radio]),.ksf textarea,.ksf select{width:100%;font:inherit;font-weight:400;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:rgba(255,255,255,.95);color:#111;min-height:46px}
 .ksf input:focus,.ksf textarea:focus,.ksf select:focus{outline:2px solid currentColor;outline-offset:1px}
 .kst{display:flex;flex-direction:column;gap:20px}
 .kst-r{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
@@ -677,6 +712,11 @@ export const BASE_CSS = `@media (prefers-reduced-motion:no-preference){html{scro
 .ksf-next{padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}
 .ksf-back{padding:12px 18px;border:1px solid rgba(127,127,127,.4);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:48px}
 .ksf-check{display:flex;gap:10px;align-items:center;font-size:15px}.ksf-check input{width:20px;height:20px}
+.ksf-group{border:0;padding:0;margin:0;min-inline-size:0}.ksf-group legend{padding:0;margin-bottom:8px;font-weight:600;font-size:14px}.ksf-opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 16px}
+.ksf-stars{position:relative;display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}.ksf-stars input{position:absolute;left:0;top:0;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.ksf-stars label{font-size:30px;line-height:1;color:rgba(127,127,127,.4);cursor:pointer;transition:color .12s}.ksf-stars input:checked~label,.ksf-stars label:hover,.ksf-stars label:hover~label{color:#f59e0b}
+.ksf-stars input:focus-visible+label{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}.ksf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ksf-group-error{margin:6px 0 0;font-size:13px;color:#e11d48}
 .ksf-req{color:#e11d48}.ksf-trap{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important}
 .ksf-send{align-self:flex-start;padding:14px 26px;border:0;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}.ksf-send:disabled{opacity:.6}
 .ksf-status{margin:0;font-size:14px;min-height:1em}.ksf-done{margin:0;font-size:18px;font-weight:600;padding:18px 0}

@@ -166,9 +166,11 @@ Events, or your own (text, long text, photo, link, number fields). Show a list w
 
 ## Interactive blocks
 
-- **Contact form**: questions of 8 kinds (name, email, phone, message, short answer, choose one, tick box,
-  date), required or not. ＋ Add a step break splits a long form into steps with a progress bar. Any question
-  can show "Only if" an earlier choice or tick box has an answer. Messages arrive in the dashboard inbox with
+- **Contact form**: questions of 12 kinds (name, email, phone, message, short answer, choose one (dropdown),
+  pick several (tick boxes; required = at least one; sent as "Haircut, Color"), yes/no tick box, number, date,
+  time, star rating 1–5 (sent as "4 of 5 stars")), required or not. ＋ Add a step break splits a long form into
+  steps with a progress bar. Any question can show "Only if" an earlier choice, pick-several option or tick box has
+  that answer. Ready-made: Add section → Contact → Contact form, or Feedback form (stars). Messages arrive in the dashboard inbox with
   an email. A hidden trap stops spam bots.
 - **FAQ** (tap to open), **Slideshow** (swipe, arrows, autoplay), **Countdown**, **Progress bar**, **Video**
   (YouTube, Vimeo or a video file), **Map** (an address), **Embed** (booking calendars, forms, playlists: paste a

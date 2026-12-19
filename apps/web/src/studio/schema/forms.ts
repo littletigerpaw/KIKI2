@@ -18,7 +18,7 @@ export function formSteps(fields: FormField[]): FormStep[] {
 
 /** The answers that can bring up another question: a choice's options, or "Yes" for a tick box. */
 export function triggerAnswers(f: FormField): string[] {
-  if (f.type === "choice") return f.options ?? [];
+  if (f.type === "choice" || f.type === "multi") return f.options ?? [];
   if (f.type === "checkbox") return ["Yes"];
   return [];
 }
@@ -34,7 +34,9 @@ export function isAsked(fields: FormField[], f: FormField, answers: Record<strin
   if (seen.has(f.id)) return false; // a loop: never asked
   const src = fields.find((x) => x.id === f.showIf!.field);
   if (!src) return true; // what it depended on is gone: always asked
-  return answers[src.id] === f.showIf.equals && isAsked(fields, src, answers, new Set([...seen, f.id]));
+  const answer = answers[src.id] ?? "";
+  const hit = src.type === "multi" ? answer.split(", ").includes(f.showIf.equals) : answer === f.showIf.equals;
+  return hit && isAsked(fields, src, answers, new Set([...seen, f.id]));
 }
 
 /** Cleans a form's questions: conditions on questions that are gone, after it, or no longer offer that answer are removed. */
