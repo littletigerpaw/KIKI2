@@ -20,6 +20,7 @@ import { PlansFields } from "./PlansFields";
 import { IconFields } from "./IconFields";
 import { IconPicker } from "./IconPicker";
 import { SendToPage } from "./SendToPage";
+import { VideoFields } from "./VideoFields";
 import { PatternPicker } from "./PatternPicker";
 import { StyleClipBar } from "./StyleClip";
 import { PageLockFields } from "./PageLock";
@@ -184,13 +185,7 @@ function NodeInspector({ node }: { node: DesignNode }) {
             <ColorField label="Color" value={node.props.color} onChange={(color) => props({ color })} />
           </>
         )}
-        {node.type === "video" && (
-          <>
-            <TextField label="YouTube or Vimeo link (or a video file link)" value={node.props.url} onChange={(url) => props({ url })} />
-            <TextField label="Title (for screen readers)" value={node.props.title} onChange={(title) => props({ title })} />
-            <p className="bs-hint" style={{ marginTop: 0 }}>YouTube plays without tracking cookies until someone presses play.</p>
-          </>
-        )}
+        {node.type === "video" && <VideoFields node={node} />}
         {node.type === "map" && (
           <>
             <TextField label="Address" value={node.props.address} onChange={(address) => props({ address })} />

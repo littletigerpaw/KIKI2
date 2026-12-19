@@ -281,7 +281,15 @@ export const NodeSchema = z.discriminatedUnion("type", [
     props: z.object({ thickness: z.number().min(1).max(12), lineStyle: z.enum(["solid", "dashed", "dotted"]), color: z.string().optional(), width: z.number().min(5).max(100) }),
   }),
   // A YouTube or Vimeo video (privacy-friendly players), or a video file
-  z.object({ ...base, type: z.literal("video"), props: z.object({ url: z.string().max(1000), title: z.string().max(120) }) }),
+  z.object({ ...base, type: z.literal("video"), props: z.object({
+    url: z.string().max(1000),
+    title: z.string().max(120),
+    ratio: z.enum(["16:9", "4:3", "1:1", "4:5", "9:16"]).optional(), // its shape (blank = wide, or a file's own shape)
+    autoplay: z.boolean().optional(), // plays by itself, silent and looping (with a pause button; still for people who turn off motion)
+    controls: z.boolean().optional(), // a playing-by-itself video file also shows the player's controls
+    poster: z.string().max(1000).optional(), // a video file's cover picture before it plays
+    start: z.number().int().min(0).max(86400).optional(), // start at this second
+  }) }),
   // A map of an address
   // A collection list: the collection's items as cards (each card drawn from one design, its blocks showing the item's fields)
   z.object({

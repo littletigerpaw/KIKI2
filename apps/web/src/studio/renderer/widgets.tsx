@@ -121,7 +121,7 @@ export function Countdown({ node, doc, extra, style, editing }: { node: Countdow
   );
 }
 
-export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => (n.type === "container" && !!n.props.slider) || n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
+export const hasWidgets = (doc: DesignDocument) => Object.values(doc.nodes).some((n) => (n.type === "container" && !!n.props.slider) || (n.type === "video" && !!n.props.autoplay) || n.type === "slideshow" || n.type === "countdown" || n.type === "compare" || n.type === "stat" || (n.type === "table" && !!n.props.today));
 
 type StepsNode = Extract<DesignNode, { type: "steps" }>;
 
@@ -511,7 +511,11 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
 var c=t.querySelector(":scope>[data-ks]"),gap=parseFloat(getComputedStyle(t).columnGap)||0,by=c?c.getBoundingClientRect().width+gap:t.clientWidth;
 t.scrollBy({left:+a.getAttribute("data-kssl")*by,behavior:still?"auto":"smooth"})});
 document.addEventListener("scroll",function(e){var t=e.target;if(t.classList&&t.classList.contains("kssl")&&t.parentNode.classList.contains("kssl-wrap"))slEdge(t.parentNode)},true);
-function slAll(){document.querySelectorAll(".kssl-wrap").forEach(slEdge)}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",slAll);else slAll();window.addEventListener("resize",slAll);
+function vSet(v,play){var b=v.parentNode.querySelector("[data-ksv-toggle]");if(play){var r=v.play();if(r&&r.catch)r.catch(function(){})}else v.pause();
+if(b){b.textContent=play?"❚❚":"▶";b.setAttribute("aria-label",play?"Pause the video":"Play the video")}}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-ksv-toggle]");if(!b)return;var v=b.parentNode.querySelector("video");if(v)vSet(v,v.paused)});
+function vStill(){if(still)document.querySelectorAll("video[data-ksv-auto]").forEach(function(v){if(!v.__ksStill){v.__ksStill=1;vSet(v,false)}})}
+function slAll(){vStill();document.querySelectorAll(".kssl-wrap").forEach(slEdge)}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",slAll);else slAll();window.addEventListener("resize",slAll);
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".kss-prev,.kss-next,.kss-dots button");if(!b)return;
 var box=b.closest(".kss");if(b.classList.contains("kss-prev"))go(box,-1);else if(b.classList.contains("kss-next"))go(box,1);
 else go(box,0,[].indexOf.call(b.parentNode.children,b))});
@@ -548,7 +552,9 @@ function numbers(){document.querySelectorAll(".ksn-v[data-to]:not([data-ksn])").
 if(nio&&el.hasAttribute("data-count")){el.textContent=fmt(el,0);nio.observe(el)}})}
 numbers();setInterval(numbers,1000)})();`;
 
-export const WIDGET_CSS = `.kssl{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:thin;align-items:stretch}
+export const WIDGET_CSS = `.ksv-toggle{position:absolute;right:10px;bottom:10px;z-index:2;width:38px;height:38px;border-radius:999px;border:0;cursor:pointer;background:rgba(0,0,0,.55);color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:-1px}
+.ksv-toggle:hover,.ksv-toggle:focus-visible{background:rgba(0,0,0,.8)}.ksv-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.kssl{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:thin;align-items:stretch}
 .kssl>[data-ks]{box-sizing:border-box;flex:0 0 calc((100% - (var(--kssl-n) - 1) * var(--kssl-gap)) / var(--kssl-n))!important;min-width:0!important;max-width:none!important;scroll-snap-align:start}
 .kssl:focus-visible{outline:3px solid var(--ks-store,currentColor);outline-offset:4px}
 .kssl-go{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:44px;height:44px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;

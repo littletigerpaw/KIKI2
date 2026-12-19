@@ -382,6 +382,19 @@ export const TOPICS: GuideTopic[] = [
     next: ["add-block"],
   },
   {
+    id: "video-options", title: "Videos: upload, play by itself, shape and start time",
+    words: ["video", "add a video", "upload video", "my own video", "autoplay", "auto play", "play automatically", "plays by itself", "loop video", "muted video", "silent video", "video thumbnail", "video cover", "cover image video", "start time", "start at", "vertical video", "tall video", "reel", "tiktok video", "square video"],
+    blocks: ["video"],
+    steps: [
+      "Drag **Video** onto the page and click it.",
+      "Paste a **YouTube or Vimeo link**, or **Upload a video** (MP4 or WebM), and give it a **title** for screen readers.",
+      "Pick its **Shape**: wide, classic, square, portrait or **tall like a phone** (for reels and TikToks). **Start at** skips to a moment (like 1:30).",
+      "Tick **Play by itself** for a silent looping clip (it gets a pause button). For an uploaded video, add a **Cover picture** shown before it plays.",
+    ],
+    tip: "Browsers never let videos play by themselves with sound. For a video behind a whole section, use the section's Moving background instead.",
+    next: ["section-video"],
+  },
+  {
     id: "card-slider", title: "A slider of cards (swipe sideways)",
     words: ["slider", "card slider", "carousel", "card carousel", "swipe", "swipe sideways", "scroll sideways", "horizontal scroll", "reviews slider", "reviews carousel", "review carousel", "testimonial slider", "testimonials carousel", "slide cards", "too many cards", "cards in a row slide"],
     blocks: ["container"],

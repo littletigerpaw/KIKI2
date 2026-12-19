@@ -14,7 +14,7 @@ export function roomFor(style: Style, height: number): Partial<Style> {
   return now >= need ? {} : { paddingY: need, ...(style.padding !== undefined && style.paddingX === undefined ? { paddingX: style.padding } : {}) };
 }
 
-function VideoFile({ src, onChange }: { src: string; onChange: (src: string | undefined) => void }) {
+export function VideoFile({ src, onChange }: { src: string; onChange: (src: string | undefined) => void }) {
   const { onUploadVideo } = useHost();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

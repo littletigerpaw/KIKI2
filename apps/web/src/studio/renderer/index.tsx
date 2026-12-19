@@ -198,7 +198,7 @@ export function responsiveCss(doc: DesignDocument): string {
     Object.values(doc.nodes).some((n) => (n.type === "image" || n.type === "gallery") && n.props.filter) ? FILTER_CSS : "",
     abCss(doc),
     hasMenu ? MENU_CSS + sideMenuCss(doc) : "",
-    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon" || (n.type === "container" && !!n.props.slider)) ? WIDGET_CSS : "",
+    Object.values(doc.nodes).some((n) => n.type === "faq" || n.type === "slideshow" || n.type === "countdown" || n.type === "table" || n.type === "compare" || n.type === "stat" || n.type === "list" || n.type === "ticker" || n.type === "gallery" || n.type === "quote" || n.type === "logos" || n.type === "steps" || n.type === "plans" || n.type === "icon" || (n.type === "container" && !!n.props.slider) || (n.type === "video" && !!n.props.autoplay)) ? WIDGET_CSS : "",
     phone.length ? `@container ks (max-width:${PHONE_MAX}px){${phone.join("")}}` : "",
     desktop.length ? `@container ks (min-width:${PHONE_MAX + 1}px){${desktop.join("")}}` : "",
   ].join("");
@@ -389,13 +389,15 @@ else{btn.disabled=false;st.textContent=(r.j&&typeof r.j.detail==="string")?r.j.d
 .catch(function(){btn.disabled=false;st.textContent="Couldn't send that. Check your connection and try again."})},true)})();`;
 
 /** YouTube / Vimeo links become their privacy-friendly players; .mp4/.webm links play as files. */
-export function videoEmbed(url: string): { kind: "embed" | "file"; src: string } | null {
+export function videoEmbed(url: string, o: { start?: number; autoplay?: boolean } = {}): { kind: "embed" | "file"; src: string } | null {
   const u = url.trim();
+  const start = o.start && o.start > 0 ? Math.round(o.start) : 0;
   const yt = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-  if (yt) return { kind: "embed", src: `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0` };
+  // Playing by itself: muted (browsers only allow silent autoplay) and looping (YouTube loops a one-video playlist)
+  if (yt) return { kind: "embed", src: `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0${start ? `&start=${start}` : ""}${o.autoplay ? `&autoplay=1&mute=1&loop=1&playlist=${yt[1]}&playsinline=1` : ""}` };
   const vimeo = u.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  if (vimeo) return { kind: "embed", src: `https://player.vimeo.com/video/${vimeo[1]}?dnt=1` };
-  if (/^https?:\/\/.+\.(mp4|webm|mov)(\?.*)?$/i.test(u)) return { kind: "file", src: u };
+  if (vimeo) return { kind: "embed", src: `https://player.vimeo.com/video/${vimeo[1]}?dnt=1${o.autoplay ? "&autoplay=1&muted=1&loop=1" : ""}${start ? `#t=${start}s` : ""}` };
+  if (/^https?:\/\/.+\.(mp4|webm|mov)(\?.*)?$/i.test(u)) return { kind: "file", src: start ? `${u.split("#")[0]}#t=${start}` : u };
   return null;
 }
 
@@ -1126,22 +1128,30 @@ function RenderBlock({ id, doc, getNodeProps, renderEmpty, renderPlugin, menuExt
       );
 
     case "video": {
-      const embed = videoEmbed(node.props.url);
+      const p = node.props;
+      const embed = videoEmbed(p.url, { start: p.start, autoplay: p.autoplay && !editing });
+      const ratio = p.ratio ? p.ratio.replace(":", " / ") : undefined;
+      const poster = safeUrl(p.poster) ?? undefined;
       return (
         <div {...extra} data-ks={node.id} style={{ width: "100%", ...style }}>
           {embed?.kind === "file" ? (
-            <video src={embed.src} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: "inherit", display: "block" }} />
+            <div className="ksv" style={{ position: "relative", aspectRatio: ratio, borderRadius: "inherit", overflow: "hidden" }}>
+              <video src={embed.src} poster={poster} playsInline preload={p.autoplay ? "auto" : "metadata"} title={p.title || undefined}
+                controls={!p.autoplay || !!p.controls} {...(p.autoplay ? { autoPlay: !editing, muted: true, loop: true, "data-ksv-auto": "" } : {})}
+                style={{ width: "100%", height: ratio ? "100%" : undefined, objectFit: ratio ? "cover" : undefined, borderRadius: "inherit", display: "block" }} />
+              {p.autoplay && !p.controls && !editing && <button type="button" className="ksv-toggle" data-ksv-toggle="" aria-label="Pause the video">❚❚</button>}
+            </div>
           ) : embed ? (
-            <div style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "inherit", overflow: "hidden" }}>
+            <div style={{ position: "relative", aspectRatio: ratio ?? "16 / 9", borderRadius: "inherit", overflow: "hidden" }}>
               <Gated ask={ask} provider={providerOf(embed.src)} icon="▶">
-                <iframe {...frameSrc(ask, embed.src)} title={node.props.title || "Video"} loading="lazy" allowFullScreen
+                <iframe {...frameSrc(ask, embed.src)} title={p.title || "Video"} loading="lazy" allowFullScreen
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
               </Gated>
             </div>
           ) : (
-            <div style={{ aspectRatio: "16 / 9", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(127,127,127,.12)", color: "#6b7280", fontSize: 14 }}>
-              Paste a YouTube or Vimeo link
+            <div style={{ aspectRatio: ratio ?? "16 / 9", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(127,127,127,.12)", color: "#6b7280", fontSize: 14 }}>
+              Paste a YouTube or Vimeo link, or upload a video
             </div>
           )}
         </div>
